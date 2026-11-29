@@ -1608,16 +1608,17 @@
     .community-chat-message-content {
       display: flex;
       flex-direction: row;
-      align-items: flex-end;
+      align-items: flex-start;
       gap: 6px;
       width: fit-content;
       max-width: 100%;
       min-width: 0;
     }
 
+    /* Tin nhắn của mình: giữ thứ tự bubble trước, avatar sau. */
     .community-chat-message-row.is-own .community-chat-message-content {
-      flex-direction: row-reverse;
-      align-items: flex-end;
+      flex-direction: row;
+      align-items: flex-start;
     }
 
     /* Khi có avatar, dành riêng không gian cho avatar và khoảng cách. */
@@ -1625,12 +1626,17 @@
       width: 100%;
       min-width: 0;
     }
-
     .community-chat-message-content.has-sender-avatar .community-chat-message {
       flex: 1 1 auto;
-      max-width: calc(100% - 34px);
+      max-width: calc(100% - 42px);
       min-width: 0;
     }
+    /* Bubble của cả hai phía đều căn trên. */
+    .community-chat-message-content .community-chat-message,
+    .community-chat-message-content .community-chat-message.is-own {
+      align-self: flex-start;
+    }
+    
     .community-chat-message {
       align-self: flex-start;
       width: fit-content;
@@ -1727,14 +1733,15 @@
 
     /* Community Chat – Sender Avatar Phase 1B */
     .community-chat-sender-avatar {
-    width: 24px;
-    height: 24px;
-    min-width: 24px;
-    flex: 0 0 24px;
-    border-radius: 50%;
-    object-fit: cover;
-    align-self: flex-end;
-    margin-bottom: 2px;
+      width: 36px;
+      height: 36px;
+      min-width: 36px;
+      flex: 0 0 36px;
+      border-radius: 50%;
+      object-fit: cover;
+      align-self: flex-start;
+      margin-top: 2px;
+      margin-bottom: 0;
     }
 
     /* Community Chat – Reaction Avatar Phase 1B */
