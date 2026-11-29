@@ -6867,6 +6867,39 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         });
       }
     });
+
+    // Phase 1C.2: Đồng bộ số lượng reaction tới toàn bộ người dùng.
+    socket.on('communityChatReactionUpdated', (updated) => {
+      if (
+        !updated ||
+        updated.messageId == null ||
+        !Array.isArray(updated.reactions)
+      ) return;
+
+      const messageId = String(updated.messageId);
+      const current = communityChatMessages.get(messageId);
+      if (!current) return;
+
+      upsertCommunityChatMessage({
+        ...current,
+        reactions: updated.reactions
+      }, false);
+    });
+
+    // Phase 1C.2: Đồng bộ reaction cá nhân giữa các thiết bị cùng Telegram ID.
+    socket.on('communityChatMyReactionUpdated', (updated) => {
+      if (!updated || updated.messageId == null) return;
+
+      const messageId = String(updated.messageId);
+      const current = communityChatMessages.get(messageId);
+      if (!current) return;
+
+      upsertCommunityChatMessage({
+        ...current,
+        myReaction: updated.myReaction || null
+      }, false);
+    });
+
     updateCommunityChatCounter();
 
     // Loại bỏ tin nhắn khỏi UI sau 6 giờ; việc xóa vật lý do Backend Phase 2 đảm nhiệm.
