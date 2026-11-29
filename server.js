@@ -2122,14 +2122,31 @@ app.put('/api/community-chat/messages/:id/reaction', async (req, res) => {
         AND telegram_id = $2
       LIMIT 1
     `, [messageId, telegramId]);
-
+  
     await client.query('COMMIT');
+
+    // Phase 1C.1: Phát reaction tổng hợp tới toàn bộ Community Chat.
+    // Chỉ phát sau khi PostgreSQL COMMIT thành công.
+    const reactions = reactionsResult.rows;
+    const myReaction = myReactionResult.rows[0]?.emoji || null;
+
+    io.to(COMMUNITY_CHAT_ROOM).emit('communityChatReactionUpdated', {
+      messageId,
+      reactions
+    });
+
+    // Đồng bộ trạng thái reaction cá nhân tới tất cả thiết bị
+    // đang đăng nhập cùng Telegram ID.
+    io.to(`myplaylist:${telegramId}`).emit('communityChatMyReactionUpdated', {
+      messageId,
+      myReaction
+    });
 
     return res.json({
       success: true,
       action,
-      reactions: reactionsResult.rows,
-      myReaction: myReactionResult.rows[0]?.emoji || null
+      reactions,
+      myReaction
     });
 
   } catch (error) {
