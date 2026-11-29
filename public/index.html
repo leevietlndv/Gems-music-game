@@ -6202,9 +6202,14 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         if (selectedEmoji) {
           const emojiNode = document.createElement('span');
           emojiNode.textContent = selectedEmoji;
-          const countNode = document.createElement('span');
-          countNode.textContent = '1';
-          result.append(emojiNode, countNode);
+          result.appendChild(emojiNode);
+
+          const reactionCount = 1; // Số lượng hiện tại
+          if (reactionCount > 1) {
+            const countNode = document.createElement('span');
+            countNode.textContent = String(reactionCount);
+            result.appendChild(countNode);
+          }
         }
       // Đưa reaction vào bên trong chính bong bóng chat.
       const reactionLine = document.createElement('div');
@@ -6527,7 +6532,36 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
           !String(communityChatInputEl.value || '').trim() || count > COMMUNITY_CHAT_MAX_CHARS;
       }
     }
+    function revealCommunityChatReactionPicker(picker) {
+      if (!picker || picker.hidden || !communityChatMessagesEl) return;
 
+      requestAnimationFrame(() => {
+        if (picker.hidden || !picker.isConnected) return;
+
+        const containerRect = communityChatMessagesEl.getBoundingClientRect();
+        const pickerRect = picker.getBoundingClientRect();
+        const padding = 12;
+
+        let scrollDelta = 0;
+
+        // Bảng emoji bị khuất ở phía dưới.
+        if (pickerRect.bottom > containerRect.bottom - padding) {
+          scrollDelta = pickerRect.bottom - containerRect.bottom + padding;
+        }
+
+        // Bảng emoji bị khuất ở phía trên.
+        if (pickerRect.top < containerRect.top + padding) {
+          scrollDelta = pickerRect.top - containerRect.top - padding;
+        }
+
+        if (scrollDelta !== 0) {
+          communityChatMessagesEl.scrollTo({
+            top: communityChatMessagesEl.scrollTop + scrollDelta,
+            behavior: 'smooth'
+          });
+        }
+      });
+    }
     communityChatMessagesEl?.addEventListener('click', (event) => {
       const target = event.target instanceof Element ? event.target : null;
       const loadOlderButton = target?.closest('[data-chat-load-older]');
@@ -6589,6 +6623,8 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         )
       );
 
+      // Tự cuộn để hiển thị đầy đủ picker sau khi mở rộng hoặc thu gọn.
+      revealCommunityChatReactionPicker(picker);
       event.preventDefault();
       event.stopPropagation();
       return;
@@ -6641,7 +6677,14 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
           if (willOpen) communityChatReactionPickersOpen.add(messageId);
           const row = actionButton.closest('.community-chat-message-row');
           const picker = row?.querySelector('.community-chat-reaction-picker');
-          if (picker) picker.hidden = !willOpen;
+          if (picker) {
+            picker.hidden = !willOpen;
+
+            if (willOpen) {
+              revealCommunityChatReactionPicker(picker);
+            }
+          }
+
           event.preventDefault();
           return;
         }
