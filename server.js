@@ -1859,17 +1859,27 @@ async function getTelegramUserAvatar(telegramId) {
 async function syncTelegramUserAvatar(telegramId) {
   if (!bot || !telegramId) return false;
 
+  const userId = String(telegramId);
   const config = getCloudinaryConfig();
+  const syncToken = crypto.randomUUID();
 
   if (!config.cloudName || !config.apiKey || !config.apiSecret) {
     throw new Error('Chưa cấu hình đầy đủ Cloudinary.');
   }
 
-  // Chỉ cho phép một thiết bị thực hiện đồng bộ trong mỗi 24 giờ.
+  // Claim đồng bộ riêng, không dùng avatar_checked_at làm khóa.
+  // Claim hết hạn sau 5 phút để tránh khóa tài khoản vĩnh viễn.
   const claim = await pool.query(`
     UPDATE users
-    SET avatar_checked_at = CURRENT_TIMESTAMP
+    SET
+      avatar_sync_claimed_at = CURRENT_TIMESTAMP,
+      avatar_sync_claim_token = $2
     WHERE telegram_id = $1
+      AND (
+        avatar_sync_claimed_at IS NULL
+        OR avatar_sync_claimed_at <=
+          CURRENT_TIMESTAMP - INTERVAL '5 minutes'
+      )
       AND (
         avatar_checked_at IS NULL
         OR avatar_checked_at <=
@@ -1879,7 +1889,7 @@ async function syncTelegramUserAvatar(telegramId) {
       avatar_file_id,
       avatar_file_unique_id,
       avatar_key
-  `, [String(telegramId)]);
+  `, [userId, syncToken]);
 
   if (claim.rowCount === 0) {
     return false;
@@ -1887,27 +1897,145 @@ async function syncTelegramUserAvatar(telegramId) {
 
   const oldAvatar = claim.rows[0];
 
-  // Lấy ảnh mới nhất từ Telegram.
-  const telegramAvatar = await getTelegramUserAvatar(telegramId);
+  try {
 
-  // Trường hợp người dùng không có ảnh đại diện.
-  if (!telegramAvatar) {
-    await pool.query(`
-      UPDATE users
-      SET
-        avatar_file_id = NULL,
-        avatar_file_unique_id = NULL,
-        avatar_key = NULL,
-        avatar_updated_at = CURRENT_TIMESTAMP
-      WHERE telegram_id = $1
-    `, [String(telegramId)]);
+    // Lấy ảnh mới nhất từ Telegram.
+    const telegramAvatar = await getTelegramUserAvatar(userId);
 
-    if (oldAvatar.avatar_key) {
-      try {
-        await cloudinaryDestroyImage(
-          oldAvatar.avatar_key,
-          config
+    // Telegram xác nhận người dùng không có ảnh đại diện.
+    if (!telegramAvatar) {
+      const updated = await pool.query(`
+        UPDATE users
+        SET
+          avatar_file_id = NULL,
+          avatar_file_unique_id = NULL,
+          avatar_key = NULL,
+          avatar_checked_at = CURRENT_TIMESTAMP,
+          avatar_updated_at = CURRENT_TIMESTAMP,
+          avatar_sync_claimed_at = NULL,
+          avatar_sync_claim_token = NULL
+        WHERE telegram_id = $1
+          AND avatar_sync_claim_token = $2
+      `, [userId, syncToken]);
+
+      // Kiểm tra quyền sở hữu claim trước khi xóa ảnh cũ.
+      if (updated.rowCount !== 1) {
+        throw new Error(
+          'Avatar sync claim đã hết hạn hoặc bị thay thế.'
         );
+      }
+
+      // Chỉ xóa ảnh cũ sau khi DB cập nhật thành công.
+      if (oldAvatar.avatar_key) {
+        try {
+          await cloudinaryDestroyImage(oldAvatar.avatar_key, config);
+        } catch (error) {
+          console.warn(
+            '⚠️ Không thể xóa avatar Cloudinary cũ:',
+            error.message
+          );
+        }
+      }
+
+      return true;
+    }
+
+    // Ảnh không thay đổi: chỉ cập nhật file_id và thời gian kiểm tra.
+    if (
+      oldAvatar.avatar_file_unique_id &&
+      oldAvatar.avatar_file_unique_id === telegramAvatar.fileUniqueId
+    ) {
+      const updated = await pool.query(`
+        UPDATE users
+        SET
+          avatar_file_id = $2,
+          avatar_checked_at = CURRENT_TIMESTAMP,
+          avatar_sync_claimed_at = NULL,
+          avatar_sync_claim_token = NULL
+        WHERE telegram_id = $1
+          AND avatar_sync_claim_token = $3
+      `, [
+        userId,
+        telegramAvatar.fileId,
+        syncToken
+      ]);
+
+      // Kiểm tra claim ngay sau UPDATE.
+      if (updated.rowCount !== 1) {
+        throw new Error(
+          'Avatar sync claim đã hết hạn hoặc bị thay thế.'
+        );
+      }
+
+      return true;
+    }
+
+    // Tải ảnh từ Telegram.
+    const imageBuffer = await downloadTelegramAvatar(
+      telegramAvatar.filePath
+    );
+
+    // Tạo public_id riêng, không chứa Telegram ID.
+    const publicId =
+      `avatar_${crypto.randomBytes(16).toString('hex')}`;
+
+    // Upload ảnh mới lên Cloudinary.
+    const uploaded = await cloudinaryUploadAvatar(
+      imageBuffer,
+      publicId,
+      config
+    );
+
+    try {
+      // Chỉ cập nhật DB sau khi upload thành công.
+      const updated = await pool.query(`
+        UPDATE users
+        SET
+          avatar_file_id = $2,
+          avatar_file_unique_id = $3,
+          avatar_key = $4,
+          avatar_checked_at = CURRENT_TIMESTAMP,
+          avatar_updated_at = CURRENT_TIMESTAMP,
+          avatar_sync_claimed_at = NULL,
+          avatar_sync_claim_token = NULL
+        WHERE telegram_id = $1
+          AND avatar_sync_claim_token = $5
+      `, [
+        userId,
+        telegramAvatar.fileId,
+        telegramAvatar.fileUniqueId || null,
+        uploaded.publicId,
+        syncToken
+      ]);
+
+      // KIỂM TRA NGAY SAU UPDATE.
+      // Nếu mất claim, không được xóa avatar cũ.
+      if (updated.rowCount !== 1) {
+        throw new Error(
+          'Avatar sync claim đã hết hạn hoặc bị thay thế.'
+        );
+      }
+    } catch (error) {
+      // DB lỗi hoặc mất claim: dọn ảnh mới vừa upload.
+      try {
+        await cloudinaryDestroyImage(uploaded.publicId, config);
+      } catch (cleanupError) {
+        console.warn(
+          '⚠️ Không thể dọn avatar upload lỗi:',
+          cleanupError.message
+        );
+      }
+
+      throw error;
+    }
+
+    // DB đã lưu ảnh mới thành công, lúc này mới xóa ảnh cũ.
+    if (
+      oldAvatar.avatar_key &&
+      oldAvatar.avatar_key !== uploaded.publicId
+    ) {
+      try {
+        await cloudinaryDestroyImage(oldAvatar.avatar_key, config);
       } catch (error) {
         console.warn(
           '⚠️ Không thể xóa avatar Cloudinary cũ:',
@@ -1917,94 +2045,32 @@ async function syncTelegramUserAvatar(telegramId) {
     }
 
     return true;
-  }
 
-  // Ảnh không thay đổi: không cần tải và upload lại.
-  if (
-    oldAvatar.avatar_file_unique_id &&
-    oldAvatar.avatar_file_unique_id === telegramAvatar.fileUniqueId
-  ) {
-    await pool.query(`
-      UPDATE users
-      SET avatar_file_id = $2
-      WHERE telegram_id = $1
-    `, [
-      String(telegramId),
-      telegramAvatar.fileId
-    ]);
-
-    return true;
-  }
-
-  // Tải ảnh từ Telegram.
-  const imageBuffer = await downloadTelegramAvatar(
-    telegramAvatar.filePath
-  );
-
-  // Tạo public_id riêng, không chứa Telegram ID.
-  const publicId =
-    `avatar_${crypto.randomBytes(16).toString('hex')}`;
-
-  // Upload ảnh mới.
-  const uploaded = await cloudinaryUploadAvatar(
-    imageBuffer,
-    publicId,
-    config
-  );
-
-  try {
-    // Chỉ cập nhật database sau khi Cloudinary upload thành công.
-    await pool.query(`
-      UPDATE users
-      SET
-        avatar_file_id = $2,
-        avatar_file_unique_id = $3,
-        avatar_key = $4,
-        avatar_updated_at = CURRENT_TIMESTAMP
-      WHERE telegram_id = $1
-    `, [
-      String(telegramId),
-      telegramAvatar.fileId,
-      telegramAvatar.fileUniqueId || null,
-      uploaded.publicId
-    ]);
   } catch (error) {
-    // Database lỗi: cố gắng dọn ảnh mới để tránh ảnh rác.
+    // Chỉ giải phóng claim nếu token vẫn thuộc tiến trình hiện tại.
     try {
-      await cloudinaryDestroyImage(
-        uploaded.publicId,
-        config
-      );
-    } catch (cleanupError) {
-      console.warn(
-        '⚠️ Không thể dọn avatar upload lỗi:',
-        cleanupError.message
+      await pool.query(`
+        UPDATE users
+        SET
+          avatar_sync_claimed_at = NULL,
+          avatar_sync_claim_token = NULL
+        WHERE telegram_id = $1
+          AND avatar_sync_claim_token = $2
+      `, [userId, syncToken]);
+    } catch (releaseError) {
+      console.error(
+        '❌ Không thể giải phóng avatar sync claim:',
+        releaseError.message
       );
     }
+
+    console.error(
+      `❌ Avatar sync thất bại cho Telegram ID ${userId}:`,
+      error.message
+    );
 
     throw error;
   }
-
-  // Database đã lưu ảnh mới thành công.
-  // Lúc này mới xóa ảnh cũ.
-  if (
-    oldAvatar.avatar_key &&
-    oldAvatar.avatar_key !== uploaded.publicId
-  ) {
-    try {
-      await cloudinaryDestroyImage(
-        oldAvatar.avatar_key,
-        config
-      );
-    } catch (error) {
-      console.warn(
-        '⚠️ Không thể xóa avatar Cloudinary cũ:',
-        error.message
-      );
-    }
-  }
-
-  return true;
 }
 
 // Read-only library/config is available to every authenticated Mini App user.
