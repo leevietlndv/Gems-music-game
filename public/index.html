@@ -6654,22 +6654,80 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         communityChatReactionExpanded.clear();
         communityChatMessagesEl.querySelectorAll('.community-chat-reaction-picker').forEach((node) => { node.hidden = true; });
       }
-      const reactionChoice = target?.closest('button[data-chat-reaction-emoji]');
-      if (reactionChoice && communityChatMessagesEl.contains(reactionChoice)) {
-        const messageId = String(reactionChoice.dataset.messageId || '');
-        const emoji = reactionChoice.dataset.chatReactionEmoji || '';
-        if (communityChatLocalReactions.get(messageId) === emoji) communityChatLocalReactions.delete(messageId);
-        else communityChatLocalReactions.set(messageId, emoji);
-        communityChatReactionPickersOpen.delete(messageId);
-        communityChatReactionExpanded.delete(messageId);
-        renderCommunityChatMessages(false);
-        return;
-      }
 
-      const reactionRemove = target?.closest('button[data-chat-reaction-remove]');
-      if (reactionRemove && communityChatMessagesEl.contains(reactionRemove)) {
-        communityChatLocalReactions.delete(String(reactionRemove.dataset.chatReactionRemove || ''));
-        renderCommunityChatMessages(false);
+      const reactionChoice = target?.closest('button[data-chat-reaction-emoji]');
+      const reactionToggle = target?.closest('button[data-chat-reaction-toggle]');
+
+      const reactionButton = reactionChoice || reactionToggle;
+
+      if (reactionButton && communityChatMessagesEl.contains(reactionButton)) {
+        const messageId = String(reactionButton.dataset.messageId || '');
+        const emoji = reactionChoice
+          ? (reactionChoice.dataset.chatReactionEmoji || '')
+          : (reactionToggle.dataset.emoji || '');
+
+        if (!messageId || !emoji || !telegramInitData) {
+          setCommunityChatStatus('Không thể xác thực thao tác reaction.', true);
+          return;
+        }
+
+        // Ngăn gửi nhiều yêu cầu liên tiếp cho cùng một tin nhắn.
+        if (communityChatReactionPending.has(messageId)) return;
+
+        communityChatReactionPending.add(messageId);
+
+        (async () => {
+          try {
+            const response = await fetch(
+              '/api/community-chat/messages/' + encodeURIComponent(messageId) + '/reaction',
+              {
+                method: 'PUT',
+                headers: {
+                  'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                  initData: telegramInitData,
+                  emoji
+                })
+              }
+            );
+
+            const data = await response.json();
+
+            if (
+              !response.ok ||
+              data?.success !== true ||
+              !Array.isArray(data.reactions)
+            ) {
+              throw new Error(data?.message || 'Không thể cập nhật reaction.');
+            }
+
+            // Cập nhật dữ liệu reaction nhận từ server.
+            const current = communityChatMessages.get(messageId);
+
+            if (current) {
+              if (reactionChoice) {
+                communityChatReactionPickersOpen.delete(messageId);
+                communityChatReactionExpanded.delete(messageId);
+              }
+
+              upsertCommunityChatMessage({
+                ...current,
+                reactions: data.reactions,
+                myReaction: data.myReaction || null
+              }, false);
+            }
+          } catch (error) {
+            console.error('❌ Community Chat reaction error:', error);
+            setCommunityChatStatus(
+              error.message || 'Không thể cập nhật reaction.',
+              true
+            );
+          } finally {
+            communityChatReactionPending.delete(messageId);
+          }
+        })();
+
         return;
       }
       const actionButton = target?.closest('button[data-chat-action]');
