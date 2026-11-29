@@ -1588,6 +1588,7 @@
       font-size: 12px;
       opacity: .68;
     }
+    
     /* Mỗi tin nhắn có một hàng riêng để Reaction nằm ngoài bubble,
        không làm thay đổi chiều rộng của bong bóng tin nhắn. */
     .community-chat-message-row {
@@ -1677,8 +1678,12 @@
     .community-chat-reaction-expand svg { width: 15px; height: 15px; }
     .community-chat-reaction-inline {
       display: flex;
+      flex-wrap: wrap;
       justify-content: flex-end;
+      align-items: center;
+      gap: 3px 6px;
       width: 100%;
+      min-width: 0;
       margin-top: 2px;
     }
     .community-chat-reaction-result {
@@ -1696,12 +1701,53 @@
       font-size: 14px;
       line-height: 1.2;
       cursor: pointer;
+      flex-wrap: wrap;
+      min-width: 0;
+      max-width: 100%;
     }
     .community-chat-reaction-result[hidden] { display: none; }
     .community-chat-reaction-result.is-selected {
       border-color: transparent;
       background: transparent;
     }
+
+    /* Community Chat – Sender Avatar Phase 1B */
+    .community-chat-sender-avatar {
+      width: 24px;
+      height: 24px;
+      min-width: 24px;
+      border-radius: 50%;
+      object-fit: cover;
+      flex-shrink: 0;
+      vertical-align: middle;
+    }
+
+    /* Community Chat – Reaction Avatar Phase 1B */
+    .community-chat-reaction-emoji {
+      flex-shrink: 0;
+    }
+
+    .community-chat-reaction-avatars {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      flex-shrink: 1;
+      min-width: 0;
+      max-width: 100%;
+      padding-left: 2px;
+    }
+
+    .community-chat-reaction-avatar {
+      width: 20px;
+      height: 20px;
+      min-width: 20px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 1.5px solid var(--community-chat-bubble-bg, #fff);
+      margin-left: -4px;
+      flex-shrink: 0;
+    }
+
     .community-chat-message.is-emphasized .community-chat-message-text {
       font-size: 18px;
       line-height: 1.5;
@@ -1711,9 +1757,16 @@
       display: flex;
       align-items: center;
       gap: 8px;
+      min-width: 0;
       margin-bottom: 3px;
       font-size: 10px;
       opacity: .72;
+    }
+    .community-chat-sender {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .community-chat-sender { font-weight: 800; }
     .community-chat-read-icon { width: 13px; height: 13px; flex: 0 0 auto; color: #4caf50; opacity: .9; }
@@ -6111,11 +6164,25 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         bubble.className = 'community-chat-message' + (item.isOwn === true ? ' is-own' : '') + (item.isEmphasized === true ? ' is-emphasized' : '');
         bubble.dataset.messageId = messageId;
 
+        
         const meta = document.createElement('div');
         meta.className = 'community-chat-message-meta';
+
+        // Avatar người gửi.
+        if (item.avatarUrl) {
+          const avatar = document.createElement('img');
+          avatar.className = 'community-chat-sender-avatar';
+          avatar.src = item.avatarUrl;
+          avatar.alt = '';
+          avatar.loading = 'lazy';
+          avatar.referrerPolicy = 'no-referrer';
+          meta.appendChild(avatar);
+        }
+
         const sender = document.createElement('span');
         sender.className = 'community-chat-sender';
         sender.textContent = item.senderName || 'Người dùng';
+
         const time = document.createElement('time');
         time.className = 'community-chat-time';
         time.textContent = formatCommunityChatTime(item.createdAt);
@@ -6192,7 +6259,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         expand.appendChild(createCommunityChatLucideIcon(communityChatReactionExpanded.has(messageId) ? ChevronUp : ChevronDown, communityChatReactionExpanded.has(messageId) ? 'reaction-collapse' : 'reaction-expand'));
         picker.appendChild(expand);
 
-      // Phase 1B.4: Hiển thị reaction nhận từ server.
+      // Phase 1B.4: Hiển thị emoji reaction kèm avatar người reaction.
       const reactions = Array.isArray(item.reactions) ? item.reactions : [];
 
       const reactionLine = document.createElement('div');
@@ -6213,31 +6280,49 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         result.dataset.messageId = messageId;
         result.dataset.emoji = reaction.emoji;
 
+        const users = Array.isArray(reaction.users) ? reaction.users : [];
+
         result.setAttribute(
           'aria-label',
-          `${reaction.emoji}, ${reaction.count} lượt${item.myReaction === reaction.emoji ? ', cảm xúc của bạn' : ''}`
+          `${reaction.emoji}${item.myReaction === reaction.emoji ? ', cảm xúc của bạn' : ''}`
         );
 
         const emojiNode = document.createElement('span');
+        emojiNode.className = 'community-chat-reaction-emoji';
         emojiNode.textContent = reaction.emoji;
+        result.appendChild(emojiNode);
 
-        const count = Number(reaction.count) || 0;
+        // Avatar của những người đã reaction emoji này.
+        const avatarStack = document.createElement('span');
+        avatarStack.className = 'community-chat-reaction-avatars';
 
-        if (count > 1) {
-          const countNode = document.createElement('span');
-          countNode.textContent = String(count);
-          result.append(emojiNode, countNode);
-        } else {
-          result.appendChild(emojiNode);
+        users.forEach((user) => {
+          if (!user || !user.avatarUrl) return;
+
+          const avatar = document.createElement('img');
+          avatar.className = 'community-chat-reaction-avatar';
+          avatar.src = user.avatarUrl;
+          avatar.alt = user.displayName || 'Người dùng';
+          avatar.title = user.displayName || 'Người dùng';
+          avatar.loading = 'lazy';
+          avatar.referrerPolicy = 'no-referrer';
+
+          avatarStack.appendChild(avatar);
+        });
+
+        if (avatarStack.childElementCount > 0) {
+          result.appendChild(avatarStack);
         }
+
         reactionLine.appendChild(result);
       });
 
       // Chỉ hiển thị dòng reaction khi có dữ liệu.
-      reactionLine.hidden = reactions.length === 0;
+      reactionLine.hidden = reactionLine.childElementCount === 0;
 
       // Giữ reaction bên trong bong bóng chat.
       bubble.appendChild(reactionLine);
+
 
       // Picker vẫn độc lập với bong bóng chat.
       row.append(messageContent, picker);

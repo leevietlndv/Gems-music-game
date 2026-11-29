@@ -2191,6 +2191,7 @@ app.get('/api/community-chat/messages', async (req, res) => {
           m.id,
           m.telegram_id AS "telegramId",
           m.sender_name AS "senderName",
+          u.avatar_key AS "avatarKey",
           m.message,
           m.created_at AS "createdAt",
           m.edited_at AS "editedAt",
@@ -2203,24 +2204,42 @@ app.get('/api/community-chat/messages', async (req, res) => {
             WHERE r.message_id = m.id AND r.telegram_id <> $1
           ) AS "hasBeenRead",
 
-          -- Tổng số reaction theo từng emoji của tin nhắn.
-          COALESCE((
-            SELECT json_agg(
-              json_build_object(
-                'emoji', reaction_counts.emoji,
-                'count', reaction_counts.reaction_count
-              )
-              ORDER BY reaction_counts.reaction_count DESC, reaction_counts.emoji ASC
+
+        -- Danh sách người reaction theo từng emoji.
+        COALESCE((
+          SELECT json_agg(
+            json_build_object(
+              'emoji', reaction_users.emoji,
+              'users', reaction_users.users
             )
-            FROM (
-              SELECT
-                emoji,
-                COUNT(*)::int AS reaction_count
-              FROM community_chat_message_reactions
-              WHERE message_id = m.id
-              GROUP BY emoji
-            ) reaction_counts
-          ), '[]'::json) AS reactions,
+            ORDER BY reaction_users.emoji ASC
+          )
+          FROM (
+            SELECT
+              r.emoji,
+              json_agg(
+                json_build_object(
+                  'displayName',
+                  COALESCE(
+                    NULLIF(
+                      TRIM(CONCAT_WS(' ', ru.first_name, ru.last_name)),
+                      ''
+                    ),
+                    NULLIF(ru.username, ''),
+                    'Người dùng'
+                  ),
+                   'avatarKey', ru.avatar_key
+                )
+                ORDER BY r.updated_at ASC, r.telegram_id ASC
+              ) AS users
+            FROM community_chat_message_reactions r
+            LEFT JOIN users ru
+              ON ru.telegram_id = r.telegram_id
+            WHERE r.message_id = m.id
+            GROUP BY r.emoji
+          ) reaction_users
+        ), '[]'::json) AS reactions,
+
 
           -- Emoji mà người dùng đang đăng nhập đã chọn.
           (
@@ -2230,8 +2249,10 @@ app.get('/api/community-chat/messages', async (req, res) => {
               AND r.telegram_id = $1
             LIMIT 1
           ) AS "myReaction"
-        FROM community_chat_messages m
-        WHERE m.expires_at > CURRENT_TIMESTAMP
+          FROM community_chat_messages m
+          LEFT JOIN users u
+            ON u.telegram_id = m.telegram_id
+          WHERE m.expires_at > CURRENT_TIMESTAMP
           AND ($2::bigint IS NULL OR m.id < $2::bigint)
         ORDER BY m.id DESC
         LIMIT $3
@@ -2244,15 +2265,44 @@ app.get('/api/community-chat/messages', async (req, res) => {
       ? result.rows.slice(result.rows.length - COMMUNITY_CHAT_PAGE_SIZE)
       : result.rows;
     // Telegram ID chỉ dùng nội bộ để tính quyền sở hữu, không trả ra client.
-    const messages = pageRows.map(({ telegramId: ownerId, replyToMessageId, replyToSenderName, replyToMessage, ...message }) => ({
+    const cloudinaryConfig = getCloudinaryConfig();
+
+    const messages = pageRows.map(({
+      telegramId: ownerId,
+      avatarKey,
+      reactions,
+      replyToMessageId,
+      replyToSenderName,
+      replyToMessage,
+      ...message
+    }) => ({
       ...message,
+
+      // Avatar người gửi tin nhắn.
+      avatarUrl: avatarKey && cloudinaryConfig.cloudName
+        ? `https://res.cloudinary.com/${cloudinaryConfig.cloudName}/image/upload/${avatarKey}`
+        : null,
+
+      // Danh sách người reaction, không có số lượt.
+      reactions: (Array.isArray(reactions) ? reactions : []).map(reaction => ({
+        emoji: reaction.emoji,
+        users: (Array.isArray(reaction.users) ? reaction.users : []).map(user => ({
+          displayName: user.displayName || 'Người dùng',
+          avatarUrl: user.avatarKey && cloudinaryConfig.cloudName
+            ? `https://res.cloudinary.com/${cloudinaryConfig.cloudName}/image/upload/${user.avatarKey}`
+            : null
+        }))
+      })),
+
       isOwn: String(ownerId) === viewerId,
+
       replyTo: replyToMessageId ? {
         id: String(replyToMessageId),
         senderName: replyToSenderName || 'Tin nhắn đã hết hạn',
         message: replyToMessage || ''
       } : null
     }));
+
     const nextCursor = messages.length
       ? { beforeId: String(messages[0].id) }
       : null;
@@ -2293,6 +2343,21 @@ app.post('/api/community-chat/messages', communityChatSendLimiter, async (req, r
 
   const telegramId = String(auth.user.id);
   const senderName = getTelegramDisplayName(auth.user);
+  // Community Chat Avatar Phase 1B.1:
+  // Lấy avatar hiện tại của người gửi từ users.
+  const avatarResult = await pool.query(`
+    SELECT avatar_key
+    FROM users
+    WHERE telegram_id = $1
+    LIMIT 1
+  `, [telegramId]);
+
+  const avatarKey = avatarResult.rows[0]?.avatar_key || null;
+  const cloudinaryConfig = getCloudinaryConfig();
+
+  const avatarUrl = avatarKey && cloudinaryConfig.cloudName
+    ? `https://res.cloudinary.com/${cloudinaryConfig.cloudName}/image/upload/${avatarKey}`
+    : null;
   const replyToMessageId = req.body?.replyToMessageId ? String(req.body.replyToMessageId) : null;
   if (replyToMessageId && !/^\d{1,18}$/.test(replyToMessageId)) {
     return res.status(400).json({ success: false, message: 'Tin nhắn được trích dẫn không hợp lệ.' });
@@ -2336,7 +2401,12 @@ app.post('/api/community-chat/messages', communityChatSendLimiter, async (req, r
     const { telegramId: ownerId, replyToMessageId: parentId, replyToSenderName, replyToMessage, ...publicMessage } = savedMessage;
     const payload = {
       ...publicMessage,
-      replyTo: parentId ? { id: String(parentId), senderName: replyToSenderName, message: replyToMessage } : null,
+      avatarUrl,
+      replyTo: parentId ? {
+        id: String(parentId),
+        senderName: replyToSenderName,
+        message: replyToMessage
+      } : null,
       hasBeenRead: false
     };
     io.to(COMMUNITY_CHAT_ROOM)
@@ -2555,16 +2625,42 @@ app.put('/api/community-chat/messages/:id/reaction', async (req, res) => {
       action = existingEmoji ? 'changed' : 'added';
     }
 
-    // Lấy tổng số reaction theo từng emoji.
-    const reactionsResult = await client.query(`
-      SELECT
-        emoji,
-        COUNT(*)::int AS count
-      FROM community_chat_message_reactions
-      WHERE message_id = $1
-      GROUP BY emoji
-      ORDER BY count DESC, emoji ASC
-    `, [messageId]);
+// Community Chat Avatar Phase 1B.2:
+// Lấy danh sách người reaction theo từng emoji, không lấy số lượt.
+const cloudinaryConfig = getCloudinaryConfig();
+
+const reactionsResult = await client.query(`
+  SELECT
+    r.emoji,
+    json_agg(
+      json_build_object(
+        'displayName',
+        COALESCE(
+          NULLIF(
+            TRIM(CONCAT_WS(' ', u.first_name, u.last_name)),
+            ''
+          ),
+          NULLIF(u.username, ''),
+          'Người dùng'
+        ),
+        'avatarUrl',
+        CASE
+          WHEN u.avatar_key IS NOT NULL AND $2 <> ''
+          THEN
+            'https://res.cloudinary.com/' || $2 ||
+            '/image/upload/' || u.avatar_key
+          ELSE NULL
+        END
+      )
+      ORDER BY r.updated_at ASC, r.telegram_id ASC
+    ) AS users
+  FROM community_chat_message_reactions r
+  LEFT JOIN users u
+    ON u.telegram_id = r.telegram_id
+  WHERE r.message_id = $1
+  GROUP BY r.emoji
+  ORDER BY r.emoji ASC
+`, [messageId, cloudinaryConfig.cloudName || '']);
 
     // Lấy emoji hiện tại của người đang đăng nhập.
     const myReactionResult = await client.query(`
