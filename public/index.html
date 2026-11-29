@@ -1649,6 +1649,65 @@
       border-top: 1px solid rgba(128,128,128,.14);
     }
     .community-chat-message.actions-open .community-chat-message-actions { display: flex; }
+    /* Community Chat – Reactions Phase 1A */
+    .community-chat-reactions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+      max-width: 100%;
+    }
+
+    .community-chat-reaction {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      min-width: 31px;
+      min-height: 25px;
+      padding: 2px 6px;
+      border: 1px solid rgba(128,128,128,.22);
+      border-radius: 999px;
+      background: rgba(128,128,128,.12);
+      color: inherit;
+      font: inherit;
+      font-size: 12px;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .community-chat-reaction-count {
+      font-size: 10px;
+      opacity: .7;
+    }
+
+    .community-chat-reaction-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 25px;
+      height: 25px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: inherit;
+      opacity: .7;
+      cursor: pointer;
+    }
+
+    .community-chat-reaction-toggle:hover,
+    .community-chat-reaction-toggle:focus-visible {
+      background: rgba(128,128,128,.18);
+      opacity: 1;
+      outline: none;
+    }
+
+    .community-chat-reaction-toggle svg {
+      width: 14px;
+      height: 14px;
+    }
     .community-chat-action-btn {
       width: 27px;
       height: 25px;
@@ -5668,6 +5727,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
     // Dùng socket đã xác thực sẵn của Mini App; không tạo kết nối/socket riêng.
     const communityChatMessages = new Map();
     const communityChatEmphasisPending = new Set();
+    const communityChatReactionExpanded = new Set();
     let communityChatSending = false;
     let communityChatLoaded = false;
     let communityChatHasMore = false;
@@ -5752,7 +5812,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         image.loading = 'lazy';
         const name = document.createElement('div');
         name.className = 'community-chat-bg-item-name';
-        name.textContent = `${item.format || 'image'} · ${Math.max(1, Math.round((Number(item.bytes) || 0) / 1024))} KB`;
+        name.textContent = `${item.format || 'image'} · ${Math.max(1, Math.round((Number(item.bytes) || 0) / 1024))} KB`;       
         const actions = document.createElement('div');
         actions.className = 'community-chat-bg-item-actions';
         const select = document.createElement('button');
@@ -6033,6 +6093,56 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
           edited.textContent = ' · đã chỉnh sửa';
           body.appendChild(edited);
         }
+        // Community Chat – Reactions UI Phase 1A
+        const reactions = document.createElement('div');
+        reactions.className = 'community-chat-reactions';
+
+        const defaultReactionEmojis = [
+          '👍', '❤️', '😂', '😮', '😢', '🔥'
+        ];
+
+        const extraReactionEmojis = [
+          '👏', '🎉', '😍', '🥰', '🤣', '💯',
+          '🙏', '🤔', '😎', '🥳', '😭', '✨'
+        ];
+
+        const messageId = String(item.id);
+        const isExpanded = communityChatReactionExpanded.has(messageId);
+
+        const visibleEmojis = isExpanded
+          ? [...defaultReactionEmojis, ...extraReactionEmojis]
+          : defaultReactionEmojis;
+
+        visibleEmojis.forEach((emoji) => {
+          const reaction = document.createElement('span');
+          reaction.className = 'community-chat-reaction';
+
+          const emojiLabel = document.createElement('span');
+          emojiLabel.textContent = emoji;
+
+          const count = document.createElement('span');
+          count.className = 'community-chat-reaction-count';
+          count.textContent = '0';
+
+          reaction.append(emojiLabel, count);
+          reactions.appendChild(reaction);
+        });
+
+        const expandButton = document.createElement('button');
+        expandButton.type = 'button';
+        expandButton.className = 'community-chat-reaction-toggle';
+        expandButton.dataset.chatReactionToggle = messageId;
+        expandButton.textContent = isExpanded ? '⌃' : '⌄';
+        expandButton.setAttribute(
+          'aria-label',
+          isExpanded ? 'Thu gọn emoji' : 'Hiển thị thêm emoji'
+        );
+        expandButton.title = isExpanded
+          ? 'Thu gọn emoji'
+          : 'Hiển thị thêm emoji';
+
+        reactions.appendChild(expandButton);
+        bubble.appendChild(reactions);
 
         const actions = document.createElement('div');
         actions.className = 'community-chat-message-actions';
@@ -6362,6 +6472,19 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         loadOlderCommunityChatMessages();
         return;
       }
+      const reactionToggle = target?.closest('button[data-chat-reaction-toggle]');
+      if (reactionToggle && communityChatMessagesEl.contains(reactionToggle)) {
+        const messageId = String(reactionToggle.dataset.chatReactionToggle || '');
+
+        if (communityChatReactionExpanded.has(messageId)) {
+          communityChatReactionExpanded.delete(messageId);
+        } else {
+          communityChatReactionExpanded.add(messageId);
+        }
+
+        renderCommunityChatMessages(false);
+        return;
+      }      
       const actionButton = target?.closest('button[data-chat-action]');
       if (actionButton && communityChatMessagesEl.contains(actionButton)) {
         const message = communityChatMessages.get(String(actionButton.dataset.messageId || ''));
