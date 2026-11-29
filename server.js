@@ -178,6 +178,24 @@ async function initDatabase() {
     WHERE avatar_key IS NOT NULL
   `);
 
+  // Community Chat Avatar Phase 1A.1
+  await pool.query(`
+    ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS avatar_checked_at TIMESTAMP
+  `);
+
+  // Community Chat Avatar Phase 1A.2
+  // Nhận diện ảnh Telegram và kiểm soát chu kỳ đồng bộ 24 giờ.
+  await pool.query(`
+    ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS avatar_file_unique_id TEXT
+  `);
+
+  await pool.query(`
+    ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS avatar_checked_at TIMESTAMP
+  `);
+
   // Theme Foundation: mở rộng CHECK constraint để hỗ trợ Tết Cổ Truyền Hoàng Kim.
   // Drop/add theo tên constraint mặc định của PostgreSQL để migration chạy lặp an toàn.
   await pool.query(`
@@ -1511,6 +1529,15 @@ const COMMUNITY_CHAT_PAGE_SIZE = 30;
 // ================= COMMUNITY CHAT BACKGROUND LIBRARY PHASE 1 =================
 const COMMUNITY_CHAT_BACKGROUND_FOLDER = 'gems-radio/community-chat';
 const COMMUNITY_CHAT_BACKGROUND_MAX_BYTES = 5 * 1024 * 1024;
+// Community Chat Avatar Phase 1A
+const COMMUNITY_CHAT_AVATAR_FOLDER =
+  'gems-radio/community-chat/avatars';
+
+const COMMUNITY_CHAT_AVATAR_MAX_BYTES =
+  2 * 1024 * 1024;
+
+const COMMUNITY_CHAT_AVATAR_CHECK_INTERVAL =
+  24 * 60 * 60 * 1000;
 
 function getCloudinaryConfig() {
   return {
@@ -1575,6 +1602,409 @@ function cloudinaryDestroyImage(publicId, config) {
     request.setTimeout(15000, () => request.destroy(new Error('Cloudinary request timeout')));
     request.end(body);
   });
+}
+
+function detectTelegramAvatarImageType(buffer) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) {
+    return null;
+  }
+
+  // JPEG
+  if (
+    buffer[0] === 0xFF &&
+    buffer[1] === 0xD8 &&
+    buffer[2] === 0xFF
+  ) {
+    return 'jpg';
+  }
+
+  // PNG
+  if (
+    buffer.subarray(0, 8).equals(
+      Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
+    )
+  ) {
+    return 'png';
+  }
+
+  // WEBP
+  if (
+    buffer.toString('ascii', 0, 4) === 'RIFF' &&
+    buffer.toString('ascii', 8, 12) === 'WEBP'
+  ) {
+    return 'webp';
+  }
+
+  return null;
+}
+
+function downloadTelegramAvatar(filePath) {
+  return new Promise((resolve, reject) => {
+    if (!BOT_TOKEN || !filePath) {
+      return reject(new Error('Thiếu Telegram Bot Token hoặc file path.'));
+    }
+
+    const encodedPath = String(filePath)
+      .split('/')
+      .map(segment => encodeURIComponent(segment))
+      .join('/');
+
+    const url =
+      `https://api.telegram.org/file/bot${BOT_TOKEN}/${encodedPath}`;
+
+    const request = https.get(url, response => {
+      if (response.statusCode !== 200) {
+        response.resume();
+        return reject(
+          new Error(`Telegram download failed (${response.statusCode})`)
+        );
+      }
+
+      const chunks = [];
+      let totalBytes = 0;
+
+      response.on('data', chunk => {
+        totalBytes += chunk.length;
+
+        if (totalBytes > COMMUNITY_CHAT_AVATAR_MAX_BYTES) {
+          request.destroy(
+            new Error('Telegram avatar vượt quá giới hạn 2 MB.')
+          );
+          return;
+        }
+
+        chunks.push(chunk);
+      });
+
+      response.on('end', () => {
+        const buffer = Buffer.concat(chunks);
+
+        if (!detectTelegramAvatarImageType(buffer)) {
+          return reject(
+            new Error('Định dạng ảnh Telegram không được hỗ trợ.')
+          );
+        }
+
+        resolve(buffer);
+      });
+
+      response.on('error', reject);
+    });
+
+    request.on('error', reject);
+
+    request.setTimeout(15000, () => {
+      request.destroy(new Error('Telegram avatar download timeout.'));
+    });
+  });
+}
+
+function cloudinaryUploadAvatar(buffer, publicId, config) {
+  return new Promise((resolve, reject) => {
+    if (!Buffer.isBuffer(buffer) || !publicId || !config?.cloudName) {
+      return reject(new Error('Thông tin upload avatar không hợp lệ.'));
+    }
+
+    const imageType = detectTelegramAvatarImageType(buffer);
+
+    if (!imageType) {
+      return reject(new Error('Không nhận diện được định dạng avatar.'));
+    }
+
+    if (buffer.length > COMMUNITY_CHAT_AVATAR_MAX_BYTES) {
+      return reject(new Error('Avatar vượt quá giới hạn 2 MB.'));
+    }
+
+    const timestamp = Math.floor(Date.now() / 1000);
+
+    const params = {
+      folder: COMMUNITY_CHAT_AVATAR_FOLDER,
+      public_id: publicId,
+      timestamp
+    };
+
+    const signature = signCloudinaryParams(
+      params,
+      config.apiSecret
+    );
+
+    const boundary =
+      `----GEMSAvatar${crypto.randomBytes(16).toString('hex')}`;
+
+    const fields = {
+      api_key: config.apiKey,
+      timestamp: String(timestamp),
+      folder: COMMUNITY_CHAT_AVATAR_FOLDER,
+      public_id: publicId,
+      signature
+    };
+
+    const parts = [];
+
+    for (const [key, value] of Object.entries(fields)) {
+      parts.push(Buffer.from(
+        `--${boundary}\r\n` +
+        `Content-Disposition: form-data; name="${key}"\r\n\r\n` +
+        `${value}\r\n`
+      ));
+    }
+
+    parts.push(Buffer.from(
+      `--${boundary}\r\n` +
+      `Content-Disposition: form-data; name="file"; filename="avatar.${imageType}"\r\n` +
+      `Content-Type: image/${imageType === 'jpg' ? 'jpeg' : imageType}\r\n\r\n`
+    ));
+
+    parts.push(buffer);
+    parts.push(Buffer.from(`\r\n--${boundary}--\r\n`));
+
+    const body = Buffer.concat(parts);
+
+    const request = https.request({
+      hostname: 'api.cloudinary.com',
+      path: `/v1_1/${encodeURIComponent(config.cloudName)}/image/upload`,
+      method: 'POST',
+      headers: {
+        'Content-Type': `multipart/form-data; boundary=${boundary}`,
+        'Content-Length': body.length
+      }
+    }, response => {
+      let data = '';
+
+      response.setEncoding('utf8');
+
+      response.on('data', chunk => {
+        data += chunk;
+      });
+
+      response.on('end', () => {
+        let parsed = {};
+
+        try {
+          parsed = JSON.parse(data || '{}');
+        } catch (_) {}
+
+        if (
+          response.statusCode >= 200 &&
+          response.statusCode < 300 &&
+          parsed.public_id
+        ) {
+          resolve({
+            publicId: parsed.public_id,
+            secureUrl: parsed.secure_url
+          });
+        } else {
+          reject(new Error(
+            parsed.error?.message ||
+            `Cloudinary avatar upload failed (${response.statusCode})`
+          ));
+        }
+      });
+    });
+
+    request.on('error', reject);
+
+    request.setTimeout(20000, () => {
+      request.destroy(new Error('Cloudinary avatar upload timeout.'));
+    });
+
+    request.end(body);
+  });
+}
+
+async function getTelegramUserAvatar(telegramId) {
+  if (!bot || !telegramId) {
+    throw new Error('Telegram Bot chưa sẵn sàng.');
+  }
+
+  const result = await bot.telegram.getUserProfilePhotos(
+    String(telegramId),
+    0,
+    1
+  );
+
+  const photos = result?.photos?.[0];
+
+  if (!Array.isArray(photos) || photos.length === 0) {
+    return null;
+  }
+
+  // Telegram trả về nhiều kích thước của cùng một ảnh.
+  // Chọn ảnh có diện tích lớn nhất.
+  const largestPhoto = photos.reduce((largest, current) => {
+    const currentSize =
+      (Number(current.width) || 0) *
+      (Number(current.height) || 0);
+
+    const largestSize =
+      (Number(largest.width) || 0) *
+      (Number(largest.height) || 0);
+
+    return currentSize > largestSize ? current : largest;
+  });
+
+  const file = await bot.telegram.getFile(largestPhoto.file_id);
+
+  if (!file?.file_path) {
+    throw new Error('Telegram không trả về đường dẫn avatar.');
+  }
+
+  return {
+    fileId: largestPhoto.file_id,
+    fileUniqueId: largestPhoto.file_unique_id,
+    filePath: file.file_path
+  };
+}
+
+async function syncTelegramUserAvatar(telegramId) {
+  if (!bot || !telegramId) return false;
+
+  const config = getCloudinaryConfig();
+
+  if (!config.cloudName || !config.apiKey || !config.apiSecret) {
+    throw new Error('Chưa cấu hình đầy đủ Cloudinary.');
+  }
+
+  // Chỉ cho phép một thiết bị thực hiện đồng bộ trong mỗi 24 giờ.
+  const claim = await pool.query(`
+    UPDATE users
+    SET avatar_checked_at = CURRENT_TIMESTAMP
+    WHERE telegram_id = $1
+      AND (
+        avatar_checked_at IS NULL
+        OR avatar_checked_at <=
+          CURRENT_TIMESTAMP - INTERVAL '24 hours'
+      )
+    RETURNING
+      avatar_file_id,
+      avatar_file_unique_id,
+      avatar_key
+  `, [String(telegramId)]);
+
+  if (claim.rowCount === 0) {
+    return false;
+  }
+
+  const oldAvatar = claim.rows[0];
+
+  // Lấy ảnh mới nhất từ Telegram.
+  const telegramAvatar = await getTelegramUserAvatar(telegramId);
+
+  // Trường hợp người dùng không có ảnh đại diện.
+  if (!telegramAvatar) {
+    await pool.query(`
+      UPDATE users
+      SET
+        avatar_file_id = NULL,
+        avatar_file_unique_id = NULL,
+        avatar_key = NULL,
+        avatar_updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1
+    `, [String(telegramId)]);
+
+    if (oldAvatar.avatar_key) {
+      try {
+        await cloudinaryDestroyImage(
+          oldAvatar.avatar_key,
+          config
+        );
+      } catch (error) {
+        console.warn(
+          '⚠️ Không thể xóa avatar Cloudinary cũ:',
+          error.message
+        );
+      }
+    }
+
+    return true;
+  }
+
+  // Ảnh không thay đổi: không cần tải và upload lại.
+  if (
+    oldAvatar.avatar_file_unique_id &&
+    oldAvatar.avatar_file_unique_id === telegramAvatar.fileUniqueId
+  ) {
+    await pool.query(`
+      UPDATE users
+      SET avatar_file_id = $2
+      WHERE telegram_id = $1
+    `, [
+      String(telegramId),
+      telegramAvatar.fileId
+    ]);
+
+    return true;
+  }
+
+  // Tải ảnh từ Telegram.
+  const imageBuffer = await downloadTelegramAvatar(
+    telegramAvatar.filePath
+  );
+
+  // Tạo public_id riêng, không chứa Telegram ID.
+  const publicId =
+    `avatar_${crypto.randomBytes(16).toString('hex')}`;
+
+  // Upload ảnh mới.
+  const uploaded = await cloudinaryUploadAvatar(
+    imageBuffer,
+    publicId,
+    config
+  );
+
+  try {
+    // Chỉ cập nhật database sau khi Cloudinary upload thành công.
+    await pool.query(`
+      UPDATE users
+      SET
+        avatar_file_id = $2,
+        avatar_file_unique_id = $3,
+        avatar_key = $4,
+        avatar_updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1
+    `, [
+      String(telegramId),
+      telegramAvatar.fileId,
+      telegramAvatar.fileUniqueId || null,
+      uploaded.publicId
+    ]);
+  } catch (error) {
+    // Database lỗi: cố gắng dọn ảnh mới để tránh ảnh rác.
+    try {
+      await cloudinaryDestroyImage(
+        uploaded.publicId,
+        config
+      );
+    } catch (cleanupError) {
+      console.warn(
+        '⚠️ Không thể dọn avatar upload lỗi:',
+        cleanupError.message
+      );
+    }
+
+    throw error;
+  }
+
+  // Database đã lưu ảnh mới thành công.
+  // Lúc này mới xóa ảnh cũ.
+  if (
+    oldAvatar.avatar_key &&
+    oldAvatar.avatar_key !== uploaded.publicId
+  ) {
+    try {
+      await cloudinaryDestroyImage(
+        oldAvatar.avatar_key,
+        config
+      );
+    } catch (error) {
+      console.warn(
+        '⚠️ Không thể xóa avatar Cloudinary cũ:',
+        error.message
+      );
+    }
+  }
+
+  return true;
 }
 
 // Read-only library/config is available to every authenticated Mini App user.
@@ -4419,6 +4849,14 @@ io.on('connection', (socket) => {
     // lỗi được log để không ảnh hưởng playback và các tính năng realtime.
     try {
       await upsertTelegramUser(auth.user);
+      // Community Chat Avatar Phase 1A.4:
+      // Đồng bộ avatar trong nền, không chặn đăng nhập.
+      syncTelegramUserAvatar(telegramId).catch(error => {
+        console.warn(
+          '⚠️ Không thể đồng bộ avatar Telegram:',
+          error.message
+        );
+      });
     } catch (error) {
       console.error('❌ Không thể cập nhật users registry:', error.message);
     }
