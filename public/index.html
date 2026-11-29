@@ -6221,10 +6221,15 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         const emojiNode = document.createElement('span');
         emojiNode.textContent = reaction.emoji;
 
-        const countNode = document.createElement('span');
-        countNode.textContent = String(reaction.count || 0);
+        const count = Number(reaction.count) || 0;
 
-        result.append(emojiNode, countNode);
+        if (count > 1) {
+          const countNode = document.createElement('span');
+          countNode.textContent = String(count);
+          result.append(emojiNode, countNode);
+        } else {
+          result.appendChild(emojiNode);
+        }
         reactionLine.appendChild(result);
       });
 
