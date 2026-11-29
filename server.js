@@ -156,6 +156,28 @@ async function initDatabase() {
     )
   `);
 
+   // Community Chat Avatar Phase 1A: lưu thông tin avatar Telegram.
+  await pool.query(`
+    ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS avatar_file_id TEXT
+  `);
+
+  await pool.query(`
+    ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS avatar_key TEXT
+  `);
+
+  await pool.query(`
+    ALTER TABLE users
+    ADD COLUMN IF NOT EXISTS avatar_updated_at TIMESTAMP
+  `);
+
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_avatar_key
+    ON users (avatar_key)
+    WHERE avatar_key IS NOT NULL
+  `);
+
   // Theme Foundation: mở rộng CHECK constraint để hỗ trợ Tết Cổ Truyền Hoàng Kim.
   // Drop/add theo tên constraint mặc định của PostgreSQL để migration chạy lặp an toàn.
   await pool.query(`
