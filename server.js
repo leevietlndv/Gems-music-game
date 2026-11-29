@@ -1968,6 +1968,161 @@ app.post('/api/community-chat/messages/read', async (req, res) => {
   }
 });
 
+// ==================== COMMUNITY CHAT REACTION API — PHASE 1B.2 ====================
+// Mỗi người chỉ có một reaction trên mỗi tin nhắn.
+// Chọn lại emoji hiện tại = gỡ reaction.
+// Chọn emoji khác = thay thế reaction cũ.
+// Danh tính luôn lấy từ initData đã xác minh.
+
+app.put('/api/community-chat/messages/:id/reaction', async (req, res) => {
+  const auth = validateTelegramInitData(req.body?.initData || '');
+
+  if (!auth.valid) {
+    return res.status(401).json({
+      success: false,
+      message: 'Xác thực Telegram thất bại.'
+    });
+  }
+
+  const messageId = String(req.params.id || '');
+  const emoji = typeof req.body?.emoji === 'string'
+    ? req.body.emoji
+    : '';
+
+  const ALLOWED_REACTION_EMOJIS = [
+    '👍', '❤️', '😂', '😮', '😢', '🔥',
+    '👏', '🎉', '😍', '🥰', '🤣', '💯',
+    '🙏', '🤔', '😎', '🥳', '😭', '✨'
+  ];
+
+  if (!/^\d{1,18}$/.test(messageId)) {
+    return res.status(400).json({
+      success: false,
+      message: 'ID tin nhắn không hợp lệ.'
+    });
+  }
+
+  if (!ALLOWED_REACTION_EMOJIS.includes(emoji)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Emoji reaction không hợp lệ.'
+    });
+  }
+
+  const telegramId = String(auth.user.id);
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    // Khóa tin nhắn trong transaction để tránh xử lý reaction
+    // đồng thời trên một tin nhắn đã hết hạn hoặc bị xóa.
+    const messageResult = await client.query(`
+      SELECT id
+      FROM community_chat_messages
+      WHERE id = $1
+        AND expires_at > CURRENT_TIMESTAMP
+      FOR UPDATE
+    `, [messageId]);
+
+    if (!messageResult.rowCount) {
+      await client.query('ROLLBACK');
+
+      return res.status(404).json({
+        success: false,
+        message: 'Tin nhắn không còn tồn tại.'
+      });
+    }
+
+    // Kiểm tra reaction hiện tại của người dùng.
+    const existingResult = await client.query(`
+      SELECT emoji
+      FROM community_chat_message_reactions
+      WHERE message_id = $1
+        AND telegram_id = $2
+      FOR UPDATE
+    `, [messageId, telegramId]);
+
+    const existingEmoji = existingResult.rows[0]?.emoji || null;
+
+    let action;
+
+    if (existingEmoji === emoji) {
+      // Chọn lại emoji đang dùng: gỡ reaction.
+      await client.query(`
+        DELETE FROM community_chat_message_reactions
+        WHERE message_id = $1
+          AND telegram_id = $2
+      `, [messageId, telegramId]);
+
+      action = 'removed';
+    } else {
+      // Chưa có reaction: thêm mới.
+      // Đã có reaction khác: thay thế emoji cũ.
+      await client.query(`
+        INSERT INTO community_chat_message_reactions (
+          message_id,
+          telegram_id,
+          emoji
+        )
+        VALUES ($1, $2, $3)
+        ON CONFLICT (message_id, telegram_id)
+        DO UPDATE SET
+          emoji = EXCLUDED.emoji,
+          updated_at = CURRENT_TIMESTAMP
+      `, [messageId, telegramId, emoji]);
+
+      action = existingEmoji ? 'changed' : 'added';
+    }
+
+    // Lấy tổng số reaction theo từng emoji.
+    const reactionsResult = await client.query(`
+      SELECT
+        emoji,
+        COUNT(*)::int AS count
+      FROM community_chat_message_reactions
+      WHERE message_id = $1
+      GROUP BY emoji
+      ORDER BY count DESC, emoji ASC
+    `, [messageId]);
+
+    // Lấy emoji hiện tại của người đang đăng nhập.
+    const myReactionResult = await client.query(`
+      SELECT emoji
+      FROM community_chat_message_reactions
+      WHERE message_id = $1
+        AND telegram_id = $2
+      LIMIT 1
+    `, [messageId, telegramId]);
+
+    await client.query('COMMIT');
+
+    return res.json({
+      success: true,
+      action,
+      reactions: reactionsResult.rows,
+      myReaction: myReactionResult.rows[0]?.emoji || null
+    });
+
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch (_) {}
+
+    console.error('❌ Community Chat reaction error:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Không thể cập nhật reaction.'
+    });
+
+  } finally {
+    client.release();
+  }
+});
+
+// ==================== END COMMUNITY CHAT REACTION API ====================
+
 // ==================== THEME SYSTEM PHASE 3C ====================
 // Telegram ID luôn được lấy từ initData đã xác minh, không nhận ID từ client.
 // Theme mặc định giữ nguyên giao diện Cyber HUD hiện tại nếu chưa có lựa chọn.
