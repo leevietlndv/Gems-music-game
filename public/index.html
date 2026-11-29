@@ -1607,15 +1607,29 @@
     }
     .community-chat-message-content {
       display: flex;
-      flex-direction: column;
-      align-items: flex-start;
+      flex-direction: row;
+      align-items: flex-end;
+      gap: 6px;
       width: fit-content;
       max-width: 100%;
       min-width: 0;
     }
 
     .community-chat-message-row.is-own .community-chat-message-content {
+      flex-direction: row-reverse;
       align-items: flex-end;
+    }
+
+    /* Khi có avatar, dành riêng không gian cho avatar và khoảng cách. */
+    .community-chat-message-content.has-sender-avatar {
+      width: 100%;
+      min-width: 0;
+    }
+
+    .community-chat-message-content.has-sender-avatar .community-chat-message {
+      flex: 1 1 auto;
+      max-width: calc(100% - 34px);
+      min-width: 0;
     }
     .community-chat-message {
       align-self: flex-start;
@@ -1713,13 +1727,14 @@
 
     /* Community Chat – Sender Avatar Phase 1B */
     .community-chat-sender-avatar {
-      width: 24px;
-      height: 24px;
-      min-width: 24px;
-      border-radius: 50%;
-      object-fit: cover;
-      flex-shrink: 0;
-      vertical-align: middle;
+    width: 24px;
+    height: 24px;
+    min-width: 24px;
+    flex: 0 0 24px;
+    border-radius: 50%;
+    object-fit: cover;
+    align-self: flex-end;
+    margin-bottom: 2px;
     }
 
     /* Community Chat – Reaction Avatar Phase 1B */
@@ -6163,21 +6178,9 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         const bubble = document.createElement('div');
         bubble.className = 'community-chat-message' + (item.isOwn === true ? ' is-own' : '') + (item.isEmphasized === true ? ' is-emphasized' : '');
         bubble.dataset.messageId = messageId;
-
-        
+      
         const meta = document.createElement('div');
         meta.className = 'community-chat-message-meta';
-
-        // Avatar người gửi.
-        if (item.avatarUrl) {
-          const avatar = document.createElement('img');
-          avatar.className = 'community-chat-sender-avatar';
-          avatar.src = item.avatarUrl;
-          avatar.alt = '';
-          avatar.loading = 'lazy';
-          avatar.referrerPolicy = 'no-referrer';
-          meta.appendChild(avatar);
-        }
 
         const sender = document.createElement('span');
         sender.className = 'community-chat-sender';
@@ -6229,10 +6232,32 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         actions.appendChild(createCommunityChatActionButton('reaction', 'Thả cảm xúc', Smile, item.id));
         bubble.appendChild(actions);
 
-        // Tạo vùng nội dung riêng, chứa bubble và reaction result.
+        // Tạo vùng nội dung riêng, chứa avatar và bubble.
         const messageContent = document.createElement('div');
         messageContent.className = 'community-chat-message-content';
-        messageContent.appendChild(bubble);
+
+        // Tạo Avatar người gửi bên ngoài bubble.
+        if (item.avatarUrl) {
+          const avatar = document.createElement('img');
+          avatar.className = 'community-chat-sender-avatar';
+          avatar.src = item.avatarUrl;
+          avatar.alt = '';
+          avatar.loading = 'lazy';
+          avatar.referrerPolicy = 'no-referrer';
+
+          messageContent.classList.add('has-sender-avatar');
+
+          // Tin nhắn của mình: bubble trước, avatar bên phải.
+          if (item.isOwn === true) {
+            messageContent.append(bubble, avatar);
+          } else {
+            // Tin nhắn người khác: avatar bên trái, bubble bên phải.
+            messageContent.append(avatar, bubble);
+          }
+        } else {
+          // Không có avatar: giữ nguyên bubble.
+          messageContent.appendChild(bubble);
+        }
 
         // Bảng chọn chỉ được dựng khi người dùng gọi ra; mặc định luôn ẩn.
         const picker = document.createElement('div');
