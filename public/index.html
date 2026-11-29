@@ -5764,8 +5764,8 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
     // ==================== COMMUNITY CHAT PHASE 3 ====================
     // Dùng socket đã xác thực sẵn của Mini App; không tạo kết nối/socket riêng.
     const communityChatMessages = new Map();
-    // Phase 1A: Reaction chỉ lưu tạm trong bộ nhớ trình duyệt, chưa gọi API/server.
-    const communityChatLocalReactions = new Map();
+    // Phase 1B.4: Theo dõi các tin nhắn đang gửi yêu cầu cập nhật reaction.
+    const communityChatReactionPending = new Set();
     const communityChatReactionPickersOpen = new Set();
     const communityChatReactionExpanded = new Set();
     const COMMUNITY_CHAT_REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🔥', '👏', '🎉', '😍', '🥰', '🤣', '💯', '🙏', '🤔', '😎', '🥳', '😭', '✨'];
@@ -6192,29 +6192,46 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         expand.appendChild(createCommunityChatLucideIcon(communityChatReactionExpanded.has(messageId) ? ChevronUp : ChevronDown, communityChatReactionExpanded.has(messageId) ? 'reaction-collapse' : 'reaction-expand'));
         picker.appendChild(expand);
 
-        const selectedEmoji = communityChatLocalReactions.get(messageId);
+      // Phase 1B.4: Hiển thị reaction nhận từ server.
+      const reactions = Array.isArray(item.reactions) ? item.reactions : [];
+
+      const reactionLine = document.createElement('div');
+      reactionLine.className = 'community-chat-reaction-inline';
+
+      reactions.forEach((reaction) => {
+        if (!reaction || !reaction.emoji) return;
+
         const result = document.createElement('button');
         result.type = 'button';
         result.className = 'community-chat-reaction-result';
-        result.hidden = !selectedEmoji;
-        result.dataset.chatReactionRemove = messageId;
-        result.setAttribute('aria-label', selectedEmoji ? `Gỡ reaction ${selectedEmoji}` : 'Reaction');
-        if (selectedEmoji) {
-          const emojiNode = document.createElement('span');
-          emojiNode.textContent = selectedEmoji;
-          result.appendChild(emojiNode);
 
-          const reactionCount = 1; // Số lượng hiện tại
-          if (reactionCount > 1) {
-            const countNode = document.createElement('span');
-            countNode.textContent = String(reactionCount);
-            result.appendChild(countNode);
-          }
+        if (item.myReaction === reaction.emoji) {
+          result.classList.add('is-selected');
         }
-      // Đưa reaction vào bên trong chính bong bóng chat.
-      const reactionLine = document.createElement('div');
-      reactionLine.className = 'community-chat-reaction-inline';
-      reactionLine.appendChild(result);
+
+        result.dataset.chatReactionToggle = 'true';
+        result.dataset.messageId = messageId;
+        result.dataset.emoji = reaction.emoji;
+
+        result.setAttribute(
+          'aria-label',
+          `${reaction.emoji}, ${reaction.count} lượt${item.myReaction === reaction.emoji ? ', cảm xúc của bạn' : ''}`
+        );
+
+        const emojiNode = document.createElement('span');
+        emojiNode.textContent = reaction.emoji;
+
+        const countNode = document.createElement('span');
+        countNode.textContent = String(reaction.count || 0);
+
+        result.append(emojiNode, countNode);
+        reactionLine.appendChild(result);
+      });
+
+      // Chỉ hiển thị dòng reaction khi có dữ liệu.
+      reactionLine.hidden = reactions.length === 0;
+
+      // Giữ reaction bên trong bong bóng chat.
       bubble.appendChild(reactionLine);
 
       // Picker vẫn độc lập với bong bóng chat.
