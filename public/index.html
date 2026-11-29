@@ -1604,6 +1604,18 @@
       align-self: flex-end;
       align-items: flex-end;
     }
+    .community-chat-message-content {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      width: fit-content;
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    .community-chat-message-row.is-own .community-chat-message-content {
+      align-items: flex-end;
+    }
     .community-chat-message {
       align-self: flex-start;
       width: fit-content;
@@ -1669,8 +1681,7 @@
       justify-content: center;
       gap: 4px;
       min-height: 25px;
-      margin-top: -2px;
-      margin-left: 8px;
+      margin-top: 2px;
       padding: 2px 8px;
       border: 1px solid var(--gems-chat-panel-border, rgba(128,128,128,.25));
       border-radius: 999px;
@@ -6144,7 +6155,11 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         }
         actions.appendChild(createCommunityChatActionButton('reaction', 'Thả cảm xúc', Smile, item.id));
         bubble.appendChild(actions);
-        row.appendChild(bubble);
+
+        // Tạo vùng nội dung riêng, chứa bubble và reaction result.
+        const messageContent = document.createElement('div');
+        messageContent.className = 'community-chat-message-content';
+        messageContent.appendChild(bubble);
 
         // Bảng chọn chỉ được dựng khi người dùng gọi ra; mặc định luôn ẩn.
         const picker = document.createElement('div');
@@ -6170,7 +6185,6 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         expand.title = communityChatReactionExpanded.has(messageId) ? 'Thu gọn' : 'Xem thêm';
         expand.appendChild(createCommunityChatLucideIcon(communityChatReactionExpanded.has(messageId) ? ChevronUp : ChevronDown, communityChatReactionExpanded.has(messageId) ? 'reaction-collapse' : 'reaction-expand'));
         picker.appendChild(expand);
-        row.appendChild(picker);
 
         const selectedEmoji = communityChatLocalReactions.get(messageId);
         const result = document.createElement('button');
@@ -6186,7 +6200,12 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
           countNode.textContent = '1';
           result.append(emojiNode, countNode);
         }
-        row.appendChild(result);
+        // Reaction nằm ngay dưới bubble, trong cùng vùng nội dung.
+        messageContent.appendChild(result);
+
+        // Picker độc lập, không nằm xen giữa bubble và reaction.
+        row.append(messageContent, picker);
+
         communityChatMessagesEl.appendChild(row);
       });
       if (forceBottom || (shouldScroll && wasNearBottom)) communityChatMessagesEl.scrollTop = communityChatMessagesEl.scrollHeight;
@@ -6508,64 +6527,64 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         return;
       }
 
-      const reactionExpand = target?.closest('button[data-chat-reaction-expand]');
-      if (reactionExpand && communityChatMessagesEl.contains(reactionExpand)) {
-        const messageId = String(reactionExpand.dataset.chatReactionExpand || '');
-        const picker = reactionExpand.closest('.community-chat-reaction-picker');
+    const reactionExpand = target?.closest('button[data-chat-reaction-expand]');
+    if (reactionExpand && communityChatMessagesEl.contains(reactionExpand)) {
+      const messageId = String(reactionExpand.dataset.chatReactionExpand || '');
+      const picker = reactionExpand.closest('.community-chat-reaction-picker');
 
-        if (!picker) return;
+      if (!picker) return;
 
-        const isExpanded = !communityChatReactionExpanded.has(messageId);
+      const isExpanded = !communityChatReactionExpanded.has(messageId);
 
-        if (isExpanded) {
-          communityChatReactionExpanded.add(messageId);
-        } else {
-          communityChatReactionExpanded.delete(messageId);
-        }
-
-        // Giữ picker mở, không dựng lại toàn bộ danh sách tin nhắn.
-        communityChatReactionPickersOpen.add(messageId);
-        picker.hidden = false;
-
-        // Cập nhật danh sách emoji ngay trong picker hiện tại.
-        picker.querySelectorAll('.community-chat-reaction-choice').forEach((node) => {
-          node.remove();
-        });
-
-        const visibleEmojiCount = isExpanded
-          ? COMMUNITY_CHAT_REACTION_EMOJIS.length
-          : 6;
-
-        COMMUNITY_CHAT_REACTION_EMOJIS.slice(0, visibleEmojiCount).forEach((emoji) => {
-          const choice = document.createElement('button');
-          choice.type = 'button';
-          choice.className = 'community-chat-reaction-choice';
-          choice.dataset.chatReactionEmoji = emoji;
-          choice.dataset.messageId = messageId;
-          choice.textContent = emoji;
-          choice.setAttribute('aria-label', `Thả ${emoji}`);
-
-          picker.insertBefore(choice, reactionExpand);
-        });
-
-        // Cập nhật mũi tên.
-        reactionExpand.setAttribute(
-          'aria-label',
-          isExpanded ? 'Thu gọn emoji' : 'Xem thêm emoji'
-        );
-        reactionExpand.title = isExpanded ? 'Thu gọn' : 'Xem thêm';
-        reactionExpand.replaceChildren(
-          createCommunityChatLucideIcon(
-            isExpanded ? ChevronUp : ChevronDown,
-            isExpanded ? 'reaction-collapse' : 'reaction-expand'
-          )
-        );
-
-        event.preventDefault();
-        event.stopPropagation();
-        return;
+      if (isExpanded) {
+        communityChatReactionExpanded.add(messageId);
+      } else {
+        communityChatReactionExpanded.delete(messageId);
       }
-          
+
+      // Giữ picker mở, không dựng lại toàn bộ danh sách tin nhắn.
+      communityChatReactionPickersOpen.add(messageId);
+      picker.hidden = false;
+
+      // Cập nhật danh sách emoji ngay trong picker hiện tại.
+      picker.querySelectorAll('.community-chat-reaction-choice').forEach((node) => {
+        node.remove();
+      });
+
+      const visibleEmojiCount = isExpanded
+        ? COMMUNITY_CHAT_REACTION_EMOJIS.length
+        : 6;
+
+      COMMUNITY_CHAT_REACTION_EMOJIS.slice(0, visibleEmojiCount).forEach((emoji) => {
+        const choice = document.createElement('button');
+        choice.type = 'button';
+        choice.className = 'community-chat-reaction-choice';
+        choice.dataset.chatReactionEmoji = emoji;
+        choice.dataset.messageId = messageId;
+        choice.textContent = emoji;
+        choice.setAttribute('aria-label', `Thả ${emoji}`);
+
+        picker.insertBefore(choice, reactionExpand);
+      });
+
+      // Cập nhật mũi tên.
+      reactionExpand.setAttribute(
+        'aria-label',
+        isExpanded ? 'Thu gọn emoji' : 'Xem thêm emoji'
+      );
+      reactionExpand.title = isExpanded ? 'Thu gọn' : 'Xem thêm';
+      reactionExpand.replaceChildren(
+        createCommunityChatLucideIcon(
+          isExpanded ? ChevronUp : ChevronDown,
+          isExpanded ? 'reaction-collapse' : 'reaction-expand'
+        )
+      );
+
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+        
       const clickedReactionPicker = target?.closest('.community-chat-reaction-picker');
       const clickedReactionTrigger = target?.closest('button[data-chat-action="reaction"]');
       if (!clickedReactionPicker && !clickedReactionTrigger && communityChatReactionPickersOpen.size) {
