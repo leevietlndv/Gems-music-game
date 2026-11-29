@@ -6543,16 +6543,32 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         const messageId = String(actionButton.dataset.messageId || '');
         const message = communityChatMessages.get(messageId);
         if (!message) return;
+
+        // Reaction picker is already present (hidden) beside its message row.
+        // Toggle it directly instead of rebuilding the entire message list:
+        // this prevents the action-menu close/re-render from swallowing the picker.
+        if (actionButton.dataset.chatAction === 'reaction') {
+          const willOpen = !communityChatReactionPickersOpen.has(messageId);
+          communityChatReactionPickersOpen.clear();
+          communityChatReactionExpanded.clear();
+          communityChatMessagesEl.querySelectorAll('.community-chat-reaction-picker').forEach((node) => {
+            node.hidden = true;
+          });
+          communityChatMessagesEl.querySelectorAll('.community-chat-message.actions-open').forEach((node) => {
+            node.classList.remove('actions-open');
+          });
+          if (willOpen) communityChatReactionPickersOpen.add(messageId);
+          const row = actionButton.closest('.community-chat-message-row');
+          const picker = row?.querySelector('.community-chat-reaction-picker');
+          if (picker) picker.hidden = !willOpen;
+          event.preventDefault();
+          return;
+        }
+
         if (actionButton.dataset.chatAction === 'reply') beginCommunityChatReply(message);
         else if (actionButton.dataset.chatAction === 'edit') beginCommunityChatEdit(message);
         else if (actionButton.dataset.chatAction === 'enlarge') toggleCommunityChatEmphasis(message);
-        else if (actionButton.dataset.chatAction === 'reaction') {
-          if (communityChatReactionPickersOpen.has(messageId)) communityChatReactionPickersOpen.delete(messageId);
-          else communityChatReactionPickersOpen.add(messageId);
-          communityChatReactionExpanded.delete(messageId);
-        }
         communityChatMessagesEl.querySelectorAll('.community-chat-message.actions-open').forEach((node) => node.classList.remove('actions-open'));
-        if (actionButton.dataset.chatAction === 'reaction') renderCommunityChatMessages(false);
         return;
       }
       const bubble = target?.closest('.community-chat-message[data-message-id]');
