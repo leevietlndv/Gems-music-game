@@ -1588,9 +1588,26 @@
       font-size: 12px;
       opacity: .68;
     }
+    /* Mỗi tin nhắn có một hàng riêng để Reaction nằm ngoài bubble,
+       không làm thay đổi chiều rộng của bong bóng tin nhắn. */
+    .community-chat-message-row {
+      display: flex;
+      flex-direction: column;
+      align-self: flex-start;
+      align-items: flex-start;
+      width: fit-content;
+      max-width: 88%;
+      min-width: 0;
+      scroll-margin-block: 10px;
+    }
+    .community-chat-message-row.is-own {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
     .community-chat-message {
       align-self: flex-start;
-      max-width: 88%;
+      width: fit-content;
+      max-width: 100%;
       min-width: 90px;
       padding: 7px 9px;
       border-radius: 10px 10px 10px 3px;
@@ -1604,6 +1621,68 @@
       border-radius: 10px 10px 3px 10px;
       background: var(--gems-chat-message-own-bg, rgba(46,125,50,.9));
       color: var(--gems-chat-bubble-own-text, inherit);
+    }
+    .community-chat-reaction-picker {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 3px;
+      width: max-content;
+      max-width: 100%;
+      margin-top: 4px;
+      padding: 5px 7px;
+      border: 1px solid var(--gems-chat-panel-border, rgba(128,128,128,.28));
+      border-radius: 16px;
+      background: var(--gems-chat-panel-bg, rgba(30,35,45,.96));
+      box-shadow: 0 3px 10px rgba(0,0,0,.18);
+      color: inherit;
+    }
+    .community-chat-reaction-picker[hidden] { display: none; }
+    .community-chat-reaction-choice,
+    .community-chat-reaction-expand {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: 0 0 28px;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: transparent;
+      color: inherit;
+      font-size: 19px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .community-chat-reaction-choice:hover,
+    .community-chat-reaction-expand:hover,
+    .community-chat-reaction-choice:focus-visible,
+    .community-chat-reaction-expand:focus-visible {
+      background: rgba(128,128,128,.2);
+      outline: none;
+    }
+    .community-chat-reaction-expand svg { width: 15px; height: 15px; }
+    .community-chat-reaction-result {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 25px;
+      margin-top: 4px;
+      padding: 2px 8px;
+      border: 1px solid var(--gems-chat-panel-border, rgba(128,128,128,.25));
+      border-radius: 999px;
+      background: var(--gems-chat-panel-bg, rgba(30,35,45,.82));
+      color: inherit;
+      font-size: 12px;
+      line-height: 1.2;
+      cursor: pointer;
+    }
+    .community-chat-reaction-result[hidden] { display: none; }
+    .community-chat-reaction-result.is-selected {
+      border-color: var(--gems-chat-reaction-active, #64b5f6);
+      background: rgba(100,181,246,.16);
     }
     .community-chat-message.is-emphasized .community-chat-message-text {
       font-size: 18px;
@@ -1649,65 +1728,6 @@
       border-top: 1px solid rgba(128,128,128,.14);
     }
     .community-chat-message.actions-open .community-chat-message-actions { display: flex; }
-    /* Community Chat – Reactions Phase 1A */
-    .community-chat-reactions {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 5px;
-      margin-top: 6px;
-      max-width: 100%;
-    }
-
-    .community-chat-reaction {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      min-width: 31px;
-      min-height: 25px;
-      padding: 2px 6px;
-      border: 1px solid rgba(128,128,128,.22);
-      border-radius: 999px;
-      background: rgba(128,128,128,.12);
-      color: inherit;
-      font: inherit;
-      font-size: 12px;
-      line-height: 1.2;
-      white-space: nowrap;
-    }
-
-    .community-chat-reaction-count {
-      font-size: 10px;
-      opacity: .7;
-    }
-
-    .community-chat-reaction-toggle {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 25px;
-      height: 25px;
-      padding: 0;
-      border: 0;
-      border-radius: 50%;
-      background: transparent;
-      color: inherit;
-      opacity: .7;
-      cursor: pointer;
-    }
-
-    .community-chat-reaction-toggle:hover,
-    .community-chat-reaction-toggle:focus-visible {
-      background: rgba(128,128,128,.18);
-      opacity: 1;
-      outline: none;
-    }
-
-    .community-chat-reaction-toggle svg {
-      width: 14px;
-      height: 14px;
-    }
     .community-chat-action-btn {
       width: 27px;
       height: 25px;
@@ -4920,7 +4940,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
     // Import engine của Morphicons cho DOM thuần
     import { createMorph } from 'https://esm.sh/morphicons/dom';
     // Import dữ liệu icon nét (stroke-based) từ Lucide
-    import { Play, Pause, Menu, X, Volume2, Volume1, VolumeX, Shuffle, Square, ChevronDown, ChevronUp, RefreshCw, Upload, Pencil, Send, Search, Heart, Check, Trash2 } from 'https://esm.sh/lucide';
+    import { Play, Pause, Menu, X, Volume2, Volume1, VolumeX, Shuffle, Square, ChevronDown, ChevronUp, RefreshCw, Upload, Pencil, Send, Search, Heart, Check, Trash2, Smile } from 'https://esm.sh/lucide';
 
     const tg = window.Telegram?.WebApp;
     if (tg) {
@@ -5726,8 +5746,12 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
     // ==================== COMMUNITY CHAT PHASE 3 ====================
     // Dùng socket đã xác thực sẵn của Mini App; không tạo kết nối/socket riêng.
     const communityChatMessages = new Map();
-    const communityChatEmphasisPending = new Set();
+    // Phase 1A: Reaction chỉ lưu tạm trong bộ nhớ trình duyệt, chưa gọi API/server.
+    const communityChatLocalReactions = new Map();
+    const communityChatReactionPickersOpen = new Set();
     const communityChatReactionExpanded = new Set();
+    const COMMUNITY_CHAT_REACTION_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🔥', '👏', '🎉', '😍', '🥰', '🤣', '💯', '🙏', '🤔', '😎', '🥳', '😭', '✨'];
+    const communityChatEmphasisPending = new Set();
     let communityChatSending = false;
     let communityChatLoaded = false;
     let communityChatHasMore = false;
@@ -5812,7 +5836,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         image.loading = 'lazy';
         const name = document.createElement('div');
         name.className = 'community-chat-bg-item-name';
-        name.textContent = `${item.format || 'image'} · ${Math.max(1, Math.round((Number(item.bytes) || 0) / 1024))} KB`;       
+        name.textContent = `${item.format || 'image'} · ${Math.max(1, Math.round((Number(item.bytes) || 0) / 1024))} KB`;
         const actions = document.createElement('div');
         actions.className = 'community-chat-bg-item-actions';
         const select = document.createElement('button');
@@ -5995,6 +6019,17 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         ],
         read: [
           ['path', { d: 'M20 6 9 17l-5-5' }]
+        ],
+        reaction: [
+          ['circle', { cx: '12', cy: '12', r: '10' }],
+          ['path', { d: 'M8 14s1.5 2 4 2 4-2 4-2' }],
+          ['path', { d: 'M9 9h.01M15 9h.01' }]
+        ],
+        'reaction-expand': [
+          ['path', { d: 'm6 9 6 6 6-6' }]
+        ],
+        'reaction-collapse': [
+          ['path', { d: 'm18 15-6-6-6 6' }]
         ]
       };
       const iconNodes = Array.isArray(iconDefinition?.iconNode) && iconDefinition.iconNode.length
@@ -6049,9 +6084,14 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         return;
       }
       entries.forEach((item) => {
+        const messageId = String(item.id);
+        const row = document.createElement('div');
+        row.className = 'community-chat-message-row' + (item.isOwn === true ? ' is-own' : '');
+        row.dataset.messageId = messageId;
+
         const bubble = document.createElement('div');
         bubble.className = 'community-chat-message' + (item.isOwn === true ? ' is-own' : '') + (item.isEmphasized === true ? ' is-emphasized' : '');
-        bubble.dataset.messageId = String(item.id);
+        bubble.dataset.messageId = messageId;
 
         const meta = document.createElement('div');
         meta.className = 'community-chat-message-meta';
@@ -6093,56 +6133,6 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
           edited.textContent = ' · đã chỉnh sửa';
           body.appendChild(edited);
         }
-        // Community Chat – Reactions UI Phase 1A
-        const reactions = document.createElement('div');
-        reactions.className = 'community-chat-reactions';
-
-        const defaultReactionEmojis = [
-          '👍', '❤️', '😂', '😮', '😢', '🔥'
-        ];
-
-        const extraReactionEmojis = [
-          '👏', '🎉', '😍', '🥰', '🤣', '💯',
-          '🙏', '🤔', '😎', '🥳', '😭', '✨'
-        ];
-
-        const messageId = String(item.id);
-        const isExpanded = communityChatReactionExpanded.has(messageId);
-
-        const visibleEmojis = isExpanded
-          ? [...defaultReactionEmojis, ...extraReactionEmojis]
-          : defaultReactionEmojis;
-
-        visibleEmojis.forEach((emoji) => {
-          const reaction = document.createElement('span');
-          reaction.className = 'community-chat-reaction';
-
-          const emojiLabel = document.createElement('span');
-          emojiLabel.textContent = emoji;
-
-          const count = document.createElement('span');
-          count.className = 'community-chat-reaction-count';
-          count.textContent = '0';
-
-          reaction.append(emojiLabel, count);
-          reactions.appendChild(reaction);
-        });
-
-        const expandButton = document.createElement('button');
-        expandButton.type = 'button';
-        expandButton.className = 'community-chat-reaction-toggle';
-        expandButton.dataset.chatReactionToggle = messageId;
-        expandButton.textContent = isExpanded ? '⌃' : '⌄';
-        expandButton.setAttribute(
-          'aria-label',
-          isExpanded ? 'Thu gọn emoji' : 'Hiển thị thêm emoji'
-        );
-        expandButton.title = isExpanded
-          ? 'Thu gọn emoji'
-          : 'Hiển thị thêm emoji';
-
-        reactions.appendChild(expandButton);
-        bubble.appendChild(reactions);
 
         const actions = document.createElement('div');
         actions.className = 'community-chat-message-actions';
@@ -6151,8 +6141,52 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         if (item.isOwn === true) {
           actions.appendChild(createCommunityChatActionButton('edit', 'Edit', Pencil, item.id));
         }
+        actions.appendChild(createCommunityChatActionButton('reaction', 'Thả cảm xúc', Smile, item.id));
         bubble.appendChild(actions);
-        communityChatMessagesEl.appendChild(bubble);
+        row.appendChild(bubble);
+
+        // Bảng chọn chỉ được dựng khi người dùng gọi ra; mặc định luôn ẩn.
+        const picker = document.createElement('div');
+        picker.className = 'community-chat-reaction-picker';
+        picker.dataset.chatReactionPicker = messageId;
+        picker.hidden = !communityChatReactionPickersOpen.has(messageId);
+        const visibleEmojiCount = communityChatReactionExpanded.has(messageId) ? COMMUNITY_CHAT_REACTION_EMOJIS.length : 6;
+        COMMUNITY_CHAT_REACTION_EMOJIS.slice(0, visibleEmojiCount).forEach((emoji) => {
+          const choice = document.createElement('button');
+          choice.type = 'button';
+          choice.className = 'community-chat-reaction-choice';
+          choice.dataset.chatReactionEmoji = emoji;
+          choice.dataset.messageId = messageId;
+          choice.textContent = emoji;
+          choice.setAttribute('aria-label', `Thả ${emoji}`);
+          picker.appendChild(choice);
+        });
+        const expand = document.createElement('button');
+        expand.type = 'button';
+        expand.className = 'community-chat-reaction-expand';
+        expand.dataset.chatReactionExpand = messageId;
+        expand.setAttribute('aria-label', communityChatReactionExpanded.has(messageId) ? 'Thu gọn emoji' : 'Xem thêm emoji');
+        expand.title = communityChatReactionExpanded.has(messageId) ? 'Thu gọn' : 'Xem thêm';
+        expand.appendChild(createCommunityChatLucideIcon(communityChatReactionExpanded.has(messageId) ? ChevronUp : ChevronDown, communityChatReactionExpanded.has(messageId) ? 'reaction-collapse' : 'reaction-expand'));
+        picker.appendChild(expand);
+        row.appendChild(picker);
+
+        const selectedEmoji = communityChatLocalReactions.get(messageId);
+        const result = document.createElement('button');
+        result.type = 'button';
+        result.className = 'community-chat-reaction-result';
+        result.hidden = !selectedEmoji;
+        result.dataset.chatReactionRemove = messageId;
+        result.setAttribute('aria-label', selectedEmoji ? `Gỡ reaction ${selectedEmoji}` : 'Reaction');
+        if (selectedEmoji) {
+          const emojiNode = document.createElement('span');
+          emojiNode.textContent = selectedEmoji;
+          const countNode = document.createElement('span');
+          countNode.textContent = '1';
+          result.append(emojiNode, countNode);
+        }
+        row.appendChild(result);
+        communityChatMessagesEl.appendChild(row);
       });
       if (forceBottom || (shouldScroll && wasNearBottom)) communityChatMessagesEl.scrollTop = communityChatMessagesEl.scrollHeight;
       else if (preserveScrollHeight) {
@@ -6472,27 +6506,53 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         loadOlderCommunityChatMessages();
         return;
       }
-      const reactionToggle = target?.closest('button[data-chat-reaction-toggle]');
-      if (reactionToggle && communityChatMessagesEl.contains(reactionToggle)) {
-        const messageId = String(reactionToggle.dataset.chatReactionToggle || '');
-
-        if (communityChatReactionExpanded.has(messageId)) {
-          communityChatReactionExpanded.delete(messageId);
-        } else {
-          communityChatReactionExpanded.add(messageId);
-        }
-
+      const clickedReactionPicker = target?.closest('.community-chat-reaction-picker');
+      const clickedReactionTrigger = target?.closest('button[data-chat-action="reaction"]');
+      if (!clickedReactionPicker && !clickedReactionTrigger && communityChatReactionPickersOpen.size) {
+        communityChatReactionPickersOpen.clear();
+        communityChatReactionExpanded.clear();
+        communityChatMessagesEl.querySelectorAll('.community-chat-reaction-picker').forEach((node) => { node.hidden = true; });
+      }
+      const reactionChoice = target?.closest('button[data-chat-reaction-emoji]');
+      if (reactionChoice && communityChatMessagesEl.contains(reactionChoice)) {
+        const messageId = String(reactionChoice.dataset.messageId || '');
+        const emoji = reactionChoice.dataset.chatReactionEmoji || '';
+        if (communityChatLocalReactions.get(messageId) === emoji) communityChatLocalReactions.delete(messageId);
+        else communityChatLocalReactions.set(messageId, emoji);
+        communityChatReactionPickersOpen.delete(messageId);
+        communityChatReactionExpanded.delete(messageId);
         renderCommunityChatMessages(false);
         return;
-      }      
+      }
+      const reactionExpand = target?.closest('button[data-chat-reaction-expand]');
+      if (reactionExpand && communityChatMessagesEl.contains(reactionExpand)) {
+        const messageId = String(reactionExpand.dataset.chatReactionExpand || '');
+        if (communityChatReactionExpanded.has(messageId)) communityChatReactionExpanded.delete(messageId);
+        else communityChatReactionExpanded.add(messageId);
+        renderCommunityChatMessages(false);
+        return;
+      }
+      const reactionRemove = target?.closest('button[data-chat-reaction-remove]');
+      if (reactionRemove && communityChatMessagesEl.contains(reactionRemove)) {
+        communityChatLocalReactions.delete(String(reactionRemove.dataset.chatReactionRemove || ''));
+        renderCommunityChatMessages(false);
+        return;
+      }
       const actionButton = target?.closest('button[data-chat-action]');
       if (actionButton && communityChatMessagesEl.contains(actionButton)) {
-        const message = communityChatMessages.get(String(actionButton.dataset.messageId || ''));
+        const messageId = String(actionButton.dataset.messageId || '');
+        const message = communityChatMessages.get(messageId);
         if (!message) return;
         if (actionButton.dataset.chatAction === 'reply') beginCommunityChatReply(message);
         else if (actionButton.dataset.chatAction === 'edit') beginCommunityChatEdit(message);
         else if (actionButton.dataset.chatAction === 'enlarge') toggleCommunityChatEmphasis(message);
+        else if (actionButton.dataset.chatAction === 'reaction') {
+          if (communityChatReactionPickersOpen.has(messageId)) communityChatReactionPickersOpen.delete(messageId);
+          else communityChatReactionPickersOpen.add(messageId);
+          communityChatReactionExpanded.delete(messageId);
+        }
         communityChatMessagesEl.querySelectorAll('.community-chat-message.actions-open').forEach((node) => node.classList.remove('actions-open'));
+        if (actionButton.dataset.chatAction === 'reaction') renderCommunityChatMessages(false);
         return;
       }
       const bubble = target?.closest('.community-chat-message[data-message-id]');
@@ -6545,6 +6605,9 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       }
       if (communityChatMessagesEl && !communityChatMessagesEl.contains(event.target)) {
         communityChatMessagesEl.querySelectorAll('.community-chat-message.actions-open').forEach((node) => node.classList.remove('actions-open'));
+        communityChatReactionPickersOpen.clear();
+        communityChatReactionExpanded.clear();
+        communityChatMessagesEl.querySelectorAll('.community-chat-reaction-picker').forEach((node) => { node.hidden = true; });
       }
     });
 
