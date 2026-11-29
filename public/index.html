@@ -1675,26 +1675,32 @@
       outline: none;
     }
     .community-chat-reaction-expand svg { width: 15px; height: 15px; }
+    .community-chat-reaction-inline {
+      display: flex;
+      justify-content: flex-end;
+      width: 100%;
+      margin-top: 2px;
+    }
     .community-chat-reaction-result {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 4px;
-      min-height: 25px;
-      margin-top: 2px;
-      padding: 2px 8px;
-      border: 1px solid var(--gems-chat-panel-border, rgba(128,128,128,.25));
-      border-radius: 999px;
-      background: var(--gems-chat-panel-bg, rgba(30,35,45,.82));
+      min-height: 0;
+      margin: 0;
+      padding: 0 2px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
       color: inherit;
-      font-size: 12px;
+      font-size: 14px;
       line-height: 1.2;
       cursor: pointer;
     }
     .community-chat-reaction-result[hidden] { display: none; }
     .community-chat-reaction-result.is-selected {
-      border-color: var(--gems-chat-reaction-active, #64b5f6);
-      background: rgba(100,181,246,.16);
+      border-color: transparent;
+      background: transparent;
     }
     .community-chat-message.is-emphasized .community-chat-message-text {
       font-size: 18px;
@@ -6200,11 +6206,14 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
           countNode.textContent = '1';
           result.append(emojiNode, countNode);
         }
-        // Reaction nằm ngay dưới bubble, trong cùng vùng nội dung.
-        messageContent.appendChild(result);
+      // Đưa reaction vào bên trong chính bong bóng chat.
+      const reactionLine = document.createElement('div');
+      reactionLine.className = 'community-chat-reaction-inline';
+      reactionLine.appendChild(result);
+      bubble.appendChild(reactionLine);
 
-        // Picker độc lập, không nằm xen giữa bubble và reaction.
-        row.append(messageContent, picker);
+      // Picker vẫn độc lập với bong bóng chat.
+      row.append(messageContent, picker);
 
         communityChatMessagesEl.appendChild(row);
       });
