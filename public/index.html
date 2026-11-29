@@ -6506,19 +6506,69 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         loadOlderCommunityChatMessages();
         return;
       }
+
       const reactionExpand = target?.closest('button[data-chat-reaction-expand]');
       if (reactionExpand && communityChatMessagesEl.contains(reactionExpand)) {
         const messageId = String(reactionExpand.dataset.chatReactionExpand || '');
-        if (communityChatReactionExpanded.has(messageId)) communityChatReactionExpanded.delete(messageId);
-        else communityChatReactionExpanded.add(messageId);
-        renderCommunityChatMessages(false);
+        const picker = reactionExpand.closest('.community-chat-reaction-picker');
+
+        if (!picker) return;
+
+        const isExpanded = !communityChatReactionExpanded.has(messageId);
+
+        if (isExpanded) {
+          communityChatReactionExpanded.add(messageId);
+        } else {
+          communityChatReactionExpanded.delete(messageId);
+        }
+
+        // Giữ picker mở, không dựng lại toàn bộ danh sách tin nhắn.
+        communityChatReactionPickersOpen.add(messageId);
+        picker.hidden = false;
+
+        // Cập nhật danh sách emoji ngay trong picker hiện tại.
+        picker.querySelectorAll('.community-chat-reaction-choice').forEach((node) => {
+          node.remove();
+        });
+
+        const visibleEmojiCount = isExpanded
+          ? COMMUNITY_CHAT_REACTION_EMOJIS.length
+          : 6;
+
+        COMMUNITY_CHAT_REACTION_EMOJIS.slice(0, visibleEmojiCount).forEach((emoji) => {
+          const choice = document.createElement('button');
+          choice.type = 'button';
+          choice.className = 'community-chat-reaction-choice';
+          choice.dataset.chatReactionEmoji = emoji;
+          choice.dataset.messageId = messageId;
+          choice.textContent = emoji;
+          choice.setAttribute('aria-label', `Thả ${emoji}`);
+
+          picker.insertBefore(choice, reactionExpand);
+        });
+
+        // Cập nhật mũi tên.
+        reactionExpand.setAttribute(
+          'aria-label',
+          isExpanded ? 'Thu gọn emoji' : 'Xem thêm emoji'
+        );
+        reactionExpand.title = isExpanded ? 'Thu gọn' : 'Xem thêm';
+        reactionExpand.replaceChildren(
+          createCommunityChatLucideIcon(
+            isExpanded ? ChevronUp : ChevronDown,
+            isExpanded ? 'reaction-collapse' : 'reaction-expand'
+          )
+        );
+
+        event.preventDefault();
+        event.stopPropagation();
         return;
-      }      
+      }
+          
       const clickedReactionPicker = target?.closest('.community-chat-reaction-picker');
       const clickedReactionTrigger = target?.closest('button[data-chat-action="reaction"]');
       if (!clickedReactionPicker && !clickedReactionTrigger && communityChatReactionPickersOpen.size) {
         communityChatReactionPickersOpen.clear();
-        communityChatReactionPickersOpen.add(messageId);
         communityChatReactionExpanded.clear();
         communityChatMessagesEl.querySelectorAll('.community-chat-reaction-picker').forEach((node) => { node.hidden = true; });
       }
