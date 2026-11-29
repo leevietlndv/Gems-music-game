@@ -6506,10 +6506,19 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         loadOlderCommunityChatMessages();
         return;
       }
+      const reactionExpand = target?.closest('button[data-chat-reaction-expand]');
+      if (reactionExpand && communityChatMessagesEl.contains(reactionExpand)) {
+        const messageId = String(reactionExpand.dataset.chatReactionExpand || '');
+        if (communityChatReactionExpanded.has(messageId)) communityChatReactionExpanded.delete(messageId);
+        else communityChatReactionExpanded.add(messageId);
+        renderCommunityChatMessages(false);
+        return;
+      }      
       const clickedReactionPicker = target?.closest('.community-chat-reaction-picker');
       const clickedReactionTrigger = target?.closest('button[data-chat-action="reaction"]');
       if (!clickedReactionPicker && !clickedReactionTrigger && communityChatReactionPickersOpen.size) {
         communityChatReactionPickersOpen.clear();
+        communityChatReactionPickersOpen.add(messageId);
         communityChatReactionExpanded.clear();
         communityChatMessagesEl.querySelectorAll('.community-chat-reaction-picker').forEach((node) => { node.hidden = true; });
       }
@@ -6524,14 +6533,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         renderCommunityChatMessages(false);
         return;
       }
-      const reactionExpand = target?.closest('button[data-chat-reaction-expand]');
-      if (reactionExpand && communityChatMessagesEl.contains(reactionExpand)) {
-        const messageId = String(reactionExpand.dataset.chatReactionExpand || '');
-        if (communityChatReactionExpanded.has(messageId)) communityChatReactionExpanded.delete(messageId);
-        else communityChatReactionExpanded.add(messageId);
-        renderCommunityChatMessages(false);
-        return;
-      }
+
       const reactionRemove = target?.closest('button[data-chat-reaction-remove]');
       if (reactionRemove && communityChatMessagesEl.contains(reactionRemove)) {
         communityChatLocalReactions.delete(String(reactionRemove.dataset.chatReactionRemove || ''));
