@@ -1749,7 +1749,35 @@ app.get('/api/community-chat/messages', async (req, res) => {
           EXISTS (
             SELECT 1 FROM community_chat_message_reads r
             WHERE r.message_id = m.id AND r.telegram_id <> $1
-          ) AS "hasBeenRead"
+          ) AS "hasBeenRead",
+
+          -- Tổng số reaction theo từng emoji của tin nhắn.
+          COALESCE((
+            SELECT json_agg(
+              json_build_object(
+                'emoji', reaction_counts.emoji,
+                'count', reaction_counts.reaction_count
+              )
+              ORDER BY reaction_counts.reaction_count DESC, reaction_counts.emoji ASC
+            )
+            FROM (
+              SELECT
+                emoji,
+                COUNT(*)::int AS reaction_count
+              FROM community_chat_message_reactions
+              WHERE message_id = m.id
+              GROUP BY emoji
+            ) reaction_counts
+          ), '[]'::json) AS reactions,
+
+          -- Emoji mà người dùng đang đăng nhập đã chọn.
+          (
+            SELECT r.emoji
+            FROM community_chat_message_reactions r
+            WHERE r.message_id = m.id
+              AND r.telegram_id = $1
+            LIMIT 1
+          ) AS "myReaction"
         FROM community_chat_messages m
         WHERE m.expires_at > CURRENT_TIMESTAMP
           AND ($2::bigint IS NULL OR m.id < $2::bigint)
