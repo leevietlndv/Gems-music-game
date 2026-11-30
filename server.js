@@ -326,7 +326,13 @@ async function initDatabase() {
     ADD COLUMN IF NOT EXISTS reply_to_sender_name TEXT,
     ADD COLUMN IF NOT EXISTS reply_to_message TEXT,
     ADD COLUMN IF NOT EXISTS edited_at TIMESTAMPTZ,
-    ADD COLUMN IF NOT EXISTS is_emphasized BOOLEAN NOT NULL DEFAULT FALSE
+    ADD COLUMN IF NOT EXISTS is_emphasized BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS image_secure_url TEXT,
+    ADD COLUMN IF NOT EXISTS image_public_id TEXT,
+    ADD COLUMN IF NOT EXISTS image_format TEXT,
+    ADD COLUMN IF NOT EXISTS image_bytes INTEGER,
+    ADD COLUMN IF NOT EXISTS image_width INTEGER,
+    ADD COLUMN IF NOT EXISTS image_height INTEGER
   `);
 
   await pool.query(`
@@ -1529,6 +1535,13 @@ const COMMUNITY_CHAT_PAGE_SIZE = 30;
 // ================= COMMUNITY CHAT BACKGROUND LIBRARY PHASE 1 =================
 const COMMUNITY_CHAT_BACKGROUND_FOLDER = 'gems-radio/community-chat';
 const COMMUNITY_CHAT_BACKGROUND_MAX_BYTES = 5 * 1024 * 1024;
+
+// Community Chat Message Images — Phase 3
+const COMMUNITY_CHAT_MESSAGE_IMAGE_FOLDER =
+  'gems-radio/community-chat/messages';
+
+const COMMUNITY_CHAT_MESSAGE_IMAGE_MAX_BYTES =
+  5 * 1024 * 1024;
 // Community Chat Avatar Phase 1A
 const COMMUNITY_CHAT_AVATAR_FOLDER =
   'gems-radio/community-chat/avatars';
@@ -2229,6 +2242,63 @@ app.delete('/api/community-chat/backgrounds/:id', async (req, res) => {
     console.error('❌ Community Chat background delete error:', error);
     return res.status(502).json({ success: false, message: 'Không thể xóa hình nền khỏi kho lưu trữ. Dữ liệu thư viện vẫn được giữ nguyên.' });
   } finally { client.release(); }
+});
+
+// Community Chat Message Images — Phase 3
+// Cấp chữ ký upload cho thành viên đã xác thực Telegram.
+app.post('/api/community-chat/messages/image-upload-signature', async (req, res) => {
+  const auth = validateTelegramInitData(req.body?.initData || '');
+
+  if (!auth.valid) {
+    return res.status(401).json({
+      success: false,
+      message: `Xác thực Telegram thất bại: ${auth.message}`
+    });
+  }
+
+  const config = getCloudinaryConfig();
+
+  if (!config.cloudName || !config.apiKey || !config.apiSecret) {
+    return res.status(503).json({
+      success: false,
+      message: 'Cloudinary chưa được cấu hình đầy đủ.'
+    });
+  }
+
+  try {
+    const timestamp = Math.floor(Date.now() / 1000);
+
+    // Tên file ngẫu nhiên do server tạo, không nhận public_id từ client.
+    const fileName = crypto.randomBytes(16).toString('hex');
+
+    const params = {
+      folder: COMMUNITY_CHAT_MESSAGE_IMAGE_FOLDER,
+      public_id: fileName,
+      timestamp
+    };
+
+    const signature = signCloudinaryParams(params, config.apiSecret);
+
+    return res.json({
+      success: true,
+      cloudName: config.cloudName,
+      apiKey: config.apiKey,
+      timestamp,
+      folder: COMMUNITY_CHAT_MESSAGE_IMAGE_FOLDER,
+      uploadFileName: fileName,
+      expectedPublicId: `${COMMUNITY_CHAT_MESSAGE_IMAGE_FOLDER}/${fileName}`,
+      signature,
+      maxBytes: COMMUNITY_CHAT_MESSAGE_IMAGE_MAX_BYTES,
+      allowedFormats: ['webp']
+    });
+  } catch (error) {
+    console.error('❌ Community Chat image signature error:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Không thể tạo chữ ký tải ảnh.'
+    });
+  }
 });
 
 app.get('/api/community-chat/messages', async (req, res) => {
