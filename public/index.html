@@ -4894,8 +4894,9 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       <div class="community-chat-empty">Đang chờ kết nối Telegram...</div>
     </div>
     <div class="community-chat-compose">
-      <div id="communityChatComposePreview" class="community-chat-compose-preview" hidden>
-        <div id="communityChatImagePreview" class="community-chat-image-preview" hidden>
+
+      <!-- Xem trước ảnh: nằm độc lập với Reply/Edit -->
+      <div id="communityChatImagePreview" class="community-chat-image-preview" hidden>
         <img id="communityChatImagePreviewImg" alt="Ảnh xem trước tin nhắn">
         <div class="community-chat-image-preview-info">
           Ảnh đã được chọn<br>
@@ -4909,6 +4910,9 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
           title="Hủy ảnh"
         >×</button>
       </div>
+
+      <!-- Preview Reply/Edit giữ nguyên -->
+      <div id="communityChatComposePreview" class="community-chat-compose-preview" hidden>
         <div class="community-chat-compose-preview-content">
           <div id="communityChatComposePreviewTitle" class="community-chat-compose-preview-title"></div>
           <div id="communityChatComposePreviewText" class="community-chat-compose-preview-text"></div>
