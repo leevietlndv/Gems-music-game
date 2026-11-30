@@ -1825,6 +1825,49 @@
       border-top: 1px solid rgba(128,128,128,.14);
     }
     .community-chat-message.actions-open .community-chat-message-actions { display: flex; }
+    .community-chat-image-preview {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 6px;
+      padding: 7px 9px;
+      border: 1px solid rgba(128,128,128,.25);
+      border-radius: 8px;
+      background: rgba(128,128,128,.10);
+    }
+
+    .community-chat-image-preview[hidden] {
+      display: none;
+    }
+
+    .community-chat-image-preview img {
+      display: block;
+      width: 104px;
+      height: 76px;
+      flex: 0 0 auto;
+      object-fit: contain;
+      border-radius: 5px;
+      background: rgba(0,0,0,.12);
+    }
+
+    .community-chat-image-preview-info {
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 11px;
+      opacity: .8;
+    }
+
+    .community-chat-image-preview-cancel {
+      flex: 0 0 25px;
+      width: 25px;
+      height: 25px;
+      border: 0;
+      border-radius: 5px;
+      background: rgba(128,128,128,.18);
+      color: inherit;
+      font-size: 18px;
+      cursor: pointer;
+    }
     .community-chat-action-btn {
       width: 27px;
       height: 25px;
@@ -4852,6 +4895,20 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
     </div>
     <div class="community-chat-compose">
       <div id="communityChatComposePreview" class="community-chat-compose-preview" hidden>
+        <div id="communityChatImagePreview" class="community-chat-image-preview" hidden>
+        <img id="communityChatImagePreviewImg" alt="Ảnh xem trước tin nhắn">
+        <div class="community-chat-image-preview-info">
+          Ảnh đã được chọn<br>
+          Gửi ảnh sẽ được bật ở Phase 3
+        </div>
+        <button
+          id="communityChatImagePreviewCancel"
+          class="community-chat-image-preview-cancel"
+          type="button"
+          aria-label="Hủy ảnh"
+          title="Hủy ảnh"
+        >×</button>
+      </div>
         <div class="community-chat-compose-preview-content">
           <div id="communityChatComposePreviewTitle" class="community-chat-compose-preview-title"></div>
           <div id="communityChatComposePreviewText" class="community-chat-compose-preview-text"></div>
@@ -5553,6 +5610,12 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
     const communityChatComposePreviewTitleEl = document.getElementById('communityChatComposePreviewTitle');
     const communityChatComposePreviewTextEl = document.getElementById('communityChatComposePreviewText');
     const communityChatComposePreviewCancelBtn = document.getElementById('communityChatComposePreviewCancel');
+    const communityChatImagePreviewEl = document.getElementById('communityChatImagePreview');
+    const communityChatImagePreviewImgEl = document.getElementById('communityChatImagePreviewImg');
+    const communityChatImagePreviewCancelBtn = document.getElementById('communityChatImagePreviewCancel');
+
+    let communityChatPendingImageFile = null;
+    let communityChatPendingImageUrl = null;
 
 
     // Set lưu trữ ID các bài hát đã được thêm vào playlist trong phiên hiện tại
@@ -6399,6 +6462,58 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       }
     }
 
+    function clearCommunityChatPendingImage() {
+      communityChatPendingImageFile = null;
+
+      if (communityChatPendingImageUrl) {
+        URL.revokeObjectURL(communityChatPendingImageUrl);
+        communityChatPendingImageUrl = null;
+      }
+
+      if (communityChatImagePreviewImgEl) {
+        communityChatImagePreviewImgEl.removeAttribute('src');
+      }
+
+      if (communityChatImagePreviewEl) {
+        communityChatImagePreviewEl.hidden = true;
+      }
+
+      updateCommunityChatCounter();
+    }
+
+    function setCommunityChatPendingImage(file) {
+      if (!file || !String(file.type || '').startsWith('image/')) {
+        return false;
+      }
+
+      if (communityChatEditingId) {
+        setCommunityChatStatus(
+          'Không thể đính kèm ảnh khi đang chỉnh sửa tin nhắn.',
+          true
+        );
+        return false;
+      }
+
+      clearCommunityChatPendingImage();
+
+      communityChatPendingImageFile = file;
+      communityChatPendingImageUrl = URL.createObjectURL(file);
+
+      if (communityChatImagePreviewImgEl) {
+        communityChatImagePreviewImgEl.src = communityChatPendingImageUrl;
+      }
+
+      if (communityChatImagePreviewEl) {
+        communityChatImagePreviewEl.hidden = false;
+      }
+
+      setCommunityChatStatus('Đã nhận ảnh từ clipboard. Gửi ảnh sẽ được bật ở Phase 3.');
+
+      updateCommunityChatCounter();
+
+      return true;
+    }
+
     function beginCommunityChatReply(message) {
       if (!message) return;
       setCommunityChatComposeMode('reply', message);
@@ -6411,6 +6526,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
 
     function beginCommunityChatEdit(message) {
       if (!message || message.isOwn !== true) return;
+      clearCommunityChatPendingImage();
       setCommunityChatComposeMode('edit', message);
       if (communityChatInputEl) {
         communityChatInputEl.value = String(message.message || '');
@@ -6613,6 +6729,13 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         setCommunityChatStatus('Vui lòng chờ Telegram xác thực.', true);
         return;
       }
+      if (communityChatPendingImageFile) {
+        setCommunityChatStatus(
+          'Phase 1 chỉ xem trước ảnh; chức năng gửi ảnh sẽ được bổ sung ở Phase 3.',
+          true
+        );
+        return;
+      }
       const message = String(communityChatInputEl?.value || '').trim();
       const characterCount = countChatGraphemes(message);
       if (!message) {
@@ -6671,8 +6794,12 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       communityChatCounterEl.textContent = `${count}/${COMMUNITY_CHAT_MAX_CHARS}`;
       communityChatCounterEl.style.color = count > COMMUNITY_CHAT_MAX_CHARS ? '#d32f2f' : '';
       if (communityChatSendBtn) {
-        communityChatSendBtn.disabled = communityChatSending || !socketAuthenticated || !telegramInitData ||
-          !String(communityChatInputEl.value || '').trim() || count > COMMUNITY_CHAT_MAX_CHARS;
+        communityChatSendBtn.disabled = communityChatSending ||
+        !!communityChatPendingImageFile ||
+        !socketAuthenticated ||
+        !telegramInitData ||
+        !String(communityChatInputEl.value || '').trim() ||
+        count > COMMUNITY_CHAT_MAX_CHARS;
       }
     }
     function revealCommunityChatReactionPicker(picker) {
@@ -6910,7 +7037,27 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       if (wasEditing && communityChatInputEl) communityChatInputEl.value = '';
       updateCommunityChatCounter();
     });
+    communityChatImagePreviewCancelBtn?.addEventListener('click', () => {
+      clearCommunityChatPendingImage();
+      setCommunityChatStatus('Đã hủy ảnh đính kèm.');
+    });
 
+    communityChatInputEl?.addEventListener('paste', (event) => {
+      const items = Array.from(event.clipboardData?.items || []);
+
+      const imageItem = items.find(item =>
+        item.kind === 'file' &&
+        String(item.type || '').startsWith('image/')
+      );
+
+      const file = imageItem?.getAsFile?.();
+
+      if (!file) return;
+
+      event.preventDefault();
+
+      setCommunityChatPendingImage(file);
+    });
     communityChatInputEl?.addEventListener('input', updateCommunityChatCounter);
     communityChatInputEl?.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' && !event.shiftKey) {
