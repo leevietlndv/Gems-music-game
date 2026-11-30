@@ -2329,6 +2329,12 @@ app.get('/api/community-chat/messages', async (req, res) => {
           m.sender_name AS "senderName",
           u.avatar_key AS "avatarKey",
           m.message,
+          m.image_secure_url AS "imageSecureUrl",
+          m.image_public_id AS "imagePublicId",
+          m.image_format AS "imageFormat",
+          m.image_bytes AS "imageBytes",
+          m.image_width AS "imageWidth",
+          m.image_height AS "imageHeight",
           m.created_at AS "createdAt",
           m.edited_at AS "editedAt",
           m.is_emphasized AS "isEmphasized",
@@ -2464,18 +2470,80 @@ app.post('/api/community-chat/messages', communityChatSendLimiter, async (req, r
     });
   }
 
-  const message = String(req.body?.message ?? '').trim();
-  const characterCount = countCommunityChatCharacters(message);
-  if (!message) {
-    return res.status(400).json({ success: false, message: 'Tin nhắn không được để trống.' });
-  }
-  if (characterCount > 100) {
+const message = String(req.body?.message ?? '').trim();
+const characterCount = countCommunityChatCharacters(message);
+
+// Metadata ảnh do frontend gửi sau khi upload Cloudinary thành công.
+const imageInput = req.body?.image;
+
+let imageData = null;
+
+if (imageInput != null) {
+  const cloudinaryConfig = getCloudinaryConfig();
+
+  const publicId = String(imageInput.publicId || '').trim();
+  const secureUrl = String(imageInput.secureUrl || '').trim();
+  const format = String(imageInput.format || '').toLowerCase();
+
+  const bytes = Number(imageInput.bytes);
+  const width = Number(imageInput.width);
+  const height = Number(imageInput.height);
+
+  const expectedFolder = `${COMMUNITY_CHAT_MESSAGE_IMAGE_FOLDER}/`;
+  const expectedUrlPrefix =
+    `https://res.cloudinary.com/${cloudinaryConfig.cloudName}/image/upload/`;
+
+  const validPublicId =
+    publicId.startsWith(expectedFolder) &&
+    /^[a-f0-9]{32}$/.test(publicId.slice(expectedFolder.length));
+
+  const validUrl =
+    Boolean(cloudinaryConfig.cloudName) &&
+    secureUrl.startsWith(expectedUrlPrefix);
+
+  const validMetadata =
+    format === 'webp' &&
+    Number.isSafeInteger(bytes) &&
+    bytes > 0 &&
+    bytes <= COMMUNITY_CHAT_MESSAGE_IMAGE_MAX_BYTES &&
+    Number.isSafeInteger(width) &&
+    width > 0 &&
+    width <= 1200 &&
+    Number.isSafeInteger(height) &&
+    height > 0;
+
+  if (!validPublicId || !validUrl || !validMetadata) {
     return res.status(400).json({
       success: false,
-      message: 'Tin nhắn tối đa 100 ký tự.',
-      characterCount
+      message: 'Thông tin ảnh không hợp lệ.'
     });
   }
+
+  imageData = {
+    secureUrl,
+    publicId,
+    format,
+    bytes,
+    width,
+    height
+  };
+}
+
+// Chỉ từ chối tin nhắn rỗng khi không có ảnh đính kèm.
+if (!message && !imageData) {
+  return res.status(400).json({
+    success: false,
+    message: 'Tin nhắn không được để trống.'
+  });
+}
+
+if (characterCount > 100) {
+  return res.status(400).json({
+    success: false,
+    message: 'Tin nhắn tối đa 100 ký tự.',
+    characterCount
+  });
+}
 
   const telegramId = String(auth.user.id);
   const senderName = getTelegramDisplayName(auth.user);
@@ -2515,10 +2583,26 @@ app.post('/api/community-chat/messages', communityChatSendLimiter, async (req, r
 
     const result = await pool.query(`
       INSERT INTO community_chat_messages (
-        telegram_id, sender_name, message, expires_at,
-        reply_to_message_id, reply_to_sender_name, reply_to_message
+        telegram_id,
+        sender_name,
+        message,
+        expires_at,
+        reply_to_message_id,
+        reply_to_sender_name,
+        reply_to_message,
+        image_secure_url,
+        image_public_id,
+        image_format,
+        image_bytes,
+        image_width,
+        image_height
       )
-      VALUES ($1, $2, $3, CURRENT_TIMESTAMP + ($4 * INTERVAL '1 hour'), $5, $6, $7)
+      VALUES (
+        $1, $2, $3,
+        CURRENT_TIMESTAMP + ($4 * INTERVAL '1 hour'),
+        $5, $6, $7,
+        $8, $9, $10, $11, $12, $13
+      )
       RETURNING
         id,
         telegram_id AS "telegramId",
@@ -2530,8 +2614,28 @@ app.post('/api/community-chat/messages', communityChatSendLimiter, async (req, r
         is_emphasized AS "isEmphasized",
         reply_to_message_id AS "replyToMessageId",
         reply_to_sender_name AS "replyToSenderName",
-        reply_to_message AS "replyToMessage"
-    `, [telegramId, senderName, message, COMMUNITY_CHAT_RETENTION_HOURS, replyToMessageId, replySnapshot.senderName, replySnapshot.message]);
+        reply_to_message AS "replyToMessage",
+        image_secure_url AS "imageSecureUrl",
+        image_public_id AS "imagePublicId",
+        image_format AS "imageFormat",
+        image_bytes AS "imageBytes",
+        image_width AS "imageWidth",
+        image_height AS "imageHeight"
+    `, [
+      telegramId,
+      senderName,
+      message,
+      COMMUNITY_CHAT_RETENTION_HOURS,
+      replyToMessageId,
+      replySnapshot.senderName,
+      replySnapshot.message,
+      imageData?.secureUrl || null,
+      imageData?.publicId || null,
+      imageData?.format || null,
+      imageData?.bytes || null,
+      imageData?.width || null,
+      imageData?.height || null
+    ]);
 
     const savedMessage = result.rows[0];
     const { telegramId: ownerId, replyToMessageId: parentId, replyToSenderName, replyToMessage, ...publicMessage } = savedMessage;
