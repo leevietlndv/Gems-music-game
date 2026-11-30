@@ -5620,7 +5620,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
 
     let communityChatPendingImageFile = null;
     let communityChatPendingImageUrl = null;
-
+    let communityChatImageCompressionRequestId = 0;
 
     // Set lưu trữ ID các bài hát đã được thêm vào playlist trong phiên hiện tại
     const addedToPlaylistSet = new Set();
@@ -6466,7 +6466,106 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       }
     }
 
+    async function compressCommunityChatImageToWebP(file) {
+      let bitmap = null;
+      let sourceUrl = null;
+
+      try {
+        let source;
+        let width;
+        let height;
+
+        if (typeof createImageBitmap === 'function') {
+          bitmap = await createImageBitmap(file);
+          source = bitmap;
+          width = bitmap.width;
+          height = bitmap.height;
+        } else {
+          sourceUrl = URL.createObjectURL(file);
+
+          const image = await new Promise((resolve, reject) => {
+            const img = new Image();
+
+            img.onload = () => resolve(img);
+            img.onerror = () => reject(new Error('Không thể đọc ảnh.'));
+            img.src = sourceUrl;
+          });
+
+          source = image;
+          width = image.naturalWidth;
+          height = image.naturalHeight;
+        }
+
+        if (!width || !height) {
+          throw new Error('Kích thước ảnh không hợp lệ.');
+        }
+
+        // Không phóng to ảnh nhỏ hơn 1200 px.
+        const scale = Math.min(1, 1200 / width);
+
+        const outputWidth = Math.max(1, Math.round(width * scale));
+        const outputHeight = Math.max(1, Math.round(height * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = outputWidth;
+        canvas.height = outputHeight;
+
+        const context = canvas.getContext('2d');
+
+        if (!context) {
+          throw new Error('Không thể khởi tạo bộ xử lý ảnh.');
+        }
+
+        context.drawImage(
+          source,
+          0,
+          0,
+          outputWidth,
+          outputHeight
+        );
+
+        const blob = await new Promise((resolve, reject) => {
+          canvas.toBlob(
+            result => {
+              if (!result) {
+                reject(new Error('Không thể nén ảnh.'));
+                return;
+              }
+
+              resolve(result);
+            },
+            'image/webp',
+            0.78
+          );
+        });
+
+        if (blob.type !== 'image/webp') {
+          throw new Error('Trình duyệt không hỗ trợ xuất ảnh WebP.');
+        }
+
+        const originalName = String(file.name || 'image')
+          .replace(/\.[^.]+$/, '');
+
+        return new File(
+          [blob],
+          `${originalName}.webp`,
+          {
+            type: 'image/webp',
+            lastModified: Date.now()
+          }
+        );
+
+      } finally {
+        if (bitmap) bitmap.close();
+
+        if (sourceUrl) {
+          URL.revokeObjectURL(sourceUrl);
+        }
+      }
+    }
+
     function clearCommunityChatPendingImage() {
+      communityChatImageCompressionRequestId++;
       communityChatPendingImageFile = null;
 
       if (communityChatPendingImageUrl) {
@@ -7046,7 +7145,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       setCommunityChatStatus('Đã hủy ảnh đính kèm.');
     });
 
-    communityChatInputEl?.addEventListener('paste', (event) => {
+    communityChatInputEl?.addEventListener('paste', async (event) => {
       const items = Array.from(event.clipboardData?.items || []);
 
       const imageItem = items.find(item =>
@@ -7060,8 +7159,40 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
 
       event.preventDefault();
 
-      setCommunityChatPendingImage(file);
+      if (communityChatEditingId) {
+        setCommunityChatPendingImage(file);
+        return;
+      }
+
+      const requestId = ++communityChatImageCompressionRequestId;
+
+      setCommunityChatStatus('Đang xử lý và nén ảnh WebP...');
+
+      try {
+        const compressedFile =
+          await compressCommunityChatImageToWebP(file);
+
+        // Bỏ qua kết quả của lần dán ảnh cũ.
+        if (requestId !== communityChatImageCompressionRequestId) {
+          return;
+        }
+
+        setCommunityChatPendingImage(compressedFile);
+
+        setCommunityChatStatus('Đã nén ảnh WebP thành công. Sẵn sàng cho Phase 3.');
+
+      } catch (error) {
+        if (requestId !== communityChatImageCompressionRequestId) {
+          return;
+        }
+
+        setCommunityChatStatus(
+          error.message || 'Không thể xử lý ảnh.',
+          true
+        );
+      }
     });
+
     communityChatInputEl?.addEventListener('input', updateCommunityChatCounter);
     communityChatInputEl?.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' && !event.shiftKey) {
