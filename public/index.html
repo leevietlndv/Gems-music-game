@@ -6381,17 +6381,49 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
           quote.append(quoteSender, quoteText);
           bubble.appendChild(quote);
         }
+ 
+        // Dựng nội dung văn bản (nếu có).
+        const messageText = String(item.message || '').trim();
 
-        const body = document.createElement('div');
-        body.className = 'community-chat-message-text';
-        body.textContent = item.message || '';
-        bubble.appendChild(body);
+        if (messageText || item.editedAt) {
+          const body = document.createElement('div');
+          body.className = 'community-chat-message-text';
+          body.textContent = messageText;
 
-        if (item.editedAt) {
-          const edited = document.createElement('span');
-          edited.className = 'community-chat-edited-label';
-          edited.textContent = ' · đã chỉnh sửa';
-          body.appendChild(edited);
+          if (item.editedAt) {
+            const edited = document.createElement('span');
+            edited.className = 'community-chat-edited-label';
+            edited.textContent = ' · đã chỉnh sửa';
+            body.appendChild(edited);
+          }
+
+          bubble.appendChild(body);
+        }
+
+        // Phase 4A: Hiển thị ảnh Cloudinary trong tin nhắn.
+        if (item.imageSecureUrl) {
+          try {
+            const imageUrl = new URL(item.imageSecureUrl);
+
+            // Chỉ chấp nhận ảnh HTTPS từ Cloudinary.
+            if (
+              imageUrl.protocol === 'https:' &&
+              imageUrl.hostname === 'res.cloudinary.com'
+            ) {
+              const chatImage = document.createElement('img');
+
+              chatImage.className = 'community-chat-message-image';
+              chatImage.src = imageUrl.href;
+              chatImage.alt = 'Ảnh đính kèm trong tin nhắn';
+              chatImage.loading = 'lazy';
+              chatImage.decoding = 'async';
+              chatImage.referrerPolicy = 'no-referrer';
+
+              bubble.appendChild(chatImage);
+            }
+          } catch (error) {
+            console.warn('Community Chat: URL ảnh không hợp lệ.', error);
+          }
         }
 
         const actions = document.createElement('div');
