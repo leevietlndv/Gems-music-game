@@ -6383,6 +6383,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         }
  
         // Dựng nội dung văn bản (nếu có).
+
         const messageText = String(item.message || '').trim();
 
         if (messageText || item.editedAt) {
@@ -6418,6 +6419,13 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
               chatImage.loading = 'lazy';
               chatImage.decoding = 'async';
               chatImage.referrerPolicy = 'no-referrer';
+
+              chatImage.style.cursor = 'zoom-in';
+
+              chatImage.addEventListener('click', (event) => {
+                event.stopPropagation();
+                openCommunityChatImageViewer(imageUrl.href);
+              });
 
               bubble.appendChild(chatImage);
             }
@@ -6763,6 +6771,100 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         communityChatInputEl.focus();
         communityChatInputEl.setSelectionRange(communityChatInputEl.value.length, communityChatInputEl.value.length);
       }
+    }
+
+    function openCommunityChatImageViewer(imageUrl) {
+      // Không tạo nhiều hộp xem ảnh cùng lúc.
+      if (document.getElementById('communityChatImageViewer')) return;
+
+      const overlay = document.createElement('div');
+      overlay.id = 'communityChatImageViewer';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.setAttribute('aria-label', 'Xem ảnh phóng to');
+
+      Object.assign(overlay.style, {
+        position: 'fixed',
+        inset: '0',
+        zIndex: '10000',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '24px',
+        boxSizing: 'border-box',
+        background: 'rgba(0, 0, 0, 0.92)',
+        cursor: 'zoom-out'
+      });
+
+      const image = document.createElement('img');
+      image.src = imageUrl;
+      image.alt = 'Ảnh phóng to trong Community Chat';
+
+      Object.assign(image.style, {
+        display: 'block',
+        maxWidth: '94vw',
+        maxHeight: '90vh',
+        width: 'auto',
+        height: 'auto',
+        objectFit: 'contain',
+        borderRadius: '8px',
+        boxShadow: '0 8px 32px rgba(0,0,0,.4)',
+        cursor: 'default'
+      });
+
+      const closeButton = document.createElement('button');
+      closeButton.type = 'button';
+      closeButton.textContent = '×';
+      closeButton.setAttribute('aria-label', 'Đóng ảnh');
+
+      Object.assign(closeButton.style, {
+        position: 'absolute',
+        top: '12px',
+        right: '16px',
+        width: '42px',
+        height: '42px',
+        border: '0',
+        borderRadius: '50%',
+        background: 'rgba(255,255,255,.16)',
+        color: '#fff',
+        fontSize: '32px',
+        lineHeight: '1',
+        cursor: 'pointer'
+      });
+
+      const previousOverflow = document.body.style.overflow;
+
+      function closeViewer() {
+        overlay.remove();
+        document.body.style.overflow = previousOverflow;
+        document.removeEventListener('keydown', handleViewerKeydown);
+      }
+
+      function handleViewerKeydown(event) {
+        if (event.key === 'Escape') {
+          closeViewer();
+        }
+      }
+
+      closeButton.addEventListener('click', closeViewer);
+
+      overlay.addEventListener('click', (event) => {
+        if (event.target === overlay) {
+          closeViewer();
+        }
+      });
+
+      image.addEventListener('click', (event) => {
+        event.stopPropagation();
+      });
+
+      overlay.append(image, closeButton);
+      document.body.appendChild(overlay);
+
+      document.body.style.overflow = 'hidden';
+      document.addEventListener('keydown', handleViewerKeydown);
+
+      closeButton.focus();
     }
 
     function upsertCommunityChatMessage(message, shouldScroll = true, forceBottom = false) {
