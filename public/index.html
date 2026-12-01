@@ -6610,7 +6610,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         communityChatImagePreviewEl.hidden = false;
       }
 
-      setCommunityChatStatus('Đã nhận ảnh từ clipboard. Gửi ảnh sẽ được bật ở Phase 3.');
+      setCommunityChatStatus('Đã nhận ảnh WebP. Bạn có thể gửi ngay.');
 
       updateCommunityChatCounter();
 
@@ -6826,83 +6826,250 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       }
     }
 
-    async function sendCommunityChatMessage() {
-      if (communityChatSending) return;
-      if (!socketAuthenticated || !telegramInitData) {
-        setCommunityChatStatus('Vui lòng chờ Telegram xác thực.', true);
-        return;
-      }
-      if (communityChatPendingImageFile) {
-        setCommunityChatStatus(
-          'Phase 1 chỉ xem trước ảnh; chức năng gửi ảnh sẽ được bổ sung ở Phase 3.',
-          true
-        );
-        return;
-      }
-      const message = String(communityChatInputEl?.value || '').trim();
-      const characterCount = countChatGraphemes(message);
-      if (!message) {
-        setCommunityChatStatus(communityChatEditingId ? 'Nội dung chỉnh sửa không được để trống.' : 'Bạn chưa nhập tin nhắn.', true);
-        communityChatInputEl?.focus();
-        return;
-      }
-      if (characterCount > COMMUNITY_CHAT_MAX_CHARS) {
-        setCommunityChatStatus('Tin nhắn tối đa 100 ký tự.', true);
-        return;
-      }
-      communityChatSending = true;
-      communityChatSendBtn.disabled = true;
-      setCommunityChatStatus(communityChatEditingId ? 'Đang lưu chỉnh sửa...' : 'Đang gửi...');
-      try {
-        const isEditing = !!communityChatEditingId;
-        const url = isEditing
-          ? `/api/community-chat/messages/${encodeURIComponent(communityChatEditingId)}`
-          : '/api/community-chat/messages';
-        const response = await fetch(url, {
-          method: isEditing ? 'PUT' : 'POST',
+async function sendCommunityChatMessage() {
+  if (communityChatSending) return;
+
+  if (!socketAuthenticated || !telegramInitData) {
+    setCommunityChatStatus('Vui lòng chờ Telegram xác thực.', true);
+    return;
+  }
+
+  const isEditing = !!communityChatEditingId;
+  const pendingImage = communityChatPendingImageFile;
+  const message = String(communityChatInputEl?.value || '').trim();
+  const characterCount = countChatGraphemes(message);
+
+  // Không cho đính kèm ảnh khi chỉnh sửa tin nhắn cũ.
+  if (isEditing && pendingImage) {
+    setCommunityChatStatus(
+      'Không thể đính kèm ảnh khi đang chỉnh sửa tin nhắn.',
+      true
+    );
+    return;
+  }
+
+  if (!message && !pendingImage) {
+    setCommunityChatStatus(
+      isEditing
+        ? 'Nội dung chỉnh sửa không được để trống.'
+        : 'Bạn chưa nhập tin nhắn hoặc chọn ảnh.',
+      true
+    );
+    communityChatInputEl?.focus();
+    return;
+  }
+
+  if (characterCount > COMMUNITY_CHAT_MAX_CHARS) {
+    setCommunityChatStatus('Tin nhắn tối đa 100 ký tự.', true);
+    return;
+  }
+
+  communityChatSending = true;
+  communityChatSendBtn.disabled = true;
+
+  setCommunityChatStatus(
+    isEditing
+      ? 'Đang lưu chỉnh sửa...'
+      : pendingImage
+        ? 'Đang chuẩn bị tải ảnh lên...'
+        : 'Đang gửi...'
+  );
+
+  try {
+    let imageData = null;
+
+    // PHASE 3C: Upload ảnh lên Cloudinary trước khi gửi tin nhắn.
+    if (pendingImage && !isEditing) {
+      // Bước 1: Xin chữ ký upload từ server.
+      const signatureResponse = await fetch(
+        '/api/community-chat/messages/image-upload-signature',
+        {
+          method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            initData: telegramInitData,
-            message,
-            ...(communityChatReplyTo ? { replyToMessageId: String(communityChatReplyTo.id) } : {})
+            initData: telegramInitData
           })
-        });
-        const data = await response.json();
-        if (!response.ok || data?.success !== true || !data.message) {
-          throw new Error(data?.message || (isEditing ? 'Không thể chỉnh sửa tin nhắn.' : 'Không thể gửi tin nhắn.'));
         }
-        if (isEditing) {
-          const current = communityChatMessages.get(String(data.message.id)) || {};
-          upsertCommunityChatMessage({ ...current, ...data.message, isOwn: true }, false);
-          setCommunityChatStatus('Đã cập nhật tin nhắn');
-        } else {
-          upsertCommunityChatMessage(data.message, true, true);
-          setCommunityChatStatus('Đã gửi tin nhắn');
-        }
-        communityChatInputEl.value = '';
-        setCommunityChatComposeMode(null);
-        updateCommunityChatCounter();
-      } catch (error) {
-        console.error('❌ Community Chat send/edit error:', error);
-        setCommunityChatStatus(error.message || 'Thao tác thất bại.', true);
-      } finally {
-        communityChatSending = false;
-        updateCommunityChatCounter();
+      );
+
+      const signatureData = await signatureResponse.json();
+
+      if (
+        !signatureResponse.ok ||
+        signatureData?.success !== true
+      ) {
+        throw new Error(
+          signatureData?.message || 'Không thể xác thực quyền tải ảnh.'
+        );
       }
+
+      // Bước 2: Kiểm tra file trước khi upload.
+      if (
+        pendingImage.type !== 'image/webp' ||
+        pendingImage.size < 1 ||
+        pendingImage.size > signatureData.maxBytes
+      ) {
+        throw new Error('Ảnh WebP không hợp lệ hoặc vượt quá dung lượng cho phép.');
+      }
+
+      // Bước 3: Upload trực tiếp lên Cloudinary.
+      setCommunityChatStatus('Đang tải ảnh lên Cloudinary...');
+
+      const uploadForm = new FormData();
+      uploadForm.append('file', pendingImage);
+      uploadForm.append('api_key', signatureData.apiKey);
+      uploadForm.append('timestamp', String(signatureData.timestamp));
+      uploadForm.append('folder', signatureData.folder);
+      uploadForm.append('public_id', signatureData.uploadFileName);
+      uploadForm.append('signature', signatureData.signature);
+
+      const uploadResponse = await fetch(
+        `https://api.cloudinary.com/v1_1/${encodeURIComponent(signatureData.cloudName)}/image/upload`,
+        {
+          method: 'POST',
+          body: uploadForm
+        }
+      );
+
+      const uploadData = await uploadResponse.json();
+
+      if (!uploadResponse.ok || !uploadData?.secure_url) {
+        throw new Error(
+          uploadData?.error?.message || 'Không thể tải ảnh lên Cloudinary.'
+        );
+      }
+
+      // Bước 4: Kiểm tra kết quả Cloudinary trả về.
+      if (
+        uploadData.public_id !== signatureData.expectedPublicId ||
+        uploadData.format !== 'webp' ||
+        !Number.isSafeInteger(uploadData.bytes) ||
+        uploadData.bytes < 1 ||
+        uploadData.bytes > signatureData.maxBytes ||
+        !Number.isSafeInteger(uploadData.width) ||
+        uploadData.width < 1 ||
+        uploadData.width > 1200 ||
+        !Number.isSafeInteger(uploadData.height) ||
+        uploadData.height < 1 ||
+        !uploadData.secure_url.startsWith(
+          `https://res.cloudinary.com/${signatureData.cloudName}/image/upload/`
+        )
+      ) {
+        throw new Error('Cloudinary trả về thông tin ảnh không hợp lệ.');
+      }
+
+      imageData = {
+        publicId: uploadData.public_id,
+        secureUrl: uploadData.secure_url,
+        format: uploadData.format,
+        bytes: uploadData.bytes,
+        width: uploadData.width,
+        height: uploadData.height
+      };
     }
+
+    // Bước 5: Gửi nội dung và metadata ảnh đến server.
+    setCommunityChatStatus(
+      pendingImage
+        ? 'Đang lưu tin nhắn và ảnh...'
+        : isEditing
+          ? 'Đang lưu chỉnh sửa...'
+          : 'Đang gửi...'
+    );
+
+    const url = isEditing
+      ? `/api/community-chat/messages/${encodeURIComponent(communityChatEditingId)}`
+      : '/api/community-chat/messages';
+
+    const response = await fetch(url, {
+      method: isEditing ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        initData: telegramInitData,
+        message,
+        ...(imageData ? { image: imageData } : {}),
+        ...(communityChatReplyTo
+          ? { replyToMessageId: String(communityChatReplyTo.id) }
+          : {})
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || data?.success !== true || !data.message) {
+      throw new Error(
+        data?.message ||
+        (isEditing
+          ? 'Không thể chỉnh sửa tin nhắn.'
+          : 'Không thể gửi tin nhắn.')
+      );
+    }
+
+    // Chỉ xóa ảnh chờ sau khi server xác nhận lưu thành công.
+    if (pendingImage) {
+      clearCommunityChatPendingImage();
+    }
+
+    if (isEditing) {
+      const current =
+        communityChatMessages.get(String(data.message.id)) || {};
+
+      upsertCommunityChatMessage(
+        { ...current, ...data.message, isOwn: true },
+        false
+      );
+
+      setCommunityChatStatus('Đã cập nhật tin nhắn');
+    } else {
+      upsertCommunityChatMessage(data.message, true, true);
+      setCommunityChatStatus('Đã gửi tin nhắn');
+    }
+
+    communityChatInputEl.value = '';
+    setCommunityChatComposeMode(null);
+    updateCommunityChatCounter();
+
+  } catch (error) {
+    console.error('❌ Community Chat send/upload error:', error);
+    setCommunityChatStatus(
+      error.message || 'Thao tác thất bại.',
+      true
+    );
+  } finally {
+    communityChatSending = false;
+    updateCommunityChatCounter();
+  }
+}
 
     function updateCommunityChatCounter() {
       if (!communityChatInputEl || !communityChatCounterEl) return;
+
       const count = countChatGraphemes(communityChatInputEl.value);
-      communityChatCounterEl.textContent = `${count}/${COMMUNITY_CHAT_MAX_CHARS}`;
-      communityChatCounterEl.style.color = count > COMMUNITY_CHAT_MAX_CHARS ? '#d32f2f' : '';
+      const hasText = !!String(communityChatInputEl.value || '').trim();
+      const hasImage = !!communityChatPendingImageFile;
+      const isEditing = !!communityChatEditingId;
+
+      communityChatCounterEl.textContent =
+        `${count}/${COMMUNITY_CHAT_MAX_CHARS}`;
+
+      communityChatCounterEl.style.color =
+        count > COMMUNITY_CHAT_MAX_CHARS ? '#d32f2f' : '';
+
       if (communityChatSendBtn) {
-        communityChatSendBtn.disabled = communityChatSending ||
-        !!communityChatPendingImageFile ||
-        !socketAuthenticated ||
-        !telegramInitData ||
-        !String(communityChatInputEl.value || '').trim() ||
-        count > COMMUNITY_CHAT_MAX_CHARS;
+        const hasContent = isEditing
+          ? hasText
+          : (hasText || hasImage);
+
+        communityChatSendBtn.disabled =
+          communityChatSending ||
+          !socketAuthenticated ||
+          !telegramInitData ||
+          !hasContent ||
+          count > COMMUNITY_CHAT_MAX_CHARS;
+
+        communityChatSendBtn.title = hasImage
+          ? 'Gửi ảnh và tin nhắn'
+          : (isEditing ? 'Lưu chỉnh sửa' : 'Gửi');
       }
     }
     function revealCommunityChatReactionPicker(picker) {
