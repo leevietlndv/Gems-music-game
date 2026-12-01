@@ -2335,6 +2335,12 @@ app.get('/api/community-chat/messages', async (req, res) => {
           m.image_bytes AS "imageBytes",
           m.image_width AS "imageWidth",
           m.image_height AS "imageHeight",
+          m.image_secure_url AS "imageSecureUrl",
+          m.image_public_id AS "imagePublicId",
+          m.image_format AS "imageFormat",
+          m.image_bytes AS "imageBytes",
+          m.image_width AS "imageWidth",
+          m.image_height AS "imageHeight",
           m.created_at AS "createdAt",
           m.edited_at AS "editedAt",
           m.is_emphasized AS "isEmphasized",
@@ -2476,6 +2482,16 @@ const characterCount = countCommunityChatCharacters(message);
 // Metadata ảnh do frontend gửi sau khi upload Cloudinary thành công.
 const imageInput = req.body?.image;
 
+if (
+  imageInput != null &&
+  (typeof imageInput !== 'object' || Array.isArray(imageInput))
+) {
+  return res.status(400).json({
+    success: false,
+    message: 'Thông tin ảnh không hợp lệ.'
+  });
+}
+
 let imageData = null;
 
 if (imageInput != null) {
@@ -2490,16 +2506,26 @@ if (imageInput != null) {
   const height = Number(imageInput.height);
 
   const expectedFolder = `${COMMUNITY_CHAT_MESSAGE_IMAGE_FOLDER}/`;
-  const expectedUrlPrefix =
-    `https://res.cloudinary.com/${cloudinaryConfig.cloudName}/image/upload/`;
 
   const validPublicId =
     publicId.startsWith(expectedFolder) &&
     /^[a-f0-9]{32}$/.test(publicId.slice(expectedFolder.length));
 
+  let parsedImageUrl = null;
+
+  try {
+    parsedImageUrl = new URL(secureUrl);
+  } catch (_) {}
+
   const validUrl =
     Boolean(cloudinaryConfig.cloudName) &&
-    secureUrl.startsWith(expectedUrlPrefix);
+    parsedImageUrl !== null &&
+    parsedImageUrl.protocol === 'https:' &&
+    parsedImageUrl.hostname === 'res.cloudinary.com' &&
+    parsedImageUrl.pathname.includes(
+      `/${cloudinaryConfig.cloudName}/image/upload/`
+    ) &&
+    parsedImageUrl.pathname.endsWith(`/${publicId}.webp`);
 
   const validMetadata =
     format === 'webp' &&
