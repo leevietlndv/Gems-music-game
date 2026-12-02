@@ -6382,26 +6382,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
           bubble.appendChild(quote);
         }
  
-        // Dựng nội dung văn bản (nếu có).
-
-        const messageText = String(item.message || '').trim();
-
-        if (messageText || item.editedAt) {
-          const body = document.createElement('div');
-          body.className = 'community-chat-message-text';
-          body.textContent = messageText;
-
-          if (item.editedAt) {
-            const edited = document.createElement('span');
-            edited.className = 'community-chat-edited-label';
-            edited.textContent = ' · đã chỉnh sửa';
-            body.appendChild(edited);
-          }
-
-          bubble.appendChild(body);
-        }
-
-        // Phase 4A: Hiển thị ảnh Cloudinary trong tin nhắn.
+                // Phase 4A: Hiển thị ảnh Cloudinary trong tin nhắn.
         if (item.imageSecureUrl) {
           try {
             const imageUrl = new URL(item.imageSecureUrl);
@@ -6432,6 +6413,24 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
           } catch (error) {
             console.warn('Community Chat: URL ảnh không hợp lệ.', error);
           }
+        }
+        
+        // Dựng nội dung văn bản (nếu có).
+        const messageText = String(item.message || '').trim();
+
+        if (messageText || item.editedAt) {
+          const body = document.createElement('div');
+          body.className = 'community-chat-message-text';
+          body.textContent = messageText;
+
+          if (item.editedAt) {
+            const edited = document.createElement('span');
+            edited.className = 'community-chat-edited-label';
+            edited.textContent = ' · đã chỉnh sửa';
+            body.appendChild(edited);
+          }
+
+          bubble.appendChild(body);
         }
 
         const actions = document.createElement('div');
