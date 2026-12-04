@@ -2443,16 +2443,44 @@ app.put('/api/community-chat/backgrounds/:id/active', async (req, res) => {
     client.release();
   }
 });
+
 app.post('/api/community-chat/backgrounds/reset', async (req, res) => {
-  const owner = await requireBackgroundOwner(req, res);
-  if (!owner) return;
+  const manager = await requireBackgroundManager(req, res);
+  if (!manager) return;
+
   try {
-    await pool.query(`UPDATE community_chat_background_state SET background_id = NULL, updated_by = $1, updated_at = CURRENT_TIMESTAMP WHERE id = 1`, [owner.telegramId]);
-    io.to(COMMUNITY_CHAT_ROOM).emit('communityChatBackgroundUpdated', { background: null });
-    return res.json({ success: true, background: null });
+    // Chỉ đặt lại hình nền của tài khoản đang thao tác.
+    await pool.query(`
+      INSERT INTO community_chat_background_user_state
+        (telegram_id, background_id, updated_at)
+      VALUES ($1, NULL, CURRENT_TIMESTAMP)
+      ON CONFLICT (telegram_id)
+      DO UPDATE SET
+        background_id = NULL,
+        updated_at = CURRENT_TIMESTAMP
+    `, [manager.telegramId]);
+
+    // Chỉ thông báo cho tài khoản hiện tại.
+    io.to(`myplaylist:${manager.telegramId}`).emit(
+      'communityChatBackgroundUpdated',
+      { background: null }
+    );
+
+    return res.json({
+      success: true,
+      background: null
+    });
+
   } catch (error) {
-    console.error('❌ Community Chat background reset error:', error);
-    return res.status(500).json({ success: false, message: 'Không thể khôi phục hình nền mặc định.' });
+    console.error(
+      '❌ Community Chat background reset error:',
+      error
+    );
+
+    return res.status(500).json({
+      success: false,
+      message: 'Không thể khôi phục hình nền mặc định.'
+    });
   }
 });
 
