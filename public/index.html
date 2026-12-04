@@ -6063,17 +6063,6 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       return data;
     }
 
-    async function loadCommunityChatBackgroundLibrary() {
-      if (!telegramInitData) return;
-      try {
-        const data = await communityChatBackgroundRequest(`/api/community-chat/backgrounds?initData=${encodeURIComponent(telegramInitData)}`, { cache: 'no-store' });
-        communityChatBackgrounds = Array.isArray(data.backgrounds) ? data.backgrounds : [];
-        applyCommunityChatBackground(data.activeBackground || null);
-      } catch (error) {
-        console.error('Community Chat background library:', error);
-        setCommunityChatBackgroundStatus(error.message || 'Không thể tải thư viện hình nền.', true);
-      }
-    }
 
     function renderCommunityChatBackgroundList() {
       if (!communityChatBackgroundList) return;
