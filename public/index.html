@@ -6158,8 +6158,13 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         const data = await communityChatBackgroundRequest(`/api/community-chat/backgrounds/${encodeURIComponent(item.id)}`, {
           method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: telegramInitData })
         });
-        communityChatBackgrounds = communityChatBackgrounds.filter(entry => String(entry.id) !== String(item.id));
-        applyCommunityChatBackground(data.activeBackground || null);
+        communityChatBackgrounds = communityChatBackgrounds.filter(
+          entry => String(entry.id) !== String(item.id)
+        );
+
+        if (isActive) {
+          applyCommunityChatBackground(null);
+        }
         setCommunityChatBackgroundStatus('Đã xóa hình nền khỏi thư viện.');
       } catch (error) { setCommunityChatBackgroundStatus(error.message, true); }
       finally { communityChatBackgroundBusy = false; renderCommunityChatBackgroundList(); }
@@ -6167,7 +6172,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
 
     async function uploadCommunityChatBackground() {
       const file = communityChatBackgroundPendingFile;
-      if (!window.isOwner || !file || communityChatBackgroundBusy) return;
+      if (!window.isAdmin || !file || communityChatBackgroundBusy) return;
       const allowed = ['image/jpeg', 'image/png', 'image/webp'];
       if (!allowed.includes(file.type) || file.size < 1 || file.size > 5 * 1024 * 1024) {
         setCommunityChatBackgroundStatus('Chỉ nhận JPG, PNG, WebP và dung lượng tối đa 5 MB.', true);
@@ -6201,7 +6206,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         if (communityChatBackgroundPreviewUrl) URL.revokeObjectURL(communityChatBackgroundPreviewUrl);
         communityChatBackgroundPreviewUrl = null;
         renderCommunityChatBackgroundList();
-        setCommunityChatBackgroundStatus('Đã thêm ảnh vào thư viện. Chọn “Áp dụng” để đặt làm hình nền chung.');
+        setCommunityChatBackgroundStatus('Đã thêm ảnh vào thư viện. Chọn “Áp dụng” để đặt làm hình nền cho tài khoản của bạn.');
       } catch (error) { setCommunityChatBackgroundStatus(error.message || 'Không thể tải hình nền.', true); }
       finally { communityChatBackgroundBusy = false; communityChatBackgroundPreviewUploadBtn.disabled = false; renderCommunityChatBackgroundList(); }
     }
@@ -6241,7 +6246,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       communityChatBackgroundPreviewUrl = null;
     });
     communityChatBackgroundResetBtn?.addEventListener('click', async () => {
-      if (!window.isOwner || communityChatBackgroundBusy) return;
+      if (!window.isAdmin || communityChatBackgroundBusy) return;
       if (!window.confirm('Khôi phục background mặc định theo theme hiện tại?')) return;
       communityChatBackgroundBusy = true;
       try {
