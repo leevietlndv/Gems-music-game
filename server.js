@@ -2183,7 +2183,7 @@ app.get('/api/community-chat/backgrounds', async (req, res) => {
         b.height,
         b.created_at AS "createdAt",
         b.created_by AS "createdBy",
-        (s.background_id = b.id) AS "isActive"
+        COALESCE(s.background_id = b.id, FALSE) AS "isActive"
       FROM community_chat_backgrounds b
       LEFT JOIN community_chat_background_user_state s
         ON s.telegram_id = $1
@@ -2192,6 +2192,7 @@ app.get('/api/community-chat/backgrounds', async (req, res) => {
     `, [telegramId, role]);
 
     // Trạng thái ảnh nền riêng của tài khoản đang đăng nhập.
+
     const active = await pool.query(`
       SELECT
         b.id,
@@ -2203,7 +2204,12 @@ app.get('/api/community-chat/backgrounds', async (req, res) => {
       LEFT JOIN community_chat_backgrounds b
         ON b.id = s.background_id
       WHERE s.telegram_id = $1
-    `, [telegramId]);
+        AND (
+          $2 = 'owner'
+          OR b.created_by = $1
+          OR b.id IS NULL
+        )
+    `, [telegramId, role]);
 
     return res.json({
       success: true,
@@ -2484,35 +2490,119 @@ app.post('/api/community-chat/backgrounds/reset', async (req, res) => {
   }
 });
 
+
 app.delete('/api/community-chat/backgrounds/:id', async (req, res) => {
-  const owner = await requireBackgroundOwner(req, res);
-  if (!owner) return;
+  const manager = await requireBackgroundManager(req, res);
+  if (!manager) return;
+
   const id = String(req.params.id || '');
-  if (!/^\d{1,18}$/.test(id)) return res.status(400).json({ success: false, message: 'ID hình nền không hợp lệ.' });
+
+  if (!/^\d{1,18}$/.test(id)) {
+    return res.status(400).json({
+      success: false,
+      message: 'ID hình nền không hợp lệ.'
+    });
+  }
+
   const config = getCloudinaryConfig();
-  if (!config.cloudName || !config.apiKey || !config.apiSecret) return res.status(503).json({ success: false, message: 'Cloudinary chưa được cấu hình.' });
+
+  if (!config.cloudName || !config.apiKey || !config.apiSecret) {
+    return res.status(503).json({
+      success: false,
+      message: 'Cloudinary chưa được cấu hình.'
+    });
+  }
+
   const client = await pool.connect();
+
   try {
     await client.query('BEGIN');
-    const found = await client.query('SELECT public_id FROM community_chat_backgrounds WHERE id = $1 FOR UPDATE', [id]);
+
+    // Lấy thông tin ảnh và khóa bản ghi trong lúc xử lý.
+    const found = await client.query(`
+      SELECT id, public_id, created_by
+      FROM community_chat_backgrounds
+      WHERE id = $1
+      FOR UPDATE
+    `, [id]);
+
     if (!found.rowCount) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: 'Không tìm thấy hình nền.' });
+
+      return res.status(404).json({
+        success: false,
+        message: 'Không tìm thấy hình nền.'
+      });
     }
-    const publicId = found.rows[0].public_id;
-    // If active, deletion atomically falls back to the theme's default chat background.
-    await client.query(`UPDATE community_chat_background_state SET background_id = NULL, updated_by = $1, updated_at = CURRENT_TIMESTAMP WHERE id = 1 AND background_id = $2`, [owner.telegramId, id]);
-    await cloudinaryDestroyImage(publicId, config);
-    await client.query('DELETE FROM community_chat_backgrounds WHERE id = $1', [id]);
+
+    const background = found.rows[0];
+
+    // Admin chỉ được xóa ảnh do chính mình tải lên.
+    if (
+      manager.role === 'admin' &&
+      String(background.created_by) !== manager.telegramId
+    ) {
+      await client.query('ROLLBACK');
+
+      return res.status(403).json({
+        success: false,
+        message: 'Bạn chỉ có thể xóa hình nền do chính mình tải lên.'
+      });
+    }
+
+    // Lấy danh sách tài khoản đang sử dụng hình nền này.
+    const affectedUsers = await client.query(`
+      SELECT telegram_id
+      FROM community_chat_background_user_state
+      WHERE background_id = $1
+      FOR UPDATE
+    `, [id]);
+
+    // Xóa ảnh khỏi Cloudinary.
+    await cloudinaryDestroyImage(background.public_id, config);
+
+    // Xóa bản ghi hình nền.
+    // FK ON DELETE SET NULL sẽ tự động đưa các tài khoản
+    // đang sử dụng ảnh này về hình nền mặc định.
+    await client.query(`
+      DELETE FROM community_chat_backgrounds
+      WHERE id = $1
+    `, [id]);
+
     await client.query('COMMIT');
-    const active = await pool.query(`SELECT b.id, b.secure_url AS "secureUrl", b.format, b.width, b.height FROM community_chat_background_state s LEFT JOIN community_chat_backgrounds b ON b.id=s.background_id WHERE s.id=1`);
-    io.to(COMMUNITY_CHAT_ROOM).emit('communityChatBackgroundUpdated', { background: active.rows[0]?.id ? active.rows[0] : null });
-    return res.json({ success: true, deletedId: id, activeBackground: active.rows[0]?.id ? active.rows[0] : null });
+
+    // Chỉ cập nhật giao diện của những tài khoản bị ảnh hưởng.
+    for (const user of affectedUsers.rows) {
+      io.to(`myplaylist:${String(user.telegram_id)}`).emit(
+        'communityChatBackgroundUpdated',
+        { background: null }
+      );
+    }
+
+    return res.json({
+      success: true,
+      deletedId: id,
+      affectedUsers: affectedUsers.rowCount
+    });
+
   } catch (error) {
-    try { await client.query('ROLLBACK'); } catch (_) {}
-    console.error('❌ Community Chat background delete error:', error);
-    return res.status(502).json({ success: false, message: 'Không thể xóa hình nền khỏi kho lưu trữ. Dữ liệu thư viện vẫn được giữ nguyên.' });
-  } finally { client.release(); }
+    try {
+      await client.query('ROLLBACK');
+    } catch (_) {}
+
+    console.error(
+      '❌ Community Chat background delete error:',
+      error
+    );
+
+    return res.status(502).json({
+      success: false,
+      message: 'Không thể xóa hình nền khỏi kho lưu trữ.'
+    });
+
+  } finally {
+    client.release();
+  }
 });
 
 // Community Chat Message Images — Phase 3
