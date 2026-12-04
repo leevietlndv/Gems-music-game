@@ -378,6 +378,36 @@ async function initDatabase() {
     ON CONFLICT (id) DO NOTHING
   `);
 
+  // Community Chat: trạng thái ảnh nền riêng cho từng tài khoản.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS community_chat_background_user_state (
+      telegram_id TEXT PRIMARY KEY,
+      background_id BIGINT
+        REFERENCES community_chat_backgrounds(id)
+        ON DELETE SET NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  // Index hỗ trợ truy vấn các tài khoản đang sử dụng một ảnh nền.
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS idx_community_chat_background_user_state_background
+    ON community_chat_background_user_state (background_id)
+  `);
+
+  // Chuyển lựa chọn hiện tại sang tài khoản Owner,
+  // nếu trạng thái cũ có ghi nhận người thực hiện.
+  await pool.query(`
+    INSERT INTO community_chat_background_user_state
+      (telegram_id, background_id)
+    SELECT updated_by, background_id
+    FROM community_chat_background_state
+    WHERE id = 1
+      AND updated_by IS NOT NULL
+      AND background_id IS NOT NULL
+    ON CONFLICT (telegram_id) DO NOTHING
+  `);
+
   console.log('🗄️ PostgreSQL: Database ready');
 }
 
@@ -1582,6 +1612,37 @@ function requireBackgroundOwner(req, res) {
   });
 }
 
+async function requireBackgroundManager(req, res) {
+  const auth = validateTelegramInitData(
+    req.body?.initData || req.query?.initData || ''
+  );
+
+  if (!auth.valid) {
+    res.status(401).json({
+      success: false,
+      message: `Xác thực Telegram thất bại: ${auth.message}`
+    });
+    return null;
+  }
+
+  const telegramId = String(auth.user.id);
+  const role = await getAdminRole(telegramId);
+
+  if (role !== 'owner' && role !== 'admin') {
+    res.status(403).json({
+      success: false,
+      message: 'Bạn không có quyền quản lý hình nền Community Chat.'
+    });
+    return null;
+  }
+
+  return {
+    user: auth.user,
+    telegramId,
+    role
+  };
+}
+
 function cloudinaryDestroyImage(publicId, config) {
   return new Promise((resolve, reject) => {
     const timestamp = Math.floor(Date.now() / 1000);
@@ -2089,32 +2150,83 @@ async function syncTelegramUserAvatar(telegramId) {
 // Read-only library/config is available to every authenticated Mini App user.
 app.get('/api/community-chat/backgrounds', async (req, res) => {
   const auth = validateTelegramInitData(req.query?.initData || '');
-  if (!auth.valid) return res.status(401).json({ success: false, message: 'Xác thực Telegram thất bại.' });
+
+  if (!auth.valid) {
+    return res.status(401).json({
+      success: false,
+      message: 'Xác thực Telegram thất bại.'
+    });
+  }
+
+  const telegramId = String(auth.user.id);
+  const role = await getAdminRole(telegramId);
+
   try {
+    // Thành viên thông thường không được xem thư viện quản lý.
+    if (role !== 'owner' && role !== 'admin') {
+      return res.json({
+        success: true,
+        backgrounds: [],
+        activeBackground: null
+      });
+    }
+
+    // Owner xem toàn bộ thư viện.
+    // Admin chỉ xem ảnh do chính mình tải lên.
     const result = await pool.query(`
-      SELECT b.id, b.secure_url AS "secureUrl", b.format, b.bytes, b.width, b.height,
-             b.created_at AS "createdAt", (s.background_id = b.id) AS "isActive"
+      SELECT
+        b.id,
+        b.secure_url AS "secureUrl",
+        b.format,
+        b.bytes,
+        b.width,
+        b.height,
+        b.created_at AS "createdAt",
+        b.created_by AS "createdBy",
+        (s.background_id = b.id) AS "isActive"
       FROM community_chat_backgrounds b
-      CROSS JOIN community_chat_background_state s
+      LEFT JOIN community_chat_background_user_state s
+        ON s.telegram_id = $1
+      WHERE ($2 = 'owner' OR b.created_by = $1)
       ORDER BY b.created_at DESC, b.id DESC
-    `);
+    `, [telegramId, role]);
+
+    // Trạng thái ảnh nền riêng của tài khoản đang đăng nhập.
     const active = await pool.query(`
-      SELECT b.id, b.secure_url AS "secureUrl", b.format, b.width, b.height
-      FROM community_chat_background_state s
-      LEFT JOIN community_chat_backgrounds b ON b.id = s.background_id
-      WHERE s.id = 1
-    `);
-    return res.json({ success: true, backgrounds: result.rows, activeBackground: active.rows[0]?.id ? active.rows[0] : null });
+      SELECT
+        b.id,
+        b.secure_url AS "secureUrl",
+        b.format,
+        b.width,
+        b.height
+      FROM community_chat_background_user_state s
+      LEFT JOIN community_chat_backgrounds b
+        ON b.id = s.background_id
+      WHERE s.telegram_id = $1
+    `, [telegramId]);
+
+    return res.json({
+      success: true,
+      backgrounds: result.rows,
+      activeBackground: active.rows[0]?.id
+        ? active.rows[0]
+        : null
+    });
+
   } catch (error) {
     console.error('❌ Community Chat background list error:', error);
-    return res.status(500).json({ success: false, message: 'Không thể tải thư viện hình nền.' });
+
+    return res.status(500).json({
+      success: false,
+      message: 'Không thể tải thư viện hình nền.'
+    });
   }
 });
 
 // Owner requests a short-lived upload signature; the browser uploads directly to Cloudinary.
 app.post('/api/community-chat/backgrounds/upload-signature', async (req, res) => {
-  const owner = await requireBackgroundOwner(req, res);
-  if (!owner) return;
+  const manager = await requireBackgroundManager(req, res);
+  if (!manager) return;
   const config = getCloudinaryConfig();
   if (!config.cloudName || !config.apiKey || !config.apiSecret) {
     return res.status(503).json({ success: false, message: 'Chưa cấu hình Cloudinary: CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET.' });
@@ -2165,7 +2277,7 @@ app.post('/api/community-chat/backgrounds', async (req, res) => {
       ON CONFLICT (public_id) DO NOTHING
       RETURNING id, public_id AS "publicId", secure_url AS "secureUrl", format, bytes, width, height,
                 created_at AS "createdAt"
-    `, [publicId, secureUrl, format, bytes, width, height, owner.telegramId]);
+    `, [publicId, secureUrl, format, bytes, width, height, manager.telegramId]);
     if (!result.rowCount) return res.status(409).json({ success: false, message: 'Hình nền này đã tồn tại trong thư viện.' });
     return res.status(201).json({ success: true, background: result.rows[0] });
   } catch (error) {
@@ -2175,8 +2287,8 @@ app.post('/api/community-chat/backgrounds', async (req, res) => {
 });
 
 app.put('/api/community-chat/backgrounds/:id/active', async (req, res) => {
-  const owner = await requireBackgroundOwner(req, res);
-  if (!owner) return;
+  const manager = await requireBackgroundManager(req, res);
+  if (!manager) return;
   const id = String(req.params.id || '');
   if (!/^\d{1,18}$/.test(id)) return res.status(400).json({ success: false, message: 'ID hình nền không hợp lệ.' });
   const client = await pool.connect();
