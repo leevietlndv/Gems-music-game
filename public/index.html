@@ -6114,25 +6114,42 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       });
     }
 
+
     async function activateCommunityChatBackground(id) {
-      if (!window.isOwner || communityChatBackgroundBusy) return;
+      if (!window.isAdmin || communityChatBackgroundBusy) return;
+
       communityChatBackgroundBusy = true;
       renderCommunityChatBackgroundList();
+
       try {
-        const data = await communityChatBackgroundRequest(`/api/community-chat/backgrounds/${encodeURIComponent(id)}/active`, {
-          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: telegramInitData })
-        });
+        const data = await communityChatBackgroundRequest(
+          `/api/community-chat/backgrounds/${encodeURIComponent(id)}/active`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ initData: telegramInitData })
+          }
+        );
+
         applyCommunityChatBackground(data.background || null);
-        setCommunityChatBackgroundStatus('Đã áp dụng hình nền cho toàn bộ phòng chat.');
-      } catch (error) { setCommunityChatBackgroundStatus(error.message, true); }
-      finally { communityChatBackgroundBusy = false; renderCommunityChatBackgroundList(); }
+
+        setCommunityChatBackgroundStatus(
+          'Đã áp dụng hình nền cho tài khoản của bạn.'
+        );
+
+      } catch (error) {
+        setCommunityChatBackgroundStatus(error.message, true);
+      } finally {
+        communityChatBackgroundBusy = false;
+        renderCommunityChatBackgroundList();
+      }
     }
 
     async function deleteCommunityChatBackground(item) {
-      if (!window.isOwner || communityChatBackgroundBusy) return;
+      if (!window.isAdmin || communityChatBackgroundBusy) return;
       const isActive = String(item.id) === String(communityChatActiveBackground?.id);
       const prompt = isActive
-        ? 'Hình nền này đang được sử dụng. Xóa sẽ đưa phòng chat về background mặc định. Bạn có chắc chắn?'
+        ? 'Hình nền này đang được tài khoản của bạn sử dụng. Xóa sẽ đưa tài khoản của bạn về hình nền mặc định. Bạn có chắc chắn?'
         : 'Bạn có chắc muốn xóa hình nền này khỏi thư viện?';
       if (!window.confirm(prompt)) return;
       communityChatBackgroundBusy = true;
