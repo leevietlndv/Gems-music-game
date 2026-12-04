@@ -2246,13 +2246,21 @@ app.post('/api/community-chat/backgrounds/upload-signature', async (req, res) =>
 });
 
 // Register metadata only after Cloudinary confirms the direct upload succeeded.
+
+// Register metadata only after Cloudinary confirms the direct upload succeeded.
 app.post('/api/community-chat/backgrounds', async (req, res) => {
-  const owner = await requireBackgroundOwner(req, res);
-  if (!owner) return;
+  const manager = await requireBackgroundManager(req, res);
+  if (!manager) return;
+
   const config = getCloudinaryConfig();
+
   if (!config.cloudName || !config.apiKey || !config.apiSecret) {
-    return res.status(503).json({ success: false, message: 'Cloudinary chưa được cấu hình.' });
+    return res.status(503).json({
+      success: false,
+      message: 'Cloudinary chưa được cấu hình.'
+    });
   }
+
   const body = req.body || {};
   const publicId = String(body.publicId || '').trim();
   const secureUrl = String(body.secureUrl || '').trim();
@@ -2260,32 +2268,85 @@ app.post('/api/community-chat/backgrounds', async (req, res) => {
   const bytes = Number(body.bytes);
   const width = Number(body.width);
   const height = Number(body.height);
+
   let parsedUrl;
-  try { parsedUrl = new URL(secureUrl); } catch (_) {}
-  const expectedPrefix = `https://res.cloudinary.com/${config.cloudName}/image/upload/`;
-  if (!publicId.startsWith(`${COMMUNITY_CHAT_BACKGROUND_FOLDER}/`) ||
-      !parsedUrl || parsedUrl.protocol !== 'https:' || !secureUrl.startsWith(expectedPrefix) ||
-      !['jpg', 'jpeg', 'png', 'webp'].includes(format) ||
-      !Number.isSafeInteger(bytes) || bytes < 1 || bytes > COMMUNITY_CHAT_BACKGROUND_MAX_BYTES ||
-      !Number.isSafeInteger(width) || width < 1 || !Number.isSafeInteger(height) || height < 1) {
-    return res.status(400).json({ success: false, message: 'Thông tin hình ảnh không hợp lệ hoặc vượt giới hạn 5 MB.' });
+
+  try {
+    parsedUrl = new URL(secureUrl);
+  } catch (_) {}
+
+  const expectedPrefix =
+    `https://res.cloudinary.com/${config.cloudName}/image/upload/`;
+
+  if (
+    !publicId.startsWith(`${COMMUNITY_CHAT_BACKGROUND_FOLDER}/`) ||
+    !parsedUrl ||
+    parsedUrl.protocol !== 'https:' ||
+    !secureUrl.startsWith(expectedPrefix) ||
+    !['jpg', 'jpeg', 'png', 'webp'].includes(format) ||
+    !Number.isSafeInteger(bytes) ||
+    bytes < 1 ||
+    bytes > COMMUNITY_CHAT_BACKGROUND_MAX_BYTES ||
+    !Number.isSafeInteger(width) ||
+    width < 1 ||
+    !Number.isSafeInteger(height) ||
+    height < 1
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: 'Thông tin hình ảnh không hợp lệ hoặc vượt giới hạn 5 MB.'
+    });
   }
+
   try {
     const result = await pool.query(`
-      INSERT INTO community_chat_backgrounds (public_id, secure_url, format, bytes, width, height, created_by)
+      INSERT INTO community_chat_backgrounds
+        (public_id, secure_url, format, bytes, width, height, created_by)
       VALUES ($1, $2, $3, $4, $5, $6, $7)
       ON CONFLICT (public_id) DO NOTHING
-      RETURNING id, public_id AS "publicId", secure_url AS "secureUrl", format, bytes, width, height,
-                created_at AS "createdAt"
-    `, [publicId, secureUrl, format, bytes, width, height, manager.telegramId]);
-    if (!result.rowCount) return res.status(409).json({ success: false, message: 'Hình nền này đã tồn tại trong thư viện.' });
-    return res.status(201).json({ success: true, background: result.rows[0] });
+      RETURNING
+        id,
+        public_id AS "publicId",
+        secure_url AS "secureUrl",
+        format,
+        bytes,
+        width,
+        height,
+        created_at AS "createdAt"
+    `, [
+      publicId,
+      secureUrl,
+      format,
+      bytes,
+      width,
+      height,
+      manager.telegramId
+    ]);
+
+    if (!result.rowCount) {
+      return res.status(409).json({
+        success: false,
+        message: 'Hình nền này đã tồn tại trong thư viện.'
+      });
+    }
+
+    return res.status(201).json({
+      success: true,
+      background: result.rows[0]
+    });
+
   } catch (error) {
-    console.error('❌ Community Chat background register error:', error);
-    return res.status(500).json({ success: false, message: 'Không thể lưu hình nền vào thư viện.' });
+    console.error(
+      '❌ Community Chat background register error:',
+      error
+    );
+
+    return res.status(500).json({
+      success: false,
+      message: 'Không thể lưu hình nền vào thư viện.'
+    });
   }
 });
-
 
 app.put('/api/community-chat/backgrounds/:id/active', async (req, res) => {
   const manager = await requireBackgroundManager(req, res);
