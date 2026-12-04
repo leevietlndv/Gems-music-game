@@ -2286,32 +2286,102 @@ app.post('/api/community-chat/backgrounds', async (req, res) => {
   }
 });
 
+
 app.put('/api/community-chat/backgrounds/:id/active', async (req, res) => {
   const manager = await requireBackgroundManager(req, res);
   if (!manager) return;
+
   const id = String(req.params.id || '');
-  if (!/^\d{1,18}$/.test(id)) return res.status(400).json({ success: false, message: 'ID hình nền không hợp lệ.' });
+
+  if (!/^\d{1,18}$/.test(id)) {
+    return res.status(400).json({
+      success: false,
+      message: 'ID hình nền không hợp lệ.'
+    });
+  }
+
   const client = await pool.connect();
+
   try {
     await client.query('BEGIN');
-    const found = await client.query('SELECT id FROM community_chat_backgrounds WHERE id = $1', [id]);
+
+    // Kiểm tra ảnh và người đã tải ảnh lên.
+    const found = await client.query(`
+      SELECT id, created_by
+      FROM community_chat_backgrounds
+      WHERE id = $1
+    `, [id]);
+
     if (!found.rowCount) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: 'Không tìm thấy hình nền.' });
+      return res.status(404).json({
+        success: false,
+        message: 'Không tìm thấy hình nền.'
+      });
     }
-    await client.query(`UPDATE community_chat_background_state SET background_id = $1, updated_by = $2, updated_at = CURRENT_TIMESTAMP WHERE id = 1`, [id, owner.telegramId]);
-    const selected = await client.query(`SELECT id, secure_url AS "secureUrl", format, width, height FROM community_chat_backgrounds WHERE id = $1`, [id]);
-    await client.query('COMMIT');
-    const payload = { background: selected.rows[0] };
-    io.to(COMMUNITY_CHAT_ROOM).emit('communityChatBackgroundUpdated', payload);
-    return res.json({ success: true, ...payload });
-  } catch (error) {
-    try { await client.query('ROLLBACK'); } catch (_) {}
-    console.error('❌ Community Chat background activate error:', error);
-    return res.status(500).json({ success: false, message: 'Không thể áp dụng hình nền.' });
-  } finally { client.release(); }
-});
 
+    // Admin chỉ được áp dụng ảnh do chính mình tải lên.
+    if (
+      manager.role === 'admin' &&
+      String(found.rows[0].created_by) !== manager.telegramId
+    ) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({
+        success: false,
+        message: 'Bạn chỉ có thể áp dụng hình nền do chính mình tải lên.'
+      });
+    }
+
+    // Lưu hình nền riêng cho tài khoản hiện tại.
+    await client.query(`
+      INSERT INTO community_chat_background_user_state
+        (telegram_id, background_id, updated_at)
+      VALUES ($1, $2, CURRENT_TIMESTAMP)
+      ON CONFLICT (telegram_id)
+      DO UPDATE SET
+        background_id = EXCLUDED.background_id,
+        updated_at = CURRENT_TIMESTAMP
+    `, [manager.telegramId, id]);
+
+    const selected = await client.query(`
+      SELECT id, secure_url AS "secureUrl", format, width, height
+      FROM community_chat_backgrounds
+      WHERE id = $1
+    `, [id]);
+
+    await client.query('COMMIT');
+
+    const payload = {
+      background: selected.rows[0]
+    };
+
+    // Chỉ cập nhật giao diện của tài khoản đang thao tác.
+    io.to(`myplaylist:${manager.telegramId}`).emit(
+      'communityChatBackgroundUpdated',
+      payload
+    );
+
+    return res.json({
+      success: true,
+      ...payload
+    });
+
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch (_) {}
+
+    console.error('❌ Community Chat background activate error:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Không thể áp dụng hình nền.'
+    });
+
+  } finally {
+    client.release();
+  }
+});
 app.post('/api/community-chat/backgrounds/reset', async (req, res) => {
   const owner = await requireBackgroundOwner(req, res);
   if (!owner) return;
