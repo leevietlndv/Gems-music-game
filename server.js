@@ -151,7 +151,16 @@ async function initDatabase() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS user_theme_preferences (
       telegram_id TEXT PRIMARY KEY,
-      theme_id TEXT NOT NULL CHECK (theme_id IN ('default', 'cyber', 'christmas', 'christmas_victorian', 'tet_vietnam')),
+      theme_id TEXT NOT NULL CHECK (
+        theme_id IN (
+          'default',
+          'cyber',
+          'christmas',
+          'christmas_victorian',
+          'tet_vietnam',
+          'neon-glass'
+        )
+      ),
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   `);
@@ -201,9 +210,19 @@ async function initDatabase() {
   await pool.query(`
     ALTER TABLE user_theme_preferences
     DROP CONSTRAINT IF EXISTS user_theme_preferences_theme_id_check;
+
     ALTER TABLE user_theme_preferences
     ADD CONSTRAINT user_theme_preferences_theme_id_check
-    CHECK (theme_id IN ('default', 'cyber', 'christmas', 'christmas_victorian', 'tet_vietnam'));
+    CHECK (
+      theme_id IN (
+        'default',
+        'cyber',
+        'christmas',
+        'christmas_victorian',
+        'tet_vietnam',
+        'neon-glass'
+      )
+    );
   `);
 
   await pool.query(`
