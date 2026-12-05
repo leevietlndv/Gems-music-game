@@ -5482,6 +5482,223 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
     }
     </style>
 
+    <style id="theme-neon-glass-secondary-panels">
+    /* =====================================================
+      NEON GLASS — PHASE 2E
+      SECONDARY PANELS, MENUS & DIALOGS
+      CSS only — isolated theme scope
+    ===================================================== */
+
+    /* ---------- Expanded panels ---------- */
+
+    body[data-theme="neon-glass"] .online-details,
+    body[data-theme="neon-glass"] .script-settings-details,
+    body[data-theme="neon-glass"] .blacklist-details,
+    body[data-theme="neon-glass"] .playlist-picker-card {
+      background: linear-gradient(
+        145deg,
+        rgba(30, 21, 54, 0.84),
+        rgba(12, 9, 27, 0.88)
+      ) !important;
+
+      color: #F5F1FF !important;
+
+      border: 1px solid rgba(183, 148, 255, 0.26) !important;
+
+      box-shadow:
+        0 8px 26px rgba(0, 0, 0, 0.25),
+        inset 0 1px 0 rgba(255, 255, 255, 0.055);
+
+      backdrop-filter: blur(16px) saturate(125%);
+      -webkit-backdrop-filter: blur(16px) saturate(125%);
+    }
+
+    /* Panel headings and labels */
+
+    body[data-theme="neon-glass"] .online-detail-title,
+    body[data-theme="neon-glass"] .script-settings-summary,
+    body[data-theme="neon-glass"] .blacklist-title,
+    body[data-theme="neon-glass"] .blacklist-summary {
+      color: #E5D8FF !important;
+    }
+
+    body[data-theme="neon-glass"] .online-empty,
+    body[data-theme="neon-glass"] .blacklist-empty,
+    body[data-theme="neon-glass"] .script-settings-unit,
+    body[data-theme="neon-glass"] .blacklist-user-reason {
+      color: #B8AECF !important;
+    }
+
+    /* ---------- Navigation dropdown ---------- */
+
+    body[data-theme="neon-glass"] .app-navbar-dropdown {
+      background: rgba(15, 10, 31, 0.94) !important;
+      color: #F5F1FF !important;
+
+      border: 1px solid rgba(183, 148, 255, 0.32) !important;
+      border-radius: 13px;
+
+      box-shadow:
+        0 12px 32px rgba(0, 0, 0, 0.38),
+        0 0 18px rgba(139, 92, 246, 0.12);
+
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+    }
+
+    /* ---------- Song and blacklist rows ---------- */
+
+    body[data-theme="neon-glass"] .song-item,
+    body[data-theme="neon-glass"] .blacklist-item {
+      background: rgba(28, 20, 49, 0.76) !important;
+      color: #F5F1FF !important;
+
+      border: 1px solid rgba(183, 148, 255, 0.19) !important;
+      border-radius: 10px;
+
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.16);
+    }
+
+    body[data-theme="neon-glass"] .song-item.is-playing {
+      border-color: rgba(0, 229, 255, 0.62) !important;
+
+      box-shadow:
+        0 0 13px rgba(0, 229, 255, 0.12),
+        inset 0 0 12px rgba(0, 229, 255, 0.045);
+    }
+
+    body[data-theme="neon-glass"] .song-title,
+    body[data-theme="neon-glass"] .blacklist-user-name {
+      color: #F5F1FF !important;
+    }
+
+    body[data-theme="neon-glass"] .song-sender {
+      color: #B8AECF !important;
+    }
+
+    /* Online user chips */
+
+    body[data-theme="neon-glass"] .online-user-chip {
+      background: rgba(139, 92, 246, 0.16) !important;
+      color: #E5D8FF !important;
+      border: 1px solid rgba(183, 148, 255, 0.26) !important;
+      border-radius: 999px;
+    }
+
+    /* ---------- Theme Preview overlay ---------- */
+
+    body[data-theme="neon-glass"] .gems-theme-overlay {
+      background: rgba(4, 3, 12, 0.76) !important;
+
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    body[data-theme="neon-glass"] .gems-theme-dialog {
+      background: linear-gradient(
+        145deg,
+        rgba(31, 22, 57, 0.97),
+        rgba(10, 8, 24, 0.98)
+      ) !important;
+
+      color: #F5F1FF !important;
+
+      border: 1px solid rgba(183, 148, 255, 0.38) !important;
+      border-radius: 17px;
+
+      box-shadow:
+        0 20px 60px rgba(0, 0, 0, 0.52),
+        0 0 26px rgba(139, 92, 246, 0.14);
+    }
+
+    body[data-theme="neon-glass"] .gems-theme-dialog h2 {
+      color: #F5F1FF !important;
+      text-shadow: 0 0 12px rgba(139, 92, 246, 0.25);
+    }
+
+    body[data-theme="neon-glass"] .gems-theme-help {
+      color: #B8AECF !important;
+    }
+
+    /* Theme options */
+
+    body[data-theme="neon-glass"] .gems-theme-option {
+      background: rgba(255, 255, 255, 0.045) !important;
+      color: #F5F1FF !important;
+
+      border: 1px solid rgba(183, 148, 255, 0.22) !important;
+      border-radius: 11px;
+
+      transition:
+        background 160ms ease,
+        border-color 160ms ease,
+        box-shadow 160ms ease;
+    }
+
+    body[data-theme="neon-glass"] .gems-theme-option:hover {
+      background: rgba(139, 92, 246, 0.13) !important;
+      border-color: rgba(183, 148, 255, 0.48) !important;
+    }
+
+    body[data-theme="neon-glass"] .gems-theme-option[aria-pressed="true"] {
+      background: rgba(0, 229, 255, 0.09) !important;
+      border-color: rgba(0, 229, 255, 0.66) !important;
+
+      box-shadow:
+        0 0 13px rgba(0, 229, 255, 0.10),
+        inset 0 0 12px rgba(0, 229, 255, 0.035);
+    }
+
+    body[data-theme="neon-glass"] .gems-theme-option-copy strong {
+      color: #F5F1FF !important;
+    }
+
+    body[data-theme="neon-glass"] .gems-theme-option-copy small,
+    body[data-theme="neon-glass"] .gems-theme-option-state {
+      color: #B8AECF !important;
+    }
+
+    /* Dialog action area */
+
+    body[data-theme="neon-glass"] .gems-theme-dialog-actions {
+      border-top: 1px solid rgba(183, 148, 255, 0.17);
+    }
+
+    /* ---------- Mobile performance ---------- */
+
+    @media (max-width: 600px) {
+      body[data-theme="neon-glass"] .online-details,
+      body[data-theme="neon-glass"] .script-settings-details,
+      body[data-theme="neon-glass"] .blacklist-details,
+      body[data-theme="neon-glass"] .playlist-picker-card,
+      body[data-theme="neon-glass"] .app-navbar-dropdown,
+      body[data-theme="neon-glass"] .gems-theme-dialog {
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+      }
+    }
+
+    /* Fallback for browsers without backdrop-filter */
+
+    @supports not (backdrop-filter: blur(1px)) {
+      body[data-theme="neon-glass"] .online-details,
+      body[data-theme="neon-glass"] .script-settings-details,
+      body[data-theme="neon-glass"] .blacklist-details,
+      body[data-theme="neon-glass"] .playlist-picker-card,
+      body[data-theme="neon-glass"] .app-navbar-dropdown,
+      body[data-theme="neon-glass"] .gems-theme-dialog {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      body[data-theme="neon-glass"] .gems-theme-option {
+        transition: none;
+      }
+    }
+    </style>
+
 </head>
 
 <body data-theme="cyber">
