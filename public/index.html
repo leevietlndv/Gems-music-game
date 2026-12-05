@@ -4592,17 +4592,21 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
 
 </style>
 
-    <style id="theme-neon-glass-foundation">
+    <style id="theme-neon-glass">
     /* =========================================================
-      GEMS RADIO · NEON GLASS
-      PHASE 1 — THEME FOUNDATION
-      Isolated theme tokens and page background only.
+      GEMS RADIO — NEON GLASS
+      CONSOLIDATED THEME CSS
+      Foundation + Phase 2A–2F
+      CSS only — isolated from all other themes
+      ========================================================= */
+
+    /* =========================================================
+      1. FOUNDATION — COLOR TOKENS & PAGE BACKGROUND
       ========================================================= */
 
     body[data-theme="neon-glass"] {
       color-scheme: dark;
 
-      /* Core palette */
       --gems-glass-bg: #090713;
       --gems-glass-bg-deep: #05040B;
 
@@ -4611,31 +4615,24 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       --gems-glass-cyan: #00E5FF;
       --gems-glass-pink: #FF4FD8;
 
-      /* Glass materials */
       --gems-glass-panel: rgba(20, 15, 38, 0.58);
       --gems-glass-panel-strong: rgba(18, 13, 32, 0.78);
       --gems-glass-panel-soft: rgba(255, 255, 255, 0.055);
 
-      /* Borders */
       --gems-glass-border: rgba(190, 160, 255, 0.24);
       --gems-glass-border-bright: rgba(0, 229, 255, 0.48);
 
-      /* Text */
       --gems-glass-text: #F5F1FF;
       --gems-glass-text-muted: #B8AECF;
 
-      /* Neon glow */
       --gems-glass-glow-purple: rgba(139, 92, 246, 0.24);
       --gems-glass-glow-cyan: rgba(0, 229, 255, 0.16);
       --gems-glass-glow-pink: rgba(255, 79, 216, 0.12);
 
-      /* Blur and depth tokens for later phases */
       --gems-glass-blur: 20px;
       --gems-glass-blur-strong: 28px;
-      --gems-glass-shadow:
-        0 12px 36px rgba(0, 0, 0, 0.34);
+      --gems-glass-shadow: 0 12px 36px rgba(0, 0, 0, 0.34);
 
-      /* Page foundation */
       background-color: var(--gems-glass-bg) !important;
       background-image:
         radial-gradient(
@@ -4663,13 +4660,10 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       background-attachment: fixed !important;
       color: var(--gems-glass-text) !important;
     }
-    </style>
 
-    <style id="theme-neon-glass-surfaces">
+
     /* =========================================================
-      GEMS RADIO · NEON GLASS
-      PHASE 2A — MAIN GLASS SURFACES
-      Chỉ áp dụng cho theme Neon Glass.
+      2. MAIN GLASS SURFACES
       ========================================================= */
 
     /* Header */
@@ -4692,7 +4686,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         inset 0 1px 0 rgba(255, 255, 255, 0.09);
     }
 
-    /* Navigation bar */
+    /* Navigation */
     body[data-theme="neon-glass"] .app-navbar-bar {
       background: var(--gems-glass-panel) !important;
       border: 1px solid var(--gems-glass-border) !important;
@@ -4704,70 +4698,75 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         inset 0 1px 0 rgba(255, 255, 255, 0.07);
     }
 
-    /* Online status */
-    body[data-theme="neon-glass"] .online-bar,
+    /* Online bar — single definition */
+    body[data-theme="neon-glass"] .online-bar {
+      background: rgba(16, 12, 31, 0.66) !important;
+      border: 1px solid rgba(190, 160, 255, 0.18);
+      border-radius: 12px;
+      box-shadow: 0 5px 18px rgba(0, 0, 0, 0.2);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    /* Expanded online panel */
     body[data-theme="neon-glass"] .online-details {
-      background: var(--gems-glass-panel) !important;
-      border: 1px solid var(--gems-glass-border);
-      border-radius: 13px;
-      backdrop-filter: blur(var(--gems-glass-blur));
-      -webkit-backdrop-filter: blur(var(--gems-glass-blur));
-      box-shadow:
-        0 6px 22px rgba(0, 0, 0, 0.20),
-        inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    }
-
-    /* Community Chat */
-    body[data-theme="neon-glass"] #communityChatCard {
-      background: var(--gems-glass-panel) !important;
-      border: 1px solid var(--gems-glass-border) !important;
-      border-radius: 17px;
-      backdrop-filter: blur(var(--gems-glass-blur));
-      -webkit-backdrop-filter: blur(var(--gems-glass-blur));
-      box-shadow:
-        0 12px 36px rgba(0, 0, 0, 0.30),
-        0 0 18px var(--gems-glass-glow-purple),
-        inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    }
-
-    /* Music Player */
-    body[data-theme="neon-glass"] #playerCard {
       background: linear-gradient(
         145deg,
-        rgba(27, 19, 49, 0.82),
-        rgba(12, 10, 25, 0.76)
+        rgba(30, 21, 54, 0.84),
+        rgba(12, 9, 27, 0.88)
       ) !important;
-      border: 1px solid var(--gems-glass-border-bright) !important;
+      color: var(--gems-glass-text) !important;
+      border: 1px solid rgba(183, 148, 255, 0.26) !important;
+      border-radius: 13px;
+      box-shadow:
+        0 8px 26px rgba(0, 0, 0, 0.25),
+        inset 0 1px 0 rgba(255, 255, 255, 0.055);
+      backdrop-filter: blur(16px) saturate(125%);
+      -webkit-backdrop-filter: blur(16px) saturate(125%);
+    }
+
+    /* Community Chat card — single definition */
+    body[data-theme="neon-glass"] #communityChatCard {
+      background: linear-gradient(
+        145deg,
+        rgba(30, 20, 55, 0.78),
+        rgba(10, 8, 24, 0.82)
+      ) !important;
+      border: 1px solid rgba(183, 148, 255, 0.28) !important;
       border-radius: 17px;
+      backdrop-filter: blur(var(--gems-glass-blur));
+      -webkit-backdrop-filter: blur(var(--gems-glass-blur));
+      box-shadow:
+        0 12px 36px rgba(0, 0, 0, 0.32),
+        0 0 22px rgba(139, 92, 246, 0.10),
+        inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    }
+
+    /* Player card — single definition */
+    body[data-theme="neon-glass"] #playerCard {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      border: 1px solid rgba(139, 92, 246, 0.48) !important;
+      border-radius: 18px !important;
+      background: linear-gradient(
+        145deg,
+        rgba(31, 22, 55, 0.82),
+        rgba(9, 8, 22, 0.76)
+      ) !important;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.09),
+        inset 0 0 28px rgba(139, 92, 246, 0.07),
+        0 12px 36px rgba(0, 0, 0, 0.38),
+        0 0 22px rgba(139, 92, 246, 0.10) !important;
       backdrop-filter: blur(var(--gems-glass-blur-strong));
       -webkit-backdrop-filter: blur(var(--gems-glass-blur-strong));
-      box-shadow:
-        0 12px 36px rgba(0, 0, 0, 0.34),
-        0 0 22px var(--gems-glass-glow-cyan),
-        inset 0 1px 0 rgba(255, 255, 255, 0.09);
     }
 
-    /* Mobile: reduce blur to keep rendering smooth */
-    @media (max-width: 600px) {
-      body[data-theme="neon-glass"] .header,
-      body[data-theme="neon-glass"] .app-navbar-bar,
-      body[data-theme="neon-glass"] .online-bar,
-      body[data-theme="neon-glass"] .online-details,
-      body[data-theme="neon-glass"] #communityChatCard,
-      body[data-theme="neon-glass"] #playerCard {
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-      }
-    }
-    </style>
 
-    <style id="theme-neon-glass-controls">
     /* =========================================================
-      GEMS RADIO · NEON GLASS
-      PHASE 2B — GLASS BUTTONS & INPUTS
+      3. BUTTONS & INPUTS
       ========================================================= */
-
-    /* ---------- BUTTON FOUNDATION ---------- */
 
     body[data-theme="neon-glass"] button {
       color: var(--gems-glass-text);
@@ -4789,7 +4788,6 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         opacity 0.2s ease;
     }
 
-    /* Hover */
     body[data-theme="neon-glass"] button:hover:not(:disabled) {
       border-color: var(--gems-glass-border-bright);
       background: linear-gradient(
@@ -4804,7 +4802,6 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         inset 0 1px 0 rgba(255, 255, 255, 0.13);
     }
 
-    /* Pressed */
     body[data-theme="neon-glass"] button:active:not(:disabled) {
       transform: scale(0.97);
       box-shadow:
@@ -4812,20 +4809,18 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         0 0 8px var(--gems-glass-glow-cyan);
     }
 
-    /* Keyboard focus */
     body[data-theme="neon-glass"] button:focus-visible {
       outline: 2px solid var(--gems-glass-cyan);
       outline-offset: 3px;
     }
 
-    /* Disabled */
     body[data-theme="neon-glass"] button:disabled {
       opacity: 0.42;
       cursor: not-allowed;
       box-shadow: none;
     }
 
-    /* Main submit button */
+    /* Main submit */
     body[data-theme="neon-glass"] .btn-submit {
       background: linear-gradient(
         110deg,
@@ -4839,8 +4834,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         inset 0 1px 0 rgba(255, 255, 255, 0.20);
     }
 
-    /* ---------- TEXT INPUTS ---------- */
-
+    /* Text inputs */
     body[data-theme="neon-glass"] input:not(
       [type="checkbox"]
     ):not(
@@ -4867,14 +4861,12 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         background 0.2s ease;
     }
 
-    /* Placeholder */
     body[data-theme="neon-glass"] input::placeholder,
     body[data-theme="neon-glass"] textarea::placeholder {
       color: var(--gems-glass-text-muted) !important;
       opacity: 0.72;
     }
 
-    /* Focus */
     body[data-theme="neon-glass"] input:not(
       [type="checkbox"]
     ):not(
@@ -4897,68 +4889,41 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         inset 0 2px 8px rgba(0, 0, 0, 0.18);
     }
 
-    /* Community Chat input */
     body[data-theme="neon-glass"] .community-chat-input {
-      background: rgba(12, 9, 25, 0.72) !important;
-      border-color: var(--gems-glass-border) !important;
+      background: rgba(15, 11, 30, 0.76) !important;
+      color: var(--gems-glass-text) !important;
+      border: 1px solid rgba(183, 148, 255, 0.30) !important;
+      border-radius: 10px;
+      box-shadow: inset 0 1px 7px rgba(0, 0, 0, 0.18);
+      caret-color: var(--gems-glass-cyan);
     }
 
-    /* ---------- SELECT OPTIONS ---------- */
+    body[data-theme="neon-glass"] .community-chat-input::placeholder {
+      color: #9185A9;
+    }
+
+    body[data-theme="neon-glass"] .community-chat-input:focus {
+      border-color: rgba(0, 229, 255, 0.72) !important;
+      box-shadow:
+        0 0 0 2px rgba(0, 229, 255, 0.09),
+        0 0 14px rgba(0, 229, 255, 0.10),
+        inset 0 1px 7px rgba(0, 0, 0, 0.18);
+    }
 
     body[data-theme="neon-glass"] select option {
       color: var(--gems-glass-text);
       background: #100B20;
     }
 
-    /* ---------- RANGE CONTROLS ---------- */
-
     body[data-theme="neon-glass"] input[type="range"] {
       accent-color: var(--gems-glass-cyan);
     }
 
-    /* ---------- MOBILE ---------- */
 
-    @media (max-width: 600px) {
-      body[data-theme="neon-glass"] button:hover:not(:disabled) {
-        box-shadow:
-          0 0 9px var(--gems-glass-glow-purple),
-          inset 0 1px 0 rgba(255, 255, 255, 0.10);
-      }
-    }
-    </style>
+    /* =========================================================
+      4. MUSIC PLAYER & PLAYBACK HUD
+      ========================================================= */
 
-
-    <style id="theme-neon-glass-player">
-    /* =====================================================
-      NEON GLASS — PHASE 2C
-      Player surface & playback HUD
-      Chỉ áp dụng cho theme neon-glass.
-      Không thay đổi HTML hoặc JavaScript.
-      ===================================================== */
-
-    /* Main player panel */
-    body[data-theme="neon-glass"] #playerCard {
-      position: relative;
-      overflow: hidden;
-      isolation: isolate;
-      border: 1px solid rgba(139, 92, 246, 0.48) !important;
-      border-radius: 18px !important;
-      background:
-        linear-gradient(
-          145deg,
-          rgba(31, 22, 55, 0.82),
-          rgba(9, 8, 22, 0.76)
-        ) !important;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.09),
-        inset 0 0 28px rgba(139, 92, 246, 0.07),
-        0 12px 36px rgba(0, 0, 0, 0.38),
-        0 0 22px rgba(139, 92, 246, 0.10) !important;
-      backdrop-filter: blur(var(--gems-glass-blur-strong));
-      -webkit-backdrop-filter: blur(var(--gems-glass-blur-strong));
-    }
-
-    /* Player title */
     body[data-theme="neon-glass"] #playerCard .card-title,
     body[data-theme="neon-glass"] #playerCard .player-label,
     body[data-theme="neon-glass"] #playerCard #playerTitleText {
@@ -4970,7 +4935,6 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       overflow-wrap: anywhere;
     }
 
-    /* Sender information */
     body[data-theme="neon-glass"] #playerCard .winner-sender-row,
     body[data-theme="neon-glass"] #playerCard .winner-sender-label {
       color: var(--gems-glass-text-muted) !important;
@@ -4981,7 +4945,6 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       text-shadow: 0 0 9px var(--gems-glass-glow-cyan);
     }
 
-    /* YouTube player frame */
     body[data-theme="neon-glass"] #playerCard .player-wrapper {
       border: 1px solid var(--gems-glass-border);
       border-radius: 13px;
@@ -4991,7 +4954,6 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         0 0 20px rgba(0, 229, 255, 0.08);
     }
 
-    /* Playback timeline glass panel */
     body[data-theme="neon-glass"] #playerCard .playback-timeline,
     body[data-theme="neon-glass"] #playerCard .audio-controls {
       border: 1px solid var(--gems-glass-border);
@@ -5005,7 +4967,6 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       -webkit-backdrop-filter: blur(14px);
     }
 
-    /* Playback time */
     body[data-theme="neon-glass"] #playerCard .playback-time-row {
       color: var(--gems-glass-text-muted) !important;
     }
@@ -5019,7 +4980,6 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       color: var(--gems-glass-text-muted) !important;
     }
 
-    /* Main play / pause button */
     body[data-theme="neon-glass"] #playerCard .btn-playback-control {
       border: 1px solid rgba(0, 229, 255, 0.55) !important;
       border-radius: 10px !important;
@@ -5045,7 +5005,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       cursor: not-allowed;
     }
 
-    /* Timeline range */
+    /* Timeline */
     body[data-theme="neon-glass"] #playerCard #playbackTimeline {
       -webkit-appearance: none;
       appearance: none;
@@ -5109,7 +5069,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       cursor: not-allowed;
     }
 
-    /* Secondary playback controls */
+    /* Secondary playback buttons */
     body[data-theme="neon-glass"] #playerCard .btn-playback-sync,
     body[data-theme="neon-glass"] #playerCard .btn-audio-toggle,
     body[data-theme="neon-glass"] #playerCard .btn-auto-play {
@@ -5127,7 +5087,6 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       box-shadow: 0 0 14px rgba(0, 229, 255, 0.20);
     }
 
-    /* Volume slider */
     body[data-theme="neon-glass"] #playerCard #volumeSlider {
       min-width: 60px;
       accent-color: var(--gems-glass-cyan);
@@ -5141,7 +5100,6 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       text-shadow: 0 0 8px var(--gems-glass-glow-cyan);
     }
 
-    /* Audio notice */
     body[data-theme="neon-glass"] #playerCard .audio-notice {
       border: 1px solid var(--gems-glass-border);
       border-radius: 8px;
@@ -5149,54 +5107,10 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       color: var(--gems-glass-text-muted);
     }
 
-    /* Mobile: preserve existing control layout */
-    @media (max-width: 600px) {
-      body[data-theme="neon-glass"] #playerCard {
-        border-radius: 15px !important;
-      }
 
-      body[data-theme="neon-glass"] #playerCard .playback-timeline,
-      body[data-theme="neon-glass"] #playerCard .audio-controls {
-        border-radius: 11px;
-      }
-
-      body[data-theme="neon-glass"] #playerCard .audio-controls {
-        min-width: 0;
-      }
-
-      body[data-theme="neon-glass"] #playerCard #volumeSlider {
-        min-width: 55px;
-      }
-    }
-
-    /* Respect reduced-motion preference */
-    @media (prefers-reduced-motion: reduce) {
-      body[data-theme="neon-glass"] #playerCard button {
-        transition: none !important;
-      }
-    }
-    </style>
-
-    <style id="theme-neon-glass-community-chat">
-    /* =====================================================
-      NEON GLASS — PHASE 2D
-      COMMUNITY CHAT GLASS SURFACES
-      Chỉ áp dụng cho theme neon-glass
-    ===================================================== */
-
-    body[data-theme="neon-glass"] #communityChatCard {
-      background:
-        linear-gradient(
-          145deg,
-          rgba(30, 20, 55, 0.78),
-          rgba(10, 8, 24, 0.82)
-        ) !important;
-      border: 1px solid rgba(183, 148, 255, 0.28) !important;
-      box-shadow:
-        0 12px 36px rgba(0, 0, 0, 0.32),
-        0 0 22px rgba(139, 92, 246, 0.10),
-        inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
-    }
+    /* =========================================================
+      5. COMMUNITY CHAT
+      ========================================================= */
 
     body[data-theme="neon-glass"] #communityChatCard .community-chat-heading {
       border-bottom: 1px solid rgba(183, 148, 255, 0.16);
@@ -5213,27 +5127,26 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       color: #B8AECF;
     }
 
-    /* Vùng lịch sử chat.
-      Không ghi đè background-image khi người dùng chọn hình nền riêng. */
+    /* Chat history without custom background */
     body[data-theme="neon-glass"] #communityChatMessages:not(.has-custom-background) {
-      background:
-        linear-gradient(
-          145deg,
-          rgba(12, 9, 27, 0.66),
-          rgba(18, 12, 36, 0.58)
-        ) !important;
+      background: linear-gradient(
+        145deg,
+        rgba(12, 9, 27, 0.66),
+        rgba(18, 12, 36, 0.58)
+      ) !important;
       border: 1px solid rgba(183, 148, 255, 0.20) !important;
       border-radius: 12px;
       box-shadow: inset 0 1px 12px rgba(0, 0, 0, 0.18);
       scrollbar-color: rgba(183, 148, 255, 0.42) transparent;
     }
 
+    /* Preserve user's custom background */
     body[data-theme="neon-glass"] #communityChatMessages.has-custom-background {
       border: 1px solid rgba(183, 148, 255, 0.24) !important;
       border-radius: 12px;
     }
 
-    /* Bong bóng tin nhắn — giữ độ trong suốt 80%. */
+    /* Message bubbles — opacity 80% */
     body[data-theme="neon-glass"] .community-chat-message {
       background: rgba(25, 18, 48, 0.80) !important;
       color: #F5F1FF !important;
@@ -5263,7 +5176,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
     }
 
     body[data-theme="neon-glass"] .community-chat-read-icon {
-      color: #00E5FF;
+      color: var(--gems-glass-cyan);
     }
 
     body[data-theme="neon-glass"] .community-chat-time {
@@ -5278,13 +5191,11 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       color: #B8AECF;
     }
 
-    /* Avatar người gửi */
     body[data-theme="neon-glass"] .community-chat-sender-avatar {
       border: 1.5px solid rgba(183, 148, 255, 0.48);
       box-shadow: 0 0 10px rgba(139, 92, 246, 0.18);
     }
 
-    /* Nút Reply / Enlarge / Edit / Reaction trong tin nhắn */
     body[data-theme="neon-glass"] .community-chat-message-actions {
       border-top: 1px solid rgba(183, 148, 255, 0.12);
     }
@@ -5300,7 +5211,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
 
     body[data-theme="neon-glass"] .community-chat-action-btn:hover,
     body[data-theme="neon-glass"] .community-chat-action-btn:focus-visible {
-      color: #00E5FF;
+      color: var(--gems-glass-cyan);
       background: rgba(0, 229, 255, 0.10);
     }
 
@@ -5342,33 +5253,11 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       border-color: #171027;
     }
 
-    /* Khung soạn tin */
     body[data-theme="neon-glass"] .community-chat-compose {
       margin-top: 11px;
     }
 
-    body[data-theme="neon-glass"] .community-chat-input {
-      background: rgba(15, 11, 30, 0.76) !important;
-      color: #F5F1FF !important;
-      border: 1px solid rgba(183, 148, 255, 0.30) !important;
-      border-radius: 10px;
-      box-shadow: inset 0 1px 7px rgba(0, 0, 0, 0.18);
-      caret-color: #00E5FF;
-    }
-
-    body[data-theme="neon-glass"] .community-chat-input::placeholder {
-      color: #9185A9;
-    }
-
-    body[data-theme="neon-glass"] .community-chat-input:focus {
-      border-color: rgba(0, 229, 255, 0.72) !important;
-      box-shadow:
-        0 0 0 2px rgba(0, 229, 255, 0.09),
-        0 0 14px rgba(0, 229, 255, 0.10),
-        inset 0 1px 7px rgba(0, 0, 0, 0.18);
-    }
-
-    /* Nút emoji và gửi */
+    /* Emoji and send buttons */
     body[data-theme="neon-glass"] .community-chat-emoji-btn {
       background: rgba(139, 92, 246, 0.16) !important;
       color: #DCCBFF !important;
@@ -5406,7 +5295,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       box-shadow: none;
     }
 
-    /* Emoji picker cạnh ô nhập */
+    /* Emoji picker */
     body[data-theme="neon-glass"] .community-chat-emoji-picker {
       background: rgba(18, 13, 35, 0.94);
       border: 1px solid rgba(183, 148, 255, 0.30);
@@ -5430,10 +5319,9 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       background: rgba(139, 92, 246, 0.22);
     }
 
-    /* Preview Reply / Edit và trạng thái nhập */
     body[data-theme="neon-glass"] .community-chat-compose-preview {
       background: rgba(25, 18, 48, 0.78);
-      border-left-color: #00E5FF;
+      border-left-color: var(--gems-glass-cyan);
       border-top: 1px solid rgba(183, 148, 255, 0.18);
       border-right: 1px solid rgba(183, 148, 255, 0.18);
       border-bottom: 1px solid rgba(183, 148, 255, 0.18);
@@ -5451,47 +5339,16 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       color: #B8AECF;
     }
 
-    /* Tối ưu blur trên màn hình nhỏ */
-    @media (max-width: 600px) {
-      body[data-theme="neon-glass"] .community-chat-message,
-      body[data-theme="neon-glass"] .community-chat-reaction-picker,
-      body[data-theme="neon-glass"] .community-chat-emoji-picker {
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
-      }
-
-      body[data-theme="neon-glass"] #communityChatMessages {
-        scroll-behavior: auto;
-      }
+    body[data-theme="neon-glass"] #communityChatCounter {
+      color: var(--gems-glass-cyan);
+      font-variant-numeric: tabular-nums;
     }
 
-    /* Thiết bị không hỗ trợ backdrop-filter vẫn giữ nền glass */
-    @supports not (backdrop-filter: blur(1px)) {
-      body[data-theme="neon-glass"] .community-chat-message,
-      body[data-theme="neon-glass"] .community-chat-reaction-picker,
-      body[data-theme="neon-glass"] .community-chat-emoji-picker {
-        backdrop-filter: none;
-        -webkit-backdrop-filter: none;
-      }
-    }
 
-    @media (prefers-reduced-motion: reduce) {
-      body[data-theme="neon-glass"] .community-chat-action-btn {
-        transition: none;
-      }
-    }
-    </style>
+    /* =========================================================
+      6. SECONDARY PANELS, MENUS & DIALOGS
+      ========================================================= */
 
-    <style id="theme-neon-glass-secondary-panels">
-    /* =====================================================
-      NEON GLASS — PHASE 2E
-      SECONDARY PANELS, MENUS & DIALOGS
-      CSS only — isolated theme scope
-    ===================================================== */
-
-    /* ---------- Expanded panels ---------- */
-
-    body[data-theme="neon-glass"] .online-details,
     body[data-theme="neon-glass"] .script-settings-details,
     body[data-theme="neon-glass"] .blacklist-details,
     body[data-theme="neon-glass"] .playlist-picker-card {
@@ -5500,20 +5357,14 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         rgba(30, 21, 54, 0.84),
         rgba(12, 9, 27, 0.88)
       ) !important;
-
-      color: #F5F1FF !important;
-
+      color: var(--gems-glass-text) !important;
       border: 1px solid rgba(183, 148, 255, 0.26) !important;
-
       box-shadow:
         0 8px 26px rgba(0, 0, 0, 0.25),
         inset 0 1px 0 rgba(255, 255, 255, 0.055);
-
       backdrop-filter: blur(16px) saturate(125%);
       -webkit-backdrop-filter: blur(16px) saturate(125%);
     }
-
-    /* Panel headings and labels */
 
     body[data-theme="neon-glass"] .online-detail-title,
     body[data-theme="neon-glass"] .script-settings-summary,
@@ -5529,67 +5380,51 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       color: #B8AECF !important;
     }
 
-    /* ---------- Navigation dropdown ---------- */
-
+    /* Navbar dropdown */
     body[data-theme="neon-glass"] .app-navbar-dropdown {
       background: rgba(15, 10, 31, 0.94) !important;
       color: #F5F1FF !important;
-
       border: 1px solid rgba(183, 148, 255, 0.32) !important;
       border-radius: 13px;
-
       box-shadow:
         0 12px 32px rgba(0, 0, 0, 0.38),
         0 0 18px rgba(139, 92, 246, 0.12);
-
       backdrop-filter: blur(22px);
       -webkit-backdrop-filter: blur(22px);
     }
 
-    /* ---------- Song and blacklist rows ---------- */
-
-    body[data-theme="neon-glass"] .song-item,
+    /* Blacklist row */
     body[data-theme="neon-glass"] .blacklist-item {
       background: rgba(28, 20, 49, 0.76) !important;
       color: #F5F1FF !important;
-
       border: 1px solid rgba(183, 148, 255, 0.19) !important;
       border-radius: 10px;
-
       box-shadow: 0 3px 12px rgba(0, 0, 0, 0.16);
     }
 
-    body[data-theme="neon-glass"] .song-item.is-playing {
-      border-color: rgba(0, 229, 255, 0.62) !important;
-
-      box-shadow:
-        0 0 13px rgba(0, 229, 255, 0.12),
-        inset 0 0 12px rgba(0, 229, 255, 0.045);
-    }
-
-    body[data-theme="neon-glass"] .song-title,
     body[data-theme="neon-glass"] .blacklist-user-name {
       color: #F5F1FF !important;
     }
 
-    body[data-theme="neon-glass"] .song-sender {
-      color: #B8AECF !important;
-    }
-
-    /* Online user chips */
-
+    /* Online user chips — single definition */
     body[data-theme="neon-glass"] .online-user-chip {
-      background: rgba(139, 92, 246, 0.16) !important;
-      color: #E5D8FF !important;
-      border: 1px solid rgba(183, 148, 255, 0.26) !important;
-      border-radius: 999px;
+      background: rgba(139, 92, 246, 0.12);
+      color: #E8DFFF;
+      border: 1px solid rgba(190, 160, 255, 0.20);
+      border-radius: 20px;
+      transition:
+        background 0.18s ease,
+        border-color 0.18s ease;
     }
 
-    /* ---------- Theme Preview overlay ---------- */
+    body[data-theme="neon-glass"] .online-user-chip:hover {
+      background: rgba(139, 92, 246, 0.20);
+      border-color: rgba(0, 229, 255, 0.35);
+    }
 
+    /* Theme Preview overlay */
     body[data-theme="neon-glass"] .gems-theme-overlay {
       background: rgba(4, 3, 12, 0.76) !important;
-
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
     }
@@ -5600,12 +5435,9 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         rgba(31, 22, 57, 0.97),
         rgba(10, 8, 24, 0.98)
       ) !important;
-
       color: #F5F1FF !important;
-
       border: 1px solid rgba(183, 148, 255, 0.38) !important;
       border-radius: 17px;
-
       box-shadow:
         0 20px 60px rgba(0, 0, 0, 0.52),
         0 0 26px rgba(139, 92, 246, 0.14);
@@ -5620,15 +5452,11 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       color: #B8AECF !important;
     }
 
-    /* Theme options */
-
     body[data-theme="neon-glass"] .gems-theme-option {
       background: rgba(255, 255, 255, 0.045) !important;
       color: #F5F1FF !important;
-
       border: 1px solid rgba(183, 148, 255, 0.22) !important;
       border-radius: 11px;
-
       transition:
         background 160ms ease,
         border-color 160ms ease,
@@ -5643,7 +5471,6 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
     body[data-theme="neon-glass"] .gems-theme-option[aria-pressed="true"] {
       background: rgba(0, 229, 255, 0.09) !important;
       border-color: rgba(0, 229, 255, 0.66) !important;
-
       box-shadow:
         0 0 13px rgba(0, 229, 255, 0.10),
         inset 0 0 12px rgba(0, 229, 255, 0.035);
@@ -5658,62 +5485,24 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       color: #B8AECF !important;
     }
 
-    /* Dialog action area */
-
     body[data-theme="neon-glass"] .gems-theme-dialog-actions {
       border-top: 1px solid rgba(183, 148, 255, 0.17);
     }
 
-    /* ---------- Mobile performance ---------- */
 
-    @media (max-width: 600px) {
-      body[data-theme="neon-glass"] .online-details,
-      body[data-theme="neon-glass"] .script-settings-details,
-      body[data-theme="neon-glass"] .blacklist-details,
-      body[data-theme="neon-glass"] .playlist-picker-card,
-      body[data-theme="neon-glass"] .app-navbar-dropdown,
-      body[data-theme="neon-glass"] .gems-theme-dialog {
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
-      }
-    }
-
-    /* Fallback for browsers without backdrop-filter */
-
-    @supports not (backdrop-filter: blur(1px)) {
-      body[data-theme="neon-glass"] .online-details,
-      body[data-theme="neon-glass"] .script-settings-details,
-      body[data-theme="neon-glass"] .blacklist-details,
-      body[data-theme="neon-glass"] .playlist-picker-card,
-      body[data-theme="neon-glass"] .app-navbar-dropdown,
-      body[data-theme="neon-glass"] .gems-theme-dialog {
-        backdrop-filter: none;
-        -webkit-backdrop-filter: none;
-      }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      body[data-theme="neon-glass"] .gems-theme-option {
-        transition: none;
-      }
-    }
-    </style>
-
-    <style id="theme-neon-glass-lists-status">
-    /* =====================================================
-      NEON GLASS — PHASE 2F
-      Lists, Status Indicators & Micro-interactions
-      Chỉ áp dụng cho theme neon-glass
-    ===================================================== */
-
-    /* ---------- 1. SONG LIST ---------- */
+    /* =========================================================
+      7. SONG LIST & STATUS INDICATORS
+      ========================================================= */
 
     body[data-theme="neon-glass"] .song-list {
       gap: 10px;
       scrollbar-width: thin;
-      scrollbar-color: rgba(167, 139, 250, 0.48) rgba(255, 255, 255, 0.035);
+      scrollbar-color:
+        rgba(167, 139, 250, 0.48)
+        rgba(255, 255, 255, 0.035);
     }
 
+    /* Song item — one consolidated rule */
     body[data-theme="neon-glass"] .song-item {
       background:
         linear-gradient(
@@ -5721,9 +5510,10 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
           rgba(139, 92, 246, 0.105),
           rgba(0, 229, 255, 0.035)
         ),
-        rgba(15, 12, 28, 0.68);
+        rgba(15, 12, 28, 0.68) !important;
 
-      border: 1px solid rgba(190, 160, 255, 0.16);
+      color: #F5F1FF !important;
+      border: 1px solid rgba(190, 160, 255, 0.16) !important;
       border-radius: 12px;
 
       box-shadow:
@@ -5744,13 +5534,13 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
           rgba(139, 92, 246, 0.16),
           rgba(0, 229, 255, 0.065)
         ),
-        rgba(20, 15, 38, 0.82);
+        rgba(20, 15, 38, 0.82) !important;
 
-      border-color: rgba(0, 229, 255, 0.32);
+      border-color: rgba(0, 229, 255, 0.32) !important;
       box-shadow: 0 7px 20px rgba(0, 0, 0, 0.22);
     }
 
-    /* Bài hát đang phát */
+    /* Currently playing song */
     body[data-theme="neon-glass"] .song-item.is-playing {
       background:
         linear-gradient(
@@ -5758,9 +5548,9 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
           rgba(139, 92, 246, 0.22),
           rgba(0, 229, 255, 0.09)
         ),
-        rgba(18, 14, 34, 0.9);
+        rgba(18, 14, 34, 0.9) !important;
 
-      border-color: rgba(0, 229, 255, 0.72);
+      border-color: rgba(0, 229, 255, 0.72) !important;
 
       box-shadow:
         inset 3px 0 0 #00E5FF,
@@ -5769,47 +5559,35 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
     }
 
     body[data-theme="neon-glass"] .song-index {
-      color: #00E5FF;
+      color: var(--gems-glass-cyan);
       text-shadow: 0 0 10px rgba(0, 229, 255, 0.38);
     }
 
     body[data-theme="neon-glass"] .song-title {
-      color: #F5F1FF;
+      color: #F5F1FF !important;
     }
 
     body[data-theme="neon-glass"] .song-sender {
-      color: #B8AECF;
+      color: #B8AECF !important;
     }
 
     body[data-theme="neon-glass"] .song-sender-label {
       color: #A78BFA;
     }
 
-    /* Thumbnail */
     body[data-theme="neon-glass"] .song-thumb {
       border: 1px solid rgba(190, 160, 255, 0.22);
       border-radius: 8px;
       box-shadow: 0 3px 12px rgba(0, 0, 0, 0.28);
     }
 
-    /* Nút Play trên thumbnail */
     body[data-theme="neon-glass"] .song-thumb-play {
       background: rgba(0, 229, 255, 0.88);
       color: #080713;
       box-shadow: 0 0 16px rgba(0, 229, 255, 0.32);
     }
 
-    /* ---------- 2. ONLINE STATUS ---------- */
-
-    body[data-theme="neon-glass"] .online-bar {
-      background: rgba(16, 12, 31, 0.66);
-      border: 1px solid rgba(190, 160, 255, 0.18);
-      border-radius: 12px;
-      box-shadow: 0 5px 18px rgba(0, 0, 0, 0.2);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-    }
-
+    /* Online status */
     body[data-theme="neon-glass"] .online-summary {
       color: #DCD4F2;
     }
@@ -5821,30 +5599,13 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       min-width: 25px;
       min-height: 22px;
       padding: 2px 8px;
-
-      color: #00E5FF;
+      color: var(--gems-glass-cyan);
       background: rgba(0, 229, 255, 0.09);
       border: 1px solid rgba(0, 229, 255, 0.28);
       border-radius: 20px;
-
       font-weight: 800;
       font-variant-numeric: tabular-nums;
       text-shadow: 0 0 9px rgba(0, 229, 255, 0.28);
-    }
-
-    body[data-theme="neon-glass"] .online-user-chip {
-      background: rgba(139, 92, 246, 0.12);
-      border: 1px solid rgba(190, 160, 255, 0.2);
-      color: #E8DFFF;
-      border-radius: 20px;
-      transition:
-        background 0.18s ease,
-        border-color 0.18s ease;
-    }
-
-    body[data-theme="neon-glass"] .online-user-chip:hover {
-      background: rgba(139, 92, 246, 0.2);
-      border-color: rgba(0, 229, 255, 0.35);
     }
 
     body[data-theme="neon-glass"] .online-connections {
@@ -5852,14 +5613,10 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       border-top: 1px solid rgba(190, 160, 255, 0.12);
     }
 
-    /* ---------- 3. COMMUNITY CHAT COUNTER ---------- */
 
-    body[data-theme="neon-glass"] #communityChatCounter {
-      color: #00E5FF;
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* ---------- 4. SCROLLBARS ---------- */
+    /* =========================================================
+      8. SCROLLBARS, FOCUS & MICRO-INTERACTIONS
+      ========================================================= */
 
     body[data-theme="neon-glass"] .song-list,
     body[data-theme="neon-glass"] #communityChatMessages,
@@ -5895,17 +5652,13 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       border-radius: 10px;
     }
 
-    /* ---------- 5. KEYBOARD FOCUS ---------- */
-
     body[data-theme="neon-glass"] .song-thumb-wrap:focus-visible,
     body[data-theme="neon-glass"] .song-item button:focus-visible,
     body[data-theme="neon-glass"] .online-bar button:focus-visible {
-      outline: 2px solid #00E5FF;
+      outline: 2px solid var(--gems-glass-cyan);
       outline-offset: 3px;
       box-shadow: 0 0 0 4px rgba(0, 229, 255, 0.12);
     }
-
-    /* ---------- 6. MICRO-INTERACTIONS ---------- */
 
     body[data-theme="neon-glass"] .song-item button,
     body[data-theme="neon-glass"] .online-bar button,
@@ -5918,9 +5671,60 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       transform: scale(0.96);
     }
 
-    /* ---------- 7. MOBILE OPTIMIZATION ---------- */
+
+    /* =========================================================
+      9. RESPONSIVE — MOBILE
+      ========================================================= */
 
     @media (max-width: 600px) {
+
+      body[data-theme="neon-glass"] .header,
+      body[data-theme="neon-glass"] .app-navbar-bar,
+      body[data-theme="neon-glass"] .online-bar,
+      body[data-theme="neon-glass"] .online-details,
+      body[data-theme="neon-glass"] #communityChatCard,
+      body[data-theme="neon-glass"] #playerCard {
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+      }
+
+      body[data-theme="neon-glass"] #playerCard {
+        border-radius: 15px !important;
+      }
+
+      body[data-theme="neon-glass"] #playerCard .playback-timeline,
+      body[data-theme="neon-glass"] #playerCard .audio-controls {
+        border-radius: 11px;
+      }
+
+      body[data-theme="neon-glass"] #playerCard .audio-controls {
+        min-width: 0;
+      }
+
+      body[data-theme="neon-glass"] #playerCard #volumeSlider {
+        min-width: 55px;
+      }
+
+      body[data-theme="neon-glass"] .community-chat-message,
+      body[data-theme="neon-glass"] .community-chat-reaction-picker,
+      body[data-theme="neon-glass"] .community-chat-emoji-picker {
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+      }
+
+      body[data-theme="neon-glass"] #communityChatMessages {
+        scroll-behavior: auto;
+      }
+
+      body[data-theme="neon-glass"] .script-settings-details,
+      body[data-theme="neon-glass"] .blacklist-details,
+      body[data-theme="neon-glass"] .playlist-picker-card,
+      body[data-theme="neon-glass"] .app-navbar-dropdown,
+      body[data-theme="neon-glass"] .gems-theme-dialog {
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+      }
+
       body[data-theme="neon-glass"] .song-item {
         border-radius: 10px;
       }
@@ -5933,11 +5737,55 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       body[data-theme="neon-glass"] .song-item:hover {
         transform: none;
       }
+
+      body[data-theme="neon-glass"] button:hover:not(:disabled) {
+        box-shadow:
+          0 0 9px var(--gems-glass-glow-purple),
+          inset 0 1px 0 rgba(255, 255, 255, 0.10);
+      }
     }
 
-    /* ---------- 8. ACCESSIBILITY ---------- */
+
+    /* =========================================================
+      10. FALLBACK — NO BACKDROP FILTER SUPPORT
+      ========================================================= */
+
+    @supports not (backdrop-filter: blur(1px)) {
+
+      body[data-theme="neon-glass"] .online-bar {
+        background: rgba(16, 12, 31, 0.96);
+      }
+
+      body[data-theme="neon-glass"] .community-chat-message,
+      body[data-theme="neon-glass"] .community-chat-reaction-picker,
+      body[data-theme="neon-glass"] .community-chat-emoji-picker,
+      body[data-theme="neon-glass"] .online-details,
+      body[data-theme="neon-glass"] .script-settings-details,
+      body[data-theme="neon-glass"] .blacklist-details,
+      body[data-theme="neon-glass"] .playlist-picker-card,
+      body[data-theme="neon-glass"] .app-navbar-dropdown,
+      body[data-theme="neon-glass"] .gems-theme-dialog {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+    }
+
+
+    /* =========================================================
+      11. ACCESSIBILITY — REDUCED MOTION
+      ========================================================= */
 
     @media (prefers-reduced-motion: reduce) {
+
+      body[data-theme="neon-glass"] #playerCard button {
+        transition: none !important;
+      }
+
+      body[data-theme="neon-glass"] .community-chat-action-btn,
+      body[data-theme="neon-glass"] .gems-theme-option {
+        transition: none;
+      }
+
       body[data-theme="neon-glass"] .song-item,
       body[data-theme="neon-glass"] .song-item button,
       body[data-theme="neon-glass"] .online-user-chip {
@@ -5946,12 +5794,6 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       }
     }
 
-    /* Fallback nếu trình duyệt không hỗ trợ backdrop-filter */
-    @supports not (backdrop-filter: blur(12px)) {
-      body[data-theme="neon-glass"] .online-bar {
-        background: rgba(16, 12, 31, 0.96);
-      }
-    }
     </style>
 
 </head>
