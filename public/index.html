@@ -6073,37 +6073,15 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
     }
 
     async function loadCommunityChatBackgroundLibrary() {
-      if (!window.isAdmin) return;
+      if (!window.isAdmin || !telegramInitData) return;
 
       try {
         const data = await communityChatBackgroundRequest(
           `/api/community-chat/backgrounds?initData=${encodeURIComponent(telegramInitData)}`,
-          { method: 'GET' }
-        );
-
-        communityChatBackgrounds = Array.isArray(data.backgrounds)
-          ? data.backgrounds
-          : [];
-
-        communityChatActiveBackground = data.activeBackground || null;
-
-        renderCommunityChatBackgroundList();
-
-      } catch (error) {
-        setCommunityChatBackgroundStatus(
-          error.message || 'Không thể tải thư viện hình nền.',
-          true
-        );
-      }
-    }
-
-    async function loadCommunityChatBackgroundLibrary() {
-      if (!telegramInitData) return;
-
-      try {
-        const data = await communityChatBackgroundRequest(
-          `/api/community-chat/backgrounds?initData=${encodeURIComponent(telegramInitData)}`,
-          { cache: 'no-store' }
+          {
+            method: 'GET',
+            cache: 'no-store'
+          }
         );
 
         communityChatBackgrounds = Array.isArray(data.backgrounds)
@@ -6111,6 +6089,8 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
           : [];
 
         applyCommunityChatBackground(data.activeBackground || null);
+
+        renderCommunityChatBackgroundList();
 
       } catch (error) {
         console.error('Community Chat background library:', error);
