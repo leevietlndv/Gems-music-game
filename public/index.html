@@ -6063,6 +6063,30 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       return data;
     }
 
+    async function loadCommunityChatBackgroundLibrary() {
+      if (!telegramInitData) return;
+
+      try {
+        const data = await communityChatBackgroundRequest(
+          `/api/community-chat/backgrounds?initData=${encodeURIComponent(telegramInitData)}`,
+          { cache: 'no-store' }
+        );
+
+        communityChatBackgrounds = Array.isArray(data.backgrounds)
+          ? data.backgrounds
+          : [];
+
+        applyCommunityChatBackground(data.activeBackground || null);
+
+      } catch (error) {
+        console.error('Community Chat background library:', error);
+
+        setCommunityChatBackgroundStatus(
+          error.message || 'Không thể tải thư viện hình nền.',
+          true
+        );
+      }
+    }
 
     function renderCommunityChatBackgroundList() {
       if (!communityChatBackgroundList) return;
@@ -6201,7 +6225,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
     }
 
     communityChatBackgroundManageBtn?.addEventListener('click', async () => {
-      if (!window.isOwner) return;
+      if (!window.isAdmin) return;
       const opening = communityChatBackgroundManager.hidden;
       communityChatBackgroundManager.hidden = !opening;
       communityChatBackgroundManageBtn.setAttribute('aria-expanded', String(opening));
@@ -7641,7 +7665,7 @@ async function sendCommunityChatMessage() {
 
     socket.on('communityChatBackgroundUpdated', (payload) => {
       applyCommunityChatBackground(payload?.background || null);
-      if (window.isOwner && communityChatBackgroundManager && !communityChatBackgroundManager.hidden) {
+      if (window.isAdmin && communityChatBackgroundManager && !communityChatBackgroundManager.hidden) {
         loadCommunityChatBackgroundLibrary();
       }
     });
@@ -7779,6 +7803,7 @@ async function sendCommunityChatMessage() {
     socket.on('disconnect', (reason) => {
       socketAuthenticated = false;
       window.isOwner = false;
+      window.isAdmin = false;
       if (communityChatBackgroundManageBtn) communityChatBackgroundManageBtn.hidden = true;
       if (communityChatBackgroundManager) communityChatBackgroundManager.hidden = true;
       clearAuthTimer();
@@ -7805,8 +7830,8 @@ async function sendCommunityChatMessage() {
       // Lưu trạng thái Admin để updateUI() biết có hiện nút Xóa hay không
       window.isAdmin = data.isAdmin === true;
       window.isOwner = data.adminRole === 'owner';
-      if (communityChatBackgroundManageBtn) communityChatBackgroundManageBtn.hidden = !window.isOwner;
-      if (!window.isOwner && communityChatBackgroundManager) { communityChatBackgroundManager.hidden = true; }
+      if (communityChatBackgroundManageBtn) communityChatBackgroundManageBtn.hidden = !window.isAdmin;
+      if (!window.isAdmin && communityChatBackgroundManager) { communityChatBackgroundManager.hidden = true; }
       if (socketAuthenticated) loadCommunityChatBackgroundLibrary();
       updateNavbarAdminUI();
       updateScriptSettingsAdminUI();
