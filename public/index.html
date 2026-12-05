@@ -7901,8 +7901,8 @@ async function sendCommunityChatMessage() {
       }
 
       // Lưu trạng thái Admin để updateUI() biết có hiện nút Xóa hay không
-      window.isAdmin = data.isAdmin === true;
-      window.isOwner = data.adminRole === 'owner';
+      window.isAdmin = data?.isAdmin === true;
+      window.isOwner = data?.adminRole === 'owner';
       if (communityChatBackgroundManageBtn) {
         communityChatBackgroundManageBtn.hidden = !window.isAdmin;
       }
