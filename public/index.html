@@ -4927,6 +4927,256 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
     }
     </style>
 
+
+    <style id="theme-neon-glass-player">
+    /* =====================================================
+      NEON GLASS — PHASE 2C
+      Player surface & playback HUD
+      Chỉ áp dụng cho theme neon-glass.
+      Không thay đổi HTML hoặc JavaScript.
+      ===================================================== */
+
+    /* Main player panel */
+    body[data-theme="neon-glass"] #playerCard {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      border: 1px solid rgba(139, 92, 246, 0.48) !important;
+      border-radius: 18px !important;
+      background:
+        linear-gradient(
+          145deg,
+          rgba(31, 22, 55, 0.82),
+          rgba(9, 8, 22, 0.76)
+        ) !important;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.09),
+        inset 0 0 28px rgba(139, 92, 246, 0.07),
+        0 12px 36px rgba(0, 0, 0, 0.38),
+        0 0 22px rgba(139, 92, 246, 0.10) !important;
+      backdrop-filter: blur(var(--gems-glass-blur-strong));
+      -webkit-backdrop-filter: blur(var(--gems-glass-blur-strong));
+    }
+
+    /* Player title */
+    body[data-theme="neon-glass"] #playerCard .card-title,
+    body[data-theme="neon-glass"] #playerCard .player-label,
+    body[data-theme="neon-glass"] #playerCard #playerTitleText {
+      color: var(--gems-glass-text) !important;
+      text-shadow: 0 0 12px var(--gems-glass-glow-purple);
+    }
+
+    body[data-theme="neon-glass"] #playerCard #playerTitleText {
+      overflow-wrap: anywhere;
+    }
+
+    /* Sender information */
+    body[data-theme="neon-glass"] #playerCard .winner-sender-row,
+    body[data-theme="neon-glass"] #playerCard .winner-sender-label {
+      color: var(--gems-glass-text-muted) !important;
+    }
+
+    body[data-theme="neon-glass"] #playerCard #winnerUser {
+      color: var(--gems-glass-cyan) !important;
+      text-shadow: 0 0 9px var(--gems-glass-glow-cyan);
+    }
+
+    /* YouTube player frame */
+    body[data-theme="neon-glass"] #playerCard .player-wrapper {
+      border: 1px solid var(--gems-glass-border);
+      border-radius: 13px;
+      background: #05040B;
+      box-shadow:
+        0 0 0 1px rgba(139, 92, 246, 0.08),
+        0 0 20px rgba(0, 229, 255, 0.08);
+    }
+
+    /* Playback timeline glass panel */
+    body[data-theme="neon-glass"] #playerCard .playback-timeline,
+    body[data-theme="neon-glass"] #playerCard .audio-controls {
+      border: 1px solid var(--gems-glass-border);
+      border-radius: 13px;
+      background: rgba(8, 7, 20, 0.62) !important;
+      color: var(--gems-glass-text) !important;
+      box-shadow:
+        inset 0 1px 5px rgba(0, 0, 0, 0.28),
+        0 0 14px rgba(139, 92, 246, 0.06);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    /* Playback time */
+    body[data-theme="neon-glass"] #playerCard .playback-time-row {
+      color: var(--gems-glass-text-muted) !important;
+    }
+
+    body[data-theme="neon-glass"] #playerCard #playbackCurrentTime {
+      color: var(--gems-glass-cyan) !important;
+      text-shadow: 0 0 9px var(--gems-glass-glow-cyan);
+    }
+
+    body[data-theme="neon-glass"] #playerCard #playbackDuration {
+      color: var(--gems-glass-text-muted) !important;
+    }
+
+    /* Main play / pause button */
+    body[data-theme="neon-glass"] #playerCard .btn-playback-control {
+      border: 1px solid rgba(0, 229, 255, 0.55) !important;
+      border-radius: 10px !important;
+      background: linear-gradient(
+        135deg,
+        rgba(139, 92, 246, 0.92),
+        rgba(0, 180, 220, 0.82)
+      ) !important;
+      color: #FFFFFF !important;
+      box-shadow:
+        0 0 12px rgba(0, 229, 255, 0.16),
+        0 0 18px rgba(139, 92, 246, 0.18);
+    }
+
+    body[data-theme="neon-glass"] #playerCard .btn-playback-control:hover:not(:disabled) {
+      box-shadow:
+        0 0 16px rgba(0, 229, 255, 0.28),
+        0 0 24px rgba(139, 92, 246, 0.24);
+    }
+
+    body[data-theme="neon-glass"] #playerCard .btn-playback-control:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    /* Timeline range */
+    body[data-theme="neon-glass"] #playerCard #playbackTimeline {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 18px;
+      background: transparent !important;
+      accent-color: var(--gems-glass-cyan);
+      cursor: pointer;
+    }
+
+    body[data-theme="neon-glass"] #playerCard #playbackTimeline::-webkit-slider-runnable-track {
+      height: 5px;
+      border: 0;
+      border-radius: 999px;
+      background: rgba(184, 174, 207, 0.24);
+    }
+
+    body[data-theme="neon-glass"] #playerCard #playbackTimeline::-moz-range-track {
+      height: 5px;
+      border: 0;
+      border-radius: 999px;
+      background: rgba(184, 174, 207, 0.24);
+    }
+
+    body[data-theme="neon-glass"] #playerCard #playbackTimeline::-moz-range-progress {
+      height: 5px;
+      border-radius: 999px;
+      background: linear-gradient(
+        90deg,
+        var(--gems-glass-purple),
+        var(--gems-glass-cyan)
+      );
+    }
+
+    body[data-theme="neon-glass"] #playerCard #playbackTimeline::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      margin-top: -5px;
+      border: 2px solid #E9FCFF;
+      border-radius: 50%;
+      background: var(--gems-glass-cyan);
+      box-shadow:
+        0 0 7px var(--gems-glass-cyan),
+        0 0 15px rgba(0, 229, 255, 0.48);
+    }
+
+    body[data-theme="neon-glass"] #playerCard #playbackTimeline::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border: 2px solid #E9FCFF;
+      border-radius: 50%;
+      background: var(--gems-glass-cyan);
+      box-shadow:
+        0 0 7px var(--gems-glass-cyan),
+        0 0 15px rgba(0, 229, 255, 0.48);
+    }
+
+    body[data-theme="neon-glass"] #playerCard #playbackTimeline:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* Secondary playback controls */
+    body[data-theme="neon-glass"] #playerCard .btn-playback-sync,
+    body[data-theme="neon-glass"] #playerCard .btn-audio-toggle,
+    body[data-theme="neon-glass"] #playerCard .btn-auto-play {
+      border: 1px solid var(--gems-glass-border-bright) !important;
+      border-radius: 10px !important;
+      background: rgba(28, 22, 49, 0.88) !important;
+      color: var(--gems-glass-cyan) !important;
+      box-shadow: 0 0 10px rgba(0, 229, 255, 0.08);
+    }
+
+    body[data-theme="neon-glass"] #playerCard .btn-playback-sync:hover:not(:disabled),
+    body[data-theme="neon-glass"] #playerCard .btn-audio-toggle:hover:not(:disabled),
+    body[data-theme="neon-glass"] #playerCard .btn-auto-play:hover:not(:disabled) {
+      background: rgba(54, 38, 86, 0.96) !important;
+      box-shadow: 0 0 14px rgba(0, 229, 255, 0.20);
+    }
+
+    /* Volume slider */
+    body[data-theme="neon-glass"] #playerCard #volumeSlider {
+      min-width: 60px;
+      accent-color: var(--gems-glass-cyan);
+      cursor: pointer;
+    }
+
+    body[data-theme="neon-glass"] #playerCard .am-luong,
+    body[data-theme="neon-glass"] #playerCard #volumeValue {
+      color: var(--gems-glass-cyan) !important;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 8px var(--gems-glass-glow-cyan);
+    }
+
+    /* Audio notice */
+    body[data-theme="neon-glass"] #playerCard .audio-notice {
+      border: 1px solid var(--gems-glass-border);
+      border-radius: 8px;
+      background: rgba(139, 92, 246, 0.12);
+      color: var(--gems-glass-text-muted);
+    }
+
+    /* Mobile: preserve existing control layout */
+    @media (max-width: 600px) {
+      body[data-theme="neon-glass"] #playerCard {
+        border-radius: 15px !important;
+      }
+
+      body[data-theme="neon-glass"] #playerCard .playback-timeline,
+      body[data-theme="neon-glass"] #playerCard .audio-controls {
+        border-radius: 11px;
+      }
+
+      body[data-theme="neon-glass"] #playerCard .audio-controls {
+        min-width: 0;
+      }
+
+      body[data-theme="neon-glass"] #playerCard #volumeSlider {
+        min-width: 55px;
+      }
+    }
+
+    /* Respect reduced-motion preference */
+    @media (prefers-reduced-motion: reduce) {
+      body[data-theme="neon-glass"] #playerCard button {
+        transition: none !important;
+      }
+    }
+    </style>
+
 </head>
 
 <body data-theme="cyber">
