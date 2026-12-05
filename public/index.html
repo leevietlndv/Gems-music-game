@@ -7737,6 +7737,7 @@ async function sendCommunityChatMessage() {
 
     socket.on('communityChatBackgroundUpdated', (payload) => {
       applyCommunityChatBackground(payload?.background || null);
+
       if (window.isAdmin && communityChatBackgroundManager && !communityChatBackgroundManager.hidden) {
         loadCommunityChatBackgroundLibrary();
       }
@@ -7902,8 +7903,13 @@ async function sendCommunityChatMessage() {
       // Lưu trạng thái Admin để updateUI() biết có hiện nút Xóa hay không
       window.isAdmin = data.isAdmin === true;
       window.isOwner = data.adminRole === 'owner';
-      if (communityChatBackgroundManageBtn) communityChatBackgroundManageBtn.hidden = !window.isAdmin;
-      if (!window.isAdmin && communityChatBackgroundManager) { communityChatBackgroundManager.hidden = true; }
+      if (communityChatBackgroundManageBtn) {
+        communityChatBackgroundManageBtn.hidden = !window.isAdmin;
+      }
+
+      if (!window.isAdmin && communityChatBackgroundManager) {
+        communityChatBackgroundManager.hidden = true;
+      }
       if (socketAuthenticated) loadCommunityChatBackgroundLibrary();
       updateNavbarAdminUI();
       updateScriptSettingsAdminUI();
