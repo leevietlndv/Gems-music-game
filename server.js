@@ -2174,21 +2174,47 @@ app.get('/api/community-chat/backgrounds', async (req, res) => {
     // Owner xem toàn bộ thư viện.
     // Admin chỉ xem ảnh do chính mình tải lên.
     const result = await pool.query(`
-      SELECT
-        b.id,
-        b.secure_url AS "secureUrl",
-        b.format,
-        b.bytes,
-        b.width,
-        b.height,
-        b.created_at AS "createdAt",
-        b.created_by AS "createdBy",
-        COALESCE(s.background_id = b.id, FALSE) AS "isActive"
-      FROM community_chat_backgrounds b
-      LEFT JOIN community_chat_background_user_state s
-        ON s.telegram_id = $1
-      WHERE ($2 = 'owner' OR b.created_by = $1)
-      ORDER BY b.created_at DESC, b.id DESC
+    SELECT
+      b.id,
+      b.secure_url AS "secureUrl",
+      b.format,
+      b.bytes,
+      b.width,
+      b.height,
+      b.created_at AS "createdAt",
+      b.created_by AS "createdBy",
+
+      COALESCE(
+        NULLIF(
+          BTRIM(CONCAT_WS(
+            ' ',
+            NULLIF(u.first_name, ''),
+            NULLIF(u.last_name, '')
+          )),
+          ''
+        ),
+        CASE
+          WHEN NULLIF(u.username, '') IS NOT NULL
+          THEN '@' || u.username
+        END,
+        b.created_by
+      ) AS "createdByName",
+
+      u.username AS "createdByUsername",
+
+      COALESCE(s.background_id = b.id, FALSE) AS "isActive"
+
+    FROM community_chat_backgrounds b
+
+    LEFT JOIN community_chat_background_user_state s
+      ON s.telegram_id = $1
+
+    LEFT JOIN users u
+      ON u.telegram_id = b.created_by
+
+    WHERE ($2 = 'owner' OR b.created_by = $1)
+
+    ORDER BY b.created_at DESC, b.id DESC
     `, [telegramId, role]);
 
     // Trạng thái ảnh nền riêng của tài khoản đang đăng nhập.
