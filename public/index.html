@@ -5177,6 +5177,311 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
     }
     </style>
 
+    <style id="theme-neon-glass-community-chat">
+    /* =====================================================
+      NEON GLASS — PHASE 2D
+      COMMUNITY CHAT GLASS SURFACES
+      Chỉ áp dụng cho theme neon-glass
+    ===================================================== */
+
+    body[data-theme="neon-glass"] #communityChatCard {
+      background:
+        linear-gradient(
+          145deg,
+          rgba(30, 20, 55, 0.78),
+          rgba(10, 8, 24, 0.82)
+        ) !important;
+      border: 1px solid rgba(183, 148, 255, 0.28) !important;
+      box-shadow:
+        0 12px 36px rgba(0, 0, 0, 0.32),
+        0 0 22px rgba(139, 92, 246, 0.10),
+        inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+    }
+
+    body[data-theme="neon-glass"] #communityChatCard .community-chat-heading {
+      border-bottom: 1px solid rgba(183, 148, 255, 0.16);
+      padding-bottom: 9px;
+      margin-bottom: 9px;
+    }
+
+    body[data-theme="neon-glass"] #communityChatCard .community-chat-title {
+      color: #F5F1FF;
+      text-shadow: 0 0 12px rgba(139, 92, 246, 0.30);
+    }
+
+    body[data-theme="neon-glass"] #communityChatCard .community-chat-retention {
+      color: #B8AECF;
+    }
+
+    /* Vùng lịch sử chat.
+      Không ghi đè background-image khi người dùng chọn hình nền riêng. */
+    body[data-theme="neon-glass"] #communityChatMessages:not(.has-custom-background) {
+      background:
+        linear-gradient(
+          145deg,
+          rgba(12, 9, 27, 0.66),
+          rgba(18, 12, 36, 0.58)
+        ) !important;
+      border: 1px solid rgba(183, 148, 255, 0.20) !important;
+      border-radius: 12px;
+      box-shadow: inset 0 1px 12px rgba(0, 0, 0, 0.18);
+      scrollbar-color: rgba(183, 148, 255, 0.42) transparent;
+    }
+
+    body[data-theme="neon-glass"] #communityChatMessages.has-custom-background {
+      border: 1px solid rgba(183, 148, 255, 0.24) !important;
+      border-radius: 12px;
+    }
+
+    /* Bong bóng tin nhắn — giữ độ trong suốt 80%. */
+    body[data-theme="neon-glass"] .community-chat-message {
+      background: rgba(25, 18, 48, 0.80) !important;
+      color: #F5F1FF !important;
+      border: 1px solid rgba(183, 148, 255, 0.24);
+      box-shadow:
+        0 4px 14px rgba(0, 0, 0, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.045);
+      backdrop-filter: blur(12px) saturate(125%);
+      -webkit-backdrop-filter: blur(12px) saturate(125%);
+    }
+
+    body[data-theme="neon-glass"] .community-chat-message.is-own {
+      background: rgba(48, 27, 78, 0.80) !important;
+      border-color: rgba(0, 229, 255, 0.30);
+      box-shadow:
+        0 4px 16px rgba(0, 0, 0, 0.18),
+        0 0 12px rgba(0, 229, 255, 0.07),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    body[data-theme="neon-glass"] .community-chat-message-meta {
+      color: #B8AECF;
+    }
+
+    body[data-theme="neon-glass"] .community-chat-sender {
+      color: #DCCBFF;
+    }
+
+    body[data-theme="neon-glass"] .community-chat-read-icon {
+      color: #00E5FF;
+    }
+
+    body[data-theme="neon-glass"] .community-chat-time {
+      color: #A99DBF;
+    }
+
+    body[data-theme="neon-glass"] .community-chat-message-text {
+      color: #F5F1FF;
+    }
+
+    body[data-theme="neon-glass"] .community-chat-edited-label {
+      color: #B8AECF;
+    }
+
+    /* Avatar người gửi */
+    body[data-theme="neon-glass"] .community-chat-sender-avatar {
+      border: 1.5px solid rgba(183, 148, 255, 0.48);
+      box-shadow: 0 0 10px rgba(139, 92, 246, 0.18);
+    }
+
+    /* Nút Reply / Enlarge / Edit / Reaction trong tin nhắn */
+    body[data-theme="neon-glass"] .community-chat-message-actions {
+      border-top: 1px solid rgba(183, 148, 255, 0.12);
+    }
+
+    body[data-theme="neon-glass"] .community-chat-action-btn {
+      color: #CFC3E8;
+      border-radius: 7px;
+      transition:
+        background 160ms ease,
+        color 160ms ease,
+        opacity 160ms ease;
+    }
+
+    body[data-theme="neon-glass"] .community-chat-action-btn:hover,
+    body[data-theme="neon-glass"] .community-chat-action-btn:focus-visible {
+      color: #00E5FF;
+      background: rgba(0, 229, 255, 0.10);
+    }
+
+    /* Reaction picker */
+    body[data-theme="neon-glass"] .community-chat-reaction-picker {
+      background: rgba(18, 13, 35, 0.90) !important;
+      border: 1px solid rgba(183, 148, 255, 0.30) !important;
+      border-radius: 14px;
+      box-shadow:
+        0 8px 24px rgba(0, 0, 0, 0.30),
+        0 0 14px rgba(139, 92, 246, 0.12);
+      color: #F5F1FF;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+
+    body[data-theme="neon-glass"] .community-chat-reaction-choice:hover,
+    body[data-theme="neon-glass"] .community-chat-reaction-expand:hover,
+    body[data-theme="neon-glass"] .community-chat-reaction-choice:focus-visible,
+    body[data-theme="neon-glass"] .community-chat-reaction-expand:focus-visible {
+      background: rgba(139, 92, 246, 0.22);
+    }
+
+    body[data-theme="neon-glass"] .community-chat-reaction-result {
+      background: rgba(25, 18, 48, 0.78);
+      color: #F5F1FF;
+      border: 1px solid rgba(183, 148, 255, 0.24);
+      border-radius: 999px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+    }
+
+    body[data-theme="neon-glass"] .community-chat-reaction-result.is-selected {
+      background: rgba(0, 229, 255, 0.14);
+      border-color: rgba(0, 229, 255, 0.62);
+      box-shadow: 0 0 10px rgba(0, 229, 255, 0.14);
+    }
+
+    body[data-theme="neon-glass"] .community-chat-reaction-avatar {
+      border-color: #171027;
+    }
+
+    /* Khung soạn tin */
+    body[data-theme="neon-glass"] .community-chat-compose {
+      margin-top: 11px;
+    }
+
+    body[data-theme="neon-glass"] .community-chat-input {
+      background: rgba(15, 11, 30, 0.76) !important;
+      color: #F5F1FF !important;
+      border: 1px solid rgba(183, 148, 255, 0.30) !important;
+      border-radius: 10px;
+      box-shadow: inset 0 1px 7px rgba(0, 0, 0, 0.18);
+      caret-color: #00E5FF;
+    }
+
+    body[data-theme="neon-glass"] .community-chat-input::placeholder {
+      color: #9185A9;
+    }
+
+    body[data-theme="neon-glass"] .community-chat-input:focus {
+      border-color: rgba(0, 229, 255, 0.72) !important;
+      box-shadow:
+        0 0 0 2px rgba(0, 229, 255, 0.09),
+        0 0 14px rgba(0, 229, 255, 0.10),
+        inset 0 1px 7px rgba(0, 0, 0, 0.18);
+    }
+
+    /* Nút emoji và gửi */
+    body[data-theme="neon-glass"] .community-chat-emoji-btn {
+      background: rgba(139, 92, 246, 0.16) !important;
+      color: #DCCBFF !important;
+      border: 1px solid rgba(183, 148, 255, 0.30) !important;
+    }
+
+    body[data-theme="neon-glass"] .community-chat-emoji-btn:hover {
+      background: rgba(139, 92, 246, 0.28) !important;
+      color: #FFFFFF !important;
+      box-shadow: 0 0 12px rgba(139, 92, 246, 0.18);
+    }
+
+    body[data-theme="neon-glass"] .community-chat-send-btn {
+      background: linear-gradient(
+        135deg,
+        #7046C8,
+        #8B5CF6 55%,
+        #00AFC4
+      ) !important;
+      color: #FFFFFF !important;
+      border: 1px solid rgba(190, 160, 255, 0.44) !important;
+      box-shadow:
+        0 4px 13px rgba(0, 0, 0, 0.24),
+        0 0 13px rgba(139, 92, 246, 0.20);
+    }
+
+    body[data-theme="neon-glass"] .community-chat-send-btn:hover:not(:disabled) {
+      box-shadow:
+        0 4px 16px rgba(0, 0, 0, 0.28),
+        0 0 18px rgba(0, 229, 255, 0.22);
+    }
+
+    body[data-theme="neon-glass"] .community-chat-send-btn:disabled {
+      opacity: 0.42;
+      box-shadow: none;
+    }
+
+    /* Emoji picker cạnh ô nhập */
+    body[data-theme="neon-glass"] .community-chat-emoji-picker {
+      background: rgba(18, 13, 35, 0.94);
+      border: 1px solid rgba(183, 148, 255, 0.30);
+      border-radius: 13px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+
+    body[data-theme="neon-glass"] .community-chat-emoji-picker[hidden] {
+      display: none !important;
+    }
+
+    body[data-theme="neon-glass"] .community-chat-emoji-picker button {
+      border-radius: 8px;
+      background: transparent;
+      color: #F5F1FF;
+    }
+
+    body[data-theme="neon-glass"] .community-chat-emoji-picker button:hover {
+      background: rgba(139, 92, 246, 0.22);
+    }
+
+    /* Preview Reply / Edit và trạng thái nhập */
+    body[data-theme="neon-glass"] .community-chat-compose-preview {
+      background: rgba(25, 18, 48, 0.78);
+      border-left-color: #00E5FF;
+      border-top: 1px solid rgba(183, 148, 255, 0.18);
+      border-right: 1px solid rgba(183, 148, 255, 0.18);
+      border-bottom: 1px solid rgba(183, 148, 255, 0.18);
+      color: #F5F1FF;
+    }
+
+    body[data-theme="neon-glass"] .community-chat-compose-preview button {
+      background: rgba(139, 92, 246, 0.20);
+      color: #F5F1FF;
+    }
+
+    body[data-theme="neon-glass"] .community-chat-footer,
+    body[data-theme="neon-glass"] #communityChatStatus,
+    body[data-theme="neon-glass"] #communityChatCounter {
+      color: #B8AECF;
+    }
+
+    /* Tối ưu blur trên màn hình nhỏ */
+    @media (max-width: 600px) {
+      body[data-theme="neon-glass"] .community-chat-message,
+      body[data-theme="neon-glass"] .community-chat-reaction-picker,
+      body[data-theme="neon-glass"] .community-chat-emoji-picker {
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+      }
+
+      body[data-theme="neon-glass"] #communityChatMessages {
+        scroll-behavior: auto;
+      }
+    }
+
+    /* Thiết bị không hỗ trợ backdrop-filter vẫn giữ nền glass */
+    @supports not (backdrop-filter: blur(1px)) {
+      body[data-theme="neon-glass"] .community-chat-message,
+      body[data-theme="neon-glass"] .community-chat-reaction-picker,
+      body[data-theme="neon-glass"] .community-chat-emoji-picker {
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      body[data-theme="neon-glass"] .community-chat-action-btn {
+        transition: none;
+      }
+    }
+    </style>
+
 </head>
 
 <body data-theme="cyber">
