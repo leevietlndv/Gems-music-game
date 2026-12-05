@@ -4592,6 +4592,79 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
 
 </style>
 
+    <style id="theme-neon-glass-foundation">
+    /* =========================================================
+      GEMS RADIO · NEON GLASS
+      PHASE 1 — THEME FOUNDATION
+      Isolated theme tokens and page background only.
+      ========================================================= */
+
+    body[data-theme="neon-glass"] {
+      color-scheme: dark;
+
+      /* Core palette */
+      --gems-glass-bg: #090713;
+      --gems-glass-bg-deep: #05040B;
+
+      --gems-glass-purple: #8B5CF6;
+      --gems-glass-purple-light: #B794FF;
+      --gems-glass-cyan: #00E5FF;
+      --gems-glass-pink: #FF4FD8;
+
+      /* Glass materials */
+      --gems-glass-panel: rgba(20, 15, 38, 0.58);
+      --gems-glass-panel-strong: rgba(18, 13, 32, 0.78);
+      --gems-glass-panel-soft: rgba(255, 255, 255, 0.055);
+
+      /* Borders */
+      --gems-glass-border: rgba(190, 160, 255, 0.24);
+      --gems-glass-border-bright: rgba(0, 229, 255, 0.48);
+
+      /* Text */
+      --gems-glass-text: #F5F1FF;
+      --gems-glass-text-muted: #B8AECF;
+
+      /* Neon glow */
+      --gems-glass-glow-purple: rgba(139, 92, 246, 0.24);
+      --gems-glass-glow-cyan: rgba(0, 229, 255, 0.16);
+      --gems-glass-glow-pink: rgba(255, 79, 216, 0.12);
+
+      /* Blur and depth tokens for later phases */
+      --gems-glass-blur: 20px;
+      --gems-glass-blur-strong: 28px;
+      --gems-glass-shadow:
+        0 12px 36px rgba(0, 0, 0, 0.34);
+
+      /* Page foundation */
+      background-color: var(--gems-glass-bg) !important;
+      background-image:
+        radial-gradient(
+          ellipse at 12% 12%,
+          rgba(139, 92, 246, 0.20) 0%,
+          transparent 42%
+        ),
+        radial-gradient(
+          ellipse at 88% 24%,
+          rgba(0, 229, 255, 0.12) 0%,
+          transparent 38%
+        ),
+        radial-gradient(
+          ellipse at 50% 100%,
+          rgba(255, 79, 216, 0.09) 0%,
+          transparent 48%
+        ),
+        linear-gradient(
+          145deg,
+          #090713 0%,
+          #100B20 48%,
+          #070611 100%
+        ) !important;
+
+      background-attachment: fixed !important;
+      color: var(--gems-glass-text) !important;
+    }
+    </style>
+
 </head>
 
 <body data-theme="cyber">
@@ -11301,6 +11374,16 @@ document.getElementById('playlistPreviewContinue')
           <span class="gems-theme-option-copy"><strong>Tết Cổ Truyền Hoàng Kim</strong><small>Giao diện Tết Việt đỏ son và vàng kim</small></span>
           <span class="gems-theme-option-state" data-theme-state>—</span>
         </button>
+
+        <button class="gems-theme-option" type="button" data-theme-preview="neon-glass" aria-pressed="false">
+          <span class="gems-theme-swatch" style="background:linear-gradient(135deg,#100D20 35%,#8B5CF6 68%,#00E5FF 100%)"></span>
+          <span class="gems-theme-option-copy">
+            <strong>Neon Glass</strong>
+            <small>Futuristic glassmorphism với neon tím và cyan</small>
+          </span>
+          <span class="gems-theme-option-state" data-theme-state>—</span>
+        </button>
+
       </div>
       <div class="gems-theme-dialog-actions">
         <button id="gemsThemeSave" type="button" disabled>Lưu</button>
@@ -11657,7 +11740,14 @@ document.getElementById('playlistPreviewContinue')
   if (!body || !overlay || !openButton || !closeButton || !rollbackButton || !saveButton || !status || !options.length) return;
 
   function normalizeTheme(value) {
-    return value === 'default' || value === 'cyber' || value === 'christmas' || value === 'christmas_victorian' || value === 'tet_vietnam' ? value : 'cyber';
+    return value === 'default' ||
+          value === 'cyber' ||
+          value === 'christmas' ||
+          value === 'christmas_victorian' ||
+          value === 'tet_vietnam' ||
+          value === 'neon-glass'
+      ? value
+      : 'cyber';
   }
 
   // Giữ nguyên fallback Cyber HUD của Phase 3D.
@@ -11675,6 +11765,7 @@ document.getElementById('playlistPreviewContinue')
     if (theme === 'christmas') return 'Christmas Classic';
     if (theme === 'christmas_victorian') return 'Victorian Christmas';
     if (theme === 'tet_vietnam') return 'Tết Cổ Truyền Hoàng Kim';
+    if (theme === 'neon-glass') return 'Neon Glass';
     return 'Default';
   }
 
@@ -11706,8 +11797,14 @@ document.getElementById('playlistPreviewContinue')
   // Không ghi đè một preview chưa lưu đang được người dùng chủ động xem.
   window.addEventListener('gems-radio-user-theme-updated', function (event) {
     var payload = event && event.detail ? event.detail : {};
-    if (payload.themeId !== 'default' && payload.themeId !== 'cyber' && payload.themeId !== 'christmas' && payload.themeId !== 'christmas_victorian' && payload.themeId !== 'tet_vietnam') return;
-
+    if (
+      payload.themeId !== 'default' &&
+      payload.themeId !== 'cyber' &&
+      payload.themeId !== 'christmas' &&
+      payload.themeId !== 'christmas_victorian' &&
+      payload.themeId !== 'tet_vietnam' &&
+      payload.themeId !== 'neon-glass'
+    ) return;
     savedTheme = normalizeTheme(payload.themeId);
     if (isOpen && previewChanged) {
       updateControls();

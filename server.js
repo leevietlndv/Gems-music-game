@@ -3367,8 +3367,14 @@ const reactionsResult = await client.query(`
 // Telegram ID luôn được lấy từ initData đã xác minh, không nhận ID từ client.
 // Theme mặc định giữ nguyên giao diện Cyber HUD hiện tại nếu chưa có lựa chọn.
 const DEFAULT_USER_THEME = 'cyber';
-const ALLOWED_USER_THEMES = new Set(['default', 'cyber', 'christmas', 'christmas_victorian', 'tet_vietnam']);
-
+const ALLOWED_USER_THEMES = new Set([
+  'default',
+  'cyber',
+  'christmas',
+  'christmas_victorian',
+  'tet_vietnam',
+  'neon-glass'
+]);
 app.post('/api/user/theme/read', async (req, res) => {
   const auth = validateTelegramInitData(req.body?.initData || '');
   if (!auth.valid) {
