@@ -5890,6 +5890,136 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       backdrop-filter: blur(20px);
     }
 
+/* =========================================
+   NEON GLASS – VOLUME SLIDER
+========================================= */
+
+body[data-theme="neon-glass"] #volumeSlider {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  width: 100%;
+  height: 18px;
+  background: transparent !important;
+  accent-color: #00E5FF !important;
+  cursor: pointer;
+}
+
+/* Chrome / Edge – đường trượt */
+body[data-theme="neon-glass"] #volumeSlider::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    #8B5CF6,
+    #00E5FF
+  ) !important;
+  box-shadow: 0 0 8px rgba(0, 229, 255, .25);
+}
+
+/* Chrome / Edge – nút tròn */
+body[data-theme="neon-glass"] #volumeSlider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #00E5FF !important;
+  border: 2px solid #F5F1FF !important;
+  box-shadow: 0 0 10px rgba(0, 229, 255, .65);
+}
+
+/* Firefox – đường trượt */
+body[data-theme="neon-glass"] #volumeSlider::-moz-range-track {
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #8B5CF6, #00E5FF) !important;
+}
+
+/* Firefox – nút tròn */
+body[data-theme="neon-glass"] #volumeSlider::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #00E5FF !important;
+  border: 2px solid #F5F1FF !important;
+  box-shadow: 0 0 10px rgba(0, 229, 255, .65);
+}
+
+/* NEON GLASS – VOLUME VALUE */
+
+body[data-theme="neon-glass"] .am-luong,
+body[data-theme="neon-glass"] #volumeValue {
+  color: #00E5FF !important;
+  -webkit-text-fill-color: #00E5FF !important;
+  text-shadow: 0 0 8px rgba(0, 229, 255, .45) !important;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* =========================================
+   NEON GLASS – PLAYBACK TIMELINE
+========================================= */
+
+body[data-theme="neon-glass"] #playbackTimeline {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  width: 100%;
+  height: 18px;
+  background: transparent !important;
+  accent-color: #00E5FF !important;
+  cursor: pointer;
+}
+
+/* Chrome / Edge – track */
+body[data-theme="neon-glass"] #playbackTimeline::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    #8B5CF6,
+    #00E5FF
+  ) !important;
+  box-shadow: 0 0 8px rgba(0, 229, 255, .25);
+}
+
+/* Chrome / Edge – thumb */
+body[data-theme="neon-glass"] #playbackTimeline::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #00E5FF !important;
+  border: 2px solid #F5F1FF !important;
+  box-shadow: 0 0 11px rgba(0, 229, 255, .7);
+}
+
+/* Firefox – track */
+body[data-theme="neon-glass"] #playbackTimeline::-moz-range-track {
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #8B5CF6, #00E5FF) !important;
+}
+
+/* Firefox – progress đã phát */
+body[data-theme="neon-glass"] #playbackTimeline::-moz-range-progress {
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #8B5CF6, #00E5FF) !important;
+}
+
+/* Firefox – thumb */
+body[data-theme="neon-glass"] #playbackTimeline::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #00E5FF !important;
+  border: 2px solid #F5F1FF !important;
+  box-shadow: 0 0 11px rgba(0, 229, 255, .7);
+}
+
     </style>
 
 </head>
