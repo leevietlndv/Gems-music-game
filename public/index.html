@@ -5005,13 +5005,19 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       cursor: not-allowed;
     }
 
-    /* Timeline */
+    /* =========================================
+       PLAYER — TIMELINE
+    ========================================= */
+
     body[data-theme="neon-glass"] #playerCard #playbackTimeline {
       -webkit-appearance: none;
       appearance: none;
+      display: block;
+      width: 100%;
       height: 18px;
-      background: transparent !important;
-      accent-color: var(--gems-glass-cyan);
+      margin: 0;
+      padding: 0;
+      background: transparent;
       cursor: pointer;
     }
 
@@ -5019,23 +5025,12 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       height: 5px;
       border: 0;
       border-radius: 999px;
-      background: rgba(184, 174, 207, 0.24);
-    }
-
-    body[data-theme="neon-glass"] #playerCard #playbackTimeline::-moz-range-track {
-      height: 5px;
-      border: 0;
-      border-radius: 999px;
-      background: rgba(184, 174, 207, 0.24);
-    }
-
-    body[data-theme="neon-glass"] #playerCard #playbackTimeline::-moz-range-progress {
-      height: 5px;
-      border-radius: 999px;
       background: linear-gradient(
-        90deg,
-        var(--gems-glass-purple),
-        var(--gems-glass-cyan)
+        to right,
+        #8B5CF6 0%,
+        #00E5FF var(--neon-timeline-progress, 0%),
+        #302744 var(--neon-timeline-progress, 0%),
+        #302744 100%
       );
     }
 
@@ -5051,6 +5046,23 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       box-shadow:
         0 0 7px var(--gems-glass-cyan),
         0 0 15px rgba(0, 229, 255, 0.48);
+    }
+
+    body[data-theme="neon-glass"] #playerCard #playbackTimeline::-moz-range-track {
+      height: 5px;
+      border: 0;
+      border-radius: 999px;
+      background: #302744;
+    }
+
+    body[data-theme="neon-glass"] #playerCard #playbackTimeline::-moz-range-progress {
+      height: 5px;
+      border-radius: 999px;
+      background: linear-gradient(
+        90deg,
+        var(--gems-glass-purple),
+        var(--gems-glass-cyan)
+      );
     }
 
     body[data-theme="neon-glass"] #playerCard #playbackTimeline::-moz-range-thumb {
@@ -5069,46 +5081,130 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       cursor: not-allowed;
     }
 
-    /* Secondary playback buttons */
+
+    /* =========================================
+       PLAYER — SECONDARY PLAYBACK BUTTONS
+    ========================================= */
+
     body[data-theme="neon-glass"] #playerCard .btn-playback-sync,
     body[data-theme="neon-glass"] #playerCard .btn-audio-toggle,
     body[data-theme="neon-glass"] #playerCard .btn-auto-play {
-      border: 1px solid var(--gems-glass-border-bright) !important;
-      border-radius: 10px !important;
-      background: rgba(28, 22, 49, 0.88) !important;
-      color: var(--gems-glass-cyan) !important;
+      border: 1px solid var(--gems-glass-border-bright);
+      border-radius: 10px;
+      background: rgba(28, 22, 49, 0.88);
+      color: var(--gems-glass-cyan);
       box-shadow: 0 0 10px rgba(0, 229, 255, 0.08);
     }
 
     body[data-theme="neon-glass"] #playerCard .btn-playback-sync:hover:not(:disabled),
     body[data-theme="neon-glass"] #playerCard .btn-audio-toggle:hover:not(:disabled),
     body[data-theme="neon-glass"] #playerCard .btn-auto-play:hover:not(:disabled) {
-      background: rgba(54, 38, 86, 0.96) !important;
+      background: rgba(54, 38, 86, 0.96);
       box-shadow: 0 0 14px rgba(0, 229, 255, 0.20);
     }
 
+
+    /* =========================================
+       PLAYER — VOLUME SLIDER
+       Single definition
+    ========================================= */
+
     body[data-theme="neon-glass"] #playerCard #volumeSlider {
-      -webkit-appearance: none !important;
-      appearance: none !important;
-
-      flex: 1 1 auto !important;
-      width: auto !important;
-      min-width: 0 !important;
-
-      height: 6px !important;
-      margin: 0 !important;
-      padding: 0 !important;
-
-      border-radius: 999px !important;
+      -webkit-appearance: none;
+      appearance: none;
+      flex: 1 1 auto;
+      width: auto;
+      min-width: 0;
+      height: 6px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 999px;
+      box-sizing: border-box;
       cursor: pointer;
+    }
+
+    body[data-theme="neon-glass"] #playerCard #volumeSlider::-webkit-slider-runnable-track {
+      height: 6px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+    }
+
+    body[data-theme="neon-glass"] #playerCard #volumeSlider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      margin-top: -4.5px;
+      border: 2px solid #F5F1FF;
+      border-radius: 50%;
+      background: var(--gems-glass-cyan);
+      box-shadow: 0 0 10px rgba(0, 229, 255, 0.65);
+    }
+
+    body[data-theme="neon-glass"] #playerCard #volumeSlider::-moz-range-track {
+      height: 6px;
+      border: 0;
+      border-radius: 999px;
+      background: #302744;
+    }
+
+    body[data-theme="neon-glass"] #playerCard #volumeSlider::-moz-range-progress {
+      height: 6px;
+      border-radius: 999px;
+      background: linear-gradient(
+        90deg,
+        var(--gems-glass-purple),
+        var(--gems-glass-cyan)
+      );
+    }
+
+    body[data-theme="neon-glass"] #playerCard #volumeSlider::-moz-range-thumb {
+      width: 11px;
+      height: 11px;
+      border: 2px solid #F5F1FF;
+      border-radius: 50%;
+      background: var(--gems-glass-cyan);
+      box-shadow: 0 0 10px rgba(0, 229, 255, 0.65);
+    }
+
+
+    /* =========================================
+       PLAYER — VOLUME VALUE
+    ========================================= */
+
+    body[data-theme="neon-glass"] #playerCard .am-luong {
+      background: linear-gradient(
+        135deg,
+        rgba(139, 92, 246, 0.25),
+        rgba(0, 229, 255, 0.12)
+      );
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      border-radius: 10px;
+      box-shadow:
+        0 0 12px rgba(0, 229, 255, 0.10),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
     }
 
     body[data-theme="neon-glass"] #playerCard .am-luong,
     body[data-theme="neon-glass"] #playerCard #volumeValue {
-      color: var(--gems-glass-cyan) !important;
+      color: var(--gems-glass-cyan);
       font-variant-numeric: tabular-nums;
       text-shadow: 0 0 8px var(--gems-glass-glow-cyan);
     }
+
+    body[data-theme="neon-glass"] #playerCard #volumeValue {
+      -webkit-text-fill-color: var(--gems-glass-cyan);
+      font-weight: 700;
+    }
+
+
+    /* =========================================
+       PLAYER — AUDIO NOTICE
+    ========================================= */
 
     body[data-theme="neon-glass"] #playerCard .audio-notice {
       border: 1px solid var(--gems-glass-border);
@@ -5116,7 +5212,6 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       background: rgba(139, 92, 246, 0.12);
       color: var(--gems-glass-text-muted);
     }
-
 
     /* =========================================================
       5. COMMUNITY CHAT
@@ -5616,15 +5711,6 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       8. SCROLLBARS, FOCUS & MICRO-INTERACTIONS
       ========================================================= */
 
-    body[data-theme="neon-glass"] .song-list,
-    body[data-theme="neon-glass"] #communityChatMessages,
-    body[data-theme="neon-glass"] #onlineUserList {
-      scrollbar-width: thin;
-      scrollbar-color:
-        rgba(167, 139, 250, 0.48)
-        rgba(255, 255, 255, 0.035);
-    }
-
     body[data-theme="neon-glass"] .song-list::-webkit-scrollbar,
     body[data-theme="neon-glass"] #communityChatMessages::-webkit-scrollbar,
     body[data-theme="neon-glass"] #onlineUserList::-webkit-scrollbar {
@@ -5727,11 +5813,6 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
         border-radius: 10px;
       }
 
-      body[data-theme="neon-glass"] .online-bar {
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-      }
-
       body[data-theme="neon-glass"] .song-item:hover {
         transform: none;
       }
@@ -5797,33 +5878,7 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       NEON GLASS – OUTER FORM CARD
       Khung lớn bao quanh khu vực gửi bài hát
     ========================================= */
-
-    body[data-theme="neon-glass"] .card:has(#formMascots) {
-      background:
-        linear-gradient(
-          135deg,
-          rgba(139, 92, 246, 0.13),
-          rgba(0, 229, 255, 0.055),
-          rgba(255, 79, 216, 0.045)
-        ),
-        rgba(15, 11, 30, 0.76) !important;
-
-      border: 1px solid rgba(190, 160, 255, 0.28) !important;
-      border-radius: 18px !important;
-
-      box-shadow:
-        0 10px 30px rgba(0, 0, 0, 0.30),
-        0 0 22px rgba(139, 92, 246, 0.10),
-        inset 0 1px 0 rgba(255, 255, 255, 0.055) !important;
-
-      -webkit-backdrop-filter: blur(20px);
-      backdrop-filter: blur(20px);
-    }
-
-    /* =========================================
-      NEON GLASS – OUTER SONG LIST CARD
-    ========================================= */
-
+    body[data-theme="neon-glass"] .card:has(#formMascots),
     body[data-theme="neon-glass"] .card:has(> #songList) {
       background:
         linear-gradient(
@@ -5832,20 +5887,19 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
           rgba(0, 229, 255, 0.055),
           rgba(255, 79, 216, 0.045)
         ),
-        rgba(15, 11, 30, 0.76) !important;
+        rgba(15, 11, 30, 0.76);
 
-      border: 1px solid rgba(190, 160, 255, 0.28) !important;
-      border-radius: 18px !important;
+      border: 1px solid rgba(190, 160, 255, 0.28);
+      border-radius: 18px;
 
       box-shadow:
         0 10px 30px rgba(0, 0, 0, 0.30),
         0 0 22px rgba(139, 92, 246, 0.10),
-        inset 0 1px 0 rgba(255, 255, 255, 0.055) !important;
+        inset 0 1px 0 rgba(255, 255, 255, 0.055);
 
       -webkit-backdrop-filter: blur(20px);
       backdrop-filter: blur(20px);
     }
-
     /* NEON GLASS – SCRIPT SETTINGS */
 
     body[data-theme="neon-glass"] #scriptSettings {
@@ -5899,76 +5953,6 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       -webkit-backdrop-filter: blur(20px);
       backdrop-filter: blur(20px);
     }
-
-
-/* =====================================================
-   NEON GLASS – PLAYER SLIDERS & VOLUME VALUE
-   ===================================================== */
-
-/* NEON GLASS - Volume slider */
-body[data-theme="neon-glass"] #playerCard #volumeSlider {
-  -webkit-appearance: none !important;
-  appearance: none !important;
-
-  flex: 1 1 auto !important;
-  width: auto !important;
-  min-width: 55px !important;
-
-  height: 6px !important;
-  min-height: 6px !important;
-  max-height: 6px !important;
-
-  margin: 0 !important;
-  padding: 0 !important;
-  border: none !important;
-  border-radius: 999px !important;
-
-  cursor: pointer;
-  box-sizing: border-box !important;
-}
-
-body[data-theme="neon-glass"] #playerCard #volumeSlider::-webkit-slider-runnable-track {
-  height: 6px !important;
-  border: none !important;
-  border-radius: 999px !important;
-  background: transparent !important;
-}
-
-body[data-theme="neon-glass"] #playerCard #volumeSlider::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-
-  width: 15px;
-  height: 15px;
-  margin-top: -4.5px;
-
-  border-radius: 50%;
-  background: #00E5FF;
-  border: 2px solid #F5F1FF;
-  box-shadow: 0 0 10px rgba(0, 229, 255, .65);
-}
-
-body[data-theme="neon-glass"] #playerCard #volumeSlider::-moz-range-track {
-  height: 6px;
-  border: none;
-  border-radius: 999px;
-  background: #302744;
-}
-
-body[data-theme="neon-glass"] #playerCard #volumeSlider::-moz-range-progress {
-  height: 6px;
-  background: linear-gradient(90deg, #8B5CF6, #00E5FF);
-  border-radius: 999px;
-}
-
-body[data-theme="neon-glass"] #playerCard #volumeSlider::-moz-range-thumb {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: #00E5FF;
-  border: 2px solid #F5F1FF;
-  box-shadow: 0 0 10px rgba(0, 229, 255, .65);
-}
 
 /* Timeline slider */
 body[data-theme="neon-glass"] #playerCard #playbackTimeline {
