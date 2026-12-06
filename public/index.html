@@ -5890,72 +5890,98 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       backdrop-filter: blur(20px);
     }
 
-/* NEON GLASS – VOLUME TRACK */
 
-body[data-theme="neon-glass"] #volumeSlider {
-  --volume-progress: 50%;
+/* =========================================
+   NEON GLASS – VOLUME & TIMELINE CONTROLS
+   ========================================= */
+
+/* Volume slider */
+body[data-theme="neon-glass"] #volumeSlider,
+body[data-theme="neon-glass"] #playbackTimeline {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  width: 100%;
+  height: 20px;
+  padding: 0;
+  margin: 0;
+  background: transparent !important;
+  cursor: pointer;
+  outline: none;
 }
 
-body[data-theme="neon-glass"] #volumeSlider::-webkit-slider-runnable-track {
-  height: 5px;
-  border-radius: 999px;
-  background: linear-gradient(
-    to right,
-    #8B5CF6 0%,
-    #00E5FF var(--volume-progress),
-    rgba(255, 255, 255, .16) var(--volume-progress),
-    rgba(255, 255, 255, .16) 100%
-  ) !important;
-}
-
-body[data-theme="neon-glass"] #volumeSlider::-moz-range-track {
-  height: 5px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, .16) !important;
-}
-
-body[data-theme="neon-glass"] #volumeSlider::-moz-range-progress {
-  height: 5px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #8B5CF6, #00E5FF) !important;
-}
-
-/* NEON GLASS – TIMELINE TRACK */
-
+/* Chrome / Edge – Track */
+body[data-theme="neon-glass"] #volumeSlider::-webkit-slider-runnable-track,
 body[data-theme="neon-glass"] #playbackTimeline::-webkit-slider-runnable-track {
   height: 5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, .16) !important;
+  background:
+    linear-gradient(
+      90deg,
+      #8B5CF6 0%,
+      #00E5FF var(--range-progress, 0%),
+      rgba(255,255,255,0.14) var(--range-progress, 0%),
+      rgba(255,255,255,0.14) 100%
+    );
 }
 
+/* Chrome / Edge – Thumb */
+body[data-theme="neon-glass"] #volumeSlider::-webkit-slider-thumb,
+body[data-theme="neon-glass"] #playbackTimeline::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #00E5FF;
+  border: 2px solid #F5F1FF;
+  box-shadow:
+    0 0 5px rgba(0,229,255,0.85),
+    0 0 13px rgba(0,229,255,0.55);
+}
+
+/* Firefox – Track */
+body[data-theme="neon-glass"] #volumeSlider::-moz-range-track,
 body[data-theme="neon-glass"] #playbackTimeline::-moz-range-track {
   height: 5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, .16) !important;
+  background: rgba(255,255,255,0.14);
 }
 
+/* Firefox – Progress */
+body[data-theme="neon-glass"] #volumeSlider::-moz-range-progress,
 body[data-theme="neon-glass"] #playbackTimeline::-moz-range-progress {
   height: 5px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #8B5CF6, #00E5FF) !important;
+  background: linear-gradient(90deg, #8B5CF6, #00E5FF);
 }
 
+/* Firefox – Thumb */
+body[data-theme="neon-glass"] #volumeSlider::-moz-range-thumb,
+body[data-theme="neon-glass"] #playbackTimeline::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #00E5FF;
+  border: 2px solid #F5F1FF;
+  box-shadow: 0 0 10px rgba(0,229,255,0.65);
+}
 
-/* NEON GLASS – VOLUME VALUE */
-
+/* Volume value */
 body[data-theme="neon-glass"] .am-luong {
-  color: #B8AECF !important;
+  color: #00E5FF !important;
   background: transparent !important;
 }
 
-body[data-theme="neon-glass"] .am-luong #volumeValue {
+body[data-theme="neon-glass"] #volumeValue {
   color: #00E5FF !important;
   -webkit-text-fill-color: #00E5FF !important;
   background: transparent !important;
-  text-shadow: 0 0 9px rgba(0, 229, 255, .55) !important;
-  font-weight: 700 !important;
+  text-shadow: 0 0 8px rgba(0,229,255,0.45);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+
 
     </style>
 
@@ -13282,6 +13308,37 @@ document.getElementById('playlistPreviewContinue')
   if (window.GemsRadioThemeBridge) connectAuthBridge();
   else window.addEventListener('gems-radio-theme-bridge-ready', connectAuthBridge, { once: true });
 })();
+
+/* NEON GLASS – RANGE PROGRESS SYNC */
+(function () {
+  function updateNeonRangeProgress() {
+    if (document.body.dataset.theme !== 'neon-glass') return;
+
+    ['volumeSlider', 'playbackTimeline'].forEach(function (id) {
+      const slider = document.getElementById(id);
+      if (!slider) return;
+
+      const min = Number(slider.min || 0);
+      const max = Number(slider.max || 100);
+      const value = Number(slider.value || 0);
+
+      const progress = max > min
+        ? Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100))
+        : 0;
+
+      slider.style.setProperty('--range-progress', progress + '%');
+    });
+  }
+
+  document.addEventListener('input', updateNeonRangeProgress);
+  document.addEventListener('change', updateNeonRangeProgress);
+
+  // Đồng bộ cả khi ứng dụng tự cập nhật giá trị Timeline.
+  setInterval(updateNeonRangeProgress, 150);
+
+  updateNeonRangeProgress();
+})();
+
 </script>
 </body>
 
