@@ -9485,16 +9485,27 @@ async function sendCommunityChatMessage() {
       const isNeonGlass =
         document.body.dataset.theme === 'neon-glass';
 
-      const playedColor = isNeonGlass ? '#8B5CF6' : '#2e7d32';
-      const unplayedColor = isNeonGlass ? '#302744' : '#4a4f55';
-
-      volumeSlider.style.background = `linear-gradient(
-        to right,
-        ${playedColor} 0%,
-        ${playedColor} ${value}%,
-        ${unplayedColor} ${value}%,
-        ${unplayedColor} 100%
-      )`;
+      if (isNeonGlass) {
+        volumeSlider.style.background = `
+          linear-gradient(
+            to right,
+            #8B5CF6 0%,
+            #00E5FF ${value}%,
+            #302744 ${value}%,
+            #302744 100%
+          )
+        `;
+      } else {
+        volumeSlider.style.background = `
+          linear-gradient(
+            to right,
+            #2e7d32 0%,
+            #2e7d32 ${value}%,
+            #4a4f55 ${value}%,
+            #4a4f55 100%
+          )
+        `;
+      }
     }
 
     // Nhận thông báo khi bài hát được thêm vào playlist từ một thiết bị khác
