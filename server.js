@@ -1562,6 +1562,12 @@ app.use('/api/', userLimiter);
 const COMMUNITY_CHAT_ROOM = 'community-chat';
 const COMMUNITY_CHAT_RETENTION_HOURS = 6;
 const COMMUNITY_CHAT_CLEANUP_INTERVAL_MS = 10 * 1000;
+const COMMUNITY_CHAT_CLEANUP_IMAGE_BATCH_SIZE = 25;
+// Community Chat Message Images — Phase 3
+const COMMUNITY_CHAT_MESSAGE_IMAGE_FOLDER =
+  'gems-radio/community-chat/messages';
+const COMMUNITY_CHAT_MESSAGE_IMAGE_MAX_BYTES =
+  5 * 1024 * 1024;
 
 // Đếm ký tự hiển thị (grapheme), để emoji ghép như 👨‍👩‍👧‍👦 không bị tính
 // thành nhiều ký tự. Fallback Array.from cho runtime không có Intl.Segmenter.
@@ -1579,15 +1585,95 @@ function getTelegramDisplayName(user) {
   return fullName || (user?.username ? `@${user.username}` : 'Telegram user');
 }
 
+let isCleaningCommunityChat = false;
+
 async function cleanupExpiredCommunityChatMessages() {
-  const result = await pool.query(`
-    DELETE FROM community_chat_messages
-    WHERE expires_at <= CURRENT_TIMESTAMP
-  `);
-  if (result.rowCount > 0) {
-    console.log(`🧹 Community Chat: đã xóa vật lý ${result.rowCount} tin nhắn hết hạn`);
+  if (isCleaningCommunityChat) return 0;
+  isCleaningCommunityChat = true;
+
+  try {
+    // 1. Xóa ngay các tin nhắn hết hạn không đính kèm ảnh.
+    const textOnlyResult = await pool.query(`
+      DELETE FROM community_chat_messages
+      WHERE expires_at <= CURRENT_TIMESTAMP
+        AND (image_public_id IS NULL OR BTRIM(image_public_id) = '')
+    `);
+
+    let totalDeleted = textOnlyResult.rowCount || 0;
+    let deletedImages = 0;
+
+    // 2. Xử lý theo lô các tin nhắn hết hạn có ảnh đính kèm:
+    //    Xóa file trên Cloudinary thành công ('ok' hoặc 'not found') rồi mới xóa bản ghi DB.
+    //    Trong thời gian chờ retry (nếu mạng lỗi), tin hết hạn vẫn ẩn với user nhờ điều kiện expires_at > CURRENT_TIMESTAMP.
+    const expiredImageRows = await pool.query(`
+      SELECT id, BTRIM(image_public_id) AS "publicId"
+      FROM community_chat_messages
+      WHERE expires_at <= CURRENT_TIMESTAMP
+        AND image_public_id IS NOT NULL
+        AND BTRIM(image_public_id) <> ''
+      ORDER BY expires_at ASC, id ASC
+      LIMIT $1
+    `, [COMMUNITY_CHAT_CLEANUP_IMAGE_BATCH_SIZE]);
+
+    if (expiredImageRows.rowCount > 0) {
+      const config = getCloudinaryConfig();
+      const hasCloudinaryConfig = Boolean(
+        config.cloudName && config.apiKey && config.apiSecret
+      );
+      const expectedPrefix = `${COMMUNITY_CHAT_MESSAGE_IMAGE_FOLDER}/`;
+      const deletableIds = [];
+
+      if (!hasCloudinaryConfig) {
+        console.warn(
+          `⚠️ Community Chat cleanup: thiếu cấu hình Cloudinary, xóa ${expiredImageRows.rowCount} bản ghi hết hạn khỏi DB mà không thể dọn ảnh.`
+        );
+        for (const row of expiredImageRows.rows) {
+          deletableIds.push(String(row.id));
+        }
+      } else {
+        for (const row of expiredImageRows.rows) {
+          const publicId = String(row.publicId || '');
+
+          // Chốt chặn an toàn: chỉ xóa đúng ảnh nằm trong thư mục tin nhắn Community Chat.
+          if (!publicId.startsWith(expectedPrefix)) {
+            console.warn(
+              `⚠️ Community Chat cleanup: bỏ qua public_id ngoài thư mục tin nhắn (${publicId}), chỉ xóa bản ghi DB #${row.id}.`
+            );
+            deletableIds.push(String(row.id));
+            continue;
+          }
+
+          try {
+            await cloudinaryDestroyImage(publicId, config);
+            deletableIds.push(String(row.id));
+            deletedImages += 1;
+          } catch (error) {
+            console.warn(
+              `⚠️ Community Chat cleanup: chưa thể xóa ảnh Cloudinary (${publicId}) của tin #${row.id}, sẽ thử lại ở chu kỳ sau:`,
+              error.message
+            );
+          }
+        }
+      }
+
+      if (deletableIds.length > 0) {
+        const imageDeleteResult = await pool.query(`
+          DELETE FROM community_chat_messages
+          WHERE id = ANY($1::bigint[])
+        `, [deletableIds]);
+        totalDeleted += imageDeleteResult.rowCount || 0;
+      }
+    }
+
+    if (totalDeleted > 0) {
+      const imageNote = deletedImages > 0 ? ` (đã dọn ${deletedImages} ảnh Cloudinary)` : '';
+      console.log(`🧹 Community Chat: đã xóa vật lý ${totalDeleted} tin nhắn hết hạn${imageNote}`);
+    }
+
+    return totalDeleted;
+  } finally {
+    isCleaningCommunityChat = false;
   }
-  return result.rowCount;
 }
 
 // Chặn spam riêng cho chat: tối đa 5 tin / 10 giây / Telegram user.
@@ -1609,12 +1695,6 @@ const COMMUNITY_CHAT_PAGE_SIZE = 30;
 const COMMUNITY_CHAT_BACKGROUND_FOLDER = 'gems-radio/community-chat';
 const COMMUNITY_CHAT_BACKGROUND_MAX_BYTES = 5 * 1024 * 1024;
 
-// Community Chat Message Images — Phase 3
-const COMMUNITY_CHAT_MESSAGE_IMAGE_FOLDER =
-  'gems-radio/community-chat/messages';
-
-const COMMUNITY_CHAT_MESSAGE_IMAGE_MAX_BYTES =
-  5 * 1024 * 1024;
 // Community Chat Avatar Phase 1A
 const COMMUNITY_CHAT_AVATAR_FOLDER =
   'gems-radio/community-chat/avatars';
