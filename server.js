@@ -200,9 +200,11 @@ async function initDatabase() {
     ADD COLUMN IF NOT EXISTS avatar_file_unique_id TEXT
   `);
 
+  // Community Chat Avatar Phase 1A.3: khóa tạm (claim) chống đồng bộ avatar trùng lặp đa thiết bị.
   await pool.query(`
     ALTER TABLE users
-    ADD COLUMN IF NOT EXISTS avatar_checked_at TIMESTAMP
+    ADD COLUMN IF NOT EXISTS avatar_sync_claimed_at TIMESTAMP,
+    ADD COLUMN IF NOT EXISTS avatar_sync_claim_token TEXT
   `);
 
   // Theme Foundation: mở rộng CHECK constraint để hỗ trợ Tết Cổ Truyền Hoàng Kim.
@@ -366,6 +368,28 @@ async function initDatabase() {
   await pool.query(`
     CREATE INDEX IF NOT EXISTS idx_community_chat_message_reads_user
     ON community_chat_message_reads (telegram_id, seen_at)
+  `);
+
+  // Community Chat Reactions: lưu reaction mỗi tài khoản trên từng tin nhắn (tự xóa theo tin nhắn nhờ ON DELETE CASCADE).
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS community_chat_message_reactions (
+      message_id BIGINT NOT NULL REFERENCES community_chat_messages(id) ON DELETE CASCADE,
+      telegram_id TEXT NOT NULL,
+      emoji TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (message_id, telegram_id)
+    )
+  `);
+
+  await pool.query(`
+    ALTER TABLE community_chat_message_reactions
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  `);
+
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS idx_community_chat_message_reactions_message
+    ON community_chat_message_reactions (message_id, emoji, updated_at)
   `);
 
   // Community Chat Background Library Phase 1: shared image library + singleton active selection.
