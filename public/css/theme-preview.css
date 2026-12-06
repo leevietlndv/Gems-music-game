@@ -1,0 +1,51 @@
+/* GEMS RADIO · THEME SYSTEM PHASE 3B — preview controls only */
+    .gems-theme-overlay[hidden] { display: none !important; }
+    .gems-theme-overlay {
+      position: fixed; inset: 0; z-index: 10050;
+      display: flex; align-items: center; justify-content: center;
+      padding: 18px; background: rgba(0,0,0,.68);
+      backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
+    }
+    .gems-theme-dialog {
+      width: min(100%, 390px); max-height: min(82vh, 620px); overflow: auto;
+      padding: 18px; border: 1px solid rgba(130,160,190,.35); border-radius: 16px;
+      background: #202b3d; color: #f3f7ff; box-shadow: 0 18px 55px rgba(0,0,0,.48);
+    }
+    .gems-theme-dialog h2 { margin: 0 0 7px; font-size: 19px; }
+    .gems-theme-help { margin: 0 0 16px; color: #b9c7d9; font-size: 13px; line-height: 1.45; }
+    .gems-theme-options { display: grid; gap: 10px; }
+    .gems-theme-option {
+      width: 100%; min-height: 58px; display: flex; align-items: center; gap: 12px;
+      padding: 10px 12px; border: 1px solid #53647a; border-radius: 11px;
+      background: #29384d; color: inherit; text-align: left; cursor: pointer;
+    }
+    .gems-theme-option[aria-pressed="true"] { border: 2px solid #35c9e8; padding: 9px 11px; background: #244454; }
+    .gems-theme-option:disabled { opacity: .72; cursor: default; }
+    .gems-theme-option-copy { min-width: 0; flex: 1 1 auto; }
+    .gems-theme-option strong { display: block; font-size: 14px; }
+    .gems-theme-option small { display: block; margin-top: 3px; color: #c1ccda; font-size: 11px; line-height: 1.35; }
+    .gems-theme-option-state {
+      flex: 0 0 auto; max-width: 100px; padding: 4px 7px; border-radius: 999px;
+      background: rgba(255,255,255,.09); color: #c8d4e2; font-size: 9px;
+      font-weight: 800; letter-spacing: .035em; text-align: center; white-space: nowrap;
+    }
+    .gems-theme-option[aria-pressed="true"] .gems-theme-option-state { background: rgba(53,201,232,.16); color: #8deaff; }
+    .gems-theme-dialog-actions { display: flex; gap: 9px; margin-top: 17px; }
+    .gems-theme-dialog-actions button {
+      flex: 1; min-width: 0; min-height: 40px; border: 1px solid #64758b; border-radius: 9px;
+      background: #33445b; color: #fff; font-weight: 600; cursor: pointer;
+    }
+    .gems-theme-dialog-actions button:disabled { opacity: .42; cursor: not-allowed; }
+    .gems-theme-dialog-actions #gemsThemeSave { background: #176b45; border-color: #31845e; }
+    .gems-theme-dialog-actions #gemsThemeSave:disabled { background: #33445b; }
+    .gems-theme-dialog-actions .gems-theme-rollback { background: #172333; }
+    .gems-theme-status { min-height: 34px; margin-top: 11px; color: #b9d5e8; font-size: 12px; line-height: 1.45; }
+    .gems-theme-status[data-state="error"] { color: #ff8e8e; }
+    .gems-theme-status[data-state="success"] { color: #8fe0ae; }
+    .gems-theme-status[data-state="saving"] { color: #f5d27a; }
+    body[data-theme="cyber"] .gems-theme-dialog { border-color: rgba(0,229,255,.5); box-shadow: 0 0 28px rgba(0,229,255,.12), 0 18px 55px rgba(0,0,0,.48); }
+    body[data-theme="cyber"] .gems-theme-option[aria-pressed="true"] { border-color: #00e5ff; background: rgba(0,100,125,.35); }
+    @media (max-width: 420px) {
+      .gems-theme-overlay { padding: 12px; }
+      .gems-theme-dialog { padding: 15px; }
+    }

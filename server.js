@@ -3578,7 +3578,17 @@ app.post('/api/user/theme/save', async (req, res) => {
   }
 });
 
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), {
+  etag: true,
+  lastModified: true,
+  setHeaders: (res, filePath) => {
+    if (/\.(?:html|css|js)$/i.test(filePath)) {
+      // Cho phép trình duyệt lưu cache trên đĩa nhưng luôn đối chiếu ETag với server:
+      // trả 304 Not Modified (0 byte) khi chưa đổi, và cập nhật tức thì trên Telegram WebView khi deploy mới.
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+  }
+}));
 
 
 // ==================== ADMIN AUTH HELPER ====================

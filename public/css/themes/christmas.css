@@ -1,0 +1,359 @@
+/* =========================================================
+    GEMS RADIO · CHRISTMAS CLASSIC · PHASE 4B.1
+    Color-only presentation layer. No layout or behavior changes.
+    Activate with: body[data-theme="christmas"]
+    ========================================================= */
+  body[data-theme="christmas"] {
+    color-scheme: light;
+    --gems-xmas-cream: #F7F0E5;
+    --gems-xmas-card: #FFFDF8;
+    --gems-xmas-green: #176B45;
+    --gems-xmas-red: #8B1E2D;
+    --gems-xmas-gold: #D4AF5A;
+    --gems-xmas-text: #332B24;
+    --gems-xmas-muted: #74685B;
+    --gems-xmas-border: #E5D8C5;
+    --gems-xmas-soft: #F1E7D8;
+    background: var(--gems-xmas-cream);
+    color: var(--gems-xmas-text);
+  }
+  body[data-theme="christmas"] .header h1 { color: var(--gems-xmas-green); }
+  body[data-theme="christmas"] #playerCard { border-color: var(--gems-xmas-green) !important; }
+  body[data-theme="christmas"] #winnerUser { color: var(--gems-xmas-green) !important; }
+  body[data-theme="christmas"] #playerCard .player-label { color: var(--gems-xmas-muted); }
+  body[data-theme="christmas"] .app-navbar-bar,
+  body[data-theme="christmas"] .online-bar,
+  body[data-theme="christmas"] .script-settings-bar,
+  body[data-theme="christmas"] .script-settings-details,
+  body[data-theme="christmas"] .card,
+  body[data-theme="christmas"] .online-details,
+  body[data-theme="christmas"] .blacklist-details,
+  body[data-theme="christmas"] .playlist-picker-card {
+    background: var(--gems-xmas-card);
+    color: var(--gems-xmas-text);
+    border: 1px solid var(--gems-xmas-border);
+    box-shadow: 0 3px 12px rgba(77, 55, 31, .08);
+  }
+  body[data-theme="christmas"] .app-navbar-title,
+  body[data-theme="christmas"] .card-title,
+  body[data-theme="christmas"] #onlineUserCount,
+  body[data-theme="christmas"] .online-detail-title,
+  body[data-theme="christmas"] .player-label,
+  body[data-theme="christmas"] .health-title,
+  body[data-theme="christmas"] .action-label,
+  body[data-theme="christmas"] .online-summary,
+  body[data-theme="christmas"] .blacklist-summary,
+  body[data-theme="christmas"] .script-settings-summary,
+  body[data-theme="christmas"] .script-settings-field label,
+  body[data-theme="christmas"] .blacklist-title,
+  body[data-theme="christmas"] .song-title,
+  body[data-theme="christmas"] .playback-time-row,
+  body[data-theme="christmas"] .health-status-countdown {
+    color: var(--gems-xmas-text);
+  }
+  body[data-theme="christmas"] .app-navbar-toggle,
+  body[data-theme="christmas"] .script-settings-edit,
+  body[data-theme="christmas"] .online-details-toggle,
+  body[data-theme="christmas"] .blacklist-details-toggle,
+  body[data-theme="christmas"] .btn-reset-icon,
+  body[data-theme="christmas"] .btn-playback-control,
+  body[data-theme="christmas"] .btn-toggle,
+  body[data-theme="christmas"] .btn-auto-play,
+  body[data-theme="christmas"] .btn-audio-toggle {
+    background: var(--gems-xmas-soft);
+    color: var(--gems-xmas-green);
+    border: 1px solid var(--gems-xmas-border);
+  }
+  body[data-theme="christmas"] .app-navbar-toggle:hover,
+  body[data-theme="christmas"] .script-settings-edit:hover,
+  body[data-theme="christmas"] .online-details-toggle:hover,
+  body[data-theme="christmas"] .blacklist-details-toggle:hover,
+  body[data-theme="christmas"] .btn-reset-icon:hover,
+  body[data-theme="christmas"] .btn-playback-control:hover {
+    background: #E9DDCA;
+  }
+  body[data-theme="christmas"] .app-navbar-dropdown {
+    background: var(--gems-xmas-card);
+    border: 1px solid var(--gems-xmas-border);
+    box-shadow: 0 10px 28px rgba(77, 55, 31, .18);
+  }
+  body[data-theme="christmas"] .app-navbar-item { color: var(--gems-xmas-text); }
+  body[data-theme="christmas"] .app-navbar-item:hover { background: var(--gems-xmas-soft); }
+  body[data-theme="christmas"] .app-navbar-divider { background: var(--gems-xmas-border); }
+  body[data-theme="christmas"] .app-navbar-section-label,
+  body[data-theme="christmas"] .script-settings-unit,
+  body[data-theme="christmas"] .online-empty,
+  body[data-theme="christmas"] .blacklist-empty,
+  body[data-theme="christmas"] .playback-time-duration,
+  body[data-theme="christmas"] #volumeValue,
+  body[data-theme="christmas"] .action-label { color: var(--gems-xmas-muted); }
+  body[data-theme="christmas"] .app-navbar-session-timer,
+  body[data-theme="christmas"] .form-countdown { color: var(--gems-xmas-green); }
+  body[data-theme="christmas"] .script-settings-input,
+  body[data-theme="christmas"] input[type="text"],
+  body[data-theme="christmas"] .playlist-picker-create input {
+    background: #FFFEFB;
+    color: var(--gems-xmas-text);
+    border: 1px solid var(--gems-xmas-border);
+  }
+  body[data-theme="christmas"] .script-settings-input:focus,
+  body[data-theme="christmas"] input[type="text"]:focus,
+  body[data-theme="christmas"] .playlist-picker-create input:focus {
+    border-color: var(--gems-xmas-green);
+    outline-color: rgba(23, 107, 69, .22);
+  }
+  body[data-theme="christmas"] button:focus-visible,
+  body[data-theme="christmas"] input:focus-visible,
+  body[data-theme="christmas"] a:focus-visible {
+    outline: 2px solid var(--gems-xmas-gold);
+    outline-offset: 2px;
+  }
+  body[data-theme="christmas"] .btn-submit,
+  body[data-theme="christmas"] .playlist-picker-create button,
+  body[data-theme="christmas"] .playlist-picker-option,
+  body[data-theme="christmas"] .script-settings-confirm,
+  body[data-theme="christmas"] .btn-unblock-song,
+  body[data-theme="christmas"] .vote-button.like,
+  body[data-theme="christmas"] .btn-audio-toggle.enabled {
+    background: var(--gems-xmas-green);
+    color: #FFFDF8;
+  }
+  body[data-theme="christmas"] .script-settings-confirm:hover,
+  body[data-theme="christmas"] .btn-unblock-song:hover,
+  body[data-theme="christmas"] .playlist-picker-option:hover { background: #105638; }
+  body[data-theme="christmas"] .script-settings-reset,
+  body[data-theme="christmas"] .btn-playback-sync { background: var(--gems-xmas-gold); color: #332B24; }
+  body[data-theme="christmas"] .script-settings-toggle.active,
+  body[data-theme="christmas"] .form-switch input:checked + .form-switch-track { background: var(--gems-xmas-green); }
+  body[data-theme="christmas"] .status-badge { background: #E4F0E7; color: var(--gems-xmas-green); }
+  body[data-theme="christmas"] .status-badge.closed { background: #F6E4E4; color: var(--gems-xmas-red); }
+  body[data-theme="christmas"] .status-badge.offline { background: #EEE9E1; color: var(--gems-xmas-muted); }
+  body[data-theme="christmas"] .online-user-chip { background: #EAF2EB; color: var(--gems-xmas-green); }
+  body[data-theme="christmas"] .blacklist-bar,
+  body[data-theme="christmas"] .blacklist-details { background: #FBF3F0; border-color: #E8C9C5; }
+  body[data-theme="christmas"] .blacklist-summary strong,
+  body[data-theme="christmas"] .blacklist-detail-title,
+  body[data-theme="christmas"] .blacklist-title { color: var(--gems-xmas-red); }
+  body[data-theme="christmas"] .blacklist-item,
+  body[data-theme="christmas"] .health-box,
+  body[data-theme="christmas"] .playback-timeline,
+  body[data-theme="christmas"] .audio-controls { background: #F1E9DD; color: var(--gems-xmas-text); }
+  body[data-theme="christmas"] .blacklist-user-reason,
+  body[data-theme="christmas"] .action-user { color: var(--gems-xmas-green); }
+  body[data-theme="christmas"] .song-item { background: #FFFCF6; border-color: var(--gems-xmas-border); color: var(--gems-xmas-text); }
+  body[data-theme="christmas"] .song-item.is-playing { border-color: var(--gems-xmas-gold); }
+  body[data-theme="christmas"] .song-thumb { background: #E8DED0; }
+  body[data-theme="christmas"] .song-thumb-play { background: var(--gems-xmas-green); color: #fff; }
+  body[data-theme="christmas"] .song-index,
+  body[data-theme="christmas"] .song-sender,
+  body[data-theme="christmas"] #playerTitleText,
+  body[data-theme="christmas"] .playback-time-current { color: var(--gems-xmas-red); }
+  body[data-theme="christmas"] .song-action-btn { color: var(--gems-xmas-green); }
+  body[data-theme="christmas"] .playlist-picker { background: rgba(51, 43, 36, .55); }
+  body[data-theme="christmas"] .playlist-picker-title { color: var(--gems-xmas-text); }
+  body[data-theme="christmas"] .playlist-picker-empty { color: var(--gems-xmas-muted); }
+  body[data-theme="christmas"] .playlist-picker-cancel { background: #E8DED0; color: var(--gems-xmas-text); }
+  body[data-theme="christmas"] .audio-notice.unmuted { background: #E4F0E7; color: var(--gems-xmas-green); }
+  body[data-theme="christmas"] .audio-notice.muted { background: #F3E8D8; color: #76521B; }
+  body[data-theme="christmas"] .health-segment { background: #D9CDBB; }
+  body[data-theme="christmas"] .health-segment.active:nth-child(1),
+  body[data-theme="christmas"] .vote-button.dislike { background: var(--gems-xmas-red); }
+  body[data-theme="christmas"] .health-segment.active:nth-child(2) { background: #B65A3C; }
+  body[data-theme="christmas"] .health-segment.active:nth-child(3) { background: #C58A36; }
+  body[data-theme="christmas"] .health-segment.active:nth-child(4) { background: #8A9A43; }
+  body[data-theme="christmas"] .health-segment.active:nth-child(5) { background: var(--gems-xmas-green); }
+  body[data-theme="christmas"] .vote-button { color: #fff; }
+  body[data-theme="christmas"] #playbackTimeline { accent-color: var(--gems-xmas-green); }
+  body[data-theme="christmas"] .btn-playback-sync:hover { background: #C49B43; }
+  body[data-theme="christmas"] .btn-audio-toggle { background: #D9CDBB; color: var(--gems-xmas-text); }
+  body[data-theme="christmas"] .am-luong { background-color: var(--gems-xmas-green); }
+  body[data-theme="christmas"] #volumeSlider { accent-color: var(--gems-xmas-green); }
+  body[data-theme="christmas"] #volumeSlider::-webkit-slider-thumb { background: var(--gems-xmas-green); }
+  body[data-theme="christmas"] #volumeSlider::-moz-range-thumb { background: var(--gems-xmas-green); }
+  body[data-theme="christmas"] .gems-theme-dialog {
+    background: var(--gems-xmas-card);
+    color: var(--gems-xmas-text);
+    border: 1px solid var(--gems-xmas-border);
+    box-shadow: 0 18px 55px rgba(77, 55, 31, .22);
+  }
+  body[data-theme="christmas"] .gems-theme-dialog h2,
+  body[data-theme="christmas"] .gems-theme-option strong { color: var(--gems-xmas-text); }
+  body[data-theme="christmas"] .gems-theme-help,
+  body[data-theme="christmas"] .gems-theme-option small { color: var(--gems-xmas-muted); }
+  body[data-theme="christmas"] .gems-theme-option { background: #FBF6ED; border-color: var(--gems-xmas-border); color: var(--gems-xmas-text); }
+  body[data-theme="christmas"] .gems-theme-option[aria-pressed="true"] { background: #EAF2EB; border-color: var(--gems-xmas-green); }
+  body[data-theme="christmas"] .gems-theme-option-state { color: var(--gems-xmas-muted); }
+  body[data-theme="christmas"] .gems-theme-option[aria-pressed="true"] .gems-theme-option-state { background: #DDECE1; color: var(--gems-xmas-green); }
+  body[data-theme="christmas"] .gems-theme-dialog-actions #gemsThemeSave { background: var(--gems-xmas-green); border-color: var(--gems-xmas-green); color: #fff; }
+  body[data-theme="christmas"] .gems-theme-dialog-actions .gems-theme-rollback { background: #EEE6DA; color: var(--gems-xmas-text); }
+  body[data-theme="christmas"] .gems-theme-status { color: var(--gems-xmas-muted); }
+  body[data-theme="christmas"] .gems-theme-status[data-state="error"] { color: var(--gems-xmas-red); }
+  body[data-theme="christmas"] .gems-theme-status[data-state="success"] { color: var(--gems-xmas-green); }
+  body[data-theme="christmas"] .gems-theme-status[data-state="saving"] { color: #8A641E; }
+
+  /* Phase 4B.1.1 — targeted contrast corrections reported during TEST. */
+  body[data-theme="christmas"] #volumeValue {
+    color: #FFFDF8;
+  }
+  body[data-theme="christmas"] #btnAutoPlay svg {
+    color: #FFFDF8;
+  }
+  body[data-theme="christmas"] .song-sender-label {
+    color: var(--gems-xmas-text);
+    font-weight: 700;
+  }
+
+  /* Phase 4B.2 — Christmas Decorations. These are visual-only and theme-isolated. */
+  #xmasHeaderGarland,
+  .xmas-holly-mark { display: none; }
+  body[data-theme="christmas"] .header {
+    position: relative;
+    padding-top: 46px;
+  }
+  body[data-theme="christmas"] #xmasHeaderGarland {
+    display: block;
+    position: absolute;
+    top: -3px;
+    left: 0;
+    width: 100%;
+    height: 44px;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 0;
+  }
+  body[data-theme="christmas"] .header h1 {
+    position: relative;
+    z-index: 1;
+  }
+  body[data-theme="christmas"] .xmas-holly-mark {
+    display: inline-block;
+    width: 30px;
+    height: 20px;
+    margin-left: 6px;
+    vertical-align: -5px;
+    pointer-events: none;
+  }
+
+  /* Explicit contrast correction: the legacy inline #ddd color made this label
+    too pale on the warm-cream Player Card. No opacity/filter should dim it. */
+  body[data-theme="christmas"] #playerCard .winner-sender-row {
+    color: var(--gems-xmas-text) !important;
+    opacity: 1 !important;
+    filter: none !important;
+    text-shadow: none !important;
+  }
+  body[data-theme="christmas"] #playerCard .winner-sender-label,
+  body[data-theme="christmas"] .song-sender-label {
+    color: #332B24 !important;
+    font-weight: 700 !important;
+    opacity: 1 !important;
+    filter: none !important;
+    text-shadow: none !important;
+  }
+
+  /* Phase 4B.2.1 — align sender label with the adjacent "Play bởi:" label. */
+  body[data-theme="christmas"] #playerCard .winner-sender-label {
+    color: var(--gems-xmas-muted) !important;
+    font-size: inherit !important;
+    font-weight: 400 !important;
+    opacity: 1 !important;
+    filter: none !important;
+    text-shadow: none !important;
+  }
+
+  /* Online details: explicit high-contrast text on the light Christmas card. */
+  body[data-theme="christmas"] #onlineDetails .online-detail-title {
+    color: var(--gems-xmas-text) !important;
+  }
+  body[data-theme="christmas"] #onlineDetails .online-user-chip {
+    background: #EAF2EB !important;
+    color: #145C3B !important;
+    border: 1px solid #C8DDCE;
+  }
+  body[data-theme="christmas"] #onlineDetails .online-connections {
+    color: var(--gems-xmas-text) !important;
+  }
+  body[data-theme="christmas"] #onlineDetails .online-connections strong {
+    color: var(--gems-xmas-green) !important;
+    font-weight: 800 !important;
+  }
+  body[data-theme="christmas"] #onlineDetails .online-empty {
+    color: var(--gems-xmas-muted) !important;
+  }
+
+  /* Blacklist header adopts the same warm card treatment and alignment as
+    the other working bars, while keeping its existing DOM position. */
+  body[data-theme="christmas"] #blacklistBar {
+    width: 100%;
+    max-width: 480px;
+    min-height: 42px;
+    margin: 10px 0 12px;
+    padding: 8px 16px 8px 14px;
+    box-sizing: border-box;
+    background: var(--gems-xmas-card) !important;
+    color: var(--gems-xmas-text) !important;
+    border: 1px solid var(--gems-xmas-border) !important;
+    border-radius: 10px;
+    box-shadow: 0 3px 12px rgba(77, 55, 31, .08);
+  }
+
+  /* =========================================================
+    GEMS RADIO · CHRISTMAS CLASSIC · PHASE 4B.4
+    Balanced Frosted Ivory: translucent surfaces let the snowfall
+    remain visible while preserving readable foreground content.
+    Theme-scoped only; no DOM or application behavior changes.
+    ========================================================= */
+  body[data-theme="christmas"] {
+    --gems-xmas-glass-card: rgba(255, 253, 248, .78);
+    --gems-xmas-glass-bar: rgba(255, 253, 248, .68);
+    --gems-xmas-glass-subtle: rgba(255, 253, 248, .55);
+    --gems-xmas-glass-inner: rgba(255, 252, 246, .88);
+    --gems-xmas-glass-overlay: rgba(255, 253, 248, .92);
+  }
+
+  /* Primary navigation and compact section bars. */
+  body[data-theme="christmas"] .app-navbar-bar,
+  body[data-theme="christmas"] .online-bar,
+  body[data-theme="christmas"] .script-settings-bar,
+  body[data-theme="christmas"] #blacklistBar {
+    background: var(--gems-xmas-glass-bar) !important;
+  }
+
+  /* Main cards and expanded content panels. */
+  body[data-theme="christmas"] .card,
+  body[data-theme="christmas"] .script-settings-details,
+  body[data-theme="christmas"] .online-details,
+  body[data-theme="christmas"] .blacklist-details,
+  body[data-theme="christmas"] .playlist-picker-card {
+    background: var(--gems-xmas-glass-card) !important;
+  }
+
+  /* Inner rows retain a little more opacity so text and controls stay clear. */
+  body[data-theme="christmas"] .song-item,
+  body[data-theme="christmas"] .blacklist-item,
+  body[data-theme="christmas"] .health-box,
+  body[data-theme="christmas"] .playback-timeline,
+  body[data-theme="christmas"] .audio-controls {
+    background-color: var(--gems-xmas-glass-inner) !important;
+  }
+
+  /* Small utility surfaces and menus are more opaque for legibility. */
+  body[data-theme="christmas"] .app-navbar-dropdown,
+  body[data-theme="christmas"] .gems-theme-dialog {
+    background: var(--gems-xmas-glass-overlay) !important;
+  }
+  body[data-theme="christmas"] .script-settings-input,
+  body[data-theme="christmas"] input[type="text"],
+  body[data-theme="christmas"] .playlist-picker-create input {
+    background: var(--gems-xmas-glass-overlay) !important;
+  }
+
+  /* Less transparency on narrow screens keeps dense mobile content readable. */
+  @media (max-width: 600px) {
+    body[data-theme="christmas"] {
+      --gems-xmas-glass-card: rgba(255, 253, 248, .84);
+      --gems-xmas-glass-bar: rgba(255, 253, 248, .76);
+      --gems-xmas-glass-subtle: rgba(255, 253, 248, .64);
+      --gems-xmas-glass-inner: rgba(255, 252, 246, .92);
+    }
+  }
