@@ -23,7 +23,8 @@
   <link rel="stylesheet" href="/css/themes/neon-glass.css">
 </head>
 
-<body data-theme="cyber">
+<body data-theme="neon-glass">
+  <canvas id="neonGalaxyCanvas" aria-hidden="true"></canvas>
   <canvas id="xmasSnowCanvas" aria-hidden="true"></canvas>
 
   <div class="header">
@@ -680,6 +681,7 @@
 
   
   <!-- Hiệu ứng theo mùa & bộ chọn Theme (chạy trước app.js theo đúng thứ tự gốc) -->
+  <script defer src="/js/effects/neon-galaxy.js"></script>
   <script defer src="/js/effects/christmas-snowfall.js"></script>
   <script defer src="/js/effects/tet-spring.js"></script>
   <script defer src="/js/theme-preview.js"></script>

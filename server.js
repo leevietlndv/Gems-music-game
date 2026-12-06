@@ -3488,8 +3488,8 @@ const reactionsResult = await client.query(`
 
 // ==================== THEME SYSTEM PHASE 3C ====================
 // Telegram ID luôn được lấy từ initData đã xác minh, không nhận ID từ client.
-// Theme mặc định giữ nguyên giao diện Cyber HUD hiện tại nếu chưa có lựa chọn.
-const DEFAULT_USER_THEME = 'cyber';
+// Theme mặc định là Neon Glass nếu người dùng chưa lưu lựa chọn riêng trong DB.
+const DEFAULT_USER_THEME = 'neon-glass';
 const ALLOWED_USER_THEMES = new Set([
   'default',
   'cyber',

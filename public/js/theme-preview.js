@@ -18,10 +18,10 @@
           value === 'tet_vietnam' ||
           value === 'neon-glass'
       ? value
-      : 'cyber';
+      : 'neon-glass';
   }
 
-  // Giữ nguyên fallback Cyber HUD của Phase 3D.
+  // Giao diện mặc định: Neon Glass (nếu tài khoản chưa lưu lựa chọn riêng).
   var savedTheme = normalizeTheme(body.getAttribute('data-theme'));
   var previewTheme = savedTheme;
   var previewChanged = false;
