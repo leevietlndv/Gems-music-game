@@ -264,8 +264,8 @@
       border-radius: 18px !important;
       background: linear-gradient(
         145deg,
-        rgba(31, 22, 55, 0.55),
-        rgba(9, 8, 22, 0.42)
+        rgba(31, 22, 55, 0.82),
+        rgba(9, 8, 22, 0.76)
       ) !important;
       box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.09),
@@ -403,7 +403,7 @@
     }
 
     body[data-theme="neon-glass"] .community-chat-input {
-      background: rgba(15, 11, 30, 0.42) !important;
+      background: rgba(15, 11, 30, 0.76) !important;
       color: var(--gems-glass-text) !important;
       border: 1px solid rgba(183, 148, 255, 0.30) !important;
       border-radius: 10px;
@@ -924,8 +924,8 @@
       border: 1px solid rgba(183, 148, 255, 0.30);
       border-radius: 13px;
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
     }
 
     body[data-theme="neon-glass"] .community-chat-emoji-picker[hidden] {
@@ -1069,7 +1069,7 @@
     }
     /* Blacklist row */
     body[data-theme="neon-glass"] .blacklist-item {
-      background: rgba(28, 20, 49, 0.42) !important;
+      background: rgba(28, 20, 49, 0.76) !important;
       color: #F5F1FF !important;
       border: 1px solid rgba(183, 148, 255, 0.19) !important;
       border-radius: 10px;
@@ -1098,7 +1098,7 @@
 
     /* Theme Preview overlay */
     body[data-theme="neon-glass"] .gems-theme-overlay {
-      background: rgba(4, 3, 12, 0.42) !important;
+      background: rgba(4, 3, 12, 0.76) !important;
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
     }
@@ -1471,7 +1471,7 @@
           rgba(0, 229, 255, 0.055),
           rgba(255, 79, 216, 0.045)
         ),
-        rgba(15, 11, 30, 0.42);
+        rgba(15, 11, 30, 0.76);
 
       border: 1px solid rgba(190, 160, 255, 0.28);
       border-radius: 18px;
@@ -1481,8 +1481,8 @@
         0 0 22px rgba(139, 92, 246, 0.10),
         inset 0 1px 0 rgba(255, 255, 255, 0.055);
 
-      -webkit-backdrop-filter: blur(10px);
-      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(20px);
     }
     /* NEON GLASS – SCRIPT SETTINGS */
 
@@ -1508,8 +1508,8 @@
         0 8px 24px rgba(0, 0, 0, .28),
         0 0 18px rgba(139, 92, 246, .10) !important;
 
-      -webkit-backdrop-filter: blur(10px);
-      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(20px);
     }
 
     body[data-theme="neon-glass"] #scriptSettings > .script-settings-bar {
@@ -1523,8 +1523,8 @@
       background:
         linear-gradient(135deg,
           rgba(139, 92, 246, .13),
-          rgba(0, 229, 255, .55),
-          rgba(255, 79, 216, .45)),
+          rgba(0, 229, 255, .055),
+          rgba(255, 79, 216, .045)),
         rgba(15, 11, 30, .76) !important;
 
       border: 1px solid rgba(190, 160, 255, .28) !important;
@@ -1534,8 +1534,8 @@
         0 8px 24px rgba(0, 0, 0, .28),
         0 0 18px rgba(139, 92, 246, .10) !important;
 
-      -webkit-backdrop-filter: blur(10px);
-      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(20px);
     }
 
 /* Timeline slider */
@@ -1677,7 +1677,7 @@ body[data-theme="neon-glass"] #playlistResultPanel {
   background: linear-gradient(
     145deg,
     rgba(30, 21, 54, 0.82),
-    rgba(12, 9, 27, 0.55)
+    rgba(12, 9, 27, 0.86)
   ) !important;
   border: 1px solid rgba(183, 148, 255, 0.28) !important;
   border-radius: 16px !important;
