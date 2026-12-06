@@ -1819,10 +1819,11 @@
     .community-chat-message-image {
       display: block;
       width: auto;
-      max-width: 100%;
-      max-height: 280px;
+      max-width: min(100%, 190px);
+      max-height: 110px;
+      margin-top: 5px;
       object-fit: contain;
-      border-radius: 8px;
+      border-radius: 7px;
     }
 
     /* Community Chat Phase 4A – Image lightbox */
@@ -1887,7 +1888,8 @@
 
     @media (max-width: 480px) {
       .community-chat-message-image {
-        max-height: 220px;
+        max-width: min(100%, 168px);
+        max-height: 96px;
       }
 
       .community-chat-image-lightbox {
@@ -1919,9 +1921,9 @@
     .community-chat-image-preview {
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 8px;
       margin-bottom: 6px;
-      padding: 7px 9px;
+      padding: 5px 8px;
       border: 1px solid rgba(128,128,128,.25);
       border-radius: 8px;
       background: rgba(128,128,128,.10);
@@ -1933,8 +1935,8 @@
 
     .community-chat-image-preview img {
       display: block;
-      width: 104px;
-      height: 76px;
+      width: 72px;
+      height: 52px;
       flex: 0 0 auto;
       object-fit: contain;
       border-radius: 5px;

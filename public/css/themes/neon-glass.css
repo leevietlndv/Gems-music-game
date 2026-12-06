@@ -637,6 +637,12 @@
       color: #B8AECF;
     }
 
+    /* Đồng bộ thanh cuộn tím cho mọi trạng thái Community Chat (kể cả khi bật ảnh nền riêng) */
+    body[data-theme="neon-glass"] #communityChatMessages {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(139, 92, 246, .55) transparent;
+    }
+
     /* Chat history without custom background */
     body[data-theme="neon-glass"] #communityChatMessages:not(.has-custom-background) {
       background: linear-gradient(
@@ -647,7 +653,6 @@
       border: 1px solid rgba(183, 148, 255, 0.20) !important;
       border-radius: 12px;
       box-shadow: inset 0 1px 12px rgba(0, 0, 0, 0.18);
-      scrollbar-color: rgba(183, 148, 255, 0.42) transparent;
     }
 
     /* Preserve user's custom background */
@@ -1166,6 +1171,21 @@
     /* =========================================================
       8. SCROLLBARS, FOCUS & MICRO-INTERACTIONS
       ========================================================= */
+
+    body[data-theme="neon-glass"] .song-list,
+    body[data-theme="neon-glass"] #communityChatMessages,
+    body[data-theme="neon-glass"] #onlineUserList,
+    body[data-theme="neon-glass"] .blacklist-list,
+    body[data-theme="neon-glass"] .community-chat-bg-list,
+    body[data-theme="neon-glass"] .playlist-picker-list {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(139, 92, 246, .55) transparent;
+    }
+
+    body[data-theme="neon-glass"] .community-chat-message-image {
+      border: 1px solid rgba(183, 148, 255, 0.24);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.24);
+    }
 
     body[data-theme="neon-glass"] .song-list::-webkit-scrollbar,
     body[data-theme="neon-glass"] #communityChatMessages::-webkit-scrollbar,
