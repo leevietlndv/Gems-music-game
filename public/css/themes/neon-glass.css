@@ -1539,3 +1539,79 @@ body[data-theme="neon-glass"] #playerCard #volumeSlider::-moz-range-thumb {
   background: #00E5FF !important;
   box-shadow: 0 0 10px rgba(0, 229, 255, 0.65) !important;
 }
+
+/* =========================================================
+   PLAYLIST SCANNER & PREVIEW — NEON GLASS SYNC
+   ========================================================= */
+
+body[data-theme="neon-glass"] #playlistScanPanel,
+body[data-theme="neon-glass"] #playlistResultPanel {
+  background: linear-gradient(
+    145deg,
+    rgba(30, 21, 54, 0.82),
+    rgba(12, 9, 27, 0.86)
+  ) !important;
+  border: 1px solid rgba(183, 148, 255, 0.28) !important;
+  border-radius: 16px !important;
+  color: var(--gems-glass-text) !important;
+  box-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.32),
+    0 0 20px rgba(139, 92, 246, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  backdrop-filter: blur(var(--gems-glass-blur)) saturate(125%);
+  -webkit-backdrop-filter: blur(var(--gems-glass-blur)) saturate(125%);
+}
+
+body[data-theme="neon-glass"] #playlistScanPanel input[type="checkbox"] {
+  accent-color: var(--gems-glass-cyan);
+  cursor: pointer;
+}
+
+body[data-theme="neon-glass"] #playlistSelectedCount,
+body[data-theme="neon-glass"] #playlistScanStatus {
+  color: var(--gems-glass-text-muted);
+}
+
+body[data-theme="neon-glass"] #playlistVideoList > div {
+  background: rgba(25, 18, 48, 0.72) !important;
+  border: 1px solid rgba(183, 148, 255, 0.22) !important;
+  border-radius: 11px !important;
+  color: var(--gems-glass-text) !important;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+body[data-theme="neon-glass"] #playlistVideoList > div:hover {
+  background: rgba(34, 24, 62, 0.84) !important;
+  border-color: rgba(0, 229, 255, 0.36) !important;
+}
+
+body[data-theme="neon-glass"] #playlistPreviewContinue {
+  background: linear-gradient(
+    110deg,
+    rgba(139, 92, 246, 0.88),
+    rgba(0, 160, 210, 0.82)
+  ) !important;
+  border: 1px solid rgba(0, 229, 255, 0.55) !important;
+  color: #FFFFFF !important;
+  box-shadow:
+    0 0 16px rgba(139, 92, 246, 0.20),
+    inset 0 1px 0 rgba(255, 255, 255, 0.20) !important;
+}
+
+body[data-theme="neon-glass"] #playlistPreviewCancel,
+body[data-theme="neon-glass"] #playlistResultClose {
+  background: rgba(22, 16, 42, 0.82) !important;
+  border: 1px solid var(--gems-glass-border) !important;
+  color: var(--gems-glass-text) !important;
+}
+
+@media (max-width: 600px) {
+  body[data-theme="neon-glass"] #playlistScanPanel,
+  body[data-theme="neon-glass"] #playlistResultPanel {
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+}

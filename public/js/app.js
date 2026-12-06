@@ -5776,6 +5776,7 @@ document.getElementById('playlistPreviewContinue')
 
       playerCard.style.display = 'none';
       if (playerTitleText) {
+        delete playerTitleText.dataset.rawTitle;
         playerTitleText.classList.remove('marquee');
         playerTitleText.innerHTML = '';
       }
@@ -5786,6 +5787,45 @@ document.getElementById('playlistPreviewContinue')
 
       currentAction = null;
       if (winnerAction) winnerAction.textContent = '';
+    }
+
+    let lastObservedPlayerTitleWidth = 0;
+
+    function syncPlayerTitleMarquee() {
+      if (!playerTitleText) return;
+      const rawTitle = playerTitleText.dataset.rawTitle;
+      if (!rawTitle) return;
+
+      const container = document.getElementById('playerTitle');
+      const safeHtml = escapeHtml(rawTitle);
+
+      // Đặt về 1 bản text trước để đo chính xác độ dài thực so với khung hiện tại
+      playerTitleText.classList.remove('marquee');
+      if (container) container.classList.remove('has-marquee');
+      playerTitleText.innerHTML = safeHtml;
+
+      requestAnimationFrame(() => {
+        if (!playerTitleText.dataset.rawTitle) return;
+        if (container && container.clientWidth > 0 && playerTitleText.scrollWidth > container.clientWidth) {
+          playerTitleText.classList.add('marquee');
+          container.classList.add('has-marquee');
+          playerTitleText.innerHTML = `<span>${safeHtml}</span><span aria-hidden="true">${safeHtml}</span>`;
+        }
+      });
+    }
+
+    // Tự cập nhật chữ chạy khi kéo rộng / thu hẹp Player Card (480px <-> 1040px)
+    {
+      const titleContainer = document.getElementById('playerTitle');
+      if (titleContainer && typeof ResizeObserver === 'function') {
+        const titleResizeObserver = new ResizeObserver((entries) => {
+          const width = Math.round(entries[0]?.contentRect?.width || 0);
+          if (width <= 0 || width === lastObservedPlayerTitleWidth) return;
+          lastObservedPlayerTitleWidth = width;
+          syncPlayerTitleMarquee();
+        });
+        titleResizeObserver.observe(titleContainer);
+      }
     }
 
 
@@ -5829,23 +5869,8 @@ document.getElementById('playlistPreviewContinue')
 
       // --- XỬ LÝ HIỆU ỨNG SEAMLESS MARQUEE ---
       if (playerTitleText) {
-        const container = document.getElementById('playerTitle');
-        const text = winner.title || '-';
-        
-        // Reset về trạng thái mặc định (chỉ có 1 bản text)
-        playerTitleText.classList.remove('marquee');
-        if (container) container.classList.remove('has-marquee');
-        playerTitleText.innerHTML = escapeHtml(text);
-
-        requestAnimationFrame(() => {
-          if (container && playerTitleText.scrollWidth > container.clientWidth) {
-            playerTitleText.classList.add('marquee');
-            container.classList.add('has-marquee');
-            // Nhân đôi nội dung với khoảng cách gap để loop -50% liền mạch
-            // Thêm aria-hidden cho bản sao để máy đọc màn hình không đọc 2 lần
-            playerTitleText.innerHTML = `<span>${escapeHtml(text)}</span><span aria-hidden="true">${escapeHtml(text)}</span>`;
-          }
-        });
+        playerTitleText.dataset.rawTitle = winner.title || '-';
+        syncPlayerTitleMarquee();
       }
       // --------------------------------------------------
 

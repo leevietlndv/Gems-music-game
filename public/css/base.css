@@ -527,6 +527,12 @@
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
     }
 
+    /* Duy nhất Player Card được mở rộng tối đa 1040px khi kéo rộng Mini App */
+    #playerCard {
+      width: 100%;
+      max-width: 1040px;
+    }
+
     .card-title {
       font-size: 15px;
       font-weight: 600;
@@ -1494,7 +1500,12 @@
       font-weight: 700;
     }
 
-    /* GEMS Playlist Scanner - Layout Spacing Fix */
+    /* GEMS Playlist Scanner - Layout & Width Sync */
+    #playlistScanPanel {
+      width: 100%;
+      max-width: 480px;
+      box-sizing: border-box;
+    }
 
     /* Thu gọn khoảng cách giữa form gửi bài hát và Playlist */
     #playlistScanPanel:not([hidden]) {
