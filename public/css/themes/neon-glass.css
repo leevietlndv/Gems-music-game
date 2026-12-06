@@ -264,8 +264,8 @@
       border-radius: 18px !important;
       background: linear-gradient(
         145deg,
-        rgba(31, 22, 55, 0.82),
-        rgba(9, 8, 22, 0.76)
+        rgba(31, 22, 55, 0.55),
+        rgba(9, 8, 22, 0.42)
       ) !important;
       box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.09),
@@ -403,7 +403,7 @@
     }
 
     body[data-theme="neon-glass"] .community-chat-input {
-      background: rgba(15, 11, 30, 0.76) !important;
+      background: rgba(15, 11, 30, 0.42) !important;
       color: var(--gems-glass-text) !important;
       border: 1px solid rgba(183, 148, 255, 0.30) !important;
       border-radius: 10px;
@@ -1069,7 +1069,7 @@
     }
     /* Blacklist row */
     body[data-theme="neon-glass"] .blacklist-item {
-      background: rgba(28, 20, 49, 0.76) !important;
+      background: rgba(28, 20, 49, 0.42) !important;
       color: #F5F1FF !important;
       border: 1px solid rgba(183, 148, 255, 0.19) !important;
       border-radius: 10px;
@@ -1098,7 +1098,7 @@
 
     /* Theme Preview overlay */
     body[data-theme="neon-glass"] .gems-theme-overlay {
-      background: rgba(4, 3, 12, 0.76) !important;
+      background: rgba(4, 3, 12, 0.42) !important;
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
     }
@@ -1471,7 +1471,7 @@
           rgba(0, 229, 255, 0.055),
           rgba(255, 79, 216, 0.045)
         ),
-        rgba(15, 11, 30, 0.76);
+        rgba(15, 11, 30, 0.42);
 
       border: 1px solid rgba(190, 160, 255, 0.28);
       border-radius: 18px;
@@ -1677,7 +1677,7 @@ body[data-theme="neon-glass"] #playlistResultPanel {
   background: linear-gradient(
     145deg,
     rgba(30, 21, 54, 0.82),
-    rgba(12, 9, 27, 0.86)
+    rgba(12, 9, 27, 0.55)
   ) !important;
   border: 1px solid rgba(183, 148, 255, 0.28) !important;
   border-radius: 16px !important;
