@@ -4764,7 +4764,7 @@ body[data-theme="tet_vietnam"] .tet-spring-lantern-right { right: 7px; animation
       3. BUTTONS & INPUTS
       ========================================================= */
 
-    body[data-theme="neon-glass"] button:not(.app-navbar-item) {
+    body[data-theme="neon-glass"] button:not(.app-navbar-item):not(.btn-submit) {
       color: var(--gems-glass-text);
       border: 1px solid var(--gems-glass-border);
       background: linear-gradient(
@@ -4784,7 +4784,7 @@ body[data-theme="tet_vietnam"] .tet-spring-lantern-right { right: 7px; animation
         opacity 0.2s ease;
     }
 
-    body[data-theme="neon-glass"] button:not(.app-navbar-item):hover:not(:disabled) {
+    body[data-theme="neon-glass"] button:not(.app-navbar-item):not(.btn-submit):hover:not(:disabled) {
       border-color: var(--gems-glass-border-bright);
       background: linear-gradient(
         135deg,
@@ -4798,14 +4798,14 @@ body[data-theme="tet_vietnam"] .tet-spring-lantern-right { right: 7px; animation
         inset 0 1px 0 rgba(255, 255, 255, 0.13);
     }
 
-    body[data-theme="neon-glass"] button:not(.app-navbar-item):active:not(:disabled) {
+    body[data-theme="neon-glass"] button:not(.app-navbar-item):not(.btn-submit):active:not(:disabled) {
       transform: scale(0.97);
       box-shadow:
         inset 0 2px 8px rgba(0, 0, 0, 0.30),
         0 0 8px var(--gems-glass-glow-cyan);
     }
 
-    body[data-theme="neon-glass"] button:not(.app-navbar-item):focus-visible {
+    body[data-theme="neon-glass"] button:not(.app-navbar-item):not(.btn-submit):focus-visible {
       outline: 2px solid var(--gems-glass-cyan);
       outline-offset: 3px;
     }
