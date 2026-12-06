@@ -4975,6 +4975,234 @@ app.post('/api/submit', async (req, res) => {
   }
 });
 
+// ==================== API: SUBMIT SONG BATCH (PLAYLIST SCANNER) ====================
+const SUBMIT_BATCH_MAX_ITEMS = 20;
+const SUBMIT_BATCH_TITLE_CONCURRENCY = 5;
+
+app.post('/api/submit-batch', async (req, res) => {
+  if (!isFormOpen) {
+    return res.json({
+      success: false,
+      code: 'FORM_CLOSED',
+      message: 'Form đã đóng, không thể gửi bài!'
+    });
+  }
+
+  const { items, initData } = req.body || {};
+
+  const auth = validateTelegramInitData(initData);
+  if (!auth.valid) {
+    return res.status(401).json({
+      success: false,
+      message: 'Xác thực Telegram thất bại!'
+    });
+  }
+
+  if (!Array.isArray(items) || items.length === 0 || items.length > SUBMIT_BATCH_MAX_ITEMS) {
+    return res.status(400).json({
+      success: false,
+      message: `Danh sách gửi theo lô phải từ 1 đến ${SUBMIT_BATCH_MAX_ITEMS} bài hát.`
+    });
+  }
+
+  const telegramUser = auth.user;
+  const telegramIdStr = String(telegramUser.id);
+  const userName =
+    [telegramUser.first_name, telegramUser.last_name]
+      .filter(Boolean)
+      .join(' ')
+      .trim() || 'Người dùng';
+
+  try {
+    // 1. Chuẩn hóa URL & trích xuất video_id trước khi vào hàng đợi.
+    const preparedItems = items.map((rawItem, index) => {
+      const cleanUrl = String(rawItem?.url ?? '').trim();
+
+      if (!cleanUrl) {
+        return { index, valid: false, videoId: null, message: 'Vui lòng nhập link bài hát!' };
+      }
+
+      if (cleanUrl.length > 500) {
+        return { index, valid: false, videoId: null, message: 'Link quá dài!' };
+      }
+
+      const youtubeVideoId = getYouTubeVideoId(cleanUrl);
+      if (!youtubeVideoId) {
+        return { index, valid: false, videoId: null, message: 'Link YouTube không hợp lệ!' };
+      }
+
+      const rawTitle = String(rawItem?.title ?? '').trim().slice(0, 500);
+      // Nếu client đã lấy được tiêu đề thật ở bước Preview thì tái sử dụng,
+      // chỉ gọi lại YouTube oEmbed khi thiếu hoặc là chuỗi fallback "Video <id>".
+      const hasResolvedClientTitle =
+        Boolean(rawTitle) && rawTitle !== `Video ${youtubeVideoId}`;
+
+      return {
+        index,
+        valid: true,
+        cleanUrl,
+        videoId: youtubeVideoId,
+        title: hasResolvedClientTitle ? rawTitle : null
+      };
+    });
+
+    // 2. Bổ sung tiêu đề cho các bài chưa có title (ngoài enqueueGameMutation để không giữ khóa).
+    const needTitleItems = preparedItems.filter(item => item.valid && !item.title);
+    for (let i = 0; i < needTitleItems.length; i += SUBMIT_BATCH_TITLE_CONCURRENCY) {
+      const chunk = needTitleItems.slice(i, i + SUBMIT_BATCH_TITLE_CONCURRENCY);
+      await Promise.all(
+        chunk.map(async (item) => {
+          item.title = await getYouTubeTitle(item.cleanUrl);
+        })
+      );
+    }
+
+    // 3. Ghi DB tuần tự hóa và chỉ phát broadcastState() đúng 1 lần cho cả lô.
+    const batchOutcome = await enqueueGameMutation(async () => {
+      if (!isFormOpen) {
+        return {
+          success: false,
+          code: 'FORM_CLOSED',
+          message: 'Form đã đóng, không thể gửi bài!'
+        };
+      }
+
+      const validVideoIds = Array.from(
+        new Set(preparedItems.filter(item => item.valid).map(item => item.videoId))
+      );
+
+      const blockedMap = new Map();
+      if (validVideoIds.length > 0) {
+        const blockedResult = await pool.query(
+          `
+            SELECT
+              video_id AS "videoId",
+              blocked_reason AS "blockedReason"
+            FROM blocked_songs
+            WHERE video_id = ANY($1::text[])
+          `,
+          [validVideoIds]
+        );
+
+        for (const row of blockedResult.rows) {
+          blockedMap.set(String(row.videoId), row.blockedReason);
+        }
+      }
+
+      const results = new Array(preparedItems.length);
+      const insertedSongs = [];
+
+      for (const item of preparedItems) {
+        if (!item.valid) {
+          results[item.index] = {
+            index: item.index,
+            videoId: null,
+            status: 'failed',
+            message: item.message
+          };
+          continue;
+        }
+
+        if (blockedMap.has(item.videoId)) {
+          const blockedReason = blockedMap.get(item.videoId);
+          const reasonText = blockedReason === 'health_zero'
+            ? 'Bài hát này thuộc dữ liệu blacklist lịch sử.'
+            : 'Bài hát đã bị Admin chặn.';
+
+          results[item.index] = {
+            index: item.index,
+            videoId: item.videoId,
+            status: 'blacklist',
+            message: `🚫 Bài hát này đang nằm trong blacklist. ${reasonText} Bạn cần được Admin gỡ chặn trước khi gửi lại.`
+          };
+          continue;
+        }
+
+        const insertResult = await pool.query(
+          `
+            INSERT INTO songs (
+              url,
+              video_id,
+              title,
+              user_name,
+              telegram_id
+            )
+            VALUES ($1, $2, $3, $4, $5)
+            ON CONFLICT (video_id) DO NOTHING
+            RETURNING
+              id,
+              url,
+              title,
+              user_name AS user,
+              telegram_id AS "telegramId",
+              created_at
+          `,
+          [
+            item.cleanUrl,
+            item.videoId,
+            item.title || 'Bài hát YouTube',
+            userName,
+            telegramIdStr
+          ]
+        );
+
+        if (insertResult.rowCount === 0) {
+          results[item.index] = {
+            index: item.index,
+            videoId: item.videoId,
+            status: 'duplicate',
+            message: '⚠️ Bài hát này đã tồn tại trong danh sách!'
+          };
+          continue;
+        }
+
+        const savedSong = insertResult.rows[0];
+        insertedSongs.push(savedSong);
+        results[item.index] = {
+          index: item.index,
+          videoId: item.videoId,
+          status: 'success',
+          song: savedSong
+        };
+      }
+
+      if (insertedSongs.length > 0) {
+        songs.push(...insertedSongs);
+        songs.sort((a, b) => Number(a.id) - Number(b.id));
+        syncAutoPlayModeWithSongCount();
+        broadcastState();
+      }
+
+      return {
+        success: true,
+        insertedCount: insertedSongs.length,
+        results
+      };
+    });
+
+    if (!batchOutcome.success) {
+      return res.json(batchOutcome);
+    }
+
+    if (batchOutcome.insertedCount > 0) {
+      console.log(
+        `🎵 Đã lưu lô ${batchOutcome.insertedCount}/${items.length} bài hát từ Playlist Scanner vào PostgreSQL`
+      );
+    }
+
+    return res.json({
+      success: true,
+      results: batchOutcome.results
+    });
+  } catch (error) {
+    console.error('❌ Lỗi lưu lô bài hát vào PostgreSQL:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Không thể lưu danh sách bài hát vào cơ sở dữ liệu!'
+    });
+  }
+});
+
 // ==================== API: AUTO PLAY MODE ====================
 function canUseAdminSocketForTelegram(socketId, telegramId) {
   return isSocketOwnedByTelegramUser(socketId, telegramId);

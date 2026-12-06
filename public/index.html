@@ -11332,8 +11332,9 @@ function scanYouTubePlaylist(playlistId) {
     
 // ======================================================
 // GEMS PLAYLIST - PHASE 3A
-// Gửi từng bài hát vào API Submit hiện có
+// Gửi bài hát theo lô qua /api/submit-batch (giảm request & tránh chạm Rate Limit)
 // ======================================================
+const PLAYLIST_SUBMIT_BATCH_SIZE = 10;
 
 document.getElementById('playlistPreviewContinue')
   .addEventListener('click', async function () {
@@ -11424,71 +11425,103 @@ document.getElementById('playlistPreviewContinue')
 
     try {
 
-      for (let i = 0; i < pendingItems.length; i++) {
+      for (let start = 0; start < pendingItems.length; start += PLAYLIST_SUBMIT_BATCH_SIZE) {
 
-        const item = pendingItems[i];
+        const batch = pendingItems.slice(start, start + PLAYLIST_SUBMIT_BATCH_SIZE);
+        const rangeStart = start + 1;
+        const rangeEnd = start + batch.length;
 
-        status.textContent =
-          `Đang gửi bài ${i + 1}/${pendingItems.length}: ${item.title}`;
+        status.textContent = batch.length === 1
+          ? `Đang gửi bài ${rangeStart}/${pendingItems.length}: ${batch[0].title}`
+          : `Đang gửi bài ${rangeStart}–${rangeEnd}/${pendingItems.length}...`;
+
+        if (progressLabel) {
+          progressLabel.textContent = batch.length === 1
+            ? `Đang xử lý bài ${rangeStart}/${report.total}`
+            : `Đang xử lý bài ${rangeStart}–${rangeEnd}/${report.total}`;
+        }
 
         try {
 
-          const response = await fetch('/api/submit', {
+          const response = await fetch('/api/submit-batch', {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json'
             },
             body: JSON.stringify({
-              url: item.url,
+              items: batch.map(item => ({
+                url: item.url,
+                title: item.title
+              })),
               initData: telegramInitData
             })
           });
 
-          const data = await response.json();
+          const data = await response.json().catch(() => ({}));
 
-          if (data.success === true) {
+          if (response.ok && data.success === true && Array.isArray(data.results)) {
 
-            report.success++;
+            batch.forEach((item, batchIndex) => {
+              const itemResult = data.results[batchIndex] || {};
+              const itemStatus = String(itemResult.status || '');
+              const message = String(itemResult.message || '');
+
+              if (itemStatus === 'success') {
+                report.success++;
+              } else if (
+                itemStatus === 'duplicate' ||
+                /đã tồn tại|trùng lặp|đã có trong danh sách/i.test(message)
+              ) {
+                report.duplicate++;
+              } else if (
+                itemStatus === 'blacklist' ||
+                /blacklist|gỡ chặn|admin chặn/i.test(message)
+              ) {
+                report.blacklist++;
+              } else {
+                report.failed++;
+                remainingItems.push(item);
+
+                console.warn(
+                  '[GEMS Playlist] Không gửi được:',
+                  item.videoId,
+                  message
+                );
+              }
+            });
 
           } else {
 
-            const message = String(data.message || '');
+            const batchMessage = String(data.message || `HTTP ${response.status}`);
 
-            if (/đã tồn tại|trùng lặp|đã có trong danh sách/i.test(message)) {
-
-              report.duplicate++;
-
-            } else if (/blacklist|gỡ chặn|admin chặn/i.test(message)) {
-
-              report.blacklist++;
-
-            } else {
-
+            batch.forEach(item => {
               report.failed++;
               remainingItems.push(item);
+            });
 
-              console.warn(
-                '[GEMS Playlist] Không gửi được:',
-                item.videoId,
-                message
-              );
-            }
+            console.warn(
+              '[GEMS Playlist] Không gửi được lô bài hát:',
+              `${rangeStart}-${rangeEnd}`,
+              batchMessage
+            );
           }
 
         } catch (error) {
 
-          report.failed++;
-          remainingItems.push(item);
+          batch.forEach(item => {
+            report.failed++;
+            remainingItems.push(item);
+          });
 
           console.error(
-            '[GEMS Playlist] Lỗi gửi video:',
-            item.videoId,
+            '[GEMS Playlist] Lỗi gửi lô video:',
+            `${rangeStart}-${rangeEnd}`,
             error
           );
         }
 
-        // Phase 4A.2: Cập nhật bảng thống kê và tiến trình
-        const processed = i + 1;
+        // Phase 4A.2: Cập nhật bảng thống kê và tiến trình sau mỗi lô
+        const processed = rangeEnd;
         const percent = Math.round(
           (processed / report.total) * 100
         );
@@ -11510,7 +11543,7 @@ document.getElementById('playlistPreviewContinue')
           progressLabel.textContent =
             processed === report.total
               ? 'Đã xử lý xong'
-              : `Đang xử lý bài ${processed}/${report.total}`;
+              : `Đã xử lý ${processed}/${report.total} bài`;
         }
 
         if (resultSuccess) {
@@ -11529,9 +11562,9 @@ document.getElementById('playlistPreviewContinue')
           resultFailed.textContent = report.failed;
         }
 
-        // Cập nhật tiến độ sau mỗi bài.
+        // Cập nhật tiến độ sau mỗi lô.
         status.textContent =
-          `Đã xử lý ${i + 1}/${pendingItems.length} bài | ` +
+          `Đã xử lý ${processed}/${pendingItems.length} bài | ` +
           `Thành công: ${report.success} | ` +
           `Trùng: ${report.duplicate} | ` +
           `Blacklist: ${report.blacklist} | ` +
