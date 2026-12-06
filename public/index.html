@@ -5905,29 +5905,43 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
    NEON GLASS – PLAYER SLIDERS & VOLUME VALUE
    ===================================================== */
 
-/* Volume slider */
+/* NEON GLASS - Volume slider */
 body[data-theme="neon-glass"] #playerCard #volumeSlider {
   -webkit-appearance: none !important;
   appearance: none !important;
-  height: 18px !important;
+
+  flex: 1 1 auto !important;
+  width: auto !important;
+  min-width: 55px !important;
+
+  height: 6px !important;
+  min-height: 6px !important;
+  max-height: 6px !important;
+
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
   border-radius: 999px !important;
+
   cursor: pointer;
-  background-clip: padding-box;
+  box-sizing: border-box !important;
 }
 
 body[data-theme="neon-glass"] #playerCard #volumeSlider::-webkit-slider-runnable-track {
-  height: 5px;
-  background: transparent;
-  border: none;
-  border-radius: 999px;
+  height: 6px !important;
+  border: none !important;
+  border-radius: 999px !important;
+  background: transparent !important;
 }
 
 body[data-theme="neon-glass"] #playerCard #volumeSlider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
+
   width: 15px;
   height: 15px;
-  margin-top: -5px;
+  margin-top: -4.5px;
+
   border-radius: 50%;
   background: #00E5FF;
   border: 2px solid #F5F1FF;
@@ -5935,14 +5949,14 @@ body[data-theme="neon-glass"] #playerCard #volumeSlider::-webkit-slider-thumb {
 }
 
 body[data-theme="neon-glass"] #playerCard #volumeSlider::-moz-range-track {
-  height: 5px;
-  background: transparent;
+  height: 6px;
   border: none;
   border-radius: 999px;
+  background: #302744;
 }
 
 body[data-theme="neon-glass"] #playerCard #volumeSlider::-moz-range-progress {
-  height: 5px;
+  height: 6px;
   background: linear-gradient(90deg, #8B5CF6, #00E5FF);
   border-radius: 999px;
 }
@@ -5955,7 +5969,6 @@ body[data-theme="neon-glass"] #playerCard #volumeSlider::-moz-range-thumb {
   border: 2px solid #F5F1FF;
   box-shadow: 0 0 10px rgba(0, 229, 255, .65);
 }
-
 
 /* Timeline slider */
 body[data-theme="neon-glass"] #playerCard #playbackTimeline {
