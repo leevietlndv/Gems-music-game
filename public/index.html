@@ -5782,6 +5782,35 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       }
     }
 
+
+    /* =========================================
+      NEON GLASS – OUTER FORM CARD
+      Khung lớn bao quanh khu vực gửi bài hát
+    ========================================= */
+
+    body[data-theme="neon-glass"] .card:has(#formMascots) {
+      background:
+        linear-gradient(
+          135deg,
+          rgba(139, 92, 246, 0.13),
+          rgba(0, 229, 255, 0.055),
+          rgba(255, 79, 216, 0.045)
+        ),
+        rgba(15, 11, 30, 0.76) !important;
+
+      border: 1px solid rgba(190, 160, 255, 0.28) !important;
+      border-radius: 18px !important;
+
+      box-shadow:
+        0 10px 30px rgba(0, 0, 0, 0.30),
+        0 0 22px rgba(139, 92, 246, 0.10),
+        inset 0 1px 0 rgba(255, 255, 255, 0.055) !important;
+
+      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(20px);
+    }
+
+
     </style>
 
 </head>
