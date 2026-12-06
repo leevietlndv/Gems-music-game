@@ -5836,53 +5836,55 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
       backdrop-filter: blur(20px);
     }
 
-    /* =========================================
-      NEON GLASS – SCRIPT SETTINGS OUTER
-    ========================================= */
+    /* NEON GLASS – SCRIPT SETTINGS */
 
     body[data-theme="neon-glass"] #scriptSettings {
-      background:
-        linear-gradient(
-          135deg,
-          rgba(139, 92, 246, 0.13),
-          rgba(0, 229, 255, 0.055),
-          rgba(255, 79, 216, 0.045)
-        ),
-        rgba(15, 11, 30, 0.76) !important;
+      background: transparent !important;
+      border: none !important;
+      box-shadow: none !important;
+    }
 
-      border: 1px solid rgba(190, 160, 255, 0.28) !important;
-      border-radius: 18px !important;
+    body[data-theme="neon-glass"] #scriptSettings > .script-settings-bar,
+    body[data-theme="neon-glass"] #scriptSettings > #scriptSettingsDetails {
+      background:
+        linear-gradient(135deg,
+          rgba(139, 92, 246, .13),
+          rgba(0, 229, 255, .055),
+          rgba(255, 79, 216, .045)),
+        rgba(15, 11, 30, .76) !important;
+
+      border: 1px solid rgba(190, 160, 255, .28) !important;
+      border-radius: 16px !important;
 
       box-shadow:
-        0 10px 30px rgba(0, 0, 0, 0.30),
-        0 0 22px rgba(139, 92, 246, 0.10),
-        inset 0 1px 0 rgba(255, 255, 255, 0.055) !important;
+        0 8px 24px rgba(0, 0, 0, .28),
+        0 0 18px rgba(139, 92, 246, .10) !important;
 
       -webkit-backdrop-filter: blur(20px);
       backdrop-filter: blur(20px);
     }
 
-    /* =========================================
-      NEON GLASS – BLACKLIST OUTER
-    ========================================= */
+    body[data-theme="neon-glass"] #scriptSettings > .script-settings-bar {
+      margin-bottom: 8px;
+    }
 
+    /* NEON GLASS – BLACKLIST */
+
+    body[data-theme="neon-glass"] #blacklistBar,
     body[data-theme="neon-glass"] #blacklistDetails {
       background:
-        linear-gradient(
-          135deg,
-          rgba(139, 92, 246, 0.13),
-          rgba(0, 229, 255, 0.055),
-          rgba(255, 79, 216, 0.045)
-        ),
-        rgba(15, 11, 30, 0.76) !important;
+        linear-gradient(135deg,
+          rgba(139, 92, 246, .13),
+          rgba(0, 229, 255, .055),
+          rgba(255, 79, 216, .045)),
+        rgba(15, 11, 30, .76) !important;
 
-      border: 1px solid rgba(190, 160, 255, 0.28) !important;
-      border-radius: 18px !important;
+      border: 1px solid rgba(190, 160, 255, .28) !important;
+      border-radius: 16px !important;
 
       box-shadow:
-        0 10px 30px rgba(0, 0, 0, 0.30),
-        0 0 22px rgba(139, 92, 246, 0.10),
-        inset 0 1px 0 rgba(255, 255, 255, 0.055) !important;
+        0 8px 24px rgba(0, 0, 0, .28),
+        0 0 18px rgba(139, 92, 246, .10) !important;
 
       -webkit-backdrop-filter: blur(20px);
       backdrop-filter: blur(20px);
