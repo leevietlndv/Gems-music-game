@@ -2788,11 +2788,9 @@ async function sendCommunityChatMessage() {
       if (!volumeSlider) return;
 
       const value = Math.max(0, Math.min(100, Number(globalVolume) || 0));
+      const activeTheme = document.body.dataset.theme;
 
-      const isNeonGlass =
-        document.body.dataset.theme === 'neon-glass';
-
-      if (isNeonGlass) {
+      if (activeTheme === 'neon-glass') {
         volumeSlider.style.background = `
           linear-gradient(
             to right,
@@ -2800,6 +2798,16 @@ async function sendCommunityChatMessage() {
             #00E5FF ${value}%,
             #302744 ${value}%,
             #302744 100%
+          )
+        `;
+      } else if (activeTheme === 'sport_arena') {
+        volumeSlider.style.background = `
+          linear-gradient(
+            to right,
+            #FF5330 0%,
+            #FF5330 ${value}%,
+            #D9DDE7 ${value}%,
+            #D9DDE7 100%
           )
         `;
       } else {
@@ -3903,19 +3911,54 @@ async function sendCommunityChatMessage() {
     }
 
 
+    const SPORT_ARENA_WHEEL_COLORS = [
+      { bg: '#FF5330', text: '#FFFFFF' },
+      { bg: '#FFFFFF', text: '#0D0F12' },
+      { bg: '#FFF066', text: '#0D0F12' },
+      { bg: '#C7F9CC', text: '#0D0F12' },
+      { bg: '#9B6BFF', text: '#FFFFFF' },
+      { bg: '#0D0F12', text: '#FFFFFF' }
+    ];
+
     function drawWheel(wheelSongs = songs) {
       const sourceSongs = Array.isArray(wheelSongs) ? wheelSongs : songs;
       const numSlices = sourceSongs.length;
+      const isSportArena = document.body.dataset.theme === 'sport_arena';
       ctx.clearRect(0, 0, 300, 300);
 
       if (numSlices === 0) {
         ctx.beginPath();
         ctx.arc(150, 150, 140, 0, 2 * Math.PI);
-        ctx.fillStyle = '#2b384e';
+        ctx.fillStyle = isSportArena ? '#FFFFFF' : '#2b384e';
         ctx.fill();
-        drawDongSonDrumOverlay();
-        ctx.fillStyle = '#888';
-        ctx.font = '14px Arial';
+
+        if (isSportArena) {
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#0D0F12';
+          ctx.stroke();
+
+          // Vạch chia mặt đồng hồ thể thao quanh viền
+          ctx.save();
+          ctx.translate(150, 150);
+          for (let t = 0; t < 24; t++) {
+            const angle = (Math.PI * 2 * t) / 24;
+            ctx.save();
+            ctx.rotate(angle);
+            ctx.beginPath();
+            ctx.moveTo(0, -133);
+            ctx.lineTo(0, t % 3 === 0 ? -122 : -127);
+            ctx.strokeStyle = t % 3 === 0 ? '#FF5330' : 'rgba(13, 15, 18, 0.25)';
+            ctx.lineWidth = t % 3 === 0 ? 2.2 : 1.2;
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.restore();
+        } else {
+          drawDongSonDrumOverlay();
+        }
+
+        ctx.fillStyle = isSportArena ? '#0D0F12' : '#888';
+        ctx.font = isSportArena ? '800 15px "Barlow Condensed", Arial, sans-serif' : '14px Arial';
         ctx.textAlign = 'center';
         ctx.fillText('Thêm bài hát để quay', 150, 155);
         return;
@@ -3930,15 +3973,26 @@ async function sendCommunityChatMessage() {
         ctx.moveTo(150, 150);
         ctx.arc(150, 150, 140, start, end);
         ctx.closePath();
-        ctx.fillStyle = colors[i % colors.length];
+        ctx.fillStyle = isSportArena
+          ? SPORT_ARENA_WHEEL_COLORS[i % SPORT_ARENA_WHEEL_COLORS.length].bg
+          : colors[i % colors.length];
         ctx.fill();
-        ctx.strokeStyle = '#1c2333';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = isSportArena ? '#0D0F12' : '#1c2333';
+        ctx.lineWidth = isSportArena ? 2.5 : 2;
         ctx.stroke();
       }
 
-      // Phủ hoa văn lên mặt vòng quay, phía dưới tên người chơi.
-      drawDongSonDrumOverlay();
+      if (isSportArena) {
+        // Viền ngoài đậm & tâm đồng hồ thể thao
+        ctx.beginPath();
+        ctx.arc(150, 150, 140, 0, 2 * Math.PI);
+        ctx.strokeStyle = '#0D0F12';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      } else {
+        // Phủ hoa văn lên mặt vòng quay, phía dưới tên người chơi.
+        drawDongSonDrumOverlay();
+      }
 
       for (let i = 0; i < numSlices; i++) {
         const start = currentAngle + i * sliceAngle;
@@ -3946,7 +4000,9 @@ async function sendCommunityChatMessage() {
         ctx.translate(150, 150);
         ctx.rotate(start + sliceAngle / 2);
         ctx.textAlign = 'right';
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = isSportArena
+          ? SPORT_ARENA_WHEEL_COLORS[i % SPORT_ARENA_WHEEL_COLORS.length].text
+          : '#ffffff';
 
         let label = sourceSongs[i].user || `Bài ${i + 1}`;
         if (label.length > 16) label = label.substring(0, 14) + '...';
@@ -3956,10 +4012,24 @@ async function sendCommunityChatMessage() {
         ctx.fillText(label, 134, fontSize / 3);
         ctx.restore();
       }
+
+      if (isSportArena) {
+        ctx.beginPath();
+        ctx.arc(150, 150, 14, 0, 2 * Math.PI);
+        ctx.fillStyle = '#0D0F12';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(150, 150, 6, 0, 2 * Math.PI);
+        ctx.fillStyle = '#FF5330';
+        ctx.fill();
+      }
     }
 
-    // Cho phép Theme System vẽ lại vòng quay ngay khi đổi theme.
-    window.GemsRadioRedrawWheel = function () { drawWheel(); };
+    // Cho phép Theme System vẽ lại vòng quay & thanh âm lượng ngay khi đổi theme.
+    window.GemsRadioRedrawWheel = function () {
+      drawWheel();
+      updateVolumeSliderTrack();
+    };
 
     function whenYouTubeApiReady(callback) {
       if (youtubeApiReady) {

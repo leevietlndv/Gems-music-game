@@ -447,8 +447,625 @@ body[data-theme="sport_arena"] .gems-theme-dialog-actions #gemsThemeSave:not(:di
   border-color: var(--sport-ink);
 }
 
+/* =========================================================
+   8. PHASE 3 — PLAYER CARD & ATHLETIC WHEEL
+   ========================================================= */
+
+body[data-theme="sport_arena"] #playerCard {
+  background: var(--sport-white) !important;
+  color: var(--sport-ink) !important;
+  border: 2px solid var(--sport-ink) !important;
+  border-top: 6px solid var(--sport-orange) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 6px 0 var(--sport-ink), 0 14px 28px rgba(24, 12, 56, 0.22) !important;
+}
+
+body[data-theme="sport_arena"] #playerCard .card-title,
+body[data-theme="sport_arena"] #playerCard #playerTitleText {
+  color: var(--sport-ink) !important;
+  font-family: var(--sport-display);
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
+body[data-theme="sport_arena"] #playerCard .player-label,
+body[data-theme="sport_arena"] #playerCard .winner-sender-row,
+body[data-theme="sport_arena"] #playerCard .winner-sender-label,
+body[data-theme="sport_arena"] #playerCard .action-label {
+  color: var(--sport-muted) !important;
+  font-weight: 600;
+}
+
+body[data-theme="sport_arena"] #playerCard #winnerUser,
+body[data-theme="sport_arena"] #playerCard .action-user {
+  color: var(--sport-orange) !important;
+  font-weight: 800;
+}
+
+body[data-theme="sport_arena"] #playerCard .audio-notice {
+  border-radius: 999px;
+  padding: 4px 10px;
+  border: 1.5px solid var(--sport-ink);
+  font-weight: 700;
+}
+
+body[data-theme="sport_arena"] #playerCard .audio-notice.unmuted {
+  background: var(--sport-mint) !important;
+  color: var(--sport-ink) !important;
+}
+
+body[data-theme="sport_arena"] #playerCard .audio-notice.muted {
+  background: var(--sport-yellow) !important;
+  color: var(--sport-ink) !important;
+}
+
+body[data-theme="sport_arena"] #playerCard .player-wrapper {
+  border: 2px solid var(--sport-ink);
+  border-radius: 12px;
+  box-shadow: 0 3px 0 var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] #playerCard .playback-timeline,
+body[data-theme="sport_arena"] #playerCard .audio-controls {
+  background: var(--sport-surface-soft) !important;
+  border: 1.5px solid var(--sport-ink) !important;
+  border-radius: 12px;
+  color: var(--sport-ink) !important;
+}
+
+body[data-theme="sport_arena"] #playerCard #playbackCurrentTime,
+body[data-theme="sport_arena"] #playerCard #playbackDuration {
+  font-family: var(--sport-display);
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: var(--sport-ink) !important;
+}
+
+body[data-theme="sport_arena"] #playerCard #playbackCurrentTime {
+  color: var(--sport-orange) !important;
+}
+
+body[data-theme="sport_arena"] #playerCard .btn-playback-control {
+  background: var(--sport-orange) !important;
+  color: var(--sport-white) !important;
+  border: 1.5px solid var(--sport-ink) !important;
+  border-radius: 10px;
+  box-shadow: 0 2px 0 var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] #playerCard .btn-playback-control:hover:not(:disabled) {
+  background: var(--sport-orange-hover) !important;
+}
+
+body[data-theme="sport_arena"] #playerCard #playbackTimeline {
+  accent-color: var(--sport-orange);
+}
+
+body[data-theme="sport_arena"] #playerCard .btn-playback-sync,
+body[data-theme="sport_arena"] #playerCard .btn-audio-toggle,
+body[data-theme="sport_arena"] #playerCard .btn-auto-play {
+  background: var(--sport-white) !important;
+  color: var(--sport-ink) !important;
+  border: 1.5px solid var(--sport-ink) !important;
+  box-shadow: 0 2px 0 var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] #playerCard .btn-audio-toggle.enabled {
+  background: var(--sport-mint) !important;
+  color: var(--sport-ink) !important;
+}
+
+body[data-theme="sport_arena"] #playerCard .btn-playback-sync:hover,
+body[data-theme="sport_arena"] #playerCard .btn-audio-toggle:hover {
+  background: var(--sport-yellow) !important;
+}
+
+body[data-theme="sport_arena"] #playerCard .am-luong {
+  background: var(--sport-yellow) !important;
+  border: 1.5px solid var(--sport-ink) !important;
+  box-shadow: 0 2px 0 var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] #playerCard #volumeValue {
+  font-family: var(--sport-display);
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--sport-ink) !important;
+}
+
+body[data-theme="sport_arena"] #playerCard #volumeSlider::-webkit-slider-thumb {
+  background: var(--sport-orange);
+  border: 2px solid var(--sport-ink);
+  box-shadow: 0 1px 0 var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] #playerCard #volumeSlider::-moz-range-thumb {
+  background: var(--sport-orange);
+  border: 2px solid var(--sport-ink);
+  box-shadow: 0 1px 0 var(--sport-ink);
+}
+
+/* Vòng quay thể thao */
+body[data-theme="sport_arena"] .wheel-container canvas {
+  box-shadow: 0 8px 0 var(--sport-ink), 0 14px 28px rgba(24, 12, 56, 0.28);
+  background: var(--sport-white);
+}
+
+body[data-theme="sport_arena"] .wheel-container .pointer {
+  border-top-color: var(--sport-ink);
+  filter: drop-shadow(0 2px 0 var(--sport-white));
+}
+
+/* =========================================================
+   9. PHASE 4 — COMMUNITY CHAT
+   ========================================================= */
+
+body[data-theme="sport_arena"] #communityChatCard {
+  background: var(--sport-white) !important;
+  border: 2px solid var(--sport-ink) !important;
+  border-radius: 16px;
+  box-shadow: 0 5px 0 var(--sport-ink), 0 10px 24px rgba(24, 12, 56, 0.16);
+}
+
+body[data-theme="sport_arena"] .community-chat-title {
+  font-family: var(--sport-display);
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .community-chat-bg-manage-btn {
+  background: var(--sport-surface-soft);
+  color: var(--sport-ink);
+  border: 1.5px solid var(--sport-ink);
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+body[data-theme="sport_arena"] .community-chat-bg-manage-btn:hover {
+  background: var(--sport-yellow);
+}
+
+body[data-theme="sport_arena"] #communityChatMessages {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sport-orange) transparent;
+}
+
+body[data-theme="sport_arena"] #communityChatMessages:not(.has-custom-background) {
+  background: #F4F2FA !important;
+  border: 1.5px solid var(--sport-border) !important;
+  border-radius: 12px;
+}
+
+body[data-theme="sport_arena"] #communityChatMessages.has-custom-background {
+  border: 1.5px solid var(--sport-ink) !important;
+  border-radius: 12px;
+}
+
+body[data-theme="sport_arena"] .community-chat-empty {
+  color: var(--sport-muted);
+}
+
+body[data-theme="sport_arena"] .community-chat-load-more {
+  background: var(--sport-white);
+  color: var(--sport-ink);
+  border: 1.5px solid var(--sport-ink);
+  box-shadow: 0 2px 0 var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .community-chat-load-more:hover {
+  background: var(--sport-yellow);
+}
+
+body[data-theme="sport_arena"] .community-chat-message {
+  background: var(--sport-white) !important;
+  color: var(--sport-ink) !important;
+  border: 1.5px solid var(--sport-ink) !important;
+  box-shadow: 0 2px 0 rgba(13, 15, 18, 0.14);
+}
+
+body[data-theme="sport_arena"] .community-chat-message.is-own {
+  background: var(--sport-mint) !important;
+  color: var(--sport-ink) !important;
+  border-color: var(--sport-ink) !important;
+}
+
+body[data-theme="sport_arena"] .community-chat-message.is-emphasized {
+  background: var(--sport-yellow) !important;
+  border-color: var(--sport-ink) !important;
+  box-shadow: 0 3px 0 var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .community-chat-sender {
+  color: var(--sport-violet-deep);
+  font-weight: 800;
+}
+
+body[data-theme="sport_arena"] .community-chat-message.is-own .community-chat-sender {
+  color: var(--sport-mint-deep);
+}
+
+body[data-theme="sport_arena"] .community-chat-time,
+body[data-theme="sport_arena"] .community-chat-edited-label {
+  color: var(--sport-muted);
+}
+
+body[data-theme="sport_arena"] .community-chat-read-icon {
+  color: var(--sport-orange);
+}
+
+body[data-theme="sport_arena"] .community-chat-sender-avatar {
+  border: 1.5px solid var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .community-chat-reply-quote {
+  background: rgba(13, 15, 18, 0.05);
+  border-left: 3px solid var(--sport-orange);
+  color: var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .community-chat-message-image {
+  border: 1.5px solid var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .community-chat-message-actions {
+  border-top-color: rgba(13, 15, 18, 0.12);
+}
+
+body[data-theme="sport_arena"] .community-chat-action-btn {
+  color: var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .community-chat-action-btn:hover {
+  background: var(--sport-yellow);
+}
+
+body[data-theme="sport_arena"] .community-chat-reaction-pill {
+  background: var(--sport-white);
+  color: var(--sport-ink);
+  border: 1.5px solid var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .community-chat-reaction-pill.is-mine {
+  background: var(--sport-yellow);
+  border-color: var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .community-chat-reaction-picker,
+body[data-theme="sport_arena"] .community-chat-emoji-picker,
+body[data-theme="sport_arena"] .community-chat-bg-manager,
+body[data-theme="sport_arena"] .community-chat-compose-preview,
+body[data-theme="sport_arena"] .community-chat-image-preview {
+  background: var(--sport-white) !important;
+  color: var(--sport-ink) !important;
+  border: 1.5px solid var(--sport-ink) !important;
+}
+
+body[data-theme="sport_arena"] .community-chat-bg-upload-label,
+body[data-theme="sport_arena"] #communityChatBackgroundPreviewUploadBtn {
+  background: var(--sport-orange);
+  color: var(--sport-white);
+  border: 1.5px solid var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] #communityChatEmojiBtn,
+body[data-theme="sport_arena"] .community-chat-image-btn {
+  background: var(--sport-surface-soft) !important;
+  color: var(--sport-ink) !important;
+  border: 1.5px solid var(--sport-ink) !important;
+  border-radius: 10px;
+}
+
+body[data-theme="sport_arena"] #communityChatEmojiBtn:hover,
+body[data-theme="sport_arena"] .community-chat-image-btn:hover {
+  background: var(--sport-yellow) !important;
+}
+
+body[data-theme="sport_arena"] #communityChatSendBtn {
+  background: var(--sport-orange) !important;
+  color: var(--sport-white) !important;
+  border: 1.5px solid var(--sport-ink) !important;
+  border-radius: 10px;
+  box-shadow: 0 2px 0 var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] #communityChatSendBtn:hover:not(:disabled) {
+  background: var(--sport-orange-hover) !important;
+}
+
+body[data-theme="sport_arena"] .community-chat-footer,
+body[data-theme="sport_arena"] #communityChatStatus {
+  color: var(--sport-muted);
+}
+
+body[data-theme="sport_arena"] #communityChatCounter {
+  font-family: var(--sport-display);
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--sport-ink);
+}
+
+/* =========================================================
+   10. PHASE 4 — SONG LIST, SCRIPT SETTINGS, BLACKLIST & PICKER
+   ========================================================= */
+
+body[data-theme="sport_arena"] .song-list {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sport-violet) transparent;
+}
+
+body[data-theme="sport_arena"] .btn-reset {
+  background: var(--sport-surface-soft) !important;
+  color: var(--sport-ink) !important;
+  border: 1.5px solid var(--sport-ink) !important;
+  border-radius: 9px;
+}
+
+body[data-theme="sport_arena"] .btn-reset:hover {
+  background: var(--sport-orange) !important;
+  color: var(--sport-white) !important;
+}
+
+body[data-theme="sport_arena"] .song-item {
+  background: var(--sport-surface-soft) !important;
+  color: var(--sport-ink) !important;
+  border: 1.5px solid var(--sport-border) !important;
+  border-radius: 12px;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+}
+
+body[data-theme="sport_arena"] .song-item:hover {
+  background: var(--sport-white) !important;
+  border-color: var(--sport-ink) !important;
+}
+
+body[data-theme="sport_arena"] .song-item.is-playing {
+  background: var(--sport-yellow) !important;
+  border: 2px solid var(--sport-ink) !important;
+  box-shadow: inset 4px 0 0 var(--sport-orange), 0 3px 0 var(--sport-ink) !important;
+}
+
+body[data-theme="sport_arena"] .song-index {
+  font-family: var(--sport-display);
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--sport-orange);
+}
+
+body[data-theme="sport_arena"] .song-title {
+  color: var(--sport-ink);
+  font-weight: 700;
+}
+
+body[data-theme="sport_arena"] .song-sender {
+  color: var(--sport-muted);
+}
+
+body[data-theme="sport_arena"] .song-sender-label {
+  color: var(--sport-violet-deep);
+  font-weight: 700;
+}
+
+body[data-theme="sport_arena"] .song-thumb {
+  border: 1.5px solid var(--sport-ink);
+  border-radius: 7px;
+}
+
+body[data-theme="sport_arena"] .song-thumb-play {
+  background: var(--sport-orange);
+  color: var(--sport-white);
+  border: 1.5px solid var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .song-action-btn,
+body[data-theme="sport_arena"] .song-item button {
+  background: var(--sport-white);
+  color: var(--sport-ink);
+  border: 1.5px solid var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .song-action-btn:hover:not(:disabled),
+body[data-theme="sport_arena"] .song-item button:hover:not(:disabled) {
+  background: var(--sport-mint);
+}
+
+body[data-theme="sport_arena"] .song-action-btn.saved {
+  background: var(--sport-mint);
+  color: var(--sport-mint-deep);
+}
+
+/* Script Settings */
+body[data-theme="sport_arena"] .script-settings-bar,
+body[data-theme="sport_arena"] .script-settings-details {
+  background: var(--sport-white) !important;
+  color: var(--sport-ink) !important;
+  border: 2px solid var(--sport-ink) !important;
+  border-radius: 14px;
+  box-shadow: 0 4px 0 var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .script-settings-summary {
+  font-family: var(--sport-display);
+  font-size: 19px;
+  font-weight: 900;
+  text-transform: uppercase;
+  color: var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .script-settings-edit {
+  background: var(--sport-surface-soft);
+  color: var(--sport-ink);
+  border: 1.5px solid var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .script-settings-edit:hover {
+  background: var(--sport-yellow);
+}
+
+body[data-theme="sport_arena"] .script-settings-toggle {
+  background: #D9DDE7;
+  border: 1.5px solid var(--sport-ink);
+  color: var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .script-settings-toggle[aria-pressed="true"] {
+  background: var(--sport-mint);
+}
+
+body[data-theme="sport_arena"] .script-settings-field label,
+body[data-theme="sport_arena"] .script-settings-unit {
+  color: var(--sport-ink);
+  font-weight: 700;
+}
+
+body[data-theme="sport_arena"] .script-settings-confirm {
+  background: var(--sport-orange) !important;
+  color: var(--sport-white) !important;
+  border: 1.5px solid var(--sport-ink) !important;
+  font-weight: 800;
+  box-shadow: 0 2px 0 var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .script-settings-reset {
+  background: var(--sport-surface-soft) !important;
+  color: var(--sport-ink) !important;
+  border: 1.5px solid var(--sport-ink) !important;
+  font-weight: 700;
+}
+
+/* Blacklist */
+body[data-theme="sport_arena"] .blacklist-bar,
+body[data-theme="sport_arena"] .blacklist-details {
+  background: var(--sport-white) !important;
+  color: var(--sport-ink) !important;
+  border: 2px solid var(--sport-ink) !important;
+  border-radius: 14px;
+  box-shadow: 0 4px 0 var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .blacklist-summary,
+body[data-theme="sport_arena"] .blacklist-detail-title {
+  color: var(--sport-ink) !important;
+  font-weight: 800;
+}
+
+body[data-theme="sport_arena"] #blacklistCount {
+  font-family: var(--sport-display);
+  font-size: 17px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--sport-orange);
+  color: var(--sport-white) !important;
+  border: 1.5px solid var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .blacklist-details-toggle {
+  background: var(--sport-surface-soft) !important;
+  color: var(--sport-ink) !important;
+  border: 1.5px solid var(--sport-ink) !important;
+}
+
+body[data-theme="sport_arena"] .blacklist-details-toggle:hover {
+  background: var(--sport-yellow) !important;
+}
+
+body[data-theme="sport_arena"] .blacklist-item {
+  background: var(--sport-surface-soft) !important;
+  border: 1.5px solid var(--sport-border) !important;
+  border-radius: 10px;
+}
+
+body[data-theme="sport_arena"] .blacklist-user-reason {
+  color: var(--sport-orange) !important;
+}
+
+body[data-theme="sport_arena"] .blacklist-title {
+  color: var(--sport-ink) !important;
+}
+
+body[data-theme="sport_arena"] .btn-unblock-song {
+  background: var(--sport-mint) !important;
+  color: var(--sport-ink) !important;
+  border: 1.5px solid var(--sport-ink) !important;
+}
+
+body[data-theme="sport_arena"] .btn-unblock-song:hover {
+  background: var(--sport-yellow) !important;
+}
+
+/* My Playlist Picker Dialog */
+body[data-theme="sport_arena"] .playlist-picker-card {
+  background: var(--sport-white) !important;
+  color: var(--sport-ink) !important;
+  border: 2px solid var(--sport-ink) !important;
+  border-radius: 16px;
+  box-shadow: 0 8px 0 var(--sport-ink), 0 18px 36px rgba(24, 12, 56, 0.34);
+}
+
+body[data-theme="sport_arena"] .playlist-picker-title {
+  font-family: var(--sport-display);
+  font-size: 21px;
+  font-weight: 900;
+  text-transform: uppercase;
+  color: var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .playlist-picker-option {
+  background: var(--sport-surface-soft);
+  color: var(--sport-ink);
+  border: 1.5px solid var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .playlist-picker-option:hover {
+  background: var(--sport-mint);
+}
+
+body[data-theme="sport_arena"] .playlist-picker-create button {
+  background: var(--sport-orange);
+  color: var(--sport-white);
+  border: 1.5px solid var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .playlist-picker-cancel {
+  background: var(--sport-surface-soft);
+  color: var(--sport-ink);
+  border: 1.5px solid var(--sport-ink);
+}
+
+/* =========================================================
+   11. PHASE 5 — ACCESSIBILITY & MOBILE POLISH
+   ========================================================= */
+
+body[data-theme="sport_arena"] button:focus-visible,
+body[data-theme="sport_arena"] input:focus-visible,
+body[data-theme="sport_arena"] textarea:focus-visible,
+body[data-theme="sport_arena"] a:focus-visible {
+  outline: 2px solid var(--sport-ink);
+  outline-offset: 2px;
+}
+
 @media (max-width: 600px) {
   body[data-theme="sport_arena"] .header h1 {
     font-size: 26px;
+  }
+
+  body[data-theme="sport_arena"] #playerCard .card-title,
+  body[data-theme="sport_arena"] #playerCard #playerTitleText {
+    font-size: 19px;
+  }
+
+  body[data-theme="sport_arena"] #playerCard #playbackCurrentTime,
+  body[data-theme="sport_arena"] #playerCard #playbackDuration,
+  body[data-theme="sport_arena"] #playerCard #volumeValue {
+    font-size: 16px;
   }
 }
