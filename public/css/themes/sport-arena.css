@@ -99,18 +99,18 @@ body[data-theme="sport_arena"] .form-switch-track {
 }
 
 body[data-theme="sport_arena"] .form-switch-track::before {
-  width: 18px;
-  height: 18px;
-  left: 2.5px;
+  width: 19px;
+  height: 19px;
+  left: 2px;
   top: 50%;
   transform: translateY(-50%);
   background: var(--sport-white);
-  border: 1.5px solid var(--sport-ink);
-  box-shadow: 0 1px 2px rgba(13, 15, 18, 0.25);
+  border: 0;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
 body[data-theme="sport_arena"] .form-switch input:checked + .form-switch-track {
-  background: var(--sport-mint);
+  background: #7BF1A8;
 }
 
 body[data-theme="sport_arena"] .form-switch input:checked + .form-switch-track::before {
@@ -1019,8 +1019,18 @@ body[data-theme="sport_arena"] .script-settings-toggle {
   color: var(--sport-ink);
 }
 
+body[data-theme="sport_arena"] .script-settings-toggle .script-toggle-knob {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+body[data-theme="sport_arena"] .script-settings-toggle.active,
 body[data-theme="sport_arena"] .script-settings-toggle[aria-pressed="true"] {
-  background: var(--sport-mint);
+  background: #7BF1A8;
+}
+
+body[data-theme="sport_arena"] .script-settings-toggle.active .script-toggle-knob {
+  transform: translate(36px, -50%);
 }
 
 body[data-theme="sport_arena"] .script-settings-field label,
