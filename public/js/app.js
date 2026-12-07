@@ -9,6 +9,20 @@
       tg.expand();
     }
 
+    // Dùng Telegram WebApp showConfirm để tránh lỗi WebView2 trên Telegram Desktop
+    // bị mất focus bàn phím sau khi đóng hộp thoại window.confirm() gốc của trình duyệt.
+    function gemsConfirm(message) {
+      return new Promise((resolve) => {
+        if (tg && typeof tg.showConfirm === 'function') {
+          try {
+            tg.showConfirm(String(message), (confirmed) => resolve(Boolean(confirmed)));
+            return;
+          } catch (_) {}
+        }
+        resolve(window.confirm(String(message)));
+      });
+    }
+
     // initData có thể được Telegram tiêm TRỄ hơn thời điểm script chạy,
     // nên dùng let và chờ sự kiện ready/envSafeChanged rồi đọc lại.
     let telegramInitData = tg?.initData || '';
@@ -1016,7 +1030,7 @@
       const prompt = isActive
         ? 'Hình nền này đang được tài khoản của bạn sử dụng. Xóa sẽ đưa tài khoản của bạn về hình nền mặc định. Bạn có chắc chắn?'
         : 'Bạn có chắc muốn xóa hình nền này khỏi thư viện?';
-      if (!window.confirm(prompt)) return;
+      if (!(await gemsConfirm(prompt))) return;
       communityChatBackgroundBusy = true;
       renderCommunityChatBackgroundList();
       try {
@@ -1112,7 +1126,7 @@
     });
     communityChatBackgroundResetBtn?.addEventListener('click', async () => {
       if (!window.isAdmin || communityChatBackgroundBusy) return;
-      if (!window.confirm('Khôi phục background mặc định theo theme hiện tại?')) return;
+      if (!(await gemsConfirm('Khôi phục background mặc định theo theme hiện tại?'))) return;
       communityChatBackgroundBusy = true;
       try {
         const data = await communityChatBackgroundRequest('/api/community-chat/backgrounds/reset', {
@@ -3119,7 +3133,7 @@ async function sendCommunityChatMessage() {
         return;
       }
 
-      const confirmed = confirm(
+      const confirmed = await gemsConfirm(
         `Bạn có chắc muốn gỡ chặn bài hát này?\n\n${blockedSong.user || 'Người dùng'}\n${blockedSong.title || blockedSong.url || ''}\n\nSau khi gỡ chặn, bài hát sẽ KHÔNG tự động trở lại danh sách.`
       );
 
@@ -3652,7 +3666,7 @@ async function sendCommunityChatMessage() {
         try { listData = await listRes.json(); } catch (_) {}
 
         if (listRes.status === 403 && listData.code === 'MY_PLAYLIST_NOT_REGISTERED') {
-          const go = confirm('Bạn chưa đăng ký My Playlist. Mở My Playlist để đăng ký ngay?');
+          const go = await gemsConfirm('Bạn chưa đăng ký My Playlist. Mở My Playlist để đăng ký ngay?');
           if (go) window.location.href = '/myplaylist.html';
           // Bật lại nút nếu user hủy
           button.disabled = false;
@@ -6191,7 +6205,7 @@ document.getElementById('playlistPreviewContinue')
       });
     });
 
-  btnReset.addEventListener('click', () => {
+  btnReset.addEventListener('click', async () => {
     if (songs.length === 0) {
       // Trạng thái Upload: Cuộn lên phần form nhập link
       const inputGroup = document.querySelector('.input-group');
@@ -6204,7 +6218,7 @@ document.getElementById('playlistPreviewContinue')
       }
     } else {
       // Trạng thái Reset: Xóa danh sách
-      if (confirm('Xóa tất cả bài hát?')) {
+      if (await gemsConfirm('Xóa tất cả bài hát?')) {
         clearPlayer();
         fetch('/api/reset', {
           method: 'POST',

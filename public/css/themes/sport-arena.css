@@ -28,6 +28,7 @@ body[data-theme="sport_arena"] {
   --sport-yellow: #FFF066;
   --sport-shadow: 0 8px 20px rgba(24, 12, 56, 0.16), 0 2px 0 rgba(13, 15, 18, 0.10);
   --sport-display: 'Barlow Condensed', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --sport-ui-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --gems-chat-accent: #FF5330;
   --gems-chat-accent-contrast: #FFFFFF;
 
@@ -191,10 +192,10 @@ body[data-theme="sport_arena"] .card {
 }
 
 body[data-theme="sport_arena"] .card-title {
-  font-family: var(--sport-display);
-  font-size: 20px;
-  font-weight: 900;
-  letter-spacing: 0.03em;
+  font-family: var(--sport-ui-font);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--sport-ink) !important;
 }
@@ -234,10 +235,10 @@ body[data-theme="sport_arena"] textarea:focus {
 
 /* Nút Gửi bài hát nổi bật màu Cam Đỏ Thể Thao như thanh ALL MATCHES */
 body[data-theme="sport_arena"] .btn-submit {
-  font-family: var(--sport-display);
-  font-size: 19px;
-  font-weight: 900;
-  letter-spacing: 0.05em;
+  font-family: var(--sport-ui-font);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   background: var(--sport-orange) !important;
   color: var(--sport-white) !important;
@@ -317,9 +318,10 @@ body[data-theme="sport_arena"] .online-details {
 }
 
 body[data-theme="sport_arena"] .online-detail-title {
-  font-family: var(--sport-display);
-  font-size: 17px;
-  font-weight: 900;
+  font-family: var(--sport-ui-font);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--sport-orange) !important;
 }
@@ -623,10 +625,10 @@ body[data-theme="sport_arena"] #communityChatCard {
 }
 
 body[data-theme="sport_arena"] .community-chat-title {
-  font-family: var(--sport-display);
-  font-size: 20px;
-  font-weight: 900;
-  letter-spacing: 0.03em;
+  font-family: var(--sport-ui-font);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--sport-ink);
 }
@@ -993,9 +995,10 @@ body[data-theme="sport_arena"] .script-settings-details {
 }
 
 body[data-theme="sport_arena"] .script-settings-summary {
-  font-family: var(--sport-display);
-  font-size: 19px;
-  font-weight: 900;
+  font-family: var(--sport-ui-font);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--sport-ink);
 }
