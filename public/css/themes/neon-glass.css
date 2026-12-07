@@ -20,22 +20,22 @@
       --gems-glass-cyan: #00E5FF;
       --gems-glass-pink: #FF4FD8;
 
-      --gems-glass-panel: rgba(20, 15, 38, 0.58);
-      --gems-glass-panel-strong: rgba(18, 13, 32, 0.78);
-      --gems-glass-panel-soft: rgba(255, 255, 255, 0.055);
+      --gems-glass-panel: rgba(20, 15, 38, 0.42);
+      --gems-glass-panel-strong: rgba(18, 13, 32, 0.56);
+      --gems-glass-panel-soft: rgba(255, 255, 255, 0.065);
 
-      --gems-glass-border: rgba(190, 160, 255, 0.24);
-      --gems-glass-border-bright: rgba(0, 229, 255, 0.48);
+      --gems-glass-border: rgba(190, 160, 255, 0.28);
+      --gems-glass-border-bright: rgba(0, 229, 255, 0.52);
 
       --gems-glass-text: #F5F1FF;
-      --gems-glass-text-muted: #B8AECF;
+      --gems-glass-text-muted: #C2B8D9;
 
       --gems-glass-glow-purple: rgba(139, 92, 246, 0.24);
       --gems-glass-glow-cyan: rgba(0, 229, 255, 0.16);
       --gems-glass-glow-pink: rgba(255, 79, 216, 0.12);
 
-      --gems-glass-blur: 20px;
-      --gems-glass-blur-strong: 28px;
+      --gems-glass-blur: 11px;
+      --gems-glass-blur-strong: 13px;
       --gems-glass-shadow: 0 12px 36px rgba(0, 0, 0, 0.34);
 
       background-color: var(--gems-glass-bg) !important;
@@ -99,16 +99,16 @@
       border-radius: 16px;
       background: linear-gradient(
         135deg,
-        rgba(139, 92, 246, 0.16),
-        rgba(20, 15, 38, 0.62),
-        rgba(0, 229, 255, 0.09)
+        rgba(139, 92, 246, 0.18),
+        rgba(20, 15, 38, 0.44),
+        rgba(0, 229, 255, 0.10)
       );
-      backdrop-filter: blur(var(--gems-glass-blur));
-      -webkit-backdrop-filter: blur(var(--gems-glass-blur));
+      backdrop-filter: blur(var(--gems-glass-blur)) saturate(140%);
+      -webkit-backdrop-filter: blur(var(--gems-glass-blur)) saturate(140%);
       box-shadow:
         0 8px 28px rgba(0, 0, 0, 0.26),
         0 0 18px rgba(139, 92, 246, 0.10),
-        inset 0 1px 0 rgba(255, 255, 255, 0.10);
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
       cursor: pointer;
       user-select: none;
       -webkit-tap-highlight-color: transparent;
@@ -166,16 +166,16 @@
 
     /* Trạng thái khi người dùng bấm tắt hiệu ứng thiên hà: dịu nhẹ đi nhưng hover vẫn rực sáng */
     body[data-theme="neon-glass"] .header[data-galaxy-active="false"] {
-      border-color: rgba(190, 160, 255, 0.15);
+      border-color: rgba(190, 160, 255, 0.18);
       background: linear-gradient(
         135deg,
-        rgba(139, 92, 246, 0.07),
-        rgba(16, 12, 31, 0.56),
-        rgba(0, 229, 255, 0.03)
+        rgba(139, 92, 246, 0.08),
+        rgba(16, 12, 31, 0.40),
+        rgba(0, 229, 255, 0.04)
       );
       box-shadow:
         0 6px 22px rgba(0, 0, 0, 0.22),
-        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
 
     body[data-theme="neon-glass"] .header[data-galaxy-active="false"] h1 {
@@ -204,55 +204,57 @@
       background: var(--gems-glass-panel) !important;
       border: 1px solid var(--gems-glass-border) !important;
       border-radius: 13px;
-      backdrop-filter: blur(var(--gems-glass-blur));
-      -webkit-backdrop-filter: blur(var(--gems-glass-blur));
+      backdrop-filter: blur(var(--gems-glass-blur)) saturate(140%);
+      -webkit-backdrop-filter: blur(var(--gems-glass-blur)) saturate(140%);
       box-shadow:
         0 6px 22px rgba(0, 0, 0, 0.22),
-        inset 0 1px 0 rgba(255, 255, 255, 0.07);
+        inset 0 1px 0 rgba(255, 255, 255, 0.11);
     }
 
     /* Online bar — single definition */
     body[data-theme="neon-glass"] .online-bar {
-      background: rgba(16, 12, 31, 0.66) !important;
-      border: 1px solid rgba(190, 160, 255, 0.18);
+      background: rgba(16, 12, 31, 0.42) !important;
+      border: 1px solid rgba(190, 160, 255, 0.24);
       border-radius: 12px;
-      box-shadow: 0 5px 18px rgba(0, 0, 0, 0.2);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      box-shadow:
+        0 5px 18px rgba(0, 0, 0, 0.20),
+        inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      backdrop-filter: blur(10px) saturate(140%);
+      -webkit-backdrop-filter: blur(10px) saturate(140%);
     }
 
     /* Expanded online panel */
     body[data-theme="neon-glass"] .online-details {
       background: linear-gradient(
         145deg,
-        rgba(30, 21, 54, 0.84),
-        rgba(12, 9, 27, 0.88)
+        rgba(30, 21, 54, 0.50),
+        rgba(12, 9, 27, 0.54)
       ) !important;
       color: var(--gems-glass-text) !important;
-      border: 1px solid rgba(183, 148, 255, 0.26) !important;
+      border: 1px solid rgba(183, 148, 255, 0.28) !important;
       border-radius: 13px;
       box-shadow:
         0 8px 26px rgba(0, 0, 0, 0.25),
-        inset 0 1px 0 rgba(255, 255, 255, 0.055);
-      backdrop-filter: blur(16px) saturate(125%);
-      -webkit-backdrop-filter: blur(16px) saturate(125%);
+        inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      backdrop-filter: blur(11px) saturate(140%);
+      -webkit-backdrop-filter: blur(11px) saturate(140%);
     }
 
     /* Community Chat card — single definition */
     body[data-theme="neon-glass"] #communityChatCard {
       background: linear-gradient(
         145deg,
-        rgba(30, 20, 55, 0.78),
-        rgba(10, 8, 24, 0.82)
+        rgba(30, 20, 55, 0.46),
+        rgba(10, 8, 24, 0.52)
       ) !important;
-      border: 1px solid rgba(183, 148, 255, 0.28) !important;
+      border: 1px solid rgba(183, 148, 255, 0.30) !important;
       border-radius: 17px;
-      backdrop-filter: blur(var(--gems-glass-blur));
-      -webkit-backdrop-filter: blur(var(--gems-glass-blur));
+      backdrop-filter: blur(var(--gems-glass-blur)) saturate(140%);
+      -webkit-backdrop-filter: blur(var(--gems-glass-blur)) saturate(140%);
       box-shadow:
-        0 12px 36px rgba(0, 0, 0, 0.32),
+        0 12px 36px rgba(0, 0, 0, 0.30),
         0 0 22px rgba(139, 92, 246, 0.10),
-        inset 0 1px 0 rgba(255, 255, 255, 0.07);
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
 
     /* Player card — single definition */
@@ -260,20 +262,20 @@
       position: relative;
       overflow: hidden;
       isolation: isolate;
-      border: 1px solid rgba(139, 92, 246, 0.48) !important;
+      border: 1px solid rgba(139, 92, 246, 0.52) !important;
       border-radius: 18px !important;
       background: linear-gradient(
         145deg,
-        rgba(31, 22, 55, 0.82),
-        rgba(9, 8, 22, 0.76)
+        rgba(31, 22, 55, 0.54),
+        rgba(9, 8, 22, 0.50)
       ) !important;
       box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.09),
-        inset 0 0 28px rgba(139, 92, 246, 0.07),
-        0 12px 36px rgba(0, 0, 0, 0.38),
-        0 0 22px rgba(139, 92, 246, 0.10) !important;
-      backdrop-filter: blur(var(--gems-glass-blur-strong));
-      -webkit-backdrop-filter: blur(var(--gems-glass-blur-strong));
+        inset 0 1px 0 rgba(255, 255, 255, 0.13),
+        inset 0 0 28px rgba(139, 92, 246, 0.08),
+        0 12px 36px rgba(0, 0, 0, 0.36),
+        0 0 22px rgba(139, 92, 246, 0.12) !important;
+      backdrop-filter: blur(var(--gems-glass-blur-strong)) saturate(140%);
+      -webkit-backdrop-filter: blur(var(--gems-glass-blur-strong)) saturate(140%);
     }
 
 
@@ -751,16 +753,16 @@
       scrollbar-color: rgba(139, 92, 246, .55) transparent;
     }
 
-    /* Chat history without custom background */
+    /* Chat history without custom background — giảm độ đục lớp lồng bên trong để xuyên thấu thiên hà */
     body[data-theme="neon-glass"] #communityChatMessages:not(.has-custom-background) {
       background: linear-gradient(
         145deg,
-        rgba(12, 9, 27, 0.66),
-        rgba(18, 12, 36, 0.58)
+        rgba(10, 7, 24, 0.28),
+        rgba(18, 12, 36, 0.22)
       ) !important;
-      border: 1px solid rgba(183, 148, 255, 0.20) !important;
+      border: 1px solid rgba(183, 148, 255, 0.22) !important;
       border-radius: 12px;
-      box-shadow: inset 0 1px 12px rgba(0, 0, 0, 0.18);
+      box-shadow: inset 0 1px 12px rgba(0, 0, 0, 0.16);
     }
 
     /* Preserve user's custom background */
@@ -769,20 +771,20 @@
       border-radius: 12px;
     }
 
-    /* Message bubbles — opacity 80% */
+    /* Message bubbles — giữ độ đục vừa đủ để chữ sắc nét dễ đọc trên nền kính trong */
     body[data-theme="neon-glass"] .community-chat-message {
-      background: rgba(25, 18, 48, 0.80) !important;
+      background: rgba(24, 17, 46, 0.72) !important;
       color: #F5F1FF !important;
-      border: 1px solid rgba(183, 148, 255, 0.24);
+      border: 1px solid rgba(183, 148, 255, 0.26);
       box-shadow:
-        0 4px 14px rgba(0, 0, 0, 0.16),
-        inset 0 1px 0 rgba(255, 255, 255, 0.045);
-      backdrop-filter: blur(12px) saturate(125%);
-      -webkit-backdrop-filter: blur(12px) saturate(125%);
+        0 4px 14px rgba(0, 0, 0, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      backdrop-filter: blur(10px) saturate(130%);
+      -webkit-backdrop-filter: blur(10px) saturate(130%);
     }
 
     body[data-theme="neon-glass"] .community-chat-message.is-own {
-      background: rgba(48, 27, 78, 0.80) !important;
+      background: rgba(48, 27, 78, 0.74) !important;
       border-color: rgba(0, 229, 255, 0.30);
       box-shadow:
         0 4px 16px rgba(0, 0, 0, 0.18),
@@ -973,20 +975,35 @@
       ========================================================= */
 
     body[data-theme="neon-glass"] .script-settings-details,
-    body[data-theme="neon-glass"] .blacklist-details,
+    body[data-theme="neon-glass"] .blacklist-details {
+      background: linear-gradient(
+        145deg,
+        rgba(30, 21, 54, 0.48),
+        rgba(12, 9, 27, 0.52)
+      ) !important;
+      color: var(--gems-glass-text) !important;
+      border: 1px solid rgba(183, 148, 255, 0.28) !important;
+      box-shadow:
+        0 8px 26px rgba(0, 0, 0, 0.25),
+        inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      backdrop-filter: blur(11px) saturate(140%);
+      -webkit-backdrop-filter: blur(11px) saturate(140%);
+    }
+
+    /* Hộp thoại modal nổi đè lên các thẻ khác: giữ độ đục cao hơn để không lẫn chữ phía dưới */
     body[data-theme="neon-glass"] .playlist-picker-card {
       background: linear-gradient(
         145deg,
-        rgba(30, 21, 54, 0.84),
-        rgba(12, 9, 27, 0.88)
+        rgba(30, 21, 54, 0.82),
+        rgba(12, 9, 27, 0.86)
       ) !important;
       color: var(--gems-glass-text) !important;
-      border: 1px solid rgba(183, 148, 255, 0.26) !important;
+      border: 1px solid rgba(183, 148, 255, 0.30) !important;
       box-shadow:
-        0 8px 26px rgba(0, 0, 0, 0.25),
-        inset 0 1px 0 rgba(255, 255, 255, 0.055);
-      backdrop-filter: blur(16px) saturate(125%);
-      -webkit-backdrop-filter: blur(16px) saturate(125%);
+        0 12px 34px rgba(0, 0, 0, 0.36),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(16px) saturate(135%);
+      -webkit-backdrop-filter: blur(16px) saturate(135%);
     }
 
     body[data-theme="neon-glass"] .online-detail-title,
@@ -1352,8 +1369,8 @@
       body[data-theme="neon-glass"] .online-details,
       body[data-theme="neon-glass"] #communityChatCard,
       body[data-theme="neon-glass"] #playerCard {
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
+        backdrop-filter: blur(9px) saturate(135%);
+        -webkit-backdrop-filter: blur(9px) saturate(135%);
       }
 
       body[data-theme="neon-glass"] #playerCard {
@@ -1415,8 +1432,21 @@
 
     @supports not (backdrop-filter: blur(1px)) {
 
-      body[data-theme="neon-glass"] .online-bar {
-        background: rgba(16, 12, 31, 0.96);
+      body[data-theme="neon-glass"] .header,
+      body[data-theme="neon-glass"] .app-navbar-bar,
+      body[data-theme="neon-glass"] .online-bar,
+      body[data-theme="neon-glass"] .online-details,
+      body[data-theme="neon-glass"] #communityChatCard,
+      body[data-theme="neon-glass"] #playerCard,
+      body[data-theme="neon-glass"] .card:has(#formMascots),
+      body[data-theme="neon-glass"] .card:has(> #songList),
+      body[data-theme="neon-glass"] #scriptSettings > .script-settings-bar,
+      body[data-theme="neon-glass"] #scriptSettings > #scriptSettingsDetails,
+      body[data-theme="neon-glass"] #blacklistBar,
+      body[data-theme="neon-glass"] #blacklistDetails,
+      body[data-theme="neon-glass"] #playlistScanPanel,
+      body[data-theme="neon-glass"] #playlistResultPanel {
+        background: rgba(16, 12, 31, 0.92) !important;
       }
 
       body[data-theme="neon-glass"] .community-chat-message,
@@ -1459,30 +1489,30 @@
 
 
     /* =========================================
-      NEON GLASS – OUTER FORM CARD
-      Khung lớn bao quanh khu vực gửi bài hát
+      NEON GLASS – OUTER FORM CARD & SONG LIST CARD
+      Khung kính trong suốt bao quanh khu vực gửi bài & danh sách bài
     ========================================= */
     body[data-theme="neon-glass"] .card:has(#formMascots),
     body[data-theme="neon-glass"] .card:has(> #songList) {
       background:
         linear-gradient(
           135deg,
-          rgba(139, 92, 246, 0.13),
-          rgba(0, 229, 255, 0.055),
+          rgba(139, 92, 246, 0.14),
+          rgba(0, 229, 255, 0.06),
           rgba(255, 79, 216, 0.045)
         ),
-        rgba(15, 11, 30, 0.76);
+        rgba(15, 11, 30, 0.44);
 
-      border: 1px solid rgba(190, 160, 255, 0.28);
+      border: 1px solid rgba(190, 160, 255, 0.30);
       border-radius: 18px;
 
       box-shadow:
-        0 10px 30px rgba(0, 0, 0, 0.30),
+        0 10px 30px rgba(0, 0, 0, 0.28),
         0 0 22px rgba(139, 92, 246, 0.10),
-        inset 0 1px 0 rgba(255, 255, 255, 0.055);
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
 
-      -webkit-backdrop-filter: blur(20px);
-      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(11px) saturate(140%);
+      backdrop-filter: blur(11px) saturate(140%);
     }
     /* NEON GLASS – SCRIPT SETTINGS */
 
@@ -1496,20 +1526,21 @@
     body[data-theme="neon-glass"] #scriptSettings > #scriptSettingsDetails {
       background:
         linear-gradient(135deg,
-          rgba(139, 92, 246, .13),
-          rgba(0, 229, 255, .055),
+          rgba(139, 92, 246, .14),
+          rgba(0, 229, 255, .06),
           rgba(255, 79, 216, .045)),
-        rgba(15, 11, 30, .76) !important;
+        rgba(15, 11, 30, .44) !important;
 
-      border: 1px solid rgba(190, 160, 255, .28) !important;
+      border: 1px solid rgba(190, 160, 255, .30) !important;
       border-radius: 16px !important;
 
       box-shadow:
-        0 8px 24px rgba(0, 0, 0, .28),
-        0 0 18px rgba(139, 92, 246, .10) !important;
+        0 8px 24px rgba(0, 0, 0, .26),
+        0 0 18px rgba(139, 92, 246, .10),
+        inset 0 1px 0 rgba(255, 255, 255, .11) !important;
 
-      -webkit-backdrop-filter: blur(20px);
-      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(11px) saturate(140%);
+      backdrop-filter: blur(11px) saturate(140%);
     }
 
     body[data-theme="neon-glass"] #scriptSettings > .script-settings-bar {
@@ -1522,20 +1553,21 @@
     body[data-theme="neon-glass"] #blacklistDetails {
       background:
         linear-gradient(135deg,
-          rgba(139, 92, 246, .13),
-          rgba(0, 229, 255, .055),
+          rgba(139, 92, 246, .14),
+          rgba(0, 229, 255, .06),
           rgba(255, 79, 216, .045)),
-        rgba(15, 11, 30, .76) !important;
+        rgba(15, 11, 30, .44) !important;
 
-      border: 1px solid rgba(190, 160, 255, .28) !important;
+      border: 1px solid rgba(190, 160, 255, .30) !important;
       border-radius: 16px !important;
 
       box-shadow:
-        0 8px 24px rgba(0, 0, 0, .28),
-        0 0 18px rgba(139, 92, 246, .10) !important;
+        0 8px 24px rgba(0, 0, 0, .26),
+        0 0 18px rgba(139, 92, 246, .10),
+        inset 0 1px 0 rgba(255, 255, 255, .11) !important;
 
-      -webkit-backdrop-filter: blur(20px);
-      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(11px) saturate(140%);
+      backdrop-filter: blur(11px) saturate(140%);
     }
 
 /* Timeline slider */
@@ -1676,18 +1708,18 @@ body[data-theme="neon-glass"] #playlistScanPanel,
 body[data-theme="neon-glass"] #playlistResultPanel {
   background: linear-gradient(
     145deg,
-    rgba(30, 21, 54, 0.82),
-    rgba(12, 9, 27, 0.86)
+    rgba(30, 21, 54, 0.48),
+    rgba(12, 9, 27, 0.52)
   ) !important;
-  border: 1px solid rgba(183, 148, 255, 0.28) !important;
+  border: 1px solid rgba(183, 148, 255, 0.30) !important;
   border-radius: 16px !important;
   color: var(--gems-glass-text) !important;
   box-shadow:
-    0 12px 34px rgba(0, 0, 0, 0.32),
-    0 0 20px rgba(139, 92, 246, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
-  backdrop-filter: blur(var(--gems-glass-blur)) saturate(125%);
-  -webkit-backdrop-filter: blur(var(--gems-glass-blur)) saturate(125%);
+    0 12px 34px rgba(0, 0, 0, 0.30),
+    0 0 20px rgba(139, 92, 246, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.11) !important;
+  backdrop-filter: blur(var(--gems-glass-blur)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--gems-glass-blur)) saturate(140%);
 }
 
 body[data-theme="neon-glass"] #playlistScanPanel input[type="checkbox"] {
@@ -1737,9 +1769,15 @@ body[data-theme="neon-glass"] #playlistResultClose {
 }
 
 @media (max-width: 600px) {
+  body[data-theme="neon-glass"] .card:has(#formMascots),
+  body[data-theme="neon-glass"] .card:has(> #songList),
+  body[data-theme="neon-glass"] #scriptSettings > .script-settings-bar,
+  body[data-theme="neon-glass"] #scriptSettings > #scriptSettingsDetails,
+  body[data-theme="neon-glass"] #blacklistBar,
+  body[data-theme="neon-glass"] #blacklistDetails,
   body[data-theme="neon-glass"] #playlistScanPanel,
   body[data-theme="neon-glass"] #playlistResultPanel {
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(9px) saturate(135%);
+    -webkit-backdrop-filter: blur(9px) saturate(135%);
   }
 }

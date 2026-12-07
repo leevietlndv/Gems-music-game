@@ -71,29 +71,31 @@
     nctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     nctx.clearRect(0, 0, width, height);
 
-    // Dải ngân hà chéo mềm mại (tím - cyan - hồng tinh vân)
+    // Dải ngân hà chéo mềm mại (tím - cyan - hồng tinh vân) xuyên qua cả vùng trung tâm dưới các tấm kính
     nctx.save();
-    nctx.translate(width * 0.5, height * 0.46);
+    nctx.translate(width * 0.5, height * 0.45);
     nctx.rotate(-0.42);
-    var bandRadius = Math.max(width, height) * 0.72;
-    var bandGrad = nctx.createRadialGradient(0, 0, 10, 0, 0, bandRadius);
-    bandGrad.addColorStop(0, 'rgba(139, 92, 246, 0.13)');
-    bandGrad.addColorStop(0.38, 'rgba(0, 229, 255, 0.065)');
-    bandGrad.addColorStop(0.72, 'rgba(255, 79, 216, 0.035)');
+    var bandRadius = Math.max(width, height) * 0.76;
+    var bandGrad = nctx.createRadialGradient(0, 0, 8, 0, 0, bandRadius);
+    bandGrad.addColorStop(0, 'rgba(139, 92, 246, 0.22)');
+    bandGrad.addColorStop(0.35, 'rgba(0, 229, 255, 0.11)');
+    bandGrad.addColorStop(0.70, 'rgba(255, 79, 216, 0.06)');
     bandGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    nctx.scale(1.55, 0.42);
+    nctx.scale(1.55, 0.44);
     nctx.fillStyle = bandGrad;
     nctx.beginPath();
     nctx.arc(0, 0, bandRadius, 0, Math.PI * 2);
     nctx.fill();
     nctx.restore();
 
-    // Các đám mây tinh vân sâu ở các góc nền lớn
+    // Các đám mây tinh vân sâu ở các góc và xen kẽ sau lưng cột thẻ kính trung tâm
     var clouds = [
-      { x: width * 0.16, y: height * 0.22, r: Math.max(width, height) * 0.36, color: 'rgba(139, 92, 246, 0.12)' },
-      { x: width * 0.84, y: height * 0.28, r: Math.max(width, height) * 0.32, color: 'rgba(0, 229, 255, 0.09)' },
-      { x: width * 0.22, y: height * 0.78, r: Math.max(width, height) * 0.30, color: 'rgba(99, 102, 241, 0.085)' },
-      { x: width * 0.80, y: height * 0.76, r: Math.max(width, height) * 0.34, color: 'rgba(255, 79, 216, 0.065)' }
+      { x: width * 0.16, y: height * 0.22, r: Math.max(width, height) * 0.36, color: 'rgba(139, 92, 246, 0.14)' },
+      { x: width * 0.84, y: height * 0.28, r: Math.max(width, height) * 0.32, color: 'rgba(0, 229, 255, 0.11)' },
+      { x: width * 0.46, y: height * 0.30, r: Math.min(width, 460) * 0.55, color: 'rgba(0, 229, 255, 0.10)' },
+      { x: width * 0.54, y: height * 0.66, r: Math.min(width, 460) * 0.58, color: 'rgba(255, 79, 216, 0.085)' },
+      { x: width * 0.22, y: height * 0.78, r: Math.max(width, height) * 0.30, color: 'rgba(99, 102, 241, 0.10)' },
+      { x: width * 0.80, y: height * 0.76, r: Math.max(width, height) * 0.34, color: 'rgba(255, 79, 216, 0.08)' }
     ];
 
     for (var i = 0; i < clouds.length; i++) {
