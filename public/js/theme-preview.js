@@ -16,7 +16,8 @@
           value === 'christmas' ||
           value === 'christmas_victorian' ||
           value === 'tet_vietnam' ||
-          value === 'neon-glass'
+          value === 'neon-glass' ||
+          value === 'sport_arena'
       ? value
       : 'neon-glass';
   }
@@ -37,6 +38,7 @@
     if (theme === 'christmas_victorian') return 'Victorian Christmas';
     if (theme === 'tet_vietnam') return 'Tết Cổ Truyền Hoàng Kim';
     if (theme === 'neon-glass') return 'Neon Glass';
+    if (theme === 'sport_arena') return 'Sport Arena';
     return 'Default';
   }
 
@@ -74,7 +76,8 @@
       payload.themeId !== 'christmas' &&
       payload.themeId !== 'christmas_victorian' &&
       payload.themeId !== 'tet_vietnam' &&
-      payload.themeId !== 'neon-glass'
+      payload.themeId !== 'neon-glass' &&
+      payload.themeId !== 'sport_arena'
     ) return;
     savedTheme = normalizeTheme(payload.themeId);
     if (isOpen && previewChanged) {

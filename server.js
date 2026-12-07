@@ -158,7 +158,8 @@ async function initDatabase() {
           'christmas',
           'christmas_victorian',
           'tet_vietnam',
-          'neon-glass'
+          'neon-glass',
+          'sport_arena'
         )
       ),
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -222,7 +223,8 @@ async function initDatabase() {
         'christmas',
         'christmas_victorian',
         'tet_vietnam',
-        'neon-glass'
+        'neon-glass',
+        'sport_arena'
       )
     );
   `);
@@ -1520,7 +1522,8 @@ app.use(helmet({
       frameAncestors: ["'self'", "https://web.telegram.org"],
 
       imgSrc: ["'self'", "data:", "blob:", "https://i.ytimg.com", "https://koboyo.com", "https://res.cloudinary.com"],
-      styleSrc: ["'self'", "'unsafe-inline'"] // CSS đang viết inline trong <style>
+      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"]
     }
   },
   crossOriginEmbedderPolicy: false // cần cho YouTube iframe embed
@@ -3496,7 +3499,8 @@ const ALLOWED_USER_THEMES = new Set([
   'christmas',
   'christmas_victorian',
   'tet_vietnam',
-  'neon-glass'
+  'neon-glass',
+  'sport_arena'
 ]);
 app.post('/api/user/theme/read', async (req, res) => {
   const auth = validateTelegramInitData(req.body?.initData || '');

@@ -1176,10 +1176,6 @@
       color: #B8AECF !important;
     }
 
-    body[data-theme="neon-glass"] .gems-theme-dialog-actions {
-      border-top: 1px solid rgba(183, 148, 255, 0.17);
-    }
-
 
     /* =========================================================
       7. SONG LIST & STATUS INDICATORS
