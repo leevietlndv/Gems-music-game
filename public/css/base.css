@@ -2165,7 +2165,7 @@
     .community-chat-bg-manager[hidden], .community-chat-bg-preview[hidden] { display:none !important; }
     .community-chat-bg-manager-head, .community-chat-bg-upload-row, .community-chat-bg-preview-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
     .community-chat-bg-manager-head { margin-bottom:9px; }
-    .community-chat-bg-manager-head button { width:27px; height:27px; border:0; border-radius:6px; background:rgba(128,128,128,.16); color:inherit; font-size:20px; }
+    .community-chat-bg-manager-head button { flex:0 0 28px; width:28px; height:28px; min-width:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; border:0; border-radius:6px; background:rgba(128,128,128,.16); color:inherit; font-size:18px; line-height:1; }
     .community-chat-bg-upload-row { justify-content:flex-start; flex-wrap:wrap; margin-bottom:5px; }
     .community-chat-bg-upload-row span, .community-chat-bg-status { font-size:10px; opacity:.75; }
     .community-chat-bg-upload-label, .community-chat-bg-preview-actions button, .community-chat-bg-reset-btn, .community-chat-bg-item button { display:inline-flex; align-items:center; justify-content:center; border:1px solid var(--gems-chat-panel-border, rgba(128,128,128,.3)); border-radius:7px; padding:6px 9px; background:var(--gems-chat-accent, #2e7d32); color:var(--gems-chat-accent-contrast, #fff); font-size:11px; font-weight:700; cursor:pointer; }

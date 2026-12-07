@@ -28,6 +28,8 @@ body[data-theme="sport_arena"] {
   --sport-yellow: #FFF066;
   --sport-shadow: 0 8px 20px rgba(24, 12, 56, 0.16), 0 2px 0 rgba(13, 15, 18, 0.10);
   --sport-display: 'Barlow Condensed', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --gems-chat-accent: #FF5330;
+  --gems-chat-accent-contrast: #FFFFFF;
 
   background-color: var(--sport-violet) !important;
   background-image:
@@ -95,12 +97,23 @@ body[data-theme="sport_arena"] .form-switch-track {
   border: 1.5px solid var(--sport-ink);
 }
 
+body[data-theme="sport_arena"] .form-switch-track::before {
+  width: 18px;
+  height: 18px;
+  left: 2.5px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--sport-white);
+  border: 1.5px solid var(--sport-ink);
+  box-shadow: 0 1px 2px rgba(13, 15, 18, 0.25);
+}
+
 body[data-theme="sport_arena"] .form-switch input:checked + .form-switch-track {
   background: var(--sport-mint);
 }
 
-body[data-theme="sport_arena"] .form-switch-track::after {
-  background: var(--sport-ink);
+body[data-theme="sport_arena"] .form-switch input:checked + .form-switch-track::before {
+  transform: translate(20px, -50%);
 }
 
 body[data-theme="sport_arena"] .app-navbar-session-timer {
@@ -745,11 +758,102 @@ body[data-theme="sport_arena"] .community-chat-image-preview {
   border: 1.5px solid var(--sport-ink) !important;
 }
 
+body[data-theme="sport_arena"] .community-chat-bg-manager-head button {
+  background: var(--sport-surface-soft);
+  color: var(--sport-ink);
+  border: 1.5px solid var(--sport-ink);
+  border-radius: 8px;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+body[data-theme="sport_arena"] .community-chat-bg-manager-head button:hover {
+  background: var(--sport-yellow);
+  transform: scale(1.04);
+}
+
+body[data-theme="sport_arena"] .community-chat-bg-manager-head button:active {
+  transform: scale(0.95);
+}
+
 body[data-theme="sport_arena"] .community-chat-bg-upload-label,
 body[data-theme="sport_arena"] #communityChatBackgroundPreviewUploadBtn {
   background: var(--sport-orange);
   color: var(--sport-white);
   border: 1.5px solid var(--sport-ink);
+  box-shadow: 0 2px 0 var(--sport-ink);
+  transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+body[data-theme="sport_arena"] .community-chat-bg-upload-label:hover,
+body[data-theme="sport_arena"] #communityChatBackgroundPreviewUploadBtn:hover {
+  background: var(--sport-orange-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .community-chat-bg-item {
+  background: var(--sport-surface-soft);
+  border: 1.5px solid var(--sport-border);
+  border-radius: 10px;
+}
+
+body[data-theme="sport_arena"] .community-chat-bg-item.active {
+  outline: 2px solid var(--sport-orange);
+  border-color: var(--sport-orange);
+}
+
+body[data-theme="sport_arena"] .community-chat-bg-item button:not(.delete) {
+  background: var(--sport-orange) !important;
+  color: var(--sport-white) !important;
+  border: 1.5px solid var(--sport-ink) !important;
+  box-shadow: 0 2px 0 var(--sport-ink);
+  transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+body[data-theme="sport_arena"] .community-chat-bg-item button:not(.delete):hover:not(:disabled) {
+  background: var(--sport-orange-hover) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .community-chat-bg-item button:not(.delete):disabled {
+  background: #FFD7CC !important;
+  color: var(--sport-ink) !important;
+  border-color: var(--sport-orange) !important;
+  box-shadow: none;
+  opacity: 0.9;
+}
+
+body[data-theme="sport_arena"] .community-chat-bg-item button.delete {
+  background: var(--sport-white) !important;
+  color: var(--sport-ink) !important;
+  border: 1.5px solid var(--sport-ink) !important;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+body[data-theme="sport_arena"] .community-chat-bg-item button.delete:hover:not(:disabled) {
+  background: #FFE5E0 !important;
+  color: #C92A12 !important;
+}
+
+body[data-theme="sport_arena"] .community-chat-bg-reset-btn {
+  background: var(--sport-surface-soft) !important;
+  color: var(--sport-ink) !important;
+  border: 1.5px solid var(--sport-ink) !important;
+  border-radius: 9px;
+  font-weight: 700;
+  transition: background 0.16s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+body[data-theme="sport_arena"] .community-chat-bg-reset-btn:hover:not(:disabled) {
+  background: var(--sport-yellow) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 0 var(--sport-ink);
+}
+
+body[data-theme="sport_arena"] .community-chat-bg-reset-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--sport-ink);
 }
 
 body[data-theme="sport_arena"] #communityChatEmojiBtn,
