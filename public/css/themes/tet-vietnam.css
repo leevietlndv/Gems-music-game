@@ -721,33 +721,1114 @@ body[data-theme="tet_vietnam"] #playlistResultClose {
 }
 
 /* =========================================================
-   7. INTERIM CONTRAST GUARD & HỘP CHỌN GIAO DIỆN (CHẶNG 1)
-   Đảm bảo hộp chọn Theme và các khu vực Phase 3–5 hiển thị hài hòa,
-   rõ chữ ngay trong lúc xem trước Chặng 1.
+   7. PHASE 3 — ĐẦU PHÁT NHẠC XUÂN (#playerCard) & VÀNH TRỐNG ĐỒNG
    ========================================================= */
+
+body[data-theme="tet_vietnam"] #playerCard {
+  background: linear-gradient(180deg, var(--tet-paper-top) 0%, var(--tet-paper) 100%) !important;
+  color: var(--tet-ink) !important;
+  border: 2px solid var(--tet-gold) !important;
+  border-top: 6px solid var(--tet-cinnabar) !important;
+  border-radius: 18px !important;
+  box-shadow:
+    inset 0 0 0 3px #FFFDF7,
+    inset 0 0 0 4px rgba(196, 28, 40, 0.24),
+    inset 0 -3.5px 0 var(--tet-paper-lip),
+    0 6px 0 #260307,
+    0 16px 32px rgba(12, 1, 3, 0.5) !important;
+}
+
+/* Tiêu đề bài hát trên mặt Giấy Dó (giữ #playerTitle trong suốt để tương thích mask marquee) */
+body[data-theme="tet_vietnam"] #playerCard .card-title,
+body[data-theme="tet_vietnam"] #playerCard #playerTitleText {
+  font-family: var(--tet-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.015em;
+  color: var(--tet-ink-title) !important;
+}
+
+body[data-theme="tet_vietnam"] #playerCard .player-label,
+body[data-theme="tet_vietnam"] #playerCard .winner-sender-row,
+body[data-theme="tet_vietnam"] #playerCard .winner-sender-label,
+body[data-theme="tet_vietnam"] #playerCard .action-label {
+  color: var(--tet-ink-muted) !important;
+  font-weight: 700;
+}
+
+/* Ấn Sơn Hạ thếp vàng cho tên người gửi bài đang phát */
+body[data-theme="tet_vietnam"] #playerCard #winnerUser,
+body[data-theme="tet_vietnam"] #playerCard .action-user {
+  display: inline-block;
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--tet-bay);
+  color: var(--tet-gold-bright) !important;
+  border: 1.5px solid var(--tet-gold);
+  font-weight: 800;
+}
+
+/* Huy hiệu trạng thái âm thanh Lộc Xuân / Sơn Hạ */
+body[data-theme="tet_vietnam"] #playerCard .audio-notice {
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-weight: 700;
+}
+
+body[data-theme="tet_vietnam"] #playerCard .audio-notice.unmuted {
+  background: #133B28 !important;
+  color: var(--tet-gold-bright) !important;
+  border: 1.5px solid var(--tet-gold);
+}
+
+body[data-theme="tet_vietnam"] #playerCard .audio-notice.muted {
+  background: #3A0A12 !important;
+  color: #FFE3B8 !important;
+  border: 1.5px solid var(--tet-cinnabar-top);
+}
+
+/* Khung màn hình Video nẹp Đồng Vàng trên nền Sơn Đen */
+body[data-theme="tet_vietnam"] #playerCard .player-wrapper {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border: 3px solid var(--tet-gold);
+  border-radius: 12px;
+  background: #140205;
+  box-shadow:
+    0 2px 0 rgba(255, 255, 255, 0.8),
+    0 6px 16px rgba(24, 3, 6, 0.34);
+}
+
+/* Hai khoang điều khiển âm thanh chất liệu Sơn Hạ khảm chỉ Vàng Kim */
+body[data-theme="tet_vietnam"] #playerCard .playback-timeline {
+  min-width: 0;
+  margin-top: 12px;
+  padding: 10px 13px 13px;
+  background: var(--tet-bay) !important;
+  border: 2px solid var(--tet-gold) !important;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.62),
+    0 1.5px 0 rgba(255, 255, 255, 0.8);
+}
+
+body[data-theme="tet_vietnam"] #playerCard .audio-controls {
+  min-width: 0;
+  margin-top: 10px;
+  padding: 10px clamp(7px, 2vw, 13px);
+  background: var(--tet-bay) !important;
+  border: 2px solid var(--tet-gold) !important;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.62),
+    0 1.5px 0 rgba(255, 255, 255, 0.8);
+}
+
+body[data-theme="tet_vietnam"] #playerCard #playbackCurrentTime,
+body[data-theme="tet_vietnam"] #playerCard #playbackDuration {
+  font-family: var(--tet-ui-font);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+body[data-theme="tet_vietnam"] #playerCard #playbackCurrentTime {
+  color: var(--tet-gold-bright) !important;
+  text-shadow: 0 0 8px rgba(252, 226, 148, 0.32);
+}
+
+body[data-theme="tet_vietnam"] #playerCard #playbackDuration {
+  color: var(--tet-lacquer-muted) !important;
+}
+
+/* Nút Play/Pause trung tâm kiểu Ấn Chu Sa Nẹp Vàng */
+body[data-theme="tet_vietnam"] #playerCard .btn-playback-control {
+  background: linear-gradient(180deg, var(--tet-cinnabar-top) 0%, var(--tet-cinnabar) 100%) !important;
+  color: var(--tet-gold-bright) !important;
+  border: 1.5px solid #EAB949 !important;
+  border-radius: 8px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 178, 0.45),
+    inset 0 -2px 0 var(--tet-cinnabar-lip),
+    0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+body[data-theme="tet_vietnam"] #playerCard .btn-playback-control:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--tet-cinnabar-hover) 0%, #D2222F 100%) !important;
+}
+
+/* Thanh trượt Timeline: dải Chu Sa -> Hoàng Kim trên rãnh Sơn Hạ + nút kéo Ngọc Vàng */
+body[data-theme="tet_vietnam"] #playerCard #playbackTimeline {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent !important;
+  touch-action: pan-y;
+}
+
+body[data-theme="tet_vietnam"] #playerCard #playbackTimeline::-webkit-slider-runnable-track {
+  height: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--tet-cinnabar) 0%,
+    var(--tet-gold-top) var(--neon-timeline-progress, 0%),
+    #3B1118 var(--neon-timeline-progress, 0%),
+    #3B1118 100%
+  );
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+body[data-theme="tet_vietnam"] #playerCard #playbackTimeline::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #FFF7C8 0%, #E5A829 100%);
+  border: 2px solid #3A070D;
+  box-shadow:
+    0 0 8px rgba(252, 226, 148, 0.55),
+    inset 0 1px 0 #FFFFFF;
+}
+
+body[data-theme="tet_vietnam"] #playerCard #playbackTimeline::-moz-range-track {
+  height: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: #3B1118;
+}
+
+body[data-theme="tet_vietnam"] #playerCard #playbackTimeline::-moz-range-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--tet-cinnabar), var(--tet-gold-top));
+}
+
+body[data-theme="tet_vietnam"] #playerCard #playbackTimeline::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #FFF7C8 0%, #E5A829 100%);
+  border: 2px solid #3A070D;
+  box-shadow: 0 0 8px rgba(252, 226, 148, 0.55);
+}
+
+body[data-theme="tet_vietnam"] #playerCard #playbackTimeline:disabled {
+  opacity: 0.9;
+  cursor: default;
+}
+
+/* Phím điều khiển phụ (Sync, Loa, Auto-play) đồng bộ Đồng Vàng Hoàng Kim (xóa bỏ nút xanh dương cũ) */
+body[data-theme="tet_vietnam"] #playerCard .btn-playback-sync,
+body[data-theme="tet_vietnam"] #playerCard .btn-audio-toggle,
+body[data-theme="tet_vietnam"] #playerCard .btn-auto-play {
+  background: linear-gradient(180deg, var(--tet-gold-top) 0%, var(--tet-gold) 100%) !important;
+  color: var(--tet-ink) !important;
+  border: 1.5px solid #4A1F06 !important;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 250, 224, 0.72),
+    inset 0 -2.5px 0 var(--tet-gold-lip),
+    0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+/* Khi đang bật âm thanh: phím Loa ánh sắc Ngọc Bích Lộc Xuân */
+body[data-theme="tet_vietnam"] #playerCard .btn-audio-toggle.enabled {
+  background: linear-gradient(180deg, var(--tet-jade-top) 0%, var(--tet-jade) 100%) !important;
+  color: #FFF9E6 !important;
+  border-color: #E8B84B !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(210, 255, 232, 0.5),
+    inset 0 -2.5px 0 var(--tet-jade-lip),
+    0 0 10px rgba(50, 184, 122, 0.25);
+}
+
+body[data-theme="tet_vietnam"] #playerCard .btn-playback-sync:hover:not(:disabled),
+body[data-theme="tet_vietnam"] #playerCard .btn-audio-toggle:hover:not(:disabled),
+body[data-theme="tet_vietnam"] #playerCard .btn-auto-play:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--tet-cinnabar-top) 0%, var(--tet-cinnabar) 100%) !important;
+  color: var(--tet-gold-bright) !important;
+  border-color: #EAB949 !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 238, 178, 0.45),
+    inset 0 -2.5px 0 var(--tet-cinnabar-lip);
+}
+
+/* Thanh trượt Âm lượng Chu Sa -> Hoàng Kim + nút Ngọc Vàng */
+body[data-theme="tet_vietnam"] #playerCard #volumeSlider {
+  height: 8px;
+  border-radius: 999px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+  touch-action: pan-y;
+}
+
+body[data-theme="tet_vietnam"] #playerCard #volumeSlider::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: transparent;
+}
+
+body[data-theme="tet_vietnam"] #playerCard #volumeSlider::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #FFF7C8 0%, #E5A829 100%);
+  border: 2px solid #3A070D;
+  box-shadow:
+    0 0 8px rgba(252, 226, 148, 0.55),
+    inset 0 1px 0 #FFFFFF;
+}
+
+body[data-theme="tet_vietnam"] #playerCard #volumeSlider::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background: #3B1118;
+}
+
+body[data-theme="tet_vietnam"] #playerCard #volumeSlider::-moz-range-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--tet-cinnabar), var(--tet-gold-top));
+}
+
+body[data-theme="tet_vietnam"] #playerCard #volumeSlider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #FFF7C8 0%, #E5A829 100%);
+  border: 2px solid #3A070D;
+  box-shadow: 0 0 8px rgba(252, 226, 148, 0.55);
+}
+
+/* Ô số âm lượng kiểu ấn Sơn Đen viền Vàng */
+body[data-theme="tet_vietnam"] #playerCard .am-luong {
+  background: #160306 !important;
+  border: 1.5px solid var(--tet-gold) !important;
+  border-radius: 9px;
+  box-shadow: inset 0 1.5px 4px rgba(0, 0, 0, 0.65);
+}
+
+body[data-theme="tet_vietnam"] #playerCard #volumeValue {
+  font-family: var(--tet-ui-font);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--tet-gold-bright) !important;
+}
+
+/* Vành Tang Trống Đồng Đông Sơn & Kim Chỉ Thẻ Lệnh Chu Sa Thếp Vàng */
+body[data-theme="tet_vietnam"] .wheel-container {
+  position: relative;
+  isolation: isolate;
+  z-index: 0;
+  margin: 18px auto 28px auto;
+  border-radius: 50%;
+}
+
+/* Vành tia hào quang đồng thau quanh tang trống */
+body[data-theme="tet_vietnam"] .wheel-container::before {
+  content: '';
+  position: absolute;
+  inset: -11px;
+  z-index: -1;
+  border-radius: 50%;
+  border: 1.5px solid rgba(252, 226, 148, 0.65);
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(252, 226, 148, 0.78) 0deg 1.6deg,
+    transparent 1.6deg 10deg
+  );
+  -webkit-mask: radial-gradient(circle, transparent 0 81%, #000 82% 100%);
+  mask: radial-gradient(circle, transparent 0 81%, #000 82% 100%);
+  filter: drop-shadow(0 0 6px rgba(229, 178, 58, 0.4));
+  pointer-events: none;
+}
+
+body[data-theme="tet_vietnam"] .wheel-container canvas {
+  position: relative;
+  z-index: 1;
+  background: #24070B;
+  box-shadow:
+    0 0 0 5px #26060A,
+    0 0 0 8px #E8B84B,
+    0 9px 0 #1F0205,
+    0 20px 36px rgba(10, 1, 3, 0.6);
+}
+
+body[data-theme="tet_vietnam"] .wheel-container .pointer {
+  z-index: 3;
+  top: -15px;
+  border-left-width: 13px;
+  border-right-width: 13px;
+  border-top: 22px solid var(--tet-cinnabar-top);
+  filter:
+    drop-shadow(0 2px 0 #FCE294)
+    drop-shadow(0 -1.5px 0 #FCE294)
+    drop-shadow(0 4px 6px rgba(0, 0, 0, 0.55));
+}
+
+/* =========================================================
+   8. PHASE 4A — COMMUNITY CHAT (KHAY SƠN MÀI TRÊN GIẤY DÓ)
+   ========================================================= */
+
+body[data-theme="tet_vietnam"] #communityChatCard {
+  background: linear-gradient(180deg, var(--tet-paper-top) 0%, var(--tet-paper) 100%) !important;
+  border: 2px solid var(--tet-gold) !important;
+  border-radius: 16px;
+}
 
 body[data-theme="tet_vietnam"] .community-chat-title {
   font-family: var(--tet-display);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
   color: var(--tet-ink-title);
 }
 
-body[data-theme="tet_vietnam"] .community-chat-retention,
-body[data-theme="tet_vietnam"] .community-chat-status,
-body[data-theme="tet_vietnam"] .community-chat-counter,
-body[data-theme="tet_vietnam"] .winner-sender-row {
+body[data-theme="tet_vietnam"] .community-chat-retention {
   color: var(--tet-ink-muted);
+  font-weight: 600;
 }
 
-body[data-theme="tet_vietnam"] .community-chat-messages,
-body[data-theme="tet_vietnam"] .song-list {
-  background: var(--tet-bay) !important;
-  color: var(--tet-lacquer-text);
-  border-radius: 12px;
+body[data-theme="tet_vietnam"] .community-chat-bg-manage-btn {
+  background: linear-gradient(180deg, var(--tet-gold-top) 0%, var(--tet-gold) 100%);
+  color: var(--tet-ink);
+  border: 1.5px solid var(--tet-bronze-seam);
+  border-radius: 8px;
+  font-weight: 700;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 224, 0.72),
+    inset 0 -2px 0 var(--tet-gold-lip);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-bg-manage-btn:hover {
+  background: linear-gradient(180deg, var(--tet-cinnabar-top) 0%, var(--tet-cinnabar) 100%);
+  color: var(--tet-gold-bright);
+  border-color: #7C0D15;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 150, 0.45),
+    inset 0 -2px 0 var(--tet-cinnabar-lip);
+}
+
+/* Khung tin nhắn Sơn Hạ sâu có vân gấm vàng mờ bên trong (vẫn giữ trọn ảnh nền riêng khi bật) */
+body[data-theme="tet_vietnam"] #communityChatMessages {
+  scrollbar-width: thin;
+  scrollbar-color: var(--tet-gold) #190407;
+}
+
+body[data-theme="tet_vietnam"] #communityChatMessages:not(.has-custom-background) {
+  background-color: #1F050A !important;
+  background-image:
+    radial-gradient(rgba(247, 213, 105, 0.055) 1px, transparent 1px),
+    radial-gradient(circle at 50% 0%, rgba(227, 47, 60, 0.18) 0%, transparent 65%) !important;
+  background-size: 16px 16px, 100% 100% !important;
   border: 2px solid var(--tet-gold) !important;
-  padding: 10px;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 3px 10px rgba(0, 0, 0, 0.65),
+    0 1.5px 0 rgba(255, 255, 255, 0.8);
 }
 
-body[data-theme="tet_vietnam"] .gems-theme-dialog {
+body[data-theme="tet_vietnam"] #communityChatMessages.has-custom-background {
+  border: 2px solid var(--tet-gold) !important;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.45),
+    0 1.5px 0 rgba(255, 255, 255, 0.8);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-empty {
+  color: var(--tet-lacquer-muted);
+  font-weight: 600;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-load-more {
+  background: var(--tet-bay-elevated);
+  color: var(--tet-gold-bright);
+  border: 1.5px solid var(--tet-bay-border);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-load-more:hover:not(:disabled) {
+  background: var(--tet-cinnabar);
+  color: #FFF7DF;
+  border-color: var(--tet-gold-bright);
+}
+
+/* Bong bóng tin nhắn Sơn Hạ & Chu Sa Thếp Vàng */
+body[data-theme="tet_vietnam"] .community-chat-message {
+  --community-chat-bubble-bg: #350B13;
+  background: rgba(53, 11, 19, 0.94) !important;
+  color: var(--tet-lacquer-text) !important;
+  border: 1.5px solid rgba(229, 178, 58, 0.38) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 179, 0.08),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-message.is-own {
+  --community-chat-bubble-bg: #8D131E;
+  background: linear-gradient(135deg, rgba(172, 22, 34, 0.95) 0%, rgba(120, 13, 22, 0.95) 100%) !important;
+  color: #FFF9EB !important;
+  border: 1.5px solid rgba(252, 226, 148, 0.66) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 190, 0.18),
+    0 2px 8px rgba(0, 0, 0, 0.38);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-message.is-emphasized {
+  --community-chat-bubble-bg: #A81723;
+  background: linear-gradient(135deg, rgba(204, 28, 42, 0.96) 0%, rgba(145, 16, 26, 0.96) 100%) !important;
+  color: #FFFDF5 !important;
+  border: 2px solid var(--tet-gold-bright) !important;
+  box-shadow:
+    0 0 14px rgba(245, 205, 103, 0.32),
+    0 3px 10px rgba(0, 0, 0, 0.42);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-sender {
+  color: var(--tet-gold-bright);
+  font-weight: 800;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-message.is-own .community-chat-sender {
+  color: #FFE89E;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-time,
+body[data-theme="tet_vietnam"] .community-chat-edited-label {
+  color: var(--tet-lacquer-muted);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-message.is-own .community-chat-time,
+body[data-theme="tet_vietnam"] .community-chat-message.is-own .community-chat-edited-label {
+  color: rgba(255, 238, 198, 0.82);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-read-icon {
+  color: var(--tet-gold-bright);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-sender-avatar {
+  border: 1.5px solid var(--tet-gold);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.38);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-reply-quote {
+  background: rgba(20, 3, 7, 0.52);
+  border-left: 3px solid var(--tet-gold-top);
+  color: var(--tet-lacquer-text);
+  border-radius: 4px;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-message-image {
+  border: 1.5px solid rgba(229, 178, 58, 0.5);
+  border-radius: 7px;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-message-actions {
+  border-top: 1px solid rgba(252, 226, 148, 0.16);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-action-btn {
+  color: #F3DEC0;
+  border-radius: 6px;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-action-btn:hover,
+body[data-theme="tet_vietnam"] .community-chat-action-btn:focus-visible {
+  color: var(--tet-gold-bright);
+  background: rgba(252, 226, 148, 0.16);
+}
+
+/* Reaction picker & huy hiệu reaction */
+body[data-theme="tet_vietnam"] .community-chat-reaction-picker {
+  background: var(--tet-bay) !important;
+  color: var(--tet-lacquer-text) !important;
+  border: 1.5px solid var(--tet-gold) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-reaction-choice:hover,
+body[data-theme="tet_vietnam"] .community-chat-reaction-expand:hover {
+  background: rgba(252, 226, 148, 0.18);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-reaction-result {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(36, 7, 12, 0.88);
+  color: var(--tet-lacquer-text);
+  border: 1px solid rgba(229, 178, 58, 0.4);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-reaction-result.is-selected {
+  background: rgba(168, 22, 34, 0.92);
+  border-color: var(--tet-gold-bright);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-reaction-avatar {
+  border-color: #24070C;
+}
+
+/* Thư viện hình nền Community Chat */
+body[data-theme="tet_vietnam"] .community-chat-bg-manager {
+  background: var(--tet-paper-soft) !important;
+  color: var(--tet-ink) !important;
+  border: 2px solid var(--tet-gold) !important;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-bg-manager-head strong {
+  font-family: var(--tet-display);
+  font-size: 15px;
+  color: var(--tet-ink-title);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-bg-manager-head button {
+  background: linear-gradient(180deg, var(--tet-gold-top) 0%, var(--tet-gold) 100%);
+  color: var(--tet-ink);
+  border: 1.5px solid var(--tet-bronze-seam);
+  border-radius: 8px;
+  box-shadow: inset 0 -1.5px 0 var(--tet-gold-lip);
+  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-bg-manager-head button:hover {
+  background: linear-gradient(180deg, var(--tet-cinnabar-top) 0%, var(--tet-cinnabar) 100%);
+  color: var(--tet-gold-bright);
+  border-color: #7C0D15;
+  box-shadow: inset 0 -1.5px 0 var(--tet-cinnabar-lip);
+  transform: scale(1.04);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-bg-manager-head button:active {
+  transform: scale(0.95);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-bg-upload-label,
+body[data-theme="tet_vietnam"] #communityChatBackgroundPreviewUploadBtn {
+  background: linear-gradient(180deg, var(--tet-cinnabar-top) 0%, var(--tet-cinnabar) 100%);
+  color: #FFF7DF;
+  border: 1.5px solid #EAB949;
+  border-radius: 8px;
+  font-weight: 700;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 178, 0.45),
+    inset 0 -2px 0 var(--tet-cinnabar-lip);
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-bg-upload-label:hover,
+body[data-theme="tet_vietnam"] #communityChatBackgroundPreviewUploadBtn:hover {
+  background: linear-gradient(180deg, var(--tet-cinnabar-hover) 0%, #D2222F 100%);
+  transform: translateY(-1px);
+}
+
+body[data-theme="tet_vietnam"] #communityChatBackgroundPreviewCancelBtn {
+  background: var(--tet-paper);
+  color: var(--tet-ink);
+  border: 1.5px solid var(--tet-gold);
+  font-weight: 700;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-bg-item {
+  background: var(--tet-bay);
+  color: var(--tet-lacquer-text);
+  border: 1.5px solid var(--tet-bay-border);
+  border-radius: 10px;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-bg-item-name,
+body[data-theme="tet_vietnam"] .community-chat-bg-item-uploader {
+  color: var(--tet-lacquer-muted);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-bg-item.active {
+  outline: 2px solid var(--tet-gold-bright);
+  border-color: var(--tet-gold-bright);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-bg-item button:not(.delete) {
+  background: linear-gradient(180deg, var(--tet-cinnabar-top) 0%, var(--tet-cinnabar) 100%) !important;
+  color: #FFF7DF !important;
+  border: 1.5px solid #EAB949 !important;
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--tet-cinnabar-lip);
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-bg-item button:not(.delete):hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--tet-cinnabar-hover) 0%, #D2222F 100%) !important;
+  transform: translateY(-1px);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-bg-item button:not(.delete):disabled {
+  background: #143D2A !important;
+  color: var(--tet-gold-bright) !important;
+  border-color: var(--tet-gold) !important;
+  box-shadow: none;
+  opacity: 0.95;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-bg-item button.delete {
+  background: var(--tet-bay-elevated) !important;
+  color: var(--tet-lacquer-text) !important;
+  border: 1.5px solid var(--tet-bay-border) !important;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-bg-item button.delete:hover:not(:disabled) {
+  background: #580E18 !important;
+  color: #FFD7C2 !important;
+  border-color: var(--tet-cinnabar-top) !important;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-bg-reset-btn {
+  background: linear-gradient(180deg, var(--tet-paper-top) 0%, var(--tet-paper) 100%) !important;
+  color: var(--tet-ink) !important;
+  border: 1.5px solid var(--tet-gold) !important;
+  border-radius: 9px;
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--tet-paper-lip);
+  transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-bg-reset-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--tet-gold-top) 0%, var(--tet-gold) 100%) !important;
+  border-color: var(--tet-bronze-seam) !important;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 -2px 0 var(--tet-gold-lip),
+    0 3px 0 #38050A;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-bg-reset-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+/* Hộp xem trước Reply / Edit / Ảnh & Emoji Picker */
+body[data-theme="tet_vietnam"] .community-chat-compose-preview,
+body[data-theme="tet_vietnam"] .community-chat-image-preview {
+  background: var(--tet-bay) !important;
+  color: var(--tet-lacquer-text) !important;
+  border: 1.5px solid var(--tet-bay-border) !important;
+  border-left: 3.5px solid var(--tet-gold-top) !important;
+  border-radius: 8px;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-compose-preview-title {
+  color: var(--tet-gold-bright);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-compose-preview button,
+body[data-theme="tet_vietnam"] .community-chat-image-preview-cancel {
+  background: var(--tet-bay-elevated);
+  color: var(--tet-lacquer-text);
+  border: 1px solid var(--tet-bay-border);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-compose-preview button:hover,
+body[data-theme="tet_vietnam"] .community-chat-image-preview-cancel:hover {
+  background: var(--tet-cinnabar);
+  color: #FFF7DF;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-emoji-picker {
+  background: var(--tet-bay) !important;
+  color: var(--tet-lacquer-text) !important;
+  border: 2px solid var(--tet-gold) !important;
+  box-shadow:
+    0 0 0 3px var(--tet-paper),
+    0 14px 28px rgba(0, 0, 0, 0.58);
+}
+
+body[data-theme="tet_vietnam"] .community-chat-emoji-picker button:hover {
+  background: var(--tet-bay-hover);
+}
+
+/* Nút Emoji Đồng Hoàng Kim & Nút Gửi Tin Đỏ Chu Sa Nẹp Vàng */
+body[data-theme="tet_vietnam"] .community-chat-input {
+  caret-color: var(--tet-cinnabar);
+}
+
+body[data-theme="tet_vietnam"] #communityChatEmojiBtn,
+body[data-theme="tet_vietnam"] .community-chat-image-btn {
+  background: linear-gradient(180deg, var(--tet-gold-top) 0%, var(--tet-gold) 100%) !important;
+  color: var(--tet-ink) !important;
+  border: 1.5px solid var(--tet-bronze-seam) !important;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 250, 224, 0.72),
+    inset 0 -2.5px 0 var(--tet-gold-lip),
+    0 2px 0 #38050A;
+}
+
+body[data-theme="tet_vietnam"] #communityChatEmojiBtn:hover,
+body[data-theme="tet_vietnam"] .community-chat-image-btn:hover {
+  background: linear-gradient(180deg, #FCE08B 0%, #E5B03B 100%) !important;
+}
+
+body[data-theme="tet_vietnam"] #communityChatSendBtn {
+  background: linear-gradient(180deg, var(--tet-cinnabar-top) 0%, var(--tet-cinnabar) 100%) !important;
+  color: #FFF7DF !important;
+  border: 1.5px solid #EAB949 !important;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 238, 178, 0.5),
+    inset 0 -2.5px 0 var(--tet-cinnabar-lip),
+    0 2px 0 #38050A;
+}
+
+body[data-theme="tet_vietnam"] #communityChatSendBtn:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--tet-cinnabar-hover) 0%, #D2222F 100%) !important;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-footer,
+body[data-theme="tet_vietnam"] #communityChatStatus {
+  color: var(--tet-ink-muted);
+  font-weight: 600;
+}
+
+body[data-theme="tet_vietnam"] #communityChatCounter {
+  font-family: var(--tet-ui-font);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--tet-ink-title);
+}
+
+/* =========================================================
+   9. PHASE 4B — DANH SÁCH "THẺ LIỄN XUÂN", KỊCH BẢN & BLACKLIST
+   ========================================================= */
+
+body[data-theme="tet_vietnam"] .btn-reset {
+  background: linear-gradient(180deg, var(--tet-gold-top) 0%, var(--tet-gold) 100%) !important;
+  color: var(--tet-ink) !important;
+  border: 1.5px solid var(--tet-bronze-seam) !important;
+  border-radius: 9px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 224, 0.72),
+    inset 0 -2px 0 var(--tet-gold-lip);
+}
+
+body[data-theme="tet_vietnam"] .btn-reset:hover {
+  background: linear-gradient(180deg, var(--tet-cinnabar-top) 0%, var(--tet-cinnabar) 100%) !important;
+  color: var(--tet-gold-bright) !important;
+  border-color: #7C0D15 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 150, 0.45),
+    inset 0 -2px 0 var(--tet-cinnabar-lip);
+}
+
+/* Khoang danh sách bài hát Sơn Hạ sâu nẹp Vàng Kim */
+body[data-theme="tet_vietnam"] .song-list {
+  padding: 10px;
+  border-radius: 12px;
+  background: #1F050A !important;
+  border: 2px solid var(--tet-gold) !important;
+  box-shadow:
+    inset 0 3px 9px rgba(0, 0, 0, 0.65),
+    0 1.5px 0 rgba(255, 255, 255, 0.8);
+  color: var(--tet-lacquer-text);
+  scrollbar-width: thin;
+  scrollbar-color: var(--tet-gold) #190407;
+}
+
+/* Từng bài hát tạo dáng Thẻ Liễn Xuân Sơn Thếp */
+body[data-theme="tet_vietnam"] .song-item {
+  background: var(--tet-bay-elevated) !important;
+  color: var(--tet-lacquer-text) !important;
+  border: 1.5px solid var(--tet-bay-border) !important;
+  border-radius: 11px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+}
+
+body[data-theme="tet_vietnam"] .song-item:hover {
+  background: var(--tet-bay-hover) !important;
+  border-color: var(--tet-gold-bright) !important;
+}
+
+body[data-theme="tet_vietnam"] .song-item.is-playing {
+  background: linear-gradient(90deg, rgba(196, 28, 40, 0.68) 0%, #3A0A13 100%) !important;
+  border: 1.5px solid var(--tet-gold-bright) !important;
+  box-shadow:
+    inset 4px 0 0 var(--tet-gold-bright),
+    0 0 14px rgba(245, 205, 103, 0.22) !important;
+}
+
+body[data-theme="tet_vietnam"] .song-index {
+  font-family: var(--tet-display);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--tet-gold-bright) !important;
+}
+
+body[data-theme="tet_vietnam"] .song-title {
+  color: #FFF7E2 !important;
+  font-weight: 700;
+}
+
+body[data-theme="tet_vietnam"] .song-sender {
+  color: var(--tet-lacquer-muted) !important;
+}
+
+body[data-theme="tet_vietnam"] .song-sender-label {
+  color: var(--tet-gold-top) !important;
+  font-weight: 700;
+}
+
+body[data-theme="tet_vietnam"] .song-thumb {
+  background: #24070C !important;
+  border: 1.5px solid rgba(229, 178, 58, 0.5);
+  border-radius: 7px;
+}
+
+body[data-theme="tet_vietnam"] .song-thumb-play {
+  background: var(--tet-cinnabar) !important;
+  color: var(--tet-gold-bright) !important;
+  border: 1.5px solid var(--tet-gold-bright);
+}
+
+body[data-theme="tet_vietnam"] .song-action-btn {
+  background: #22060B;
+  border: 1.5px solid rgba(229, 178, 58, 0.36);
+  border-radius: 7px;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+body[data-theme="tet_vietnam"] .song-action-btn.btn-add-playlist {
+  color: #FF7575 !important;
+}
+
+body[data-theme="tet_vietnam"] .song-action-btn.btn-add-playlist.saved {
+  background: #143C29;
+  border-color: rgba(252, 226, 148, 0.55);
+  color: #5CF2A8 !important;
+  opacity: 0.95;
+}
+
+body[data-theme="tet_vietnam"] .song-action-btn.song-delete {
+  color: var(--tet-gold-bright) !important;
+}
+
+body[data-theme="tet_vietnam"] .song-action-btn:hover:not(:disabled) {
+  background: #480F1A;
+  border-color: var(--tet-gold-bright);
+}
+
+/* Cài đặt kịch bản (Admin Giấy Dó & Đồng Xu Hoàng Kim) */
+body[data-theme="tet_vietnam"] .script-settings-bar,
+body[data-theme="tet_vietnam"] .script-settings-details {
+  background: linear-gradient(180deg, var(--tet-paper-top) 0%, var(--tet-paper) 100%) !important;
+  color: var(--tet-ink) !important;
+  border: 2px solid var(--tet-gold) !important;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1.5px 0 #FFFFFF,
+    inset 0 -2.5px 0 var(--tet-paper-lip),
+    0 4px 0 #260307;
+}
+
+body[data-theme="tet_vietnam"] .script-settings-summary {
+  font-family: var(--tet-display);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--tet-ink-title) !important;
+}
+
+body[data-theme="tet_vietnam"] .script-settings-edit {
+  background: linear-gradient(180deg, var(--tet-gold-top) 0%, var(--tet-gold) 100%) !important;
+  color: var(--tet-ink) !important;
+  border: 1.5px solid var(--tet-bronze-seam) !important;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 224, 0.72),
+    inset 0 -2px 0 var(--tet-gold-lip);
+}
+
+body[data-theme="tet_vietnam"] .script-settings-edit:hover {
+  background: linear-gradient(180deg, var(--tet-cinnabar-top) 0%, var(--tet-cinnabar) 100%) !important;
+  color: var(--tet-gold-bright) !important;
+  border-color: #7C0D15 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 150, 0.45),
+    inset 0 -2px 0 var(--tet-cinnabar-lip);
+}
+
+body[data-theme="tet_vietnam"] .script-settings-toggle {
+  background: var(--tet-bay);
+  border: 1.5px solid #966712;
+  color: var(--tet-lacquer-muted);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+
+body[data-theme="tet_vietnam"] .script-settings-toggle .script-toggle-knob {
+  top: 50%;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, #FFFDF7 0%, #E7D2A5 100%);
+}
+
+body[data-theme="tet_vietnam"] .script-settings-toggle.active,
+body[data-theme="tet_vietnam"] .script-settings-toggle[aria-pressed="true"] {
+  background: linear-gradient(90deg, #B51621 0%, #DF2B38 100%);
+  color: #FFF7DF;
+  border-color: #8A111A;
+}
+
+body[data-theme="tet_vietnam"] .script-settings-toggle.active .script-toggle-knob {
+  transform: translate(36px, -50%);
+  background: linear-gradient(180deg, #FFF5B8 0%, #E5A829 100%);
+  box-shadow: 0 0 8px rgba(247, 213, 105, 0.75);
+}
+
+body[data-theme="tet_vietnam"] .script-settings-field label,
+body[data-theme="tet_vietnam"] .script-settings-unit {
+  color: var(--tet-ink) !important;
+  font-weight: 700;
+}
+
+body[data-theme="tet_vietnam"] .script-settings-confirm {
+  font-family: var(--tet-display);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  background: linear-gradient(180deg, var(--tet-cinnabar-top) 0%, var(--tet-cinnabar) 100%) !important;
+  color: #FFF7DF !important;
+  border: 1.5px solid #EAB949 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 178, 0.5),
+    inset 0 -2.5px 0 var(--tet-cinnabar-lip);
+}
+
+body[data-theme="tet_vietnam"] .script-settings-reset {
+  font-family: var(--tet-display);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  background: linear-gradient(180deg, var(--tet-gold-top) 0%, var(--tet-gold) 100%) !important;
+  color: var(--tet-ink) !important;
+  border: 1.5px solid var(--tet-bronze-seam) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 224, 0.72),
+    inset 0 -2.5px 0 var(--tet-gold-lip);
+}
+
+/* Khu vực Blacklist */
+body[data-theme="tet_vietnam"] .blacklist-bar,
+body[data-theme="tet_vietnam"] .blacklist-details {
+  background: linear-gradient(180deg, var(--tet-paper-top) 0%, var(--tet-paper) 100%) !important;
+  color: var(--tet-ink) !important;
+  border: 2px solid var(--tet-gold) !important;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1.5px 0 #FFFFFF,
+    inset 0 -2.5px 0 var(--tet-paper-lip),
+    0 4px 0 #260307;
+}
+
+body[data-theme="tet_vietnam"] .blacklist-summary,
+body[data-theme="tet_vietnam"] .blacklist-detail-title {
+  font-family: var(--tet-display);
+  color: var(--tet-ink-title) !important;
+  font-weight: 800;
+}
+
+body[data-theme="tet_vietnam"] #blacklistCount {
+  font-family: var(--tet-ui-font);
+  font-size: 14px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--tet-cinnabar);
+  color: #FFF7DF !important;
+  border: 1.5px solid #EAB949;
+}
+
+body[data-theme="tet_vietnam"] .blacklist-details-toggle {
+  background: linear-gradient(180deg, var(--tet-gold-top) 0%, var(--tet-gold) 100%) !important;
+  color: var(--tet-ink) !important;
+  border: 1.5px solid var(--tet-bronze-seam) !important;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 224, 0.72),
+    inset 0 -2px 0 var(--tet-gold-lip);
+}
+
+body[data-theme="tet_vietnam"] .blacklist-details-toggle:hover {
+  background: linear-gradient(180deg, var(--tet-cinnabar-top) 0%, var(--tet-cinnabar) 100%) !important;
+  color: var(--tet-gold-bright) !important;
+  border-color: #7C0D15 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 224, 150, 0.45),
+    inset 0 -2px 0 var(--tet-cinnabar-lip);
+}
+
+body[data-theme="tet_vietnam"] .blacklist-list {
+  padding: 8px;
+  border-radius: 11px;
+  background: #1F050A;
+  border: 2px solid var(--tet-gold);
+  box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.6);
+  scrollbar-width: thin;
+  scrollbar-color: var(--tet-gold) #190407;
+}
+
+body[data-theme="tet_vietnam"] .blacklist-item {
+  background: var(--tet-bay-elevated) !important;
+  border: 1.5px solid var(--tet-bay-border) !important;
+  border-left: 4px solid var(--tet-cinnabar-top) !important;
+  border-radius: 9px;
+}
+
+body[data-theme="tet_vietnam"] .blacklist-user-reason {
+  color: var(--tet-gold-bright) !important;
+}
+
+body[data-theme="tet_vietnam"] .blacklist-title {
+  color: var(--tet-lacquer-text) !important;
+}
+
+body[data-theme="tet_vietnam"] .blacklist-empty {
+  color: var(--tet-lacquer-muted) !important;
+}
+
+body[data-theme="tet_vietnam"] .btn-unblock-song {
+  background: linear-gradient(180deg, var(--tet-jade-top) 0%, var(--tet-jade) 100%) !important;
+  color: #FFF9E6 !important;
+  border: 1.5px solid #E8B84B !important;
+  box-shadow: inset 0 -2px 0 var(--tet-jade-lip);
+}
+
+body[data-theme="tet_vietnam"] .btn-unblock-song:hover {
+  background: linear-gradient(180deg, var(--tet-cinnabar-top) 0%, var(--tet-cinnabar) 100%) !important;
+  color: var(--tet-gold-bright) !important;
+  box-shadow: inset 0 -2px 0 var(--tet-cinnabar-lip);
+}
+
+/* =========================================================
+   10. PHASE 5 — HỘP THOẠI KHAY SƠN MÀI (THEME & MY PLAYLIST)
+       + THANH CUỘN ÁNH VÀNG & TỐI ƯU MOBILE
+   ========================================================= */
+
+body[data-theme="tet_vietnam"] .gems-theme-dialog,
+body[data-theme="tet_vietnam"] .playlist-picker-card {
   background: linear-gradient(180deg, var(--tet-paper-top) 0%, var(--tet-paper) 100%) !important;
   color: var(--tet-ink) !important;
   border: 2px solid var(--tet-gold) !important;
@@ -760,10 +1841,11 @@ body[data-theme="tet_vietnam"] .gems-theme-dialog {
     0 24px 48px rgba(10, 1, 3, 0.65) !important;
 }
 
-body[data-theme="tet_vietnam"] .gems-theme-dialog h2 {
+body[data-theme="tet_vietnam"] .gems-theme-dialog h2,
+body[data-theme="tet_vietnam"] .playlist-picker-title {
   padding: 10px 16px;
   border-radius: 11px;
-  background: linear-gradient(180deg, #8E1420 0%, #5F0A12 100%);
+  background: linear-gradient(180deg, #961521 0%, #5F0A12 100%);
   color: var(--tet-gold-bright) !important;
   font-family: var(--tet-display);
   font-size: 19px;
@@ -772,17 +1854,22 @@ body[data-theme="tet_vietnam"] .gems-theme-dialog h2 {
   box-shadow: inset 0 1px 0 rgba(255, 236, 179, 0.3);
 }
 
-body[data-theme="tet_vietnam"] .gems-theme-options {
+body[data-theme="tet_vietnam"] .gems-theme-options,
+body[data-theme="tet_vietnam"] .playlist-picker-list {
   padding: 10px;
   border-radius: 13px;
   background: var(--tet-bay);
   border: 2px solid var(--tet-gold);
+  box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.6);
+  scrollbar-width: thin;
+  scrollbar-color: var(--tet-gold) #190407;
 }
 
 body[data-theme="tet_vietnam"] .gems-theme-option {
   background: var(--tet-bay-elevated);
   border: 1.5px solid var(--tet-bay-border);
   color: var(--tet-lacquer-text);
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 body[data-theme="tet_vietnam"] .gems-theme-option:hover {
@@ -792,8 +1879,8 @@ body[data-theme="tet_vietnam"] .gems-theme-option:hover {
 
 body[data-theme="tet_vietnam"] .gems-theme-option[aria-pressed="true"] {
   border-color: #FCE294;
-  background: linear-gradient(90deg, rgba(196, 28, 40, 0.55) 0%, #380B13 100%);
-  box-shadow: inset 3px 0 0 var(--tet-gold-top);
+  background: linear-gradient(90deg, rgba(196, 28, 40, 0.58) 0%, #380B13 100%);
+  box-shadow: inset 3.5px 0 0 var(--tet-gold-top);
 }
 
 body[data-theme="tet_vietnam"] .gems-theme-option-copy strong {
@@ -820,13 +1907,21 @@ body[data-theme="tet_vietnam"] .gems-theme-dialog-actions {
   border-top: 0;
 }
 
-body[data-theme="tet_vietnam"] #gemsThemeSave {
+body[data-theme="tet_vietnam"] #gemsThemeSave,
+body[data-theme="tet_vietnam"] .playlist-picker-create button {
   font-family: var(--tet-display);
   background: linear-gradient(180deg, var(--tet-cinnabar-top) 0%, var(--tet-cinnabar) 100%);
   color: #FFF7DF;
   border: 2px solid #EAB949;
-  box-shadow: inset 0 -2px 0 var(--tet-cinnabar-lip);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 178, 0.45),
+    inset 0 -2.5px 0 var(--tet-cinnabar-lip);
   font-weight: 800;
+}
+
+body[data-theme="tet_vietnam"] #gemsThemeSave:hover:not(:disabled),
+body[data-theme="tet_vietnam"] .playlist-picker-create button:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--tet-cinnabar-hover) 0%, #D2222F 100%);
 }
 
 body[data-theme="tet_vietnam"] #gemsThemeSave:disabled {
@@ -837,12 +1932,15 @@ body[data-theme="tet_vietnam"] #gemsThemeSave:disabled {
 }
 
 body[data-theme="tet_vietnam"] #gemsThemeRollback,
-body[data-theme="tet_vietnam"] #gemsThemeClose {
+body[data-theme="tet_vietnam"] #gemsThemeClose,
+body[data-theme="tet_vietnam"] .playlist-picker-cancel {
   font-family: var(--tet-display);
   background: linear-gradient(180deg, var(--tet-gold-top) 0%, var(--tet-gold) 100%);
   color: var(--tet-ink);
   border: 2px solid var(--tet-bronze-seam);
-  box-shadow: inset 0 -2px 0 var(--tet-gold-lip);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 224, 0.72),
+    inset 0 -2.5px 0 var(--tet-gold-lip);
   font-weight: 800;
 }
 
@@ -856,6 +1954,75 @@ body[data-theme="tet_vietnam"] #gemsThemeRollback:disabled {
 body[data-theme="tet_vietnam"] .gems-theme-status {
   color: var(--tet-ink-muted);
   font-weight: 600;
+}
+
+body[data-theme="tet_vietnam"] .playlist-picker-option {
+  background: var(--tet-bay-elevated);
+  color: var(--tet-lacquer-text);
+  border: 1.5px solid var(--tet-bay-border);
+  border-left: 3.5px solid var(--tet-gold-top);
+  border-radius: 9px;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+body[data-theme="tet_vietnam"] .playlist-picker-option:hover {
+  background: linear-gradient(90deg, var(--tet-cinnabar) 0%, #8E121C 100%);
+  color: #FFF7DF;
+  border-color: var(--tet-gold-bright);
+}
+
+body[data-theme="tet_vietnam"] .playlist-picker-empty {
+  color: var(--tet-lacquer-muted);
+}
+
+/* Thanh cuộn WebKit mảnh ánh Vàng Hoàng Kim trên rãnh Sơn Hạ */
+body[data-theme="tet_vietnam"] #communityChatMessages::-webkit-scrollbar,
+body[data-theme="tet_vietnam"] .song-list::-webkit-scrollbar,
+body[data-theme="tet_vietnam"] #playlistScanPanel::-webkit-scrollbar,
+body[data-theme="tet_vietnam"] #playlistVideoList::-webkit-scrollbar,
+body[data-theme="tet_vietnam"] .blacklist-list::-webkit-scrollbar,
+body[data-theme="tet_vietnam"] .gems-theme-options::-webkit-scrollbar,
+body[data-theme="tet_vietnam"] .playlist-picker-list::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+body[data-theme="tet_vietnam"] #communityChatMessages::-webkit-scrollbar-track,
+body[data-theme="tet_vietnam"] .song-list::-webkit-scrollbar-track,
+body[data-theme="tet_vietnam"] #playlistScanPanel::-webkit-scrollbar-track,
+body[data-theme="tet_vietnam"] #playlistVideoList::-webkit-scrollbar-track,
+body[data-theme="tet_vietnam"] .blacklist-list::-webkit-scrollbar-track,
+body[data-theme="tet_vietnam"] .gems-theme-options::-webkit-scrollbar-track,
+body[data-theme="tet_vietnam"] .playlist-picker-list::-webkit-scrollbar-track {
+  background: #170306;
+  border-radius: 999px;
+}
+
+body[data-theme="tet_vietnam"] #communityChatMessages::-webkit-scrollbar-thumb,
+body[data-theme="tet_vietnam"] .song-list::-webkit-scrollbar-thumb,
+body[data-theme="tet_vietnam"] #playlistScanPanel::-webkit-scrollbar-thumb,
+body[data-theme="tet_vietnam"] #playlistVideoList::-webkit-scrollbar-thumb,
+body[data-theme="tet_vietnam"] .blacklist-list::-webkit-scrollbar-thumb,
+body[data-theme="tet_vietnam"] .gems-theme-options::-webkit-scrollbar-thumb,
+body[data-theme="tet_vietnam"] .playlist-picker-list::-webkit-scrollbar-thumb {
+  background: var(--tet-gold);
+  border-radius: 999px;
+}
+
+body[data-theme="tet_vietnam"] #communityChatMessages::-webkit-scrollbar-thumb:hover,
+body[data-theme="tet_vietnam"] .song-list::-webkit-scrollbar-thumb:hover,
+body[data-theme="tet_vietnam"] .gems-theme-options::-webkit-scrollbar-thumb:hover,
+body[data-theme="tet_vietnam"] .playlist-picker-list::-webkit-scrollbar-thumb:hover {
+  background: var(--tet-gold-bright);
+}
+
+/* Focus-visible chuẩn trợ năng & Tinh chỉnh Mobile / Reduced Motion */
+body[data-theme="tet_vietnam"] button:focus-visible,
+body[data-theme="tet_vietnam"] input:focus-visible,
+body[data-theme="tet_vietnam"] textarea:focus-visible,
+body[data-theme="tet_vietnam"] a:focus-visible {
+  outline: 2px solid var(--tet-gold-bright);
+  outline-offset: 2px;
 }
 
 @media (max-width: 600px) {
@@ -880,6 +2047,15 @@ body[data-theme="tet_vietnam"] .gems-theme-status {
   body[data-theme="tet_vietnam"] .tet-spring-lantern-right {
     right: 7px;
   }
+
+  body[data-theme="tet_vietnam"] #playerCard .card-title,
+  body[data-theme="tet_vietnam"] #playerCard #playerTitleText {
+    font-size: 17.5px;
+  }
+
+  body[data-theme="tet_vietnam"] #playerCard #volumeSlider {
+    min-width: 55px;
+  }
 }
 
 @media (max-width: 380px) {
@@ -890,5 +2066,29 @@ body[data-theme="tet_vietnam"] .gems-theme-status {
   body[data-theme="tet_vietnam"] .btn-submit {
     padding-inline: 28px;
     font-size: 15.5px;
+  }
+
+  body[data-theme="tet_vietnam"] .wheel-container {
+    max-width: calc(100vw - 56px);
+    width: calc(100vw - 56px);
+  }
+
+  body[data-theme="tet_vietnam"] .wheel-container canvas {
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 1 / 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-theme="tet_vietnam"] .tet-spring-lantern {
+    animation: none !important;
+  }
+
+  body[data-theme="tet_vietnam"] button,
+  body[data-theme="tet_vietnam"] .song-item,
+  body[data-theme="tet_vietnam"] .gems-theme-option,
+  body[data-theme="tet_vietnam"] .playlist-picker-option {
+    transition: none !important;
   }
 }

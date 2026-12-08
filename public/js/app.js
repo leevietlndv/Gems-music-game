@@ -2834,6 +2834,16 @@ async function sendCommunityChatMessage() {
             #2BB8B3 100%
           )
         `;
+      } else if (activeTheme === 'tet_vietnam') {
+        volumeSlider.style.background = `
+          linear-gradient(
+            to right,
+            #C41C28 0%,
+            #F5CD67 ${value}%,
+            #3B1118 ${value}%,
+            #3B1118 100%
+          )
+        `;
       } else {
         volumeSlider.style.background = `
           linear-gradient(
@@ -3849,88 +3859,183 @@ async function sendCommunityChatMessage() {
       unblockSong(button.dataset.id);
     });
 
-    function drawDongSonDrumOverlay() {
-      // Chỉ vẽ hoa văn trên mặt canvas khi theme Tết đang được chọn.
+    const TET_VIETNAM_WHEEL_COLORS = [
+      { bg: '#B51722', text: '#FFF6DD' },
+      { bg: '#F7E7C4', text: '#6E0C15' },
+      { bg: '#2B080E', text: '#FCE294' },
+      { bg: '#DDA531', text: '#26060A' },
+      { bg: '#7A1019', text: '#FFF3D1' },
+      { bg: '#185B3E', text: '#FCE294' }
+    ];
+
+    function drawDongSonSunHub(outerRadius = 24) {
+      ctx.save();
+      ctx.translate(150, 150);
+
+      // Đĩa nền Sơn Hạ viền Đồng Hoàng Kim ở chính tâm trống
+      ctx.beginPath();
+      ctx.arc(0, 0, outerRadius, 0, Math.PI * 2);
+      ctx.fillStyle = '#26070C';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#E8B84B';
+      ctx.stroke();
+
+      // Vòng chỉ vàng mảnh lồng bên trong
+      ctx.beginPath();
+      ctx.arc(0, 0, outerRadius * 0.84, 0, Math.PI * 2);
+      ctx.lineWidth = 0.9;
+      ctx.strokeStyle = 'rgba(252, 226, 148, 0.5)';
+      ctx.stroke();
+
+      // Ngôi sao Mặt Trời Đông Sơn 12 cánh sắc nét
+      const rays = 12;
+      const innerR = outerRadius * 0.30;
+      const tipR = outerRadius * 0.78;
+      ctx.beginPath();
+      for (let i = 0; i < rays * 2; i++) {
+        const r = i % 2 === 0 ? tipR : innerR;
+        const a = (Math.PI * i) / rays - Math.PI / 2;
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#FCE294';
+      ctx.fill();
+
+      // Hoa văn lông công chữ V xen giữa các tia mặt trời
+      ctx.strokeStyle = 'rgba(221, 165, 49, 0.72)';
+      ctx.lineWidth = 0.9;
+      for (let i = 0; i < rays; i++) {
+        const midAngle = (Math.PI * 2 * i) / rays + Math.PI / rays - Math.PI / 2;
+        ctx.save();
+        ctx.rotate(midAngle);
+        ctx.beginPath();
+        ctx.moveTo(-1.8, -outerRadius * 0.56);
+        ctx.lineTo(0, -outerRadius * 0.70);
+        ctx.lineTo(1.8, -outerRadius * 0.56);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Ngọc Chu Sa & tâm Vàng Ròng ở chính giữa mặt trời
+      ctx.beginPath();
+      ctx.arc(0, 0, outerRadius * 0.22, 0, Math.PI * 2);
+      ctx.fillStyle = '#B81723';
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = '#FFF5C8';
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawDongSonDrumOverlay(rotationAngle = 0, opacityScale = 1) {
       if (document.body?.dataset?.theme !== 'tet_vietnam') return;
 
       ctx.save();
       ctx.translate(150, 150);
-      ctx.globalAlpha = 0.42;
-      ctx.strokeStyle = '#F1D17A';
-      ctx.fillStyle = '#F1D17A';
+      ctx.rotate(rotationAngle);
+      ctx.strokeStyle = '#F5D076';
+      ctx.fillStyle = '#F5D076';
       ctx.lineCap = 'round';
 
-      // Các vòng đồng tâm lấy cảm hứng từ mặt trống đồng Đông Sơn.
-      [108, 116, 124].forEach((radius, index) => {
+      // Các vành đồng tâm mặt trống Ngọc Lũ
+      ctx.globalAlpha = 0.42 * opacityScale;
+      [54, 74, 108, 118, 130, 136].forEach((radius, index) => {
         ctx.beginPath();
         ctx.arc(0, 0, radius, 0, Math.PI * 2);
-        ctx.lineWidth = index === 1 ? 1.5 : 1;
+        ctx.lineWidth = (index === 3 || index === 4) ? 1.4 : 0.95;
         ctx.stroke();
       });
 
-      // Nhịp tia/vạch hình học chạy quanh vành trống.
-      for (let i = 0; i < 48; i++) {
-        const angle = (Math.PI * 2 * i) / 48;
-        const inner = i % 4 === 0 ? 111 : 114;
-        const outer = i % 4 === 0 ? 121 : 119;
+      // Vành hoa văn răng cưa tam giác Đông Sơn (r = 120 -> 128)
+      ctx.globalAlpha = 0.36 * opacityScale;
+      const teeth = 44;
+      ctx.beginPath();
+      for (let i = 0; i <= teeth * 2; i++) {
+        const r = i % 2 === 0 ? 120 : 128.5;
+        const a = (Math.PI * i) / teeth;
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.lineWidth = 1.05;
+      ctx.stroke();
+
+      // Vành vòng tròn chấm đồng tâm nhỏ (r = 113)
+      ctx.globalAlpha = 0.38 * opacityScale;
+      for (let i = 0; i < 32; i++) {
+        const a = (Math.PI * 2 * i) / 32;
+        const cx = Math.cos(a) * 113;
+        const cy = Math.sin(a) * 113;
         ctx.beginPath();
-        ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
-        ctx.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer);
-        ctx.lineWidth = i % 4 === 0 ? 1.8 : 0.9;
+        ctx.arc(cx, cy, 2.1, 0, Math.PI * 2);
+        ctx.lineWidth = 0.9;
         ctx.stroke();
       }
 
-      // Bốn chim Lạc cách điệu, đặt trong dải hoa văn giữa.
+      // Bốn chim Lạc sải cánh bay ngược chiều kim đồng hồ quanh mặt trời
+      ctx.globalAlpha = 0.46 * opacityScale;
       for (let i = 0; i < 4; i++) {
         ctx.save();
         ctx.rotate((Math.PI * 2 * i) / 4 + Math.PI / 4);
-        ctx.translate(0, -88);
-        ctx.scale(0.78, 0.78);
+        ctx.translate(0, -90);
+        ctx.scale(0.82, 0.82);
+        // Thân & sải cánh chim Lạc
         ctx.beginPath();
-        ctx.moveTo(-17, 0);
-        ctx.quadraticCurveTo(-7, -5, 0, -17);
-        ctx.quadraticCurveTo(4, -7, 17, -5);
+        ctx.moveTo(-20, 2);
+        ctx.quadraticCurveTo(-8, -4, -1, -18);
+        ctx.quadraticCurveTo(4, -6, 16, -4);
         ctx.quadraticCurveTo(8, 1, 0, 3);
-        ctx.quadraticCurveTo(-8, 8, -17, 0);
+        ctx.quadraticCurveTo(-9, 8, -20, 2);
         ctx.closePath();
         ctx.fill();
+        // Cánh dưới & mào chim Lạc
         ctx.beginPath();
-        ctx.moveTo(-2, -4);
-        ctx.quadraticCurveTo(-13, -18, -20, -16);
-        ctx.quadraticCurveTo(-12, -7, -2, -4);
-        ctx.stroke();
+        ctx.moveTo(-1, -2);
+        ctx.quadraticCurveTo(-11, 13, -18, 13);
+        ctx.quadraticCurveTo(-10, 4, -1, -2);
+        ctx.fill();
         ctx.beginPath();
-        ctx.moveTo(15, -5);
-        ctx.lineTo(22, -8);
+        ctx.moveTo(15, -4);
+        ctx.lineTo(25, -7);
+        ctx.moveTo(11, -5);
+        ctx.quadraticCurveTo(6, -13, 1, -14);
         ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.restore();
+
+        // Hoa văn trám kỷ hà xen giữa các chim Lạc
+        ctx.save();
+        ctx.rotate((Math.PI * 2 * i) / 4);
+        ctx.translate(0, -90);
+        ctx.beginPath();
+        ctx.moveTo(0, -5);
+        ctx.lineTo(5, 0);
+        ctx.lineTo(0, 5);
+        ctx.lineTo(-5, 0);
+        ctx.closePath();
+        ctx.lineWidth = 1.1;
         ctx.stroke();
         ctx.restore();
       }
 
-      // Mặt trời nhiều tia ở tâm trống đồng.
-      ctx.save();
-      ctx.globalAlpha = 0.58;
-      ctx.beginPath();
-      ctx.arc(0, 0, 23, 0, Math.PI * 2);
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      for (let i = 0; i < 16; i++) {
-        const angle = (Math.PI * 2 * i) / 16;
-        ctx.save();
-        ctx.rotate(angle);
+      // Vạch nhịp trống ở vòng trong (r = 57 -> 71)
+      ctx.globalAlpha = 0.30 * opacityScale;
+      for (let i = 0; i < 36; i++) {
+        const a = (Math.PI * 2 * i) / 36;
         ctx.beginPath();
-        ctx.moveTo(0, -25);
-        ctx.lineTo(-3.2, -32);
-        ctx.lineTo(0, -39);
-        ctx.lineTo(3.2, -32);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
+        ctx.moveTo(Math.cos(a) * 57, Math.sin(a) * 57);
+        ctx.lineTo(Math.cos(a) * (i % 3 === 0 ? 70 : 66), Math.sin(a) * (i % 3 === 0 ? 70 : 66));
+        ctx.lineWidth = i % 3 === 0 ? 1.3 : 0.8;
+        ctx.stroke();
       }
-      ctx.beginPath();
-      ctx.arc(0, 0, 13, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+
       ctx.restore();
     }
 
@@ -3991,9 +4096,71 @@ async function sendCommunityChatMessage() {
       const activeTheme = document.body.dataset.theme;
       const isSportArena = activeTheme === 'sport_arena';
       const isRetroCassette = activeTheme === 'retro_cassette';
+      const isTetVietnam = activeTheme === 'tet_vietnam';
       ctx.clearRect(0, 0, 300, 300);
 
       if (numSlices === 0) {
+        if (isTetVietnam) {
+          // Mặt Trống Đồng Đông Sơn đúc đồng ánh kim & sơn mài chu sa khi chưa có bài hát
+          const bronzeGrad = ctx.createRadialGradient(150, 150, 16, 150, 150, 140);
+          bronzeGrad.addColorStop(0, '#78451A');
+          bronzeGrad.addColorStop(0.45, '#4A2210');
+          bronzeGrad.addColorStop(0.78, '#331012');
+          bronzeGrad.addColorStop(1, '#22070B');
+
+          ctx.beginPath();
+          ctx.arc(150, 150, 140, 0, 2 * Math.PI);
+          ctx.fillStyle = bronzeGrad;
+          ctx.fill();
+
+          // Ánh kim đồng thau phản chiếu chéo nhẹ trên mặt trống
+          ctx.save();
+          ctx.translate(150, 150);
+          for (const sheenAngle of [-0.72, Math.PI - 0.72]) {
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, 138, sheenAngle - 0.25, sheenAngle + 0.25);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(252, 226, 148, 0.075)';
+            ctx.fill();
+          }
+          ctx.restore();
+
+          // Chạm khắc toàn bộ vành răng cưa, chim Lạc & vòng đồng tâm sắc nét
+          drawDongSonDrumOverlay(0, 1.45);
+
+          // Viền vành đồng ngoài cùng
+          ctx.beginPath();
+          ctx.arc(150, 150, 139, 0, 2 * Math.PI);
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = '#E8B84B';
+          ctx.stroke();
+
+          // Mặt trời Đông Sơn 12 cánh đúc nổi ở tâm
+          drawDongSonSunHub(38);
+
+          // Thẻ bài Sơn Hạ thếp vàng bên dưới tâm mặt trời
+          ctx.save();
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(58, 196, 184, 26, 13);
+          } else {
+            ctx.rect(58, 196, 184, 26);
+          }
+          ctx.fillStyle = 'rgba(34, 6, 11, 0.94)';
+          ctx.fill();
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = '#E8B84B';
+          ctx.stroke();
+
+          ctx.fillStyle = '#FCE294';
+          ctx.font = '700 12px "Playfair Display", Georgia, serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('THÊM BÀI HÁT ĐỂ QUAY', 150, 213);
+          ctx.restore();
+          return;
+        }
+
         if (isRetroCassette) {
           // Mặt đĩa than Vinyl đen mờ với ánh phản chiếu chéo nhẹ (Ảnh 5)
           const vinylGrad = ctx.createRadialGradient(150, 150, 18, 150, 150, 140);
@@ -4109,10 +4276,18 @@ async function sendCommunityChatMessage() {
           ? SPORT_ARENA_WHEEL_COLORS[i % SPORT_ARENA_WHEEL_COLORS.length].bg
           : isRetroCassette
             ? RETRO_CASSETTE_WHEEL_COLORS[i % RETRO_CASSETTE_WHEEL_COLORS.length].bg
-            : colors[i % colors.length];
+            : isTetVietnam
+              ? TET_VIETNAM_WHEEL_COLORS[i % TET_VIETNAM_WHEEL_COLORS.length].bg
+              : colors[i % colors.length];
         ctx.fill();
-        ctx.strokeStyle = isSportArena ? '#0D0F12' : isRetroCassette ? '#121616' : '#1c2333';
-        ctx.lineWidth = isSportArena ? 2.5 : 2;
+        ctx.strokeStyle = isSportArena
+          ? '#0D0F12'
+          : isRetroCassette
+            ? '#121616'
+            : isTetVietnam
+              ? '#E8B84B'
+              : '#1c2333';
+        ctx.lineWidth = isSportArena ? 2.5 : isTetVietnam ? 1.8 : 2;
         ctx.stroke();
       }
 
@@ -4137,8 +4312,15 @@ async function sendCommunityChatMessage() {
         ctx.strokeStyle = '#232726';
         ctx.lineWidth = 4;
         ctx.stroke();
+      } else if (isTetVietnam) {
+        // Hoa văn Trống Đồng Đông Sơn xoay đồng bộ theo góc quay mặt trống
+        drawDongSonDrumOverlay(currentAngle, 0.72);
+        ctx.beginPath();
+        ctx.arc(150, 150, 139, 0, 2 * Math.PI);
+        ctx.strokeStyle = '#E8B84B';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
       } else {
-        // Phủ hoa văn lên mặt vòng quay, phía dưới tên người chơi.
         drawDongSonDrumOverlay();
       }
 
@@ -4152,7 +4334,9 @@ async function sendCommunityChatMessage() {
           ? SPORT_ARENA_WHEEL_COLORS[i % SPORT_ARENA_WHEEL_COLORS.length].text
           : isRetroCassette
             ? RETRO_CASSETTE_WHEEL_COLORS[i % RETRO_CASSETTE_WHEEL_COLORS.length].text
-            : '#ffffff';
+            : isTetVietnam
+              ? TET_VIETNAM_WHEEL_COLORS[i % TET_VIETNAM_WHEEL_COLORS.length].text
+              : '#ffffff';
 
         let label = sourceSongs[i].user || `Bài ${i + 1}`;
         if (label.length > 16) label = label.substring(0, 14) + '...';
@@ -4176,6 +4360,8 @@ async function sendCommunityChatMessage() {
         ctx.fill();
       } else if (isRetroCassette) {
         drawRetroCassetteVinylHub(23);
+      } else if (isTetVietnam) {
+        drawDongSonSunHub(23);
       }
     }
 
