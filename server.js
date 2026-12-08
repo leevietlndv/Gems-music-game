@@ -159,7 +159,8 @@ async function initDatabase() {
           'christmas_victorian',
           'tet_vietnam',
           'neon-glass',
-          'sport_arena'
+          'sport_arena',
+          'retro_cassette'
         )
       ),
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -224,7 +225,8 @@ async function initDatabase() {
         'christmas_victorian',
         'tet_vietnam',
         'neon-glass',
-        'sport_arena'
+        'sport_arena',
+        'retro_cassette'
       )
     );
   `);
@@ -3500,7 +3502,8 @@ const ALLOWED_USER_THEMES = new Set([
   'christmas_victorian',
   'tet_vietnam',
   'neon-glass',
-  'sport_arena'
+  'sport_arena',
+  'retro_cassette'
 ]);
 app.post('/api/user/theme/read', async (req, res) => {
   const auth = validateTelegramInitData(req.body?.initData || '');

@@ -1,0 +1,786 @@
+/* =========================================================
+   GEMS RADIO — RETRO CASSETTE THEME
+   Phase 1 (Foundation & Dark Mechanical Console Backdrop)
+   + Phase 2 (Console Header, Navbar, Tactile Form, Online Bar
+     & Playlist Scanner)
+   Isolated 100% under body[data-theme="retro_cassette"]
+   ========================================================= */
+
+/* =========================================================
+   1. FOUNDATION — HARDWARE TOKENS & MECHANICAL BACKDROP
+   ========================================================= */
+
+body[data-theme="retro_cassette"] {
+  color-scheme: dark;
+
+  /* Vỏ nhựa máy Cassette kem ngà (Outer Molded Ivory Chassis) */
+  --rc-chassis: #EFECE1;
+  --rc-chassis-top: #F7F5EC;
+  --rc-chassis-soft: #E5E0D1;
+  --rc-chassis-lip: #D3CDBD;
+  --rc-seam: #232726;
+
+  /* Khoang màn hình tối CRT / LCD lồng bên trong vỏ máy */
+  --rc-bay: #191D1D;
+  --rc-bay-elevated: #222727;
+  --rc-bay-hover: #2A3030;
+  --rc-bay-border: #353D3C;
+
+  /* Phím bấm cơ học & đèn báo LED / Phosphor LCD */
+  --rc-orange: #F36B2A;
+  --rc-orange-top: #F87B3E;
+  --rc-orange-hover: #FF8144;
+  --rc-orange-lip: #B6430E;
+
+  --rc-sand: #DDB168;
+  --rc-sand-top: #E7BF7C;
+  --rc-sand-hover: #ECC788;
+  --rc-sand-lip: #9E7432;
+
+  --rc-cyan: #39F3BB;
+  --rc-teal: #2BB8B3;
+  --rc-led-green: #25E59A;
+  --rc-led-red: #F25F3A;
+
+  /* Mực in trên vỏ kem & chữ sáng trong khoang CRT */
+  --rc-ink: #1D2120;
+  --rc-ink-muted: #5F625B;
+  --rc-lcd-text: #EAF6F2;
+  --rc-lcd-muted: #92A39E;
+
+  /* Typography (Chakra Petch hỗ trợ đầy đủ dấu tiếng Việt) */
+  --rc-display: 'Chakra Petch', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --rc-ui-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --rc-mono: 'Chakra Petch', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --gems-chat-accent: #F36B2A;
+  --gems-chat-accent-contrast: #FFFFFF;
+
+  /* Nền tối cơ khí có vân kỹ thuật chìm (#181A1A như Ảnh 4) */
+  background-color: #171919 !important;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    repeating-linear-gradient(
+      -18deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 2px,
+      transparent 2px,
+      transparent 28px
+    ),
+    radial-gradient(circle at 14% 10%, rgba(243, 107, 42, 0.09) 0%, transparent 42%),
+    radial-gradient(circle at 86% 88%, rgba(57, 243, 187, 0.07) 0%, transparent 45%),
+    linear-gradient(180deg, #141616 0%, #191C1C 52%, #141717 100%) !important;
+  background-size: 16px 16px, 100% 100%, 100% 100%, 100% 100%, 100% 100% !important;
+  background-attachment: fixed !important;
+  color: var(--rc-lcd-text) !important;
+}
+
+/* =========================================================
+   2. HEADER — RETRO AUDIO CONSOLE TOP UNIT
+   ========================================================= */
+
+body[data-theme="retro_cassette"] .header {
+  position: relative;
+  padding: 11px 16px 13px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, var(--rc-chassis-top) 0%, var(--rc-chassis) 100%);
+  border: 2px solid var(--rc-seam);
+  box-shadow:
+    inset 0 2px 0 #FCFBF7,
+    inset 0 -3px 0 var(--rc-chassis-lip),
+    0 5px 0 #0C0E0E,
+    0 12px 24px rgba(0, 0, 0, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* Cụm 3 khe đèn báo chéo (Cyan / Green / Orange-Red) như góc trái máy Audio ở Ảnh 4 */
+body[data-theme="retro_cassette"] .header::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  width: 30px;
+  height: 14px;
+  transform: translateY(-50%) skewX(-20deg);
+  background:
+    linear-gradient(
+      90deg,
+      var(--rc-cyan) 0 5px,
+      transparent 5px 10px,
+      var(--rc-led-green) 10px 15px,
+      transparent 15px 20px,
+      var(--rc-led-red) 20px 25px,
+      transparent 25px 30px
+    );
+  filter: drop-shadow(0 0 4px rgba(57, 243, 187, 0.45));
+  pointer-events: none;
+}
+
+/* Cụm lưới chấm loa cơ học (Speaker Grille Dot-Matrix) bên phải Header như Ảnh 4 & 5 */
+body[data-theme="retro_cassette"] .header::after {
+  content: '';
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  width: 36px;
+  height: 18px;
+  transform: translateY(-50%);
+  background-image: radial-gradient(#787468 1.35px, transparent 1.35px);
+  background-size: 6px 6px;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+/* Màn hình LCD tối lồng giữa nắp máy kem ngà */
+body[data-theme="retro_cassette"] .header h1,
+body[data-theme="retro_cassette"] .header h1 * {
+  font-family: var(--rc-display);
+}
+
+body[data-theme="retro_cassette"] .header h1 {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 6px 20px;
+  border-radius: 999px;
+  background: var(--rc-bay);
+  border: 2px solid #2E3433;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.7),
+    0 1.5px 0 #FAF8F2;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--rc-cyan);
+  text-shadow: 0 0 10px rgba(57, 243, 187, 0.34);
+  line-height: 1.15;
+}
+
+@media (max-width: 390px) {
+  body[data-theme="retro_cassette"] .header::before,
+  body[data-theme="retro_cassette"] .header::after {
+    display: none;
+  }
+}
+
+/* =========================================================
+   3. CONSOLE NAVBAR & HARDWARE DROPDOWN MENU
+   ========================================================= */
+
+body[data-theme="retro_cassette"] .app-navbar-bar {
+  background: linear-gradient(180deg, var(--rc-chassis-top) 0%, var(--rc-chassis) 100%) !important;
+  border: 2px solid var(--rc-seam) !important;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1.5px 0 #FCFBF7,
+    inset 0 -2.5px 0 var(--rc-chassis-lip),
+    0 4px 0 #0C0E0E,
+    0 8px 18px rgba(0, 0, 0, 0.36);
+}
+
+/* Công tắc bật/tắt form dạng rãnh gạt cơ khí có đèn báo Phosphor */
+body[data-theme="retro_cassette"] .form-switch-track {
+  background: #232828;
+  border: 1.5px solid var(--rc-seam);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.65),
+    0 1px 0 #FAF8F2;
+}
+
+body[data-theme="retro_cassette"] .form-switch-track::before {
+  width: 19px;
+  height: 19px;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, #FAF8F2 0%, #DFDACE 100%);
+  border: 0;
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+body[data-theme="retro_cassette"] .form-switch input:checked + .form-switch-track {
+  background: #143D34;
+  border-color: #192623;
+  box-shadow:
+    inset 0 0 8px rgba(57, 243, 187, 0.38),
+    0 1px 0 #FAF8F2;
+}
+
+body[data-theme="retro_cassette"] .form-switch input:checked + .form-switch-track::before {
+  transform: translate(20px, -50%);
+  background: var(--rc-cyan);
+  box-shadow:
+    0 0 8px rgba(57, 243, 187, 0.8),
+    inset 0 1px 0 #E6FFF7;
+}
+
+/* Đồng hồ phiên dạng ô LCD tối chữ xanh phosphor */
+body[data-theme="retro_cassette"] .app-navbar-session-timer {
+  font-family: var(--rc-mono);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--rc-bay);
+  color: var(--rc-cyan);
+  border: 1.5px solid #2E3433;
+  box-shadow:
+    inset 0 1.5px 4px rgba(0, 0, 0, 0.65),
+    0 1px 0 #FAF8F2;
+  text-shadow: 0 0 8px rgba(57, 243, 187, 0.35);
+}
+
+/* Nút Menu ☰ dạng phím bấm cơ học màu Vàng Cát / Ochre (như phím phụ Ảnh 5) */
+body[data-theme="retro_cassette"] .app-navbar-toggle {
+  background: linear-gradient(180deg, var(--rc-sand-top) 0%, var(--rc-sand) 100%);
+  color: var(--rc-ink);
+  border-radius: 9px;
+  border: 1.5px solid var(--rc-seam);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 250, 238, 0.7),
+    inset 0 -2px 0 var(--rc-sand-lip),
+    0 2px 0 var(--rc-seam);
+  font-weight: 800;
+  transition: background 0.15s ease, transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+body[data-theme="retro_cassette"] .app-navbar-toggle:hover {
+  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%);
+  color: #FFFFFF;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 230, 210, 0.6),
+    inset 0 -2px 0 var(--rc-orange-lip),
+    0 2px 0 var(--rc-seam);
+}
+
+body[data-theme="retro_cassette"] .app-navbar-toggle:active {
+  transform: translateY(1.5px);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* Menu thả xuống kiểu hộp Cartridge vỏ kem + khoang phím rõ nét */
+body[data-theme="retro_cassette"] .app-navbar-dropdown {
+  padding: 8px;
+  background: var(--rc-chassis) !important;
+  color: var(--rc-ink) !important;
+  border: 2px solid var(--rc-seam) !important;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 2px 0 #FCFBF7,
+    inset 0 -3px 0 var(--rc-chassis-lip),
+    0 6px 0 #0C0E0E,
+    0 18px 32px rgba(0, 0, 0, 0.52);
+}
+
+body[data-theme="retro_cassette"] .app-navbar-item {
+  color: var(--rc-ink) !important;
+  font-weight: 700;
+  border-radius: 8px;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+body[data-theme="retro_cassette"] .app-navbar-item:hover {
+  background: var(--rc-bay) !important;
+  color: var(--rc-cyan) !important;
+}
+
+body[data-theme="retro_cassette"] .app-navbar-divider {
+  height: 1.5px;
+  background: rgba(35, 39, 38, 0.16);
+}
+
+body[data-theme="retro_cassette"] .app-navbar-section-label {
+  font-family: var(--rc-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--rc-orange);
+}
+
+/* =========================================================
+   4. MOLDED IVORY HARDWARE CARDS & TACTILE SONG SUBMIT DECK
+   ========================================================= */
+
+body[data-theme="retro_cassette"] .card {
+  position: relative;
+  background: linear-gradient(180deg, var(--rc-chassis-top) 0%, var(--rc-chassis) 100%) !important;
+  color: var(--rc-ink) !important;
+  border: 2px solid var(--rc-seam) !important;
+  border-radius: 16px;
+  box-shadow:
+    inset 0 2px 0 #FCFBF7,
+    inset 0 -3px 0 var(--rc-chassis-lip),
+    0 5px 0 #0C0E0E,
+    0 12px 26px rgba(0, 0, 0, 0.44);
+}
+
+body[data-theme="retro_cassette"] .card-title {
+  font-family: var(--rc-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--rc-ink) !important;
+}
+
+/* Rãnh khe băng Cassette phân tách dưới hàng Mascot của thẻ Form */
+body[data-theme="retro_cassette"] #formMascots {
+  padding-bottom: 12px;
+  border-bottom: 2px solid rgba(35, 39, 38, 0.14);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+/* Đồng hồ đếm ngược mở form kiểu màn hình LCD nhỏ */
+body[data-theme="retro_cassette"] .form-countdown {
+  font-family: var(--rc-mono);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--rc-bay);
+  color: var(--rc-cyan);
+  border: 1.5px solid #2E3433;
+  box-shadow:
+    inset 0 1.5px 4px rgba(0, 0, 0, 0.65),
+    0 1px 0 #FAF8F2;
+  text-shadow: 0 0 8px rgba(57, 243, 187, 0.32);
+}
+
+/* Ô nhập liệu dạng khe màn hình CRT tối lồng trong vỏ máy kem */
+body[data-theme="retro_cassette"] input[type="text"],
+body[data-theme="retro_cassette"] input[type="number"],
+body[data-theme="retro_cassette"] textarea {
+  background: var(--rc-bay) !important;
+  color: var(--rc-lcd-text) !important;
+  border: 2px solid #2E3433 !important;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.62),
+    0 1px 0 rgba(255, 255, 255, 0.75);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+body[data-theme="retro_cassette"] input[type="text"]::placeholder,
+body[data-theme="retro_cassette"] textarea::placeholder {
+  color: #7D8E8A !important;
+}
+
+body[data-theme="retro_cassette"] input[type="text"]:focus,
+body[data-theme="retro_cassette"] input[type="number"]:focus,
+body[data-theme="retro_cassette"] textarea:focus {
+  background: #141818 !important;
+  border-color: var(--rc-cyan) !important;
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.65),
+    0 0 0 3px rgba(57, 243, 187, 0.22);
+}
+
+/* Phím bấm cơ học chính màu Cam Cassette + vạch đèn LED xanh dọc bên trái (tái hiện nguyên bản Ảnh 5) */
+body[data-theme="retro_cassette"] .btn-submit {
+  position: relative;
+  padding: 13px 20px 15px 30px;
+  font-family: var(--rc-display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%) !important;
+  color: #FFFFFF !important;
+  border: 2px solid var(--rc-seam) !important;
+  border-radius: 11px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 233, 214, 0.55),
+    inset 0 -3px 0 var(--rc-orange-lip),
+    0 3px 0 var(--rc-seam),
+    0 7px 14px rgba(0, 0, 0, 0.26);
+  text-shadow: 0 1px 1px rgba(110, 34, 4, 0.45);
+  transition: background 0.15s ease, transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+/* Vạch đèn LED xanh lục phát sáng dọc bên trái mặt nút Cam */
+body[data-theme="retro_cassette"] .btn-submit::before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--rc-led-green);
+  border: 1.5px solid #153829;
+  box-shadow:
+    0 0 8px rgba(37, 229, 154, 0.9),
+    inset 0 0 2px #E8FFF6;
+  pointer-events: none;
+}
+
+body[data-theme="retro_cassette"] .btn-submit:hover:not(:disabled) {
+  background: linear-gradient(180deg, #FF8A50 0%, var(--rc-orange-hover) 100%) !important;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 236, 220, 0.65),
+    inset 0 -3px 0 var(--rc-orange-lip),
+    0 4px 0 var(--rc-seam),
+    0 9px 18px rgba(0, 0, 0, 0.3);
+}
+
+body[data-theme="retro_cassette"] .btn-submit:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.35),
+    0 1px 0 var(--rc-seam);
+}
+
+/* Khi form đóng: nút chuyển sang xám nhựa mờ và đèn LED tắt */
+body[data-theme="retro_cassette"] .btn-submit:disabled {
+  background: #CEC9BA !important;
+  color: #6B6A63 !important;
+  border-color: #78766E !important;
+  box-shadow: inset 0 -2px 0 #B6B0A0;
+  text-shadow: none;
+  opacity: 0.88;
+}
+
+body[data-theme="retro_cassette"] .btn-submit:disabled::before {
+  background: #6E716B;
+  border-color: #4E514C;
+  box-shadow: none;
+}
+
+/* =========================================================
+   5. ONLINE BAR & EXPANDED ONLINE CONSOLE MODULE
+   ========================================================= */
+
+body[data-theme="retro_cassette"] .online-bar {
+  background: linear-gradient(180deg, var(--rc-chassis-top) 0%, var(--rc-chassis) 100%) !important;
+  color: var(--rc-ink) !important;
+  border: 2px solid var(--rc-seam) !important;
+  border-radius: 13px;
+  box-shadow:
+    inset 0 1.5px 0 #FCFBF7,
+    inset 0 -2.5px 0 var(--rc-chassis-lip),
+    0 4px 0 #0C0E0E;
+}
+
+body[data-theme="retro_cassette"] .online-summary {
+  color: var(--rc-ink) !important;
+  font-weight: 700;
+}
+
+body[data-theme="retro_cassette"] #onlineUserCount {
+  font-family: var(--rc-mono);
+  font-size: 15px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--rc-bay);
+  color: var(--rc-cyan) !important;
+  border: 1.5px solid #2E3433;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
+  text-shadow: 0 0 6px rgba(57, 243, 187, 0.32);
+}
+
+body[data-theme="retro_cassette"] .online-details-toggle {
+  background: linear-gradient(180deg, var(--rc-sand-top) 0%, var(--rc-sand) 100%) !important;
+  color: var(--rc-ink) !important;
+  border: 1.5px solid var(--rc-seam) !important;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 238, 0.65),
+    inset 0 -2px 0 var(--rc-sand-lip);
+}
+
+body[data-theme="retro_cassette"] .online-details-toggle:hover {
+  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 230, 210, 0.6),
+    inset 0 -2px 0 var(--rc-orange-lip);
+}
+
+body[data-theme="retro_cassette"] .online-details {
+  background: var(--rc-chassis) !important;
+  color: var(--rc-ink) !important;
+  border: 2px solid var(--rc-seam) !important;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 2px 0 #FCFBF7,
+    inset 0 -3px 0 var(--rc-chassis-lip),
+    0 5px 0 #0C0E0E;
+}
+
+body[data-theme="retro_cassette"] .online-detail-title {
+  font-family: var(--rc-display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--rc-ink) !important;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Từng user online hiển thị như thẻ dữ liệu CRT tối chữ xanh/trắng ở Ảnh 2 */
+body[data-theme="retro_cassette"] .online-user-chip {
+  background: var(--rc-bay) !important;
+  color: var(--rc-lcd-text) !important;
+  border: 1.5px solid var(--rc-bay-border);
+  border-left: 3px solid var(--rc-cyan);
+  border-radius: 8px;
+}
+
+body[data-theme="retro_cassette"] .online-connections,
+body[data-theme="retro_cassette"] .online-empty {
+  color: var(--rc-ink-muted) !important;
+}
+
+body[data-theme="retro_cassette"] .online-connections strong {
+  color: var(--rc-orange) !important;
+}
+
+/* =========================================================
+   6. PLAYLIST SCANNER & PREVIEW — CASSETTE BAY SYNC
+   ========================================================= */
+
+body[data-theme="retro_cassette"] #playlistScanPanel {
+  background: linear-gradient(180deg, var(--rc-chassis-top) 0%, var(--rc-chassis) 100%) !important;
+  border: 2px solid var(--rc-seam) !important;
+  border-radius: 16px !important;
+  color: var(--rc-ink) !important;
+  box-shadow:
+    inset 0 2px 0 #FCFBF7,
+    inset 0 -3px 0 var(--rc-chassis-lip),
+    0 5px 0 #0C0E0E,
+    0 12px 24px rgba(0, 0, 0, 0.44) !important;
+}
+
+body[data-theme="retro_cassette"] #playlistResultPanel {
+  background: var(--rc-bay) !important;
+  border: 2px solid var(--rc-bay-border) !important;
+  border-radius: 12px !important;
+  color: var(--rc-lcd-text) !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55) !important;
+}
+
+body[data-theme="retro_cassette"] #playlistScanStatus,
+body[data-theme="retro_cassette"] #playlistSelectedCount {
+  color: var(--rc-ink-muted);
+  font-weight: 700;
+}
+
+body[data-theme="retro_cassette"] #playlistScanPanel input[type="checkbox"] {
+  accent-color: var(--rc-orange);
+  cursor: pointer;
+}
+
+/* Các hàng bài hát trong Playlist Preview là khoang tối CRT giống bảng danh sách Ảnh 4 */
+body[data-theme="retro_cassette"] #playlistVideoList > div {
+  background: var(--rc-bay) !important;
+  border: 1.5px solid var(--rc-bay-border) !important;
+  border-radius: 10px !important;
+  color: var(--rc-lcd-text) !important;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+body[data-theme="retro_cassette"] #playlistVideoList > div:hover {
+  background: var(--rc-bay-hover) !important;
+  border-color: var(--rc-cyan) !important;
+}
+
+body[data-theme="retro_cassette"] #playlistProgressBar {
+  background: linear-gradient(90deg, var(--rc-led-green) 0%, var(--rc-cyan) 100%) !important;
+}
+
+body[data-theme="retro_cassette"] #playlistPreviewContinue {
+  font-family: var(--rc-display);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%) !important;
+  color: #FFFFFF !important;
+  border: 2px solid var(--rc-seam) !important;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 233, 214, 0.55),
+    inset 0 -2.5px 0 var(--rc-orange-lip),
+    0 2.5px 0 var(--rc-seam) !important;
+}
+
+body[data-theme="retro_cassette"] #playlistPreviewCancel {
+  font-family: var(--rc-display);
+  font-weight: 700;
+  background: linear-gradient(180deg, var(--rc-sand-top) 0%, var(--rc-sand) 100%) !important;
+  color: var(--rc-ink) !important;
+  border: 2px solid var(--rc-seam) !important;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 250, 238, 0.65),
+    inset 0 -2.5px 0 var(--rc-sand-lip),
+    0 2.5px 0 var(--rc-seam) !important;
+}
+
+body[data-theme="retro_cassette"] #playlistResultClose {
+  font-family: var(--rc-display);
+  font-weight: 700;
+  background: var(--rc-bay-elevated) !important;
+  color: var(--rc-cyan) !important;
+  border: 1.5px solid var(--rc-cyan) !important;
+  border-radius: 9px;
+}
+
+/* =========================================================
+   7. INTERIM CONTRAST GUARD & THEME PREVIEW DIALOG (CHẶNG 1)
+   Đảm bảo hộp chọn Theme và các thẻ Phase 3–5 hoàn toàn dễ đọc
+   khi bạn bật xem trước Phase 1–2. Sẽ nâng cấp trọn vẹn ở Phase 3–5.
+   ========================================================= */
+
+body[data-theme="retro_cassette"] .community-chat-title,
+body[data-theme="retro_cassette"] .community-chat-retention,
+body[data-theme="retro_cassette"] .community-chat-status,
+body[data-theme="retro_cassette"] .community-chat-counter,
+body[data-theme="retro_cassette"] .winner-sender-row {
+  color: var(--rc-ink);
+}
+
+body[data-theme="retro_cassette"] .community-chat-messages,
+body[data-theme="retro_cassette"] .song-list {
+  background: var(--rc-bay);
+  color: var(--rc-lcd-text);
+  border-radius: 12px;
+  border: 2px solid #2E3433;
+  padding: 10px;
+}
+
+body[data-theme="retro_cassette"] .gems-theme-dialog {
+  background: var(--rc-chassis);
+  color: var(--rc-ink);
+  border: 2px solid var(--rc-seam);
+  border-radius: 18px;
+  box-shadow:
+    inset 0 2px 0 #FCFBF7,
+    inset 0 -3px 0 var(--rc-chassis-lip),
+    0 8px 0 #0C0E0E,
+    0 24px 48px rgba(0, 0, 0, 0.6);
+}
+
+body[data-theme="retro_cassette"] .gems-theme-dialog h2 {
+  position: relative;
+  padding: 10px 14px 10px 26px;
+  border-radius: 11px;
+  background: #383B3A;
+  color: #F4F2EA;
+  font-family: var(--rc-display);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  border: 1.5px solid var(--rc-seam);
+}
+
+/* Vạch đèn LED xanh dọc trên thanh tiêu đề xám than (như hộp thoại Ảnh 3) */
+body[data-theme="retro_cassette"] .gems-theme-dialog h2::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 5px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--rc-led-green);
+  box-shadow: 0 0 8px rgba(37, 229, 154, 0.85);
+}
+
+body[data-theme="retro_cassette"] .gems-theme-options {
+  padding: 10px;
+  border-radius: 13px;
+  background: var(--rc-bay);
+  border: 2px solid #2E3433;
+}
+
+body[data-theme="retro_cassette"] .gems-theme-option {
+  background: var(--rc-bay-elevated);
+  border: 1.5px solid var(--rc-bay-border);
+  color: var(--rc-lcd-text);
+}
+
+body[data-theme="retro_cassette"] .gems-theme-option:hover {
+  border-color: var(--rc-cyan);
+  background: var(--rc-bay-hover);
+}
+
+body[data-theme="retro_cassette"] .gems-theme-option[aria-pressed="true"] {
+  border-color: var(--rc-orange);
+  background: #2B241E;
+  box-shadow: inset 0 0 0 1px rgba(243, 107, 42, 0.35);
+}
+
+body[data-theme="retro_cassette"] .gems-theme-option-copy strong {
+  color: #FAF8F2;
+}
+
+body[data-theme="retro_cassette"] .gems-theme-option-copy small {
+  color: var(--rc-lcd-muted);
+}
+
+body[data-theme="retro_cassette"] .gems-theme-option-state {
+  background: #141818;
+  color: var(--rc-cyan);
+  border: 1px solid rgba(57, 243, 187, 0.35);
+}
+
+body[data-theme="retro_cassette"] .gems-theme-dialog-actions {
+  border-top: 0;
+}
+
+body[data-theme="retro_cassette"] #gemsThemeSave {
+  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%);
+  color: #FFFFFF;
+  border: 2px solid var(--rc-seam);
+  box-shadow: inset 0 -2px 0 var(--rc-orange-lip);
+  font-weight: 700;
+}
+
+body[data-theme="retro_cassette"] #gemsThemeSave:disabled {
+  background: #CFCAB9;
+  color: #706E66;
+  border-color: #8A877D;
+  box-shadow: none;
+}
+
+body[data-theme="retro_cassette"] #gemsThemeRollback,
+body[data-theme="retro_cassette"] #gemsThemeClose {
+  background: linear-gradient(180deg, var(--rc-sand-top) 0%, var(--rc-sand) 100%);
+  color: var(--rc-ink);
+  border: 2px solid var(--rc-seam);
+  box-shadow: inset 0 -2px 0 var(--rc-sand-lip);
+  font-weight: 700;
+}
+
+body[data-theme="retro_cassette"] #gemsThemeRollback:disabled {
+  background: #DCD7C8;
+  color: #7D7A71;
+  border-color: #9A968B;
+  box-shadow: none;
+}
+
+body[data-theme="retro_cassette"] .gems-theme-status {
+  color: var(--rc-ink-muted);
+  font-weight: 600;
+}
