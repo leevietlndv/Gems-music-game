@@ -53,9 +53,9 @@ body[data-theme="tet_vietnam"] {
   --tet-lacquer-text: #FFF5DC;
   --tet-lacquer-muted: #D5B996;
 
-  /* Typography: Playfair Display (hỗ trợ dấu tiếng Việt sang trọng) + UI gọn nét */
-  --tet-display: 'Playfair Display', Georgia, "Times New Roman", serif;
-  --tet-ui-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  /* Typography: Be Vietnam Pro dày khỏe, nét đều, dấu tiếng Việt cực rõ & hiện đại */
+  --tet-display: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --tet-ui-font: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 
   /* Đồng bộ biến nền tảng cho Community Chat */
   --gems-chat-accent: #C41C28;
@@ -168,14 +168,14 @@ body[data-theme="tet_vietnam"] .header h1 {
   position: relative;
   z-index: 2;
   margin-bottom: 8px;
-  font-size: 26px;
+  font-size: 24px;
   font-weight: 900;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   color: var(--tet-gold-bright) !important;
   text-shadow:
     0 2px 0 #38040A,
-    0 0 16px rgba(252, 226, 148, 0.32);
-  line-height: 1.15;
+    0 0 14px rgba(252, 226, 148, 0.28);
+  line-height: 1.2;
 }
 
 /* Thẻ Ngọc bật/tắt mưa Hoa Mai mùa xuân */
@@ -396,11 +396,16 @@ body[data-theme="tet_vietnam"] .card::after {
   border-bottom-right-radius: 4px;
 }
 
-body[data-theme="tet_vietnam"] .card-title {
+body[data-theme="tet_vietnam"] .card-title,
+body[data-theme="tet_vietnam"] .card-title * {
   font-family: var(--tet-display);
-  font-size: 17px;
+}
+
+body[data-theme="tet_vietnam"] .card-title {
+  font-size: 15.5px;
   font-weight: 800;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
   color: var(--tet-ink-title) !important;
 }
 
@@ -459,13 +464,17 @@ body[data-theme="tet_vietnam"] textarea:focus {
 }
 
 /* Nút GỬI BÀI HÁT tạo hình PHONG BAO LÌ XÌ ĐỎ CHU SA NẸP VÀNG KIM 3D */
+body[data-theme="tet_vietnam"] .btn-submit,
+body[data-theme="tet_vietnam"] .btn-submit * {
+  font-family: var(--tet-display);
+}
+
 body[data-theme="tet_vietnam"] .btn-submit {
   position: relative;
   padding: 13px 34px 15px;
-  font-family: var(--tet-display);
-  font-size: 17px;
+  font-size: 15.5px;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
   background: linear-gradient(180deg, var(--tet-cinnabar-top) 0%, var(--tet-cinnabar) 60%, #A7141F 100%) !important;
   color: #FFF7DF !important;
@@ -605,10 +614,16 @@ body[data-theme="tet_vietnam"] .online-details {
     0 5px 0 #260307;
 }
 
-body[data-theme="tet_vietnam"] .online-detail-title {
+body[data-theme="tet_vietnam"] .online-detail-title,
+body[data-theme="tet_vietnam"] .online-detail-title * {
   font-family: var(--tet-display);
-  font-size: 15px;
+}
+
+body[data-theme="tet_vietnam"] .online-detail-title {
+  font-size: 14.5px;
   font-weight: 800;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
   color: var(--tet-ink-title) !important;
 }
 
@@ -742,9 +757,10 @@ body[data-theme="tet_vietnam"] #playerCard {
 body[data-theme="tet_vietnam"] #playerCard .card-title,
 body[data-theme="tet_vietnam"] #playerCard #playerTitleText {
   font-family: var(--tet-display);
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 800;
-  letter-spacing: 0.015em;
+  letter-spacing: 0.01em;
+  text-transform: none;
   color: var(--tet-ink-title) !important;
 }
 
@@ -1088,11 +1104,16 @@ body[data-theme="tet_vietnam"] #communityChatCard {
   border-radius: 16px;
 }
 
-body[data-theme="tet_vietnam"] .community-chat-title {
+body[data-theme="tet_vietnam"] .community-chat-title,
+body[data-theme="tet_vietnam"] .community-chat-title * {
   font-family: var(--tet-display);
-  font-size: 17px;
+}
+
+body[data-theme="tet_vietnam"] .community-chat-title {
+  font-size: 15.5px;
   font-weight: 800;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
   color: var(--tet-ink-title);
 }
 
@@ -1644,10 +1665,16 @@ body[data-theme="tet_vietnam"] .script-settings-details {
     0 4px 0 #260307;
 }
 
-body[data-theme="tet_vietnam"] .script-settings-summary {
+body[data-theme="tet_vietnam"] .script-settings-summary,
+body[data-theme="tet_vietnam"] .script-settings-summary * {
   font-family: var(--tet-display);
-  font-size: 16px;
+}
+
+body[data-theme="tet_vietnam"] .script-settings-summary {
+  font-size: 15.5px;
   font-weight: 800;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
   color: var(--tet-ink-title) !important;
 }
 
@@ -1740,8 +1767,14 @@ body[data-theme="tet_vietnam"] .blacklist-details {
 }
 
 body[data-theme="tet_vietnam"] .blacklist-summary,
-body[data-theme="tet_vietnam"] .blacklist-detail-title {
+body[data-theme="tet_vietnam"] .blacklist-summary *,
+body[data-theme="tet_vietnam"] .blacklist-detail-title,
+body[data-theme="tet_vietnam"] .blacklist-detail-title * {
   font-family: var(--tet-display);
+}
+
+body[data-theme="tet_vietnam"] .blacklist-summary,
+body[data-theme="tet_vietnam"] .blacklist-detail-title {
   color: var(--tet-ink-title) !important;
   font-weight: 800;
 }

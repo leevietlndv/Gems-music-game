@@ -4154,7 +4154,7 @@ async function sendCommunityChatMessage() {
           ctx.stroke();
 
           ctx.fillStyle = '#FCE294';
-          ctx.font = '700 12px "Playfair Display", Georgia, serif';
+          ctx.font = '800 11.5px "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText('THÊM BÀI HÁT ĐỂ QUAY', 150, 213);
           ctx.restore();
