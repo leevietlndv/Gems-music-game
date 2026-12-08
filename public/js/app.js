@@ -2824,6 +2824,16 @@ async function sendCommunityChatMessage() {
             #D9DDE7 100%
           )
         `;
+      } else if (activeTheme === 'retro_cassette') {
+        volumeSlider.style.background = `
+          linear-gradient(
+            to right,
+            #F36B2A 0%,
+            #F36B2A ${value}%,
+            #2BB8B3 ${value}%,
+            #2BB8B3 100%
+          )
+        `;
       } else {
         volumeSlider.style.background = `
           linear-gradient(
@@ -3934,13 +3944,121 @@ async function sendCommunityChatMessage() {
       { bg: '#0D0F12', text: '#FFFFFF' }
     ];
 
+    const RETRO_CASSETTE_WHEEL_COLORS = [
+      { bg: '#1B2020', text: '#FAF8F2' },
+      { bg: '#262E2E', text: '#39F3BB' },
+      { bg: '#F36B2A', text: '#FFFFFF' },
+      { bg: '#1F2626', text: '#FAF8F2' },
+      { bg: '#DDB168', text: '#1D2120' },
+      { bg: '#153831', text: '#39F3BB' }
+    ];
+
+    function drawRetroCassetteVinylHub(outerRadius = 24) {
+      ctx.save();
+      // Đĩa nhãn trung tâm màu than đen
+      ctx.beginPath();
+      ctx.arc(150, 150, outerRadius, 0, Math.PI * 2);
+      ctx.fillStyle = '#121616';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#343C3B';
+      ctx.stroke();
+
+      // Vòng đèn xanh Phosphor Cyan-Mint đặc trưng (Ảnh 5)
+      ctx.beginPath();
+      ctx.arc(150, 150, outerRadius * 0.66, 0, Math.PI * 2);
+      ctx.lineWidth = 2.8;
+      ctx.strokeStyle = '#39F3BB';
+      ctx.stroke();
+
+      // Nắp trục giữa màu Cam Cassette
+      ctx.beginPath();
+      ctx.arc(150, 150, outerRadius * 0.34, 0, Math.PI * 2);
+      ctx.fillStyle = '#F36B2A';
+      ctx.fill();
+
+      // Lỗ trục quay ở chính tâm
+      ctx.beginPath();
+      ctx.arc(150, 150, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#0B0E0E';
+      ctx.fill();
+      ctx.restore();
+    }
+
     function drawWheel(wheelSongs = songs) {
       const sourceSongs = Array.isArray(wheelSongs) ? wheelSongs : songs;
       const numSlices = sourceSongs.length;
-      const isSportArena = document.body.dataset.theme === 'sport_arena';
+      const activeTheme = document.body.dataset.theme;
+      const isSportArena = activeTheme === 'sport_arena';
+      const isRetroCassette = activeTheme === 'retro_cassette';
       ctx.clearRect(0, 0, 300, 300);
 
       if (numSlices === 0) {
+        if (isRetroCassette) {
+          // Mặt đĩa than Vinyl đen mờ với ánh phản chiếu chéo nhẹ (Ảnh 5)
+          const vinylGrad = ctx.createRadialGradient(150, 150, 18, 150, 150, 140);
+          vinylGrad.addColorStop(0, '#252C2C');
+          vinylGrad.addColorStop(0.55, '#191E1E');
+          vinylGrad.addColorStop(1, '#121616');
+
+          ctx.beginPath();
+          ctx.arc(150, 150, 140, 0, 2 * Math.PI);
+          ctx.fillStyle = vinylGrad;
+          ctx.fill();
+
+          // Ánh sáng phản chiếu chéo trên mặt đĩa than
+          ctx.save();
+          ctx.translate(150, 150);
+          for (const sheenAngle of [-0.65, Math.PI - 0.65]) {
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, 138, sheenAngle - 0.22, sheenAngle + 0.22);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+            ctx.fill();
+          }
+          ctx.restore();
+
+          // Các rãnh đồng tâm trên mặt đĩa Vinyl
+          for (let r = 38; r <= 128; r += 9) {
+            ctx.beginPath();
+            ctx.arc(150, 150, r, 0, 2 * Math.PI);
+            ctx.strokeStyle = r === 128 ? 'rgba(57, 243, 187, 0.24)' : 'rgba(255, 255, 255, 0.065)';
+            ctx.lineWidth = r === 128 ? 1.4 : 1;
+            ctx.stroke();
+          }
+
+          // Viền khung đĩa ngoài
+          ctx.beginPath();
+          ctx.arc(150, 150, 140, 0, 2 * Math.PI);
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#232726';
+          ctx.stroke();
+
+          drawRetroCassetteVinylHub(27);
+
+          // Nhãn màn hình LCD nhỏ phía dưới tâm đĩa
+          ctx.save();
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(62, 190, 176, 26, 13);
+          } else {
+            ctx.rect(62, 190, 176, 26);
+          }
+          ctx.fillStyle = 'rgba(18, 22, 22, 0.92)';
+          ctx.fill();
+          ctx.lineWidth = 1.3;
+          ctx.strokeStyle = 'rgba(57, 243, 187, 0.55)';
+          ctx.stroke();
+
+          ctx.fillStyle = '#39F3BB';
+          ctx.font = '700 12px "Chakra Petch", Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('THÊM BÀI HÁT ĐỂ QUAY', 150, 207);
+          ctx.restore();
+          return;
+        }
+
         ctx.beginPath();
         ctx.arc(150, 150, 140, 0, 2 * Math.PI);
         ctx.fillStyle = isSportArena ? '#FFFFFF' : '#2b384e';
@@ -3989,9 +4107,11 @@ async function sendCommunityChatMessage() {
         ctx.closePath();
         ctx.fillStyle = isSportArena
           ? SPORT_ARENA_WHEEL_COLORS[i % SPORT_ARENA_WHEEL_COLORS.length].bg
-          : colors[i % colors.length];
+          : isRetroCassette
+            ? RETRO_CASSETTE_WHEEL_COLORS[i % RETRO_CASSETTE_WHEEL_COLORS.length].bg
+            : colors[i % colors.length];
         ctx.fill();
-        ctx.strokeStyle = isSportArena ? '#0D0F12' : '#1c2333';
+        ctx.strokeStyle = isSportArena ? '#0D0F12' : isRetroCassette ? '#121616' : '#1c2333';
         ctx.lineWidth = isSportArena ? 2.5 : 2;
         ctx.stroke();
       }
@@ -4001,6 +4121,20 @@ async function sendCommunityChatMessage() {
         ctx.beginPath();
         ctx.arc(150, 150, 140, 0, 2 * Math.PI);
         ctx.strokeStyle = '#0D0F12';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      } else if (isRetroCassette) {
+        // Rãnh đĩa than đồng tâm mờ bên dưới chữ + viền máy cơ học
+        for (let r = 42; r <= 126; r += 14) {
+          ctx.beginPath();
+          ctx.arc(150, 150, r, 0, 2 * Math.PI);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(150, 150, 140, 0, 2 * Math.PI);
+        ctx.strokeStyle = '#232726';
         ctx.lineWidth = 4;
         ctx.stroke();
       } else {
@@ -4016,13 +4150,17 @@ async function sendCommunityChatMessage() {
         ctx.textAlign = 'right';
         ctx.fillStyle = isSportArena
           ? SPORT_ARENA_WHEEL_COLORS[i % SPORT_ARENA_WHEEL_COLORS.length].text
-          : '#ffffff';
+          : isRetroCassette
+            ? RETRO_CASSETTE_WHEEL_COLORS[i % RETRO_CASSETTE_WHEEL_COLORS.length].text
+            : '#ffffff';
 
         let label = sourceSongs[i].user || `Bài ${i + 1}`;
         if (label.length > 16) label = label.substring(0, 14) + '...';
 
         const fontSize = 12;
-        ctx.font = `bold ${fontSize}px Arial`;
+        ctx.font = isRetroCassette
+          ? `700 ${fontSize}px "Chakra Petch", Arial, sans-serif`
+          : `bold ${fontSize}px Arial`;
         ctx.fillText(label, 134, fontSize / 3);
         ctx.restore();
       }
@@ -4036,6 +4174,8 @@ async function sendCommunityChatMessage() {
         ctx.arc(150, 150, 6, 0, 2 * Math.PI);
         ctx.fillStyle = '#FF5330';
         ctx.fill();
+      } else if (isRetroCassette) {
+        drawRetroCassetteVinylHub(23);
       }
     }
 

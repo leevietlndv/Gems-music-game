@@ -646,55 +646,1138 @@ body[data-theme="retro_cassette"] #playlistResultClose {
 }
 
 /* =========================================================
-   7. INTERIM CONTRAST GUARD & THEME PREVIEW DIALOG (CHẶNG 1)
-   Đảm bảo hộp chọn Theme và các thẻ Phase 3–5 hoàn toàn dễ đọc
-   khi bạn bật xem trước Phase 1–2. Sẽ nâng cấp trọn vẹn ở Phase 3–5.
+   7. PHASE 3 — AUDIO DECK PLAYER CARD & VINYL TURNTABLE WHEEL
+   Lấy cảm hứng trực tiếp từ đầu máy Audio Deck (Ảnh 4) & Mâm đĩa Vinyl (Ảnh 5)
    ========================================================= */
 
-body[data-theme="retro_cassette"] .community-chat-title,
-body[data-theme="retro_cassette"] .community-chat-retention,
-body[data-theme="retro_cassette"] .community-chat-status,
-body[data-theme="retro_cassette"] .community-chat-counter,
-body[data-theme="retro_cassette"] .winner-sender-row {
-  color: var(--rc-ink);
+body[data-theme="retro_cassette"] #playerCard {
+  background: linear-gradient(180deg, var(--rc-chassis-top) 0%, var(--rc-chassis) 100%) !important;
+  color: var(--rc-ink) !important;
+  border: 2px solid var(--rc-seam) !important;
+  border-top: 6px solid var(--rc-orange) !important;
+  border-radius: 18px !important;
+  box-shadow:
+    inset 0 2px 0 #FCFBF7,
+    inset 0 -3.5px 0 var(--rc-chassis-lip),
+    0 6px 0 #0C0E0E,
+    0 16px 32px rgba(0, 0, 0, 0.5) !important;
 }
 
-body[data-theme="retro_cassette"] .community-chat-messages,
-body[data-theme="retro_cassette"] .song-list {
+/* Tiêu đề bài hát trên mặt máy kem (không đặt background lên #playerTitle để không xung đột mask marquee) */
+body[data-theme="retro_cassette"] #playerCard .card-title,
+body[data-theme="retro_cassette"] #playerCard #playerTitleText {
+  font-family: var(--rc-display);
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--rc-ink) !important;
+}
+
+body[data-theme="retro_cassette"] #playerCard .player-label,
+body[data-theme="retro_cassette"] #playerCard .winner-sender-row,
+body[data-theme="retro_cassette"] #playerCard .winner-sender-label,
+body[data-theme="retro_cassette"] #playerCard .action-label {
+  color: var(--rc-ink-muted) !important;
+  font-weight: 700;
+}
+
+/* Huy hiệu LCD tên người gửi bài đang phát */
+body[data-theme="retro_cassette"] #playerCard #winnerUser,
+body[data-theme="retro_cassette"] #playerCard .action-user {
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: 999px;
   background: var(--rc-bay);
-  color: var(--rc-lcd-text);
-  border-radius: 12px;
-  border: 2px solid #2E3433;
-  padding: 10px;
+  color: var(--rc-cyan) !important;
+  border: 1.5px solid #2E3433;
+  font-family: var(--rc-display);
+  font-weight: 700;
+  text-shadow: 0 0 6px rgba(57, 243, 187, 0.3);
 }
 
-body[data-theme="retro_cassette"] .gems-theme-dialog {
-  background: var(--rc-chassis);
-  color: var(--rc-ink);
-  border: 2px solid var(--rc-seam);
-  border-radius: 18px;
+/* Đèn báo trạng thái âm thanh dạng pill LED trên mặt máy */
+body[data-theme="retro_cassette"] #playerCard .audio-notice {
+  border-radius: 999px;
+  padding: 4px 12px;
+  border: 1.5px solid var(--rc-seam);
+  font-family: var(--rc-display);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+body[data-theme="retro_cassette"] #playerCard .audio-notice.unmuted {
+  background: var(--rc-bay) !important;
+  color: var(--rc-cyan) !important;
+  border-color: #2E3433;
+  box-shadow: inset 0 0 8px rgba(57, 243, 187, 0.22);
+}
+
+body[data-theme="retro_cassette"] #playerCard .audio-notice.muted {
+  background: #2C211B !important;
+  color: #FFB088 !important;
+  border-color: var(--rc-orange);
+}
+
+/* Khung màn hình Video CRT lõm sâu */
+body[data-theme="retro_cassette"] #playerCard .player-wrapper {
+  border: 3px solid var(--rc-seam);
+  border-radius: 12px;
+  background: #0D1010;
+  box-shadow:
+    0 2px 0 rgba(255, 255, 255, 0.8),
+    0 6px 14px rgba(0, 0, 0, 0.32);
+}
+
+/* Khoang điều khiển âm thanh tối (#191D1D) lồng trong vỏ máy kem — chuẩn bố cục Ảnh 4 */
+body[data-theme="retro_cassette"] #playerCard .playback-timeline {
+  margin-top: 12px;
+  padding: 10px 13px 13px;
+  background: var(--rc-bay) !important;
+  border: 2px solid #2E3433 !important;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.65),
+    0 1.5px 0 rgba(255, 255, 255, 0.78);
+}
+
+body[data-theme="retro_cassette"] #playerCard .audio-controls {
+  margin-top: 10px;
+  padding: 10px clamp(7px, 2vw, 13px);
+  background: var(--rc-bay) !important;
+  border: 2px solid #2E3433 !important;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.65),
+    0 1.5px 0 rgba(255, 255, 255, 0.78);
+}
+
+/* Đồng hồ thời gian LCD xanh Phosphor (03:45 như góc phải Ảnh 4) */
+body[data-theme="retro_cassette"] #playerCard #playbackCurrentTime,
+body[data-theme="retro_cassette"] #playerCard #playbackDuration {
+  font-family: var(--rc-mono);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+}
+
+body[data-theme="retro_cassette"] #playerCard #playbackCurrentTime {
+  color: var(--rc-cyan) !important;
+  text-shadow: 0 0 8px rgba(57, 243, 187, 0.42);
+}
+
+body[data-theme="retro_cassette"] #playerCard #playbackDuration {
+  color: var(--rc-lcd-muted) !important;
+}
+
+/* Phím Play/Pause cơ học màu Cam Cassette */
+body[data-theme="retro_cassette"] #playerCard .btn-playback-control {
+  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%) !important;
+  color: #FFFFFF !important;
+  border: 1.5px solid #0E1111 !important;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 233, 214, 0.55),
+    inset 0 -2px 0 var(--rc-orange-lip),
+    0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+body[data-theme="retro_cassette"] #playerCard .btn-playback-control:hover:not(:disabled) {
+  background: linear-gradient(180deg, #FF8A50 0%, var(--rc-orange-hover) 100%) !important;
+}
+
+/* Thanh trượt Timeline: Cam #F36B2A đã chạy trên rãnh Xanh Cyan-Teal #2BB8B3 + đầu kéo tròn trắng (Ảnh 4) */
+body[data-theme="retro_cassette"] #playerCard #playbackTimeline {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+}
+
+body[data-theme="retro_cassette"] #playerCard #playbackTimeline::-webkit-slider-runnable-track {
+  height: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--rc-orange) 0%,
+    var(--rc-orange) var(--neon-timeline-progress, 0%),
+    var(--rc-teal) var(--neon-timeline-progress, 0%),
+    var(--rc-teal) 100%
+  );
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+body[data-theme="retro_cassette"] #playerCard #playbackTimeline::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #FAF8F2;
+  border: 2px solid #141818;
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    0 2px 4px rgba(0, 0, 0, 0.55);
+}
+
+body[data-theme="retro_cassette"] #playerCard #playbackTimeline::-moz-range-track {
+  height: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--rc-teal);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+body[data-theme="retro_cassette"] #playerCard #playbackTimeline::-moz-range-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--rc-orange);
+}
+
+body[data-theme="retro_cassette"] #playerCard #playbackTimeline::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #FAF8F2;
+  border: 2px solid #141818;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+}
+
+/* Giữ màu sắc thanh tiến trình tươi rõ cho cả thính giả không phải Admin */
+body[data-theme="retro_cassette"] #playerCard #playbackTimeline:disabled {
+  opacity: 0.92;
+  cursor: default;
+}
+
+/* Các phím chức năng cứng (Sync, Loa, Auto-play) trong khoang Audio */
+body[data-theme="retro_cassette"] #playerCard .btn-playback-sync,
+body[data-theme="retro_cassette"] #playerCard .btn-audio-toggle,
+body[data-theme="retro_cassette"] #playerCard .btn-auto-play {
+  background: linear-gradient(180deg, var(--rc-sand-top) 0%, var(--rc-sand) 100%) !important;
+  color: var(--rc-ink) !important;
+  border: 1.5px solid #0E1111 !important;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 250, 238, 0.65),
+    inset 0 -2.5px 0 var(--rc-sand-lip),
+    0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+/* Khi bật tiếng: phím loa sáng màu xanh ngọc Phosphor */
+body[data-theme="retro_cassette"] #playerCard .btn-audio-toggle.enabled {
+  background: linear-gradient(180deg, #36EEB7 0%, #1DC490 100%) !important;
+  color: #0D1F1A !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(235, 255, 248, 0.7),
+    inset 0 -2.5px 0 #0F7B58,
+    0 0 10px rgba(57, 243, 187, 0.28);
+}
+
+body[data-theme="retro_cassette"] #playerCard .btn-playback-sync:hover:not(:disabled),
+body[data-theme="retro_cassette"] #playerCard .btn-audio-toggle:hover:not(:disabled),
+body[data-theme="retro_cassette"] #playerCard .btn-auto-play:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 233, 214, 0.55),
+    inset 0 -2.5px 0 var(--rc-orange-lip);
+}
+
+/* Thanh trượt Âm lượng đồng bộ 100% với thanh trượt Ảnh 4 */
+body[data-theme="retro_cassette"] #playerCard #volumeSlider {
+  height: 8px;
+  border-radius: 999px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+body[data-theme="retro_cassette"] #playerCard #volumeSlider::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: transparent;
+}
+
+body[data-theme="retro_cassette"] #playerCard #volumeSlider::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #FAF8F2;
+  border: 2px solid #141818;
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    0 2px 4px rgba(0, 0, 0, 0.55);
+}
+
+body[data-theme="retro_cassette"] #playerCard #volumeSlider::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--rc-teal);
+}
+
+body[data-theme="retro_cassette"] #playerCard #volumeSlider::-moz-range-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--rc-orange);
+}
+
+body[data-theme="retro_cassette"] #playerCard #volumeSlider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #FAF8F2;
+  border: 2px solid #141818;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.55);
+}
+
+/* Ô hiển thị số Âm lượng dạng màn hình LCD nhỏ (100 / 80 / 70 như Ảnh 4) */
+body[data-theme="retro_cassette"] #playerCard .am-luong {
+  background: #111515 !important;
+  border: 1.5px solid rgba(57, 243, 187, 0.38) !important;
+  border-radius: 9px;
+  box-shadow: inset 0 1.5px 4px rgba(0, 0, 0, 0.7);
+}
+
+body[data-theme="retro_cassette"] #playerCard #volumeValue {
+  font-family: var(--rc-mono);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--rc-cyan) !important;
+  text-shadow: 0 0 6px rgba(57, 243, 187, 0.36);
+}
+
+/* Mâm đĩa quay Vinyl đặt trong vành khung vỏ máy kem ngà 3D (Ảnh 5) */
+body[data-theme="retro_cassette"] .wheel-container {
+  margin: 16px auto 26px auto;
+}
+
+body[data-theme="retro_cassette"] .wheel-container canvas {
+  background: #141818;
+  box-shadow:
+    0 0 0 7px var(--rc-chassis),
+    0 0 0 9px var(--rc-seam),
+    0 8px 0 #0C0E0E,
+    0 18px 34px rgba(0, 0, 0, 0.56);
+}
+
+/* Đầu kim đọc đĩa màu Cam Cassette viền tối sắc nét */
+body[data-theme="retro_cassette"] .wheel-container .pointer {
+  top: -15px;
+  border-left-width: 13px;
+  border-right-width: 13px;
+  border-top: 22px solid var(--rc-orange);
+  filter:
+    drop-shadow(0 2px 0 var(--rc-seam))
+    drop-shadow(0 -1.5px 0 var(--rc-seam))
+    drop-shadow(0 4px 6px rgba(0, 0, 0, 0.5));
+}
+
+/* =========================================================
+   8. PHASE 4A — COMMUNITY CHAT (CRT TERMINAL BAY)
+   Vỏ máy ngoài màu kem ngà + khoang màn hình chat tối CRT bên trong
+   ========================================================= */
+
+body[data-theme="retro_cassette"] #communityChatCard {
+  background: linear-gradient(180deg, var(--rc-chassis-top) 0%, var(--rc-chassis) 100%) !important;
+  border: 2px solid var(--rc-seam) !important;
+  border-radius: 16px;
   box-shadow:
     inset 0 2px 0 #FCFBF7,
     inset 0 -3px 0 var(--rc-chassis-lip),
-    0 8px 0 #0C0E0E,
-    0 24px 48px rgba(0, 0, 0, 0.6);
+    0 5px 0 #0C0E0E,
+    0 12px 26px rgba(0, 0, 0, 0.45);
 }
 
-body[data-theme="retro_cassette"] .gems-theme-dialog h2 {
+body[data-theme="retro_cassette"] .community-chat-title {
+  font-family: var(--rc-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--rc-ink);
+}
+
+body[data-theme="retro_cassette"] .community-chat-retention {
+  color: var(--rc-ink-muted);
+  font-weight: 600;
+}
+
+/* Nút ▧ Hình nền kiểu phím phụ Vàng Cát */
+body[data-theme="retro_cassette"] .community-chat-bg-manage-btn {
+  background: linear-gradient(180deg, var(--rc-sand-top) 0%, var(--rc-sand) 100%);
+  color: var(--rc-ink);
+  border: 1.5px solid var(--rc-seam);
+  border-radius: 8px;
+  font-weight: 700;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 238, 0.65),
+    inset 0 -2px 0 var(--rc-sand-lip);
+  transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+body[data-theme="retro_cassette"] .community-chat-bg-manage-btn:hover {
+  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%);
+  color: #FFFFFF;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 233, 214, 0.55),
+    inset 0 -2px 0 var(--rc-orange-lip);
+}
+
+/* Khoang màn hình tin nhắn CRT tối có vân scanline tinh tế */
+body[data-theme="retro_cassette"] #communityChatMessages {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rc-orange) #121616;
+}
+
+body[data-theme="retro_cassette"] #communityChatMessages:not(.has-custom-background) {
+  background-color: #151919 !important;
+  background-image:
+    repeating-linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    radial-gradient(circle at 50% 0%, rgba(57, 243, 187, 0.06) 0%, transparent 65%) !important;
+  border: 2px solid #2C3332 !important;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 3px 10px rgba(0, 0, 0, 0.68),
+    0 1.5px 0 rgba(255, 255, 255, 0.78);
+}
+
+body[data-theme="retro_cassette"] #communityChatMessages.has-custom-background {
+  border: 2px solid var(--rc-seam) !important;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.45),
+    0 1.5px 0 rgba(255, 255, 255, 0.78);
+}
+
+body[data-theme="retro_cassette"] .community-chat-empty {
+  color: var(--rc-lcd-muted);
+  font-weight: 600;
+}
+
+body[data-theme="retro_cassette"] .community-chat-load-more {
+  background: var(--rc-bay-elevated);
+  color: var(--rc-cyan);
+  border: 1.5px solid rgba(57, 243, 187, 0.4);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+body[data-theme="retro_cassette"] .community-chat-load-more:hover:not(:disabled) {
+  background: var(--rc-orange);
+  color: #FFFFFF;
+  border-color: var(--rc-seam);
+}
+
+/* Bong bóng tin nhắn dạng module dữ liệu tối sắc nét (rõ chữ trên cả nền CRT lẫn ảnh nền riêng) */
+body[data-theme="retro_cassette"] .community-chat-message {
+  --community-chat-bubble-bg: #232929;
+  background: rgba(34, 40, 40, 0.93) !important;
+  color: var(--rc-lcd-text) !important;
+  border: 1.5px solid #3B4443 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 2px 6px rgba(0, 0, 0, 0.32);
+}
+
+body[data-theme="retro_cassette"] .community-chat-message.is-own {
+  --community-chat-bubble-bg: #163932;
+  background: rgba(21, 56, 49, 0.94) !important;
+  color: #F2FBF8 !important;
+  border-color: rgba(57, 243, 187, 0.46) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(57, 243, 187, 0.12),
+    0 2px 8px rgba(0, 0, 0, 0.34);
+}
+
+body[data-theme="retro_cassette"] .community-chat-message.is-emphasized {
+  --community-chat-bubble-bg: #3D2114;
+  background: rgba(64, 33, 18, 0.95) !important;
+  color: #FFF7F0 !important;
+  border: 2px solid var(--rc-orange) !important;
+  box-shadow:
+    0 0 12px rgba(243, 107, 42, 0.25),
+    0 3px 8px rgba(0, 0, 0, 0.4);
+}
+
+body[data-theme="retro_cassette"] .community-chat-sender {
+  color: #F2C47E;
+  font-weight: 800;
+}
+
+body[data-theme="retro_cassette"] .community-chat-message.is-own .community-chat-sender {
+  color: var(--rc-cyan);
+}
+
+body[data-theme="retro_cassette"] .community-chat-time,
+body[data-theme="retro_cassette"] .community-chat-edited-label {
+  color: var(--rc-lcd-muted);
+}
+
+body[data-theme="retro_cassette"] .community-chat-read-icon {
+  color: var(--rc-cyan);
+}
+
+body[data-theme="retro_cassette"] .community-chat-sender-avatar {
+  border: 1.5px solid #3B4443;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+}
+
+body[data-theme="retro_cassette"] .community-chat-message-row.is-own .community-chat-sender-avatar {
+  border-color: rgba(57, 243, 187, 0.55);
+}
+
+body[data-theme="retro_cassette"] .community-chat-reply-quote {
+  background: rgba(12, 15, 15, 0.52);
+  border-left: 3px solid var(--rc-orange);
+  color: var(--rc-lcd-text);
+  border-radius: 4px;
+}
+
+body[data-theme="retro_cassette"] .community-chat-message-image {
+  border: 1.5px solid #3B4443;
+  border-radius: 7px;
+}
+
+body[data-theme="retro_cassette"] .community-chat-message-actions {
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+body[data-theme="retro_cassette"] .community-chat-action-btn {
+  color: #C7D8D3;
+  border-radius: 6px;
+}
+
+body[data-theme="retro_cassette"] .community-chat-action-btn:hover,
+body[data-theme="retro_cassette"] .community-chat-action-btn:focus-visible {
+  color: var(--rc-cyan);
+  background: rgba(57, 243, 187, 0.14);
+}
+
+/* Reaction picker & kết quả reaction dưới bong bóng chat */
+body[data-theme="retro_cassette"] .community-chat-reaction-picker {
+  background: #1B2020 !important;
+  color: var(--rc-lcd-text) !important;
+  border: 1.5px solid var(--rc-cyan) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+body[data-theme="retro_cassette"] .community-chat-reaction-choice:hover,
+body[data-theme="retro_cassette"] .community-chat-reaction-expand:hover {
+  background: rgba(57, 243, 187, 0.18);
+}
+
+body[data-theme="retro_cassette"] .community-chat-reaction-result {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(24, 29, 29, 0.86);
+  color: var(--rc-lcd-text);
+  border: 1px solid #3B4443;
+}
+
+body[data-theme="retro_cassette"] .community-chat-reaction-result.is-selected {
+  background: rgba(21, 56, 49, 0.92);
+  border-color: var(--rc-cyan);
+}
+
+body[data-theme="retro_cassette"] .community-chat-reaction-avatar {
+  border-color: #191D1D;
+}
+
+/* Quản lý thư viện hình nền & các hộp preview khi soạn tin */
+body[data-theme="retro_cassette"] .community-chat-bg-manager {
+  background: var(--rc-chassis-soft) !important;
+  color: var(--rc-ink) !important;
+  border: 2px solid var(--rc-seam) !important;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+body[data-theme="retro_cassette"] .community-chat-bg-manager-head strong {
+  font-family: var(--rc-display);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--rc-ink);
+}
+
+body[data-theme="retro_cassette"] .community-chat-bg-manager-head button {
+  background: linear-gradient(180deg, var(--rc-sand-top) 0%, var(--rc-sand) 100%);
+  color: var(--rc-ink);
+  border: 1.5px solid var(--rc-seam);
+  border-radius: 8px;
+  box-shadow: inset 0 -1.5px 0 var(--rc-sand-lip);
+  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+body[data-theme="retro_cassette"] .community-chat-bg-manager-head button:hover {
+  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%);
+  color: #FFFFFF;
+  box-shadow: inset 0 -1.5px 0 var(--rc-orange-lip);
+  transform: scale(1.04);
+}
+
+body[data-theme="retro_cassette"] .community-chat-bg-manager-head button:active {
+  transform: scale(0.95);
+}
+
+body[data-theme="retro_cassette"] .community-chat-bg-upload-label,
+body[data-theme="retro_cassette"] #communityChatBackgroundPreviewUploadBtn {
+  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%);
+  color: #FFFFFF;
+  border: 1.5px solid var(--rc-seam);
+  border-radius: 8px;
+  font-weight: 700;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 233, 214, 0.55),
+    inset 0 -2px 0 var(--rc-orange-lip);
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+body[data-theme="retro_cassette"] .community-chat-bg-upload-label:hover,
+body[data-theme="retro_cassette"] #communityChatBackgroundPreviewUploadBtn:hover {
+  background: linear-gradient(180deg, #FF8A50 0%, var(--rc-orange-hover) 100%);
+  transform: translateY(-1px);
+}
+
+body[data-theme="retro_cassette"] #communityChatBackgroundPreviewCancelBtn {
+  background: var(--rc-chassis);
+  color: var(--rc-ink);
+  border: 1.5px solid var(--rc-seam);
+  font-weight: 700;
+}
+
+body[data-theme="retro_cassette"] .community-chat-bg-item {
+  background: var(--rc-bay);
+  color: var(--rc-lcd-text);
+  border: 1.5px solid var(--rc-bay-border);
+  border-radius: 10px;
+}
+
+body[data-theme="retro_cassette"] .community-chat-bg-item-name,
+body[data-theme="retro_cassette"] .community-chat-bg-item-uploader {
+  color: var(--rc-lcd-muted);
+}
+
+body[data-theme="retro_cassette"] .community-chat-bg-item.active {
+  outline: 2px solid var(--rc-cyan);
+  border-color: var(--rc-cyan);
+}
+
+body[data-theme="retro_cassette"] .community-chat-bg-item button:not(.delete) {
+  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%) !important;
+  color: #FFFFFF !important;
+  border: 1.5px solid #0E1111 !important;
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--rc-orange-lip);
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+body[data-theme="retro_cassette"] .community-chat-bg-item button:not(.delete):hover:not(:disabled) {
+  background: linear-gradient(180deg, #FF8A50 0%, var(--rc-orange-hover) 100%) !important;
+  transform: translateY(-1px);
+}
+
+body[data-theme="retro_cassette"] .community-chat-bg-item button:not(.delete):disabled {
+  background: #173F36 !important;
+  color: var(--rc-cyan) !important;
+  border-color: var(--rc-cyan) !important;
+  box-shadow: none;
+  opacity: 0.95;
+}
+
+body[data-theme="retro_cassette"] .community-chat-bg-item button.delete {
+  background: var(--rc-bay-elevated) !important;
+  color: var(--rc-lcd-text) !important;
+  border: 1.5px solid var(--rc-bay-border) !important;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+body[data-theme="retro_cassette"] .community-chat-bg-item button.delete:hover:not(:disabled) {
+  background: #3A1D19 !important;
+  color: #FF8B73 !important;
+  border-color: var(--rc-led-red) !important;
+}
+
+body[data-theme="retro_cassette"] .community-chat-bg-reset-btn {
+  background: linear-gradient(180deg, var(--rc-chassis-top) 0%, var(--rc-chassis) 100%) !important;
+  color: var(--rc-ink) !important;
+  border: 1.5px solid var(--rc-seam) !important;
+  border-radius: 9px;
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--rc-chassis-lip);
+  transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+body[data-theme="retro_cassette"] .community-chat-bg-reset-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--rc-sand-top) 0%, var(--rc-sand) 100%) !important;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 -2px 0 var(--rc-sand-lip),
+    0 3px 0 var(--rc-seam);
+}
+
+body[data-theme="retro_cassette"] .community-chat-bg-reset-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+/* Preview Reply/Edit, Preview Ảnh & Bảng chọn Emoji */
+body[data-theme="retro_cassette"] .community-chat-compose-preview,
+body[data-theme="retro_cassette"] .community-chat-image-preview {
+  background: var(--rc-bay) !important;
+  color: var(--rc-lcd-text) !important;
+  border: 1.5px solid var(--rc-bay-border) !important;
+  border-left: 3px solid var(--rc-orange) !important;
+  border-radius: 8px;
+}
+
+body[data-theme="retro_cassette"] .community-chat-compose-preview-title {
+  color: var(--rc-cyan);
+}
+
+body[data-theme="retro_cassette"] .community-chat-compose-preview button,
+body[data-theme="retro_cassette"] .community-chat-image-preview-cancel {
+  background: var(--rc-bay-elevated);
+  color: var(--rc-lcd-text);
+  border: 1px solid var(--rc-bay-border);
+}
+
+body[data-theme="retro_cassette"] .community-chat-compose-preview button:hover,
+body[data-theme="retro_cassette"] .community-chat-image-preview-cancel:hover {
+  background: var(--rc-orange);
+  color: #FFFFFF;
+}
+
+body[data-theme="retro_cassette"] .community-chat-emoji-picker {
+  background: var(--rc-bay) !important;
+  color: var(--rc-lcd-text) !important;
+  border: 2px solid var(--rc-seam) !important;
+  box-shadow:
+    0 0 0 3px var(--rc-chassis),
+    0 12px 26px rgba(0, 0, 0, 0.55);
+}
+
+body[data-theme="retro_cassette"] .community-chat-emoji-picker button:hover {
+  background: var(--rc-bay-hover);
+}
+
+/* Thanh nhập tin nhắn + Phím Emoji Vàng Cát + Phím Gửi Cam Cassette */
+body[data-theme="retro_cassette"] .community-chat-input {
+  caret-color: var(--rc-cyan);
+}
+
+body[data-theme="retro_cassette"] #communityChatEmojiBtn,
+body[data-theme="retro_cassette"] .community-chat-image-btn {
+  background: linear-gradient(180deg, var(--rc-sand-top) 0%, var(--rc-sand) 100%) !important;
+  color: var(--rc-ink) !important;
+  border: 1.5px solid var(--rc-seam) !important;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 250, 238, 0.65),
+    inset 0 -2.5px 0 var(--rc-sand-lip),
+    0 2px 0 var(--rc-seam);
+}
+
+body[data-theme="retro_cassette"] #communityChatEmojiBtn:hover,
+body[data-theme="retro_cassette"] .community-chat-image-btn:hover {
+  background: linear-gradient(180deg, #F0CA8A 0%, var(--rc-sand-hover) 100%) !important;
+}
+
+body[data-theme="retro_cassette"] #communityChatSendBtn {
+  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%) !important;
+  color: #FFFFFF !important;
+  border: 1.5px solid var(--rc-seam) !important;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 233, 214, 0.55),
+    inset 0 -2.5px 0 var(--rc-orange-lip),
+    0 2px 0 var(--rc-seam);
+}
+
+body[data-theme="retro_cassette"] #communityChatSendBtn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #FF8A50 0%, var(--rc-orange-hover) 100%) !important;
+}
+
+body[data-theme="retro_cassette"] .community-chat-footer,
+body[data-theme="retro_cassette"] #communityChatStatus {
+  color: var(--rc-ink-muted);
+  font-weight: 600;
+}
+
+body[data-theme="retro_cassette"] #communityChatCounter {
+  font-family: var(--rc-mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--rc-ink);
+}
+
+/* =========================================================
+   9. PHASE 4B — SONG LIST BAY, SCRIPT SETTINGS & BLACKLIST
+   ========================================================= */
+
+body[data-theme="retro_cassette"] .btn-reset {
+  background: linear-gradient(180deg, var(--rc-sand-top) 0%, var(--rc-sand) 100%) !important;
+  color: var(--rc-ink) !important;
+  border: 1.5px solid var(--rc-seam) !important;
+  border-radius: 9px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 238, 0.65),
+    inset 0 -2px 0 var(--rc-sand-lip);
+}
+
+body[data-theme="retro_cassette"] .btn-reset:hover {
+  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 233, 214, 0.55),
+    inset 0 -2px 0 var(--rc-orange-lip);
+}
+
+/* Khoang màn hình danh sách bài hát tối lồng trong vỏ máy kem ngà (như khoang danh sách Ảnh 4) */
+body[data-theme="retro_cassette"] .song-list {
+  padding: 10px;
+  border-radius: 12px;
+  background: #151919;
+  border: 2px solid #2C3332;
+  box-shadow:
+    inset 0 3px 9px rgba(0, 0, 0, 0.65),
+    0 1.5px 0 rgba(255, 255, 255, 0.78);
+  color: var(--rc-lcd-text);
+  scrollbar-width: thin;
+  scrollbar-color: var(--rc-orange) #121616;
+}
+
+body[data-theme="retro_cassette"] .song-item {
+  background: var(--rc-bay-elevated) !important;
+  color: var(--rc-lcd-text) !important;
+  border: 1.5px solid var(--rc-bay-border) !important;
+  border-radius: 11px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+}
+
+body[data-theme="retro_cassette"] .song-item:hover {
+  background: var(--rc-bay-hover) !important;
+  border-color: var(--rc-cyan) !important;
+}
+
+body[data-theme="retro_cassette"] .song-item.is-playing {
+  background: linear-gradient(90deg, rgba(243, 107, 42, 0.22) 0%, #232A29 100%) !important;
+  border: 1.5px solid var(--rc-orange) !important;
+  box-shadow:
+    inset 4px 0 0 var(--rc-cyan),
+    0 0 12px rgba(243, 107, 42, 0.18) !important;
+}
+
+body[data-theme="retro_cassette"] .song-index {
+  font-family: var(--rc-mono);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--rc-orange);
+}
+
+body[data-theme="retro_cassette"] .song-title {
+  color: #FAF8F2;
+  font-weight: 700;
+}
+
+body[data-theme="retro_cassette"] .song-sender {
+  color: var(--rc-lcd-muted);
+}
+
+body[data-theme="retro_cassette"] .song-sender-label {
+  color: var(--rc-cyan);
+  font-weight: 700;
+}
+
+body[data-theme="retro_cassette"] .song-thumb {
+  border: 1.5px solid #3A4342;
+  border-radius: 7px;
+}
+
+body[data-theme="retro_cassette"] .song-thumb-play {
+  background: var(--rc-orange);
+  color: #FFFFFF;
+  border: 1.5px solid #0E1111;
+}
+
+body[data-theme="retro_cassette"] .song-action-btn {
+  background: #171B1B;
+  border: 1.5px solid #37403F;
+  border-radius: 7px;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+}
+
+body[data-theme="retro_cassette"] .song-action-btn.btn-add-playlist {
+  color: #FF785A !important;
+}
+
+body[data-theme="retro_cassette"] .song-action-btn.btn-add-playlist.saved {
+  background: #143931;
+  border-color: rgba(57, 243, 187, 0.5);
+  color: var(--rc-cyan) !important;
+  opacity: 0.95;
+}
+
+body[data-theme="retro_cassette"] .song-action-btn.song-delete {
+  color: #D2DFDC;
+}
+
+body[data-theme="retro_cassette"] .song-action-btn:hover:not(:disabled) {
+  background: #2C3534;
+  border-color: var(--rc-cyan);
+}
+
+body[data-theme="retro_cassette"] .song-action-btn.song-delete:hover:not(:disabled) {
+  background: #3D1E1A;
+  border-color: var(--rc-led-red);
+  color: #FF9480;
+}
+
+/* Cài đặt kịch bản (Admin Hardware Module) */
+body[data-theme="retro_cassette"] .script-settings-bar,
+body[data-theme="retro_cassette"] .script-settings-details {
+  background: linear-gradient(180deg, var(--rc-chassis-top) 0%, var(--rc-chassis) 100%) !important;
+  color: var(--rc-ink) !important;
+  border: 2px solid var(--rc-seam) !important;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1.5px 0 #FCFBF7,
+    inset 0 -2.5px 0 var(--rc-chassis-lip),
+    0 4px 0 #0C0E0E;
+}
+
+body[data-theme="retro_cassette"] .script-settings-summary {
+  font-family: var(--rc-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--rc-ink);
+}
+
+body[data-theme="retro_cassette"] .script-settings-edit {
+  background: linear-gradient(180deg, var(--rc-sand-top) 0%, var(--rc-sand) 100%);
+  color: var(--rc-ink);
+  border: 1.5px solid var(--rc-seam);
+  border-radius: 8px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 238, 0.65),
+    inset 0 -2px 0 var(--rc-sand-lip);
+}
+
+body[data-theme="retro_cassette"] .script-settings-edit:hover {
+  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%);
+  color: #FFFFFF;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 233, 214, 0.55),
+    inset 0 -2px 0 var(--rc-orange-lip);
+}
+
+body[data-theme="retro_cassette"] .script-settings-toggle {
+  background: var(--rc-bay);
+  border: 1.5px solid var(--rc-seam);
+  color: var(--rc-lcd-muted);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.65);
+}
+
+body[data-theme="retro_cassette"] .script-settings-toggle .script-toggle-knob {
+  top: 50%;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, #FAF8F2 0%, #DFDACE 100%);
+}
+
+body[data-theme="retro_cassette"] .script-settings-toggle.active,
+body[data-theme="retro_cassette"] .script-settings-toggle[aria-pressed="true"] {
+  background: #143F35;
+  color: var(--rc-cyan);
+  box-shadow: inset 0 0 8px rgba(57, 243, 187, 0.35);
+}
+
+body[data-theme="retro_cassette"] .script-settings-toggle.active .script-toggle-knob {
+  transform: translate(36px, -50%);
+  background: var(--rc-cyan);
+  box-shadow: 0 0 8px rgba(57, 243, 187, 0.8);
+}
+
+body[data-theme="retro_cassette"] .script-settings-field label,
+body[data-theme="retro_cassette"] .script-settings-unit {
+  color: var(--rc-ink);
+  font-weight: 700;
+}
+
+body[data-theme="retro_cassette"] .script-settings-confirm {
+  font-family: var(--rc-display);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%) !important;
+  color: #FFFFFF !important;
+  border: 1.5px solid var(--rc-seam) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 233, 214, 0.55),
+    inset 0 -2.5px 0 var(--rc-orange-lip);
+}
+
+body[data-theme="retro_cassette"] .script-settings-reset {
+  font-family: var(--rc-display);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, var(--rc-sand-top) 0%, var(--rc-sand) 100%) !important;
+  color: var(--rc-ink) !important;
+  border: 1.5px solid var(--rc-seam) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 238, 0.65),
+    inset 0 -2.5px 0 var(--rc-sand-lip);
+}
+
+/* Blacklist Module */
+body[data-theme="retro_cassette"] .blacklist-bar,
+body[data-theme="retro_cassette"] .blacklist-details {
+  background: linear-gradient(180deg, var(--rc-chassis-top) 0%, var(--rc-chassis) 100%) !important;
+  color: var(--rc-ink) !important;
+  border: 2px solid var(--rc-seam) !important;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1.5px 0 #FCFBF7,
+    inset 0 -2.5px 0 var(--rc-chassis-lip),
+    0 4px 0 #0C0E0E;
+}
+
+body[data-theme="retro_cassette"] .blacklist-summary,
+body[data-theme="retro_cassette"] .blacklist-detail-title {
+  font-family: var(--rc-display);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--rc-ink) !important;
+  font-weight: 700;
+}
+
+body[data-theme="retro_cassette"] #blacklistCount {
+  font-family: var(--rc-mono);
+  font-size: 15px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--rc-bay);
+  color: var(--rc-led-red) !important;
+  border: 1.5px solid #2E3433;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+
+body[data-theme="retro_cassette"] .blacklist-details-toggle {
+  background: linear-gradient(180deg, var(--rc-sand-top) 0%, var(--rc-sand) 100%) !important;
+  color: var(--rc-ink) !important;
+  border: 1.5px solid var(--rc-seam) !important;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 238, 0.65),
+    inset 0 -2px 0 var(--rc-sand-lip);
+}
+
+body[data-theme="retro_cassette"] .blacklist-details-toggle:hover {
+  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 233, 214, 0.55),
+    inset 0 -2px 0 var(--rc-orange-lip);
+}
+
+body[data-theme="retro_cassette"] .blacklist-list {
+  padding: 8px;
+  border-radius: 11px;
+  background: #151919;
+  border: 2px solid #2C3332;
+  box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.6);
+  scrollbar-width: thin;
+  scrollbar-color: var(--rc-orange) #121616;
+}
+
+body[data-theme="retro_cassette"] .blacklist-item {
+  background: var(--rc-bay-elevated) !important;
+  border: 1.5px solid var(--rc-bay-border) !important;
+  border-left: 4px solid var(--rc-led-red) !important;
+  border-radius: 9px;
+}
+
+body[data-theme="retro_cassette"] .blacklist-user-reason {
+  color: #FFB088 !important;
+}
+
+body[data-theme="retro_cassette"] .blacklist-title {
+  color: var(--rc-lcd-text) !important;
+}
+
+body[data-theme="retro_cassette"] .blacklist-empty {
+  color: var(--rc-lcd-muted) !important;
+}
+
+body[data-theme="retro_cassette"] .btn-unblock-song {
+  background: linear-gradient(180deg, #36EEB7 0%, #1DC490 100%) !important;
+  color: #0D1F1A !important;
+  border: 1.5px solid #0E1111 !important;
+  box-shadow: inset 0 -2px 0 #0F7B58;
+}
+
+body[data-theme="retro_cassette"] .btn-unblock-song:hover {
+  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%) !important;
+  color: #FFFFFF !important;
+  box-shadow: inset 0 -2px 0 var(--rc-orange-lip);
+}
+
+/* =========================================================
+   10. PHASE 5 — CASSETTE MODAL DIALOGS (THEME & MY PLAYLIST)
+       + WEBKIT SCROLLBARS & MOBILE / ACCESSIBILITY POLISH
+   Tái hiện nguyên bản hộp thoại Cassette Popup ở Ảnh 3
+   ========================================================= */
+
+body[data-theme="retro_cassette"] .gems-theme-dialog,
+body[data-theme="retro_cassette"] .playlist-picker-card {
+  background: linear-gradient(180deg, var(--rc-chassis-top) 0%, var(--rc-chassis) 100%) !important;
+  color: var(--rc-ink) !important;
+  border: 2px solid var(--rc-seam) !important;
+  border-radius: 18px;
+  box-shadow:
+    inset 0 2px 0 #FCFBF7,
+    inset 0 -3.5px 0 var(--rc-chassis-lip),
+    0 8px 0 #0C0E0E,
+    0 24px 48px rgba(0, 0, 0, 0.62) !important;
+}
+
+/* Thanh tiêu đề xám than #383B3A kèm vạch đèn LED xanh dọc bên trái (Ảnh 3) */
+body[data-theme="retro_cassette"] .gems-theme-dialog h2,
+body[data-theme="retro_cassette"] .playlist-picker-title {
   position: relative;
   padding: 10px 14px 10px 26px;
   border-radius: 11px;
   background: #383B3A;
-  color: #F4F2EA;
+  color: #F4F2EA !important;
   font-family: var(--rc-display);
   font-size: 18px;
   font-weight: 700;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   border: 1.5px solid var(--rc-seam);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
-/* Vạch đèn LED xanh dọc trên thanh tiêu đề xám than (như hộp thoại Ảnh 3) */
-body[data-theme="retro_cassette"] .gems-theme-dialog h2::before {
+body[data-theme="retro_cassette"] .gems-theme-dialog h2::before,
+body[data-theme="retro_cassette"] .playlist-picker-title::before {
   content: '';
   position: absolute;
   left: 11px;
@@ -704,20 +1787,25 @@ body[data-theme="retro_cassette"] .gems-theme-dialog h2::before {
   height: 18px;
   border-radius: 999px;
   background: var(--rc-led-green);
-  box-shadow: 0 0 8px rgba(37, 229, 154, 0.85);
+  box-shadow: 0 0 8px rgba(37, 229, 154, 0.88);
 }
 
-body[data-theme="retro_cassette"] .gems-theme-options {
+body[data-theme="retro_cassette"] .gems-theme-options,
+body[data-theme="retro_cassette"] .playlist-picker-list {
   padding: 10px;
   border-radius: 13px;
   background: var(--rc-bay);
   border: 2px solid #2E3433;
+  box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.6);
+  scrollbar-width: thin;
+  scrollbar-color: var(--rc-orange) #121616;
 }
 
 body[data-theme="retro_cassette"] .gems-theme-option {
   background: var(--rc-bay-elevated);
   border: 1.5px solid var(--rc-bay-border);
   color: var(--rc-lcd-text);
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 body[data-theme="retro_cassette"] .gems-theme-option:hover {
@@ -727,8 +1815,8 @@ body[data-theme="retro_cassette"] .gems-theme-option:hover {
 
 body[data-theme="retro_cassette"] .gems-theme-option[aria-pressed="true"] {
   border-color: var(--rc-orange);
-  background: #2B241E;
-  box-shadow: inset 0 0 0 1px rgba(243, 107, 42, 0.35);
+  background: #2B231E;
+  box-shadow: inset 3px 0 0 var(--rc-orange);
 }
 
 body[data-theme="retro_cassette"] .gems-theme-option-copy strong {
@@ -745,16 +1833,33 @@ body[data-theme="retro_cassette"] .gems-theme-option-state {
   border: 1px solid rgba(57, 243, 187, 0.35);
 }
 
+body[data-theme="retro_cassette"] .gems-theme-option[aria-pressed="true"] .gems-theme-option-state {
+  background: var(--rc-orange);
+  color: #FFFFFF;
+  border-color: var(--rc-orange);
+}
+
 body[data-theme="retro_cassette"] .gems-theme-dialog-actions {
   border-top: 0;
 }
 
-body[data-theme="retro_cassette"] #gemsThemeSave {
+body[data-theme="retro_cassette"] #gemsThemeSave,
+body[data-theme="retro_cassette"] .playlist-picker-create button {
+  font-family: var(--rc-display);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
   background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%);
   color: #FFFFFF;
   border: 2px solid var(--rc-seam);
-  box-shadow: inset 0 -2px 0 var(--rc-orange-lip);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 233, 214, 0.55),
+    inset 0 -2.5px 0 var(--rc-orange-lip);
   font-weight: 700;
+}
+
+body[data-theme="retro_cassette"] #gemsThemeSave:hover:not(:disabled),
+body[data-theme="retro_cassette"] .playlist-picker-create button:hover:not(:disabled) {
+  background: linear-gradient(180deg, #FF8A50 0%, var(--rc-orange-hover) 100%);
 }
 
 body[data-theme="retro_cassette"] #gemsThemeSave:disabled {
@@ -765,11 +1870,17 @@ body[data-theme="retro_cassette"] #gemsThemeSave:disabled {
 }
 
 body[data-theme="retro_cassette"] #gemsThemeRollback,
-body[data-theme="retro_cassette"] #gemsThemeClose {
+body[data-theme="retro_cassette"] #gemsThemeClose,
+body[data-theme="retro_cassette"] .playlist-picker-cancel {
+  font-family: var(--rc-display);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
   background: linear-gradient(180deg, var(--rc-sand-top) 0%, var(--rc-sand) 100%);
   color: var(--rc-ink);
   border: 2px solid var(--rc-seam);
-  box-shadow: inset 0 -2px 0 var(--rc-sand-lip);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 250, 238, 0.65),
+    inset 0 -2.5px 0 var(--rc-sand-lip);
   font-weight: 700;
 }
 
@@ -783,4 +1894,105 @@ body[data-theme="retro_cassette"] #gemsThemeRollback:disabled {
 body[data-theme="retro_cassette"] .gems-theme-status {
   color: var(--rc-ink-muted);
   font-weight: 600;
+}
+
+/* Các dòng lựa chọn trong My Playlist Picker */
+body[data-theme="retro_cassette"] .playlist-picker-option {
+  background: var(--rc-bay-elevated);
+  color: var(--rc-lcd-text);
+  border: 1.5px solid var(--rc-bay-border);
+  border-left: 3.5px solid var(--rc-cyan);
+  border-radius: 9px;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+body[data-theme="retro_cassette"] .playlist-picker-option:hover {
+  background: var(--rc-orange);
+  color: #FFFFFF;
+  border-color: #0E1111;
+}
+
+body[data-theme="retro_cassette"] .playlist-picker-empty {
+  color: var(--rc-lcd-muted);
+}
+
+/* Thanh cuộn WebKit mảnh tông Cam Cassette trên rãnh màn hình tối */
+body[data-theme="retro_cassette"] #communityChatMessages::-webkit-scrollbar,
+body[data-theme="retro_cassette"] .song-list::-webkit-scrollbar,
+body[data-theme="retro_cassette"] #playlistScanPanel::-webkit-scrollbar,
+body[data-theme="retro_cassette"] #playlistVideoList::-webkit-scrollbar,
+body[data-theme="retro_cassette"] .blacklist-list::-webkit-scrollbar,
+body[data-theme="retro_cassette"] .gems-theme-options::-webkit-scrollbar,
+body[data-theme="retro_cassette"] .playlist-picker-list::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+body[data-theme="retro_cassette"] #communityChatMessages::-webkit-scrollbar-track,
+body[data-theme="retro_cassette"] .song-list::-webkit-scrollbar-track,
+body[data-theme="retro_cassette"] #playlistScanPanel::-webkit-scrollbar-track,
+body[data-theme="retro_cassette"] #playlistVideoList::-webkit-scrollbar-track,
+body[data-theme="retro_cassette"] .blacklist-list::-webkit-scrollbar-track,
+body[data-theme="retro_cassette"] .gems-theme-options::-webkit-scrollbar-track,
+body[data-theme="retro_cassette"] .playlist-picker-list::-webkit-scrollbar-track {
+  background: #121616;
+  border-radius: 999px;
+}
+
+body[data-theme="retro_cassette"] #communityChatMessages::-webkit-scrollbar-thumb,
+body[data-theme="retro_cassette"] .song-list::-webkit-scrollbar-thumb,
+body[data-theme="retro_cassette"] #playlistScanPanel::-webkit-scrollbar-thumb,
+body[data-theme="retro_cassette"] #playlistVideoList::-webkit-scrollbar-thumb,
+body[data-theme="retro_cassette"] .blacklist-list::-webkit-scrollbar-thumb,
+body[data-theme="retro_cassette"] .gems-theme-options::-webkit-scrollbar-thumb,
+body[data-theme="retro_cassette"] .playlist-picker-list::-webkit-scrollbar-thumb {
+  background: var(--rc-orange);
+  border-radius: 999px;
+}
+
+body[data-theme="retro_cassette"] #communityChatMessages::-webkit-scrollbar-thumb:hover,
+body[data-theme="retro_cassette"] .song-list::-webkit-scrollbar-thumb:hover,
+body[data-theme="retro_cassette"] .gems-theme-options::-webkit-scrollbar-thumb:hover,
+body[data-theme="retro_cassette"] .playlist-picker-list::-webkit-scrollbar-thumb:hover {
+  background: var(--rc-cyan);
+}
+
+/* Focus-visible chuẩn trợ năng & tinh chỉnh màn hình Mobile */
+body[data-theme="retro_cassette"] button:focus-visible,
+body[data-theme="retro_cassette"] input:focus-visible,
+body[data-theme="retro_cassette"] textarea:focus-visible,
+body[data-theme="retro_cassette"] a:focus-visible {
+  outline: 2px solid var(--rc-cyan);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  body[data-theme="retro_cassette"] .header h1 {
+    font-size: 19px;
+    padding: 5px 16px;
+  }
+
+  body[data-theme="retro_cassette"] #playerCard .card-title,
+  body[data-theme="retro_cassette"] #playerCard #playerTitleText {
+    font-size: 17px;
+  }
+
+  body[data-theme="retro_cassette"] #playerCard #playbackCurrentTime,
+  body[data-theme="retro_cassette"] #playerCard #playbackDuration,
+  body[data-theme="retro_cassette"] #playerCard #volumeValue {
+    font-size: 14px;
+  }
+
+  body[data-theme="retro_cassette"] #playerCard #volumeSlider {
+    min-width: 55px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-theme="retro_cassette"] button,
+  body[data-theme="retro_cassette"] .song-item,
+  body[data-theme="retro_cassette"] .gems-theme-option,
+  body[data-theme="retro_cassette"] .playlist-picker-option {
+    transition: none !important;
+  }
 }
