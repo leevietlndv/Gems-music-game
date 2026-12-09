@@ -4,7 +4,9 @@
   body:not([data-theme="christmas"]) .xmas-holly-mark {
     display: none !important;
   }
-  body:not([data-theme="christmas_victorian"]) .victorian-navbar-garland {
+  body:not([data-theme="christmas_victorian"]) .victorian-navbar-garland,
+  body:not([data-theme="christmas_victorian"]) .victorian-header-garland,
+  body:not([data-theme="christmas_victorian"]) .victorian-header-lamp {
     display: none !important;
   }
   body:not([data-theme="tet_vietnam"]) .tet-header-apricot,

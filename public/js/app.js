@@ -2844,6 +2844,16 @@ async function sendCommunityChatMessage() {
             #3B1118 100%
           )
         `;
+      } else if (activeTheme === 'christmas_victorian') {
+        volumeSlider.style.background = `
+          linear-gradient(
+            to right,
+            #9E1B32 0%,
+            #E2B45A ${value}%,
+            #2D1F23 ${value}%,
+            #2D1F23 100%
+          )
+        `;
       } else {
         volumeSlider.style.background = `
           linear-gradient(
@@ -3868,6 +3878,142 @@ async function sendCommunityChatMessage() {
       { bg: '#185B3E', text: '#FCE294' }
     ];
 
+    const VICTORIAN_CHRISTMAS_WHEEL_COLORS = [
+      { bg: '#8E1B2E', text: '#FDF6E7' },
+      { bg: '#F4EAD5', text: '#241418' },
+      { bg: '#164230', text: '#F7D98C' },
+      { bg: '#C99A45', text: '#1C1114' },
+      { bg: '#221519', text: '#F5E8CE' },
+      { bg: '#B02338', text: '#FFF7E8' }
+    ];
+
+    function drawVictorianBrassHub(outerRadius = 24) {
+      ctx.save();
+      ctx.translate(150, 150);
+
+      // Đĩa bánh răng gỗ gụ đen viền đồng thau
+      ctx.beginPath();
+      ctx.arc(0, 0, outerRadius, 0, Math.PI * 2);
+      ctx.fillStyle = '#181013';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#DFB15B';
+      ctx.stroke();
+
+      // Hoa thị la bàn Đồng Thau 8 cánh kiểu đồng hồ quả quýt Victorian
+      const points = 8;
+      ctx.beginPath();
+      for (let i = 0; i < points * 2; i++) {
+        const r = i % 2 === 0 ? outerRadius * 0.78 : outerRadius * 0.34;
+        const a = (Math.PI * i) / points - Math.PI / 2;
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#F3CF7E';
+      ctx.fill();
+
+      // Đá Ruby Nhung Đỏ ở trục kim đồng hồ
+      ctx.beginPath();
+      ctx.arc(0, 0, outerRadius * 0.25, 0, Math.PI * 2);
+      ctx.fillStyle = '#9E1B32';
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = '#FFF3CE';
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawVictorianClockworkTrack(rotationAngle = 0, fullDial = false) {
+      ctx.save();
+      ctx.translate(150, 150);
+      ctx.rotate(rotationAngle);
+
+      // Vành đường ray phút (Railway Minute Track) quanh viền đồng hồ
+      ctx.strokeStyle = fullDial ? 'rgba(243, 207, 126, 0.65)' : 'rgba(243, 207, 126, 0.34)';
+      ctx.lineWidth = 1;
+      [123, 132].forEach((r) => {
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      for (let t = 0; t < 60; t++) {
+        const a = (Math.PI * 2 * t) / 60 - Math.PI / 2;
+        const isHour = t % 5 === 0;
+        const inner = isHour ? 121.5 : 124.5;
+        const outer = 131.5;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
+        ctx.lineTo(Math.cos(a) * outer, Math.sin(a) * outer);
+        ctx.strokeStyle = isHour
+          ? (fullDial ? '#F7D98C' : 'rgba(247, 217, 140, 0.62)')
+          : (fullDial ? 'rgba(243, 207, 126, 0.42)' : 'rgba(243, 207, 126, 0.24)');
+        ctx.lineWidth = isHour ? 1.8 : 0.85;
+        ctx.stroke();
+      }
+
+      if (fullDial) {
+        // Vòng chạm khắc bánh răng hộp nhạc bên trong
+        ctx.beginPath();
+        ctx.arc(0, 0, 86, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(226, 180, 90, 0.36)';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.setLineDash([2.5, 4.5]);
+        ctx.arc(0, 0, 80, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(247, 217, 140, 0.34)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 12 chữ số La Mã quanh mặt đồng hồ quả quýt
+        const numerals = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+        ctx.fillStyle = '#F7D98C';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        numerals.forEach((num, idx) => {
+          const a = (Math.PI * 2 * idx) / 12 - Math.PI / 2;
+          const x = Math.cos(a) * 105;
+          const y = Math.sin(a) * 105;
+          ctx.font = idx % 3 === 0
+            ? '800 12.5px Georgia, "Times New Roman", serif'
+            : '700 10.5px Georgia, "Times New Roman", serif';
+          ctx.fillText(num, x, y);
+        });
+
+        // Đôi kim đồng hồ cổ điển đặt ở góc 10:10 trang nhã
+        const drawHand = (angle, length, widthPx) => {
+          ctx.save();
+          ctx.rotate(angle);
+          ctx.beginPath();
+          ctx.moveTo(0, 10);
+          ctx.lineTo(-widthPx, -length * 0.55);
+          ctx.lineTo(0, -length);
+          ctx.lineTo(widthPx, -length * 0.55);
+          ctx.closePath();
+          ctx.fillStyle = 'rgba(243, 207, 126, 0.78)';
+          ctx.fill();
+          ctx.restore();
+        };
+        drawHand(-Math.PI * 0.32, 54, 3.2);
+        drawHand(Math.PI * 0.32, 72, 2.3);
+      } else {
+        ctx.beginPath();
+        ctx.arc(0, 0, 52, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(247, 217, 140, 0.24)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
     function drawDongSonSunHub(outerRadius = 24) {
       ctx.save();
       ctx.translate(150, 150);
@@ -4097,9 +4243,68 @@ async function sendCommunityChatMessage() {
       const isSportArena = activeTheme === 'sport_arena';
       const isRetroCassette = activeTheme === 'retro_cassette';
       const isTetVietnam = activeTheme === 'tet_vietnam';
+      const isVictorian = activeTheme === 'christmas_victorian';
       ctx.clearRect(0, 0, 300, 300);
 
       if (numSlices === 0) {
+        if (isVictorian) {
+          // Mặt Đồng Hồ Quả Quýt & Hộp Nhạc Đồng Thau Victorian đêm Giáng Sinh
+          const dialGrad = ctx.createRadialGradient(150, 150, 14, 150, 150, 140);
+          dialGrad.addColorStop(0, '#381A22');
+          dialGrad.addColorStop(0.48, '#1E1418');
+          dialGrad.addColorStop(0.82, '#132720');
+          dialGrad.addColorStop(1, '#0E1915');
+
+          ctx.beginPath();
+          ctx.arc(150, 150, 140, 0, 2 * Math.PI);
+          ctx.fillStyle = dialGrad;
+          ctx.fill();
+
+          // Ánh đồng ấm phản chiếu nhẹ trên mặt kính đồng hồ
+          ctx.save();
+          ctx.translate(150, 150);
+          for (const sheenAngle of [-0.68, Math.PI - 0.68]) {
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, 138, sheenAngle - 0.22, sheenAngle + 0.22);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(247, 217, 140, 0.055)';
+            ctx.fill();
+          }
+          ctx.restore();
+
+          drawVictorianClockworkTrack(0, true);
+
+          ctx.beginPath();
+          ctx.arc(150, 150, 139, 0, 2 * Math.PI);
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = '#DFB15B';
+          ctx.stroke();
+
+          drawVictorianBrassHub(27);
+
+          // Nhãn đồng thau & gỗ gụ phía dưới tâm đồng hồ
+          ctx.save();
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(58, 194, 184, 26, 13);
+          } else {
+            ctx.rect(58, 194, 184, 26);
+          }
+          ctx.fillStyle = 'rgba(22, 14, 17, 0.94)';
+          ctx.fill();
+          ctx.lineWidth = 1.4;
+          ctx.strokeStyle = '#DFB15B';
+          ctx.stroke();
+
+          ctx.fillStyle = '#F7D98C';
+          ctx.font = '800 11.5px "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('THÊM BÀI HÁT ĐỂ QUAY', 150, 211);
+          ctx.restore();
+          return;
+        }
+
         if (isTetVietnam) {
           // Mặt Trống Đồng Đông Sơn đúc đồng ánh kim & sơn mài chu sa khi chưa có bài hát
           const bronzeGrad = ctx.createRadialGradient(150, 150, 16, 150, 150, 140);
@@ -4278,7 +4483,9 @@ async function sendCommunityChatMessage() {
             ? RETRO_CASSETTE_WHEEL_COLORS[i % RETRO_CASSETTE_WHEEL_COLORS.length].bg
             : isTetVietnam
               ? TET_VIETNAM_WHEEL_COLORS[i % TET_VIETNAM_WHEEL_COLORS.length].bg
-              : colors[i % colors.length];
+              : isVictorian
+                ? VICTORIAN_CHRISTMAS_WHEEL_COLORS[i % VICTORIAN_CHRISTMAS_WHEEL_COLORS.length].bg
+                : colors[i % colors.length];
         ctx.fill();
         ctx.strokeStyle = isSportArena
           ? '#0D0F12'
@@ -4286,8 +4493,10 @@ async function sendCommunityChatMessage() {
             ? '#121616'
             : isTetVietnam
               ? '#E8B84B'
-              : '#1c2333';
-        ctx.lineWidth = isSportArena ? 2.5 : isTetVietnam ? 1.8 : 2;
+              : isVictorian
+                ? '#DFB15B'
+                : '#1c2333';
+        ctx.lineWidth = isSportArena ? 2.5 : (isTetVietnam || isVictorian) ? 1.8 : 2;
         ctx.stroke();
       }
 
@@ -4320,6 +4529,14 @@ async function sendCommunityChatMessage() {
         ctx.strokeStyle = '#E8B84B';
         ctx.lineWidth = 3.5;
         ctx.stroke();
+      } else if (isVictorian) {
+        // Vành khắc phút đồng hồ quả quýt xoay đồng bộ cùng các múi nhạc
+        drawVictorianClockworkTrack(currentAngle, false);
+        ctx.beginPath();
+        ctx.arc(150, 150, 139, 0, 2 * Math.PI);
+        ctx.strokeStyle = '#DFB15B';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
       } else {
         drawDongSonDrumOverlay();
       }
@@ -4336,7 +4553,9 @@ async function sendCommunityChatMessage() {
             ? RETRO_CASSETTE_WHEEL_COLORS[i % RETRO_CASSETTE_WHEEL_COLORS.length].text
             : isTetVietnam
               ? TET_VIETNAM_WHEEL_COLORS[i % TET_VIETNAM_WHEEL_COLORS.length].text
-              : '#ffffff';
+              : isVictorian
+                ? VICTORIAN_CHRISTMAS_WHEEL_COLORS[i % VICTORIAN_CHRISTMAS_WHEEL_COLORS.length].text
+                : '#ffffff';
 
         let label = sourceSongs[i].user || `Bài ${i + 1}`;
         if (label.length > 16) label = label.substring(0, 14) + '...';
@@ -4362,6 +4581,8 @@ async function sendCommunityChatMessage() {
         drawRetroCassetteVinylHub(23);
       } else if (isTetVietnam) {
         drawDongSonSunHub(23);
+      } else if (isVictorian) {
+        drawVictorianBrassHub(23);
       }
     }
 

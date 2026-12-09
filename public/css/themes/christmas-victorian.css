@@ -1,481 +1,2116 @@
 /* =========================================================
-    GEMS RADIO · VICTORIAN CHRISTMAS · PHASE 2
-    Dark Victorian color system only.
-    Scoped to christmas_victorian; no DOM, JS, player layout,
-    decoration, snowfall, or existing-theme behavior changes.
-    ========================================================= */
-  body[data-theme="christmas_victorian"] {
-    color-scheme: dark;
-    --gems-victorian-charcoal: #211B1B;
-    --gems-victorian-wine: #722B35;
-    --gems-victorian-moss: #344C3A;
-    --gems-victorian-gold: #C5A15A;
-    --gems-victorian-ivory: #E9DDC8;
-    --gems-victorian-bronze: #8B7355;
-    --gems-victorian-muted: #B6A58D;
-    --gems-victorian-surface: #2B2322;
-    --gems-victorian-surface-raised: #342A28;
-    --gems-victorian-surface-soft: #3A302C;
-    --gems-victorian-border: rgba(197, 161, 90, .48);
-    --gems-victorian-border-soft: rgba(139, 115, 85, .42);
-    background: var(--gems-victorian-charcoal) !important;
-    color: var(--gems-victorian-ivory) !important;
-  }
-
-  /* Base typography and page title. */
-  body[data-theme="christmas_victorian"] .header h1 {
-    color: var(--gems-victorian-gold) !important;
-    text-shadow: 0 1px 10px rgba(197, 161, 90, .12);
-  }
-  body[data-theme="christmas_victorian"] .header,
-  body[data-theme="christmas_victorian"] .header * {
-    --theme-victorian-text: var(--gems-victorian-ivory);
-  }
-  body[data-theme="christmas_victorian"] .card,
-  body[data-theme="christmas_victorian"] .online-details,
-  body[data-theme="christmas_victorian"] .script-settings-details,
-  body[data-theme="christmas_victorian"] .blacklist-details,
-  body[data-theme="christmas_victorian"] .playlist-picker-card {
-    background: var(--gems-victorian-surface) !important;
-    color: var(--gems-victorian-ivory) !important;
-    border: 1px solid var(--gems-victorian-border) !important;
-    box-shadow: 0 5px 18px rgba(0, 0, 0, .22);
-  }
-  body[data-theme="christmas_victorian"] .app-navbar-bar,
-  body[data-theme="christmas_victorian"] .online-bar,
-  body[data-theme="christmas_victorian"] .script-settings-bar,
-  body[data-theme="christmas_victorian"] #blacklistBar {
-    background: var(--gems-victorian-moss) !important;
-    color: var(--gems-victorian-ivory) !important;
-    border: 1px solid var(--gems-victorian-border) !important;
-    box-shadow: 0 3px 12px rgba(0, 0, 0, .2);
-  }
-  body[data-theme="christmas_victorian"] .app-navbar-title,
-  body[data-theme="christmas_victorian"] .card-title,
-  body[data-theme="christmas_victorian"] #onlineUserCount,
-  body[data-theme="christmas_victorian"] .online-detail-title,
-  body[data-theme="christmas_victorian"] .player-label,
-  body[data-theme="christmas_victorian"] .health-title,
-  body[data-theme="christmas_victorian"] .online-summary,
-  body[data-theme="christmas_victorian"] .blacklist-summary,
-  body[data-theme="christmas_victorian"] .script-settings-summary,
-  body[data-theme="christmas_victorian"] .script-settings-field label,
-  body[data-theme="christmas_victorian"] .blacklist-title,
-  body[data-theme="christmas_victorian"] .song-title,
-  body[data-theme="christmas_victorian"] .playback-time-row,
-  body[data-theme="christmas_victorian"] .health-status-countdown,
-  body[data-theme="christmas_victorian"] #playerTitleText {
-    color: var(--gems-victorian-ivory) !important;
-  }
-  body[data-theme="christmas_victorian"] .app-navbar-section-label,
-  body[data-theme="christmas_victorian"] .script-settings-unit,
-  body[data-theme="christmas_victorian"] .online-empty,
-  body[data-theme="christmas_victorian"] .blacklist-empty,
-  body[data-theme="christmas_victorian"] .playback-time-duration,
-  body[data-theme="christmas_victorian"] .action-label,
-  body[data-theme="christmas_victorian"] .song-sender,
-  body[data-theme="christmas_victorian"] .blacklist-user-reason {
-    color: var(--gems-victorian-muted) !important;
-  }
-
-  /* Navbar, compact controls, and secondary actions. */
-  body[data-theme="christmas_victorian"] .app-navbar-toggle,
-  body[data-theme="christmas_victorian"] .script-settings-edit,
-  body[data-theme="christmas_victorian"] .online-details-toggle,
-  body[data-theme="christmas_victorian"] .blacklist-details-toggle,
-  body[data-theme="christmas_victorian"] .btn-reset-icon,
-  body[data-theme="christmas_victorian"] .btn-playback-control,
-  body[data-theme="christmas_victorian"] .btn-toggle,
-  body[data-theme="christmas_victorian"] .btn-auto-play,
-  body[data-theme="christmas_victorian"] .btn-audio-toggle {
-    background: var(--gems-victorian-surface-soft) !important;
-    color: var(--gems-victorian-gold) !important;
-    border-color: var(--gems-victorian-border-soft) !important;
-  }
-  body[data-theme="christmas_victorian"] .app-navbar-toggle:hover,
-  body[data-theme="christmas_victorian"] .script-settings-edit:hover,
-  body[data-theme="christmas_victorian"] .online-details-toggle:hover,
-  body[data-theme="christmas_victorian"] .blacklist-details-toggle:hover,
-  body[data-theme="christmas_victorian"] .btn-reset-icon:hover,
-  body[data-theme="christmas_victorian"] .btn-playback-control:hover {
-    background: var(--gems-victorian-moss) !important;
-  }
-  body[data-theme="christmas_victorian"] .app-navbar-dropdown {
-    background: var(--gems-victorian-surface-raised) !important;
-    color: var(--gems-victorian-ivory) !important;
-    border: 1px solid var(--gems-victorian-border) !important;
-    box-shadow: 0 12px 30px rgba(0, 0, 0, .42);
-  }
-  body[data-theme="christmas_victorian"] .app-navbar-item { color: var(--gems-victorian-ivory) !important; }
-  body[data-theme="christmas_victorian"] .app-navbar-item:hover { background: var(--gems-victorian-moss) !important; }
-  body[data-theme="christmas_victorian"] .app-navbar-divider { background: var(--gems-victorian-border-soft) !important; }
-  body[data-theme="christmas_victorian"] .app-navbar-session-timer,
-  body[data-theme="christmas_victorian"] .form-countdown { color: var(--gems-victorian-gold) !important; }
-
-  /* Song rows, blacklist rows, and player support surfaces. */
-  body[data-theme="christmas_victorian"] .song-item,
-  body[data-theme="christmas_victorian"] .blacklist-item,
-  body[data-theme="christmas_victorian"] .health-box,
-  body[data-theme="christmas_victorian"] .playback-timeline,
-  body[data-theme="christmas_victorian"] .audio-controls {
-    background: var(--gems-victorian-surface-raised) !important;
-    color: var(--gems-victorian-ivory) !important;
-    border-color: var(--gems-victorian-border-soft) !important;
-  }
-  body[data-theme="christmas_victorian"] .song-item.is-playing {
-    border-color: var(--gems-victorian-gold) !important;
-  }
-  body[data-theme="christmas_victorian"] .song-index,
-  body[data-theme="christmas_victorian"] .song-sender-label,
-  body[data-theme="christmas_victorian"] .blacklist-summary strong,
-  body[data-theme="christmas_victorian"] .blacklist-detail-title,
-  body[data-theme="christmas_victorian"] .playback-time-current {
-    color: var(--gems-victorian-gold) !important;
-  }
-  body[data-theme="christmas_victorian"] .song-thumb {
-    background: var(--gems-victorian-surface-soft) !important;
-  }
-  body[data-theme="christmas_victorian"] .song-thumb-play,
-  body[data-theme="christmas_victorian"] .btn-submit,
-  body[data-theme="christmas_victorian"] .playlist-picker-create button,
-  body[data-theme="christmas_victorian"] .script-settings-confirm,
-  body[data-theme="christmas_victorian"] .btn-unblock-song,
-  body[data-theme="christmas_victorian"] .vote-button.like {
-    background: var(--gems-victorian-moss) !important;
-    color: var(--gems-victorian-ivory) !important;
-    border-color: var(--gems-victorian-gold) !important;
-  }
-  body[data-theme="christmas_victorian"] .script-settings-reset,
-  body[data-theme="christmas_victorian"] .btn-playback-sync {
-    background: var(--gems-victorian-gold) !important;
-    color: var(--gems-victorian-charcoal) !important;
-    border-color: var(--gems-victorian-gold) !important;
-  }
-  body[data-theme="christmas_victorian"] .song-action-btn { color: var(--gems-victorian-gold) !important; }
-
-  /* Form fields and playlist chooser. */
-  body[data-theme="christmas_victorian"] .script-settings-input,
-  body[data-theme="christmas_victorian"] input[type="text"],
-  body[data-theme="christmas_victorian"] .playlist-picker-create input {
-    background: #1B1717 !important;
-    color: var(--gems-victorian-ivory) !important;
-    border: 1px solid var(--gems-victorian-border-soft) !important;
-  }
-  body[data-theme="christmas_victorian"] .script-settings-input::placeholder,
-  body[data-theme="christmas_victorian"] input[type="text"]::placeholder,
-  body[data-theme="christmas_victorian"] .playlist-picker-create input::placeholder {
-    color: var(--gems-victorian-muted) !important;
-    opacity: .8;
-  }
-  body[data-theme="christmas_victorian"] .script-settings-input:focus,
-  body[data-theme="christmas_victorian"] input[type="text"]:focus,
-  body[data-theme="christmas_victorian"] .playlist-picker-create input:focus {
-    border-color: var(--gems-victorian-gold) !important;
-    outline-color: rgba(197, 161, 90, .25) !important;
-  }
-  body[data-theme="christmas_victorian"] .playlist-picker { background: rgba(10, 8, 8, .76) !important; }
-  body[data-theme="christmas_victorian"] .playlist-picker-title { color: var(--gems-victorian-ivory) !important; }
-  body[data-theme="christmas_victorian"] .playlist-picker-empty { color: var(--gems-victorian-muted) !important; }
-  body[data-theme="christmas_victorian"] .playlist-picker-option {
-    background: var(--gems-victorian-surface-raised) !important;
-    color: var(--gems-victorian-ivory) !important;
-    border-color: var(--gems-victorian-border-soft) !important;
-  }
-  body[data-theme="christmas_victorian"] .playlist-picker-cancel {
-    background: var(--gems-victorian-surface-soft) !important;
-    color: var(--gems-victorian-ivory) !important;
-  }
-
-  /* Theme Gallery dialog follows the selected Victorian palette. */
-  body[data-theme="christmas_victorian"] .gems-theme-dialog {
-    background: var(--gems-victorian-surface) !important;
-    color: var(--gems-victorian-ivory) !important;
-    border-color: var(--gems-victorian-border) !important;
-    box-shadow: 0 18px 55px rgba(0, 0, 0, .5) !important;
-  }
-  body[data-theme="christmas_victorian"] .gems-theme-dialog h2,
-  body[data-theme="christmas_victorian"] .gems-theme-option strong { color: var(--gems-victorian-ivory) !important; }
-  body[data-theme="christmas_victorian"] .gems-theme-help,
-  body[data-theme="christmas_victorian"] .gems-theme-option small { color: var(--gems-victorian-muted) !important; }
-  body[data-theme="christmas_victorian"] .gems-theme-option {
-    background: var(--gems-victorian-surface-raised) !important;
-    color: var(--gems-victorian-ivory) !important;
-    border-color: var(--gems-victorian-border-soft) !important;
-  }
-  body[data-theme="christmas_victorian"] .gems-theme-option[aria-pressed="true"] {
-    background: rgba(52, 76, 58, .62) !important;
-    border-color: var(--gems-victorian-gold) !important;
-  }
-  body[data-theme="christmas_victorian"] .gems-theme-option-state {
-    background: rgba(197, 161, 90, .14) !important;
-    color: var(--gems-victorian-gold) !important;
-  }
-  body[data-theme="christmas_victorian"] .gems-theme-dialog-actions button {
-    background: var(--gems-victorian-surface-soft) !important;
-    color: var(--gems-victorian-ivory) !important;
-    border-color: var(--gems-victorian-border-soft) !important;
-  }
-  body[data-theme="christmas_victorian"] .gems-theme-dialog-actions #gemsThemeSave {
-    background: var(--gems-victorian-moss) !important;
-    color: var(--gems-victorian-ivory) !important;
-    border-color: var(--gems-victorian-gold) !important;
-  }
-  body[data-theme="christmas_victorian"] .gems-theme-dialog-actions .gems-theme-rollback {
-    background: var(--gems-victorian-wine) !important;
-  }
-  body[data-theme="christmas_victorian"] .gems-theme-status { color: var(--gems-victorian-muted) !important; }
-
-  /* Keep semantic status colors legible and distinct from decoration colors. */
-  body[data-theme="christmas_victorian"] .status-badge,
-  body[data-theme="christmas_victorian"] .online-user-chip {
-    background: var(--gems-victorian-moss) !important;
-    color: var(--gems-victorian-ivory) !important;
-    border-color: rgba(197, 161, 90, .3) !important;
-  }
-  body[data-theme="christmas_victorian"] .status-badge.closed {
-    background: #5A252B !important;
-    color: #F2D8D6 !important;
-  }
-  body[data-theme="christmas_victorian"] .status-badge.offline {
-    background: #403A35 !important;
-    color: #C4B8A6 !important;
-  }
-  body[data-theme="christmas_victorian"] .audio-notice.unmuted {
-    background: #244A35 !important; color: #E6F3E8 !important;
-  }
-  body[data-theme="christmas_victorian"] .audio-notice.muted {
-    background: #5A4725 !important; color: #F5E7C6 !important;
-  }
-  body[data-theme="christmas_victorian"] button:focus-visible,
-  body[data-theme="christmas_victorian"] input:focus-visible,
-  body[data-theme="christmas_victorian"] a:focus-visible {
-    outline: 2px solid var(--gems-victorian-gold) !important;
-    outline-offset: 2px;
-  }
-
-  @media (max-width: 600px) {
-    body[data-theme="christmas_victorian"] .card,
-    body[data-theme="christmas_victorian"] .online-details,
-    body[data-theme="christmas_victorian"] .script-settings-details,
-    body[data-theme="christmas_victorian"] .blacklist-details,
-    body[data-theme="christmas_victorian"] .playlist-picker-card {
-      box-shadow: 0 3px 12px rgba(0, 0, 0, .18);
-    }
-  }
-
-  /* =========================================================
-    PHASE 3 — VICTORIAN DECORATIONS
-    Decorative-only layer: no controls, player logic, or theme data changes.
-    ========================================================= */
-  body[data-theme="christmas_victorian"] .app-navbar {
-    padding-top: 17px;
-  }
-  body[data-theme="christmas_victorian"] .victorian-navbar-garland {
-    position: absolute;
-    top: 0;
-    left: 0;
-    display: block;
-    width: 100%;
-    height: 25px;
-    overflow: visible;
-    pointer-events: none;
-    z-index: 2;
-    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .35));
-  }
-  body[data-theme="christmas_victorian"] .app-navbar-bar {
-    position: relative;
-    border-top-color: rgba(197, 161, 90, .72) !important;
-  }
-  body[data-theme="christmas_victorian"] .app-navbar-toggle {
-    box-shadow: inset 0 0 0 1px rgba(197, 161, 90, .22), 0 1px 4px rgba(0, 0, 0, .24);
-  }
-
-  /* Fine antique corner-work on content cards; kept inside the card padding. */
-  body[data-theme="christmas_victorian"] .card {
-    position: relative;
-    isolation: isolate;
-  }
-  body[data-theme="christmas_victorian"] .card::before {
-    content: "";
-    position: absolute;
-    inset: 6px;
-    border-radius: 8px;
-    pointer-events: none;
-    z-index: 0;
-    background:
-      linear-gradient(var(--gems-victorian-gold), var(--gems-victorian-gold)) left top / 18px 1px no-repeat,
-      linear-gradient(var(--gems-victorian-gold), var(--gems-victorian-gold)) left top / 1px 18px no-repeat,
-      linear-gradient(var(--gems-victorian-gold), var(--gems-victorian-gold)) right top / 18px 1px no-repeat,
-      linear-gradient(var(--gems-victorian-gold), var(--gems-victorian-gold)) right top / 1px 18px no-repeat,
-      linear-gradient(var(--gems-victorian-gold), var(--gems-victorian-gold)) left bottom / 18px 1px no-repeat,
-      linear-gradient(var(--gems-victorian-gold), var(--gems-victorian-gold)) left bottom / 1px 18px no-repeat,
-      linear-gradient(var(--gems-victorian-gold), var(--gems-victorian-gold)) right bottom / 18px 1px no-repeat,
-      linear-gradient(var(--gems-victorian-gold), var(--gems-victorian-gold)) right bottom / 1px 18px no-repeat;
-    opacity: .78;
-  }
-  body[data-theme="christmas_victorian"] .card::after {
-    content: "❧";
-    position: absolute;
-    top: 5px;
-    left: 8px;
-    color: var(--gems-victorian-gold);
-    font-family: Georgia, serif;
-    font-size: 13px;
-    line-height: 1;
-    opacity: .82;
-    pointer-events: none;
-    z-index: 0;
-  }
-  body[data-theme="christmas_victorian"] .card > * {
-    position: relative;
-    z-index: 1;
-  }
-
-  @media (max-width: 600px) {
-    body[data-theme="christmas_victorian"] .app-navbar { padding-top: 13px; }
-    body[data-theme="christmas_victorian"] .victorian-navbar-garland { height: 20px; }
-    body[data-theme="christmas_victorian"] .card::before { inset: 5px; opacity: .58; }
-    body[data-theme="christmas_victorian"] .card::after { top: 4px; left: 6px; font-size: 11px; opacity: .65; }
-  }
+   GEMS RADIO — VICTORIAN CHRISTMAS (2026 COMPLETE REMAKE)
+   Ngôn ngữ thiết kế: Dinh Thự Đêm Giáng Sinh · Kem Ngà Sáp Ong ·
+   Đồng Thau Đánh Bóng · Nhung Đỏ Rượu Vang & Xanh Thông Hoàng Gia
+   Trọn bộ Phase 1 -> Phase 5 (Font dày khỏe Be Vietnam Pro)
+   Isolated 100% under body[data-theme="christmas_victorian"]
+   ========================================================= */
 
 /* =========================================================
-    GEMS RADIO · VICTORIAN CHRISTMAS · PHASE 4
-    Red Velvet Player visual treatment only.
-    CSS-only: preserve player DOM, JavaScript, and playback behavior.
-    ========================================================= */
-  body[data-theme="christmas_victorian"] #playerCard {
-    background: var(--gems-victorian-wine) !important;
-    color: var(--gems-victorian-ivory) !important;
-    border: 2px solid var(--gems-victorian-gold) !important;
-    box-shadow:
-      inset 0 0 0 1px rgba(233, 221, 200, .08),
-      0 7px 22px rgba(0, 0, 0, .34) !important;
+   1. FOUNDATION — MATERIAL TOKENS & WINTER MANOR BACKDROP
+   ========================================================= */
+
+body[data-theme="christmas_victorian"] {
+  color-scheme: dark;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: rgba(217, 168, 78, 0.18);
+
+  /* Lớp 1: Giấy Kem Ngà Sáp Ong (Warm Beeswax Parchment Outer Card) */
+  --vic-paper-top: #FCF6E8;
+  --vic-paper: #F4EAD5;
+  --vic-paper-soft: #E9DABE;
+  --vic-paper-lip: #D2BC94;
+  --vic-vellum: #FFFDF8;
+
+  /* Lớp 2: Khoang Gỗ Gụ Đêm Đông (Deep Midnight Mahogany Inner Bay) */
+  --vic-bay: #191215;
+  --vic-bay-elevated: #261B20;
+  --vic-bay-hover: #35242B;
+  --vic-bay-border: rgba(217, 168, 78, 0.40);
+
+  /* Nhung Đỏ Rượu Vang (Velvet Mulled Wine), Xanh Thông (Manor Pine) & Đồng Thau (Brass) */
+  --vic-wine-top: #B8243D;
+  --vic-wine: #96192E;
+  --vic-wine-hover: #C82B45;
+  --vic-wine-lip: #5D0B19;
+
+  --vic-pine-top: #236549;
+  --vic-pine: #174934;
+  --vic-pine-lip: #0C2B1E;
+
+  --vic-brass-bright: #F7D98C;
+  --vic-brass-top: #EAC16D;
+  --vic-brass: #CE9D46;
+  --vic-brass-lip: #8D621B;
+  --vic-brass-seam: #53360B;
+
+  /* Mực in trên giấy ngà & chữ sáng trong khoang gỗ gụ */
+  --vic-ink: #221417;
+  --vic-ink-title: #6E1323;
+  --vic-ink-muted: #655048;
+  --vic-bay-text: #FAF1E0;
+  --vic-bay-muted: #C7B299;
+
+  /* Typography dày khỏe, nét đều, dấu tiếng Việt sắc nét dễ đọc */
+  --vic-display: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --vic-ui-font: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+  --gems-chat-accent: #96192E;
+  --gems-chat-accent-contrast: #FFF7E8;
+  --gems-chat-picker-bg: #191215;
+  --gems-chat-picker-text: #FAF1E0;
+
+  /* Nền Dinh Thự Đêm Đông: Xanh thông đêm sâu pha ánh lửa lò sưởi & đèn bão đồng ấm */
+  background-color: #121817 !important;
+  background-image:
+    radial-gradient(rgba(247, 217, 140, 0.08) 1px, transparent 1px),
+    repeating-linear-gradient(
+      45deg,
+      rgba(217, 168, 78, 0.022) 0px,
+      rgba(217, 168, 78, 0.022) 1px,
+      transparent 1px,
+      transparent 22px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      rgba(217, 168, 78, 0.02) 0px,
+      rgba(217, 168, 78, 0.02) 1px,
+      transparent 1px,
+      transparent 22px
+    ),
+    radial-gradient(circle at 50% 7%, rgba(236, 188, 96, 0.20) 0%, transparent 46%),
+    radial-gradient(circle at 85% 82%, rgba(158, 27, 50, 0.24) 0%, transparent 50%),
+    radial-gradient(circle at 12% 78%, rgba(23, 73, 52, 0.30) 0%, transparent 50%),
+    linear-gradient(180deg, #13251E 0%, #191317 54%, #101514 100%) !important;
+  background-size: 20px 20px, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100% !important;
+  background-attachment: fixed !important;
+  color: var(--vic-bay-text) !important;
+}
+
+/* Ẩn dây garland chật trên Navbar cũ vì đã chuyển vòng thông hoàng gia lên Header */
+body[data-theme="christmas_victorian"] .victorian-navbar-garland {
+  display: none !important;
+}
+
+/* =========================================================
+   2. HEADER — LÒ SƯỞI DINH THỰ, VÒNG THÔNG & ĐÔI ĐÈN BÃO ĐỒNG
+   ========================================================= */
+
+body[data-theme="christmas_victorian"] .header {
+  position: relative;
+  isolation: isolate;
+  padding: 23px 44px 13px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #183E2E 0%, #142B22 52%, #241419 100%);
+  border: 2px solid var(--vic-brass);
+  box-shadow:
+    inset 0 0 0 3px rgba(15, 10, 12, 0.48),
+    inset 0 0 0 4.5px rgba(247, 217, 140, 0.30),
+    inset 0 -3px 0 #120B0D,
+    0 5px 0 #090607,
+    0 14px 28px rgba(0, 0, 0, 0.55);
+  overflow: visible;
+}
+
+body[data-theme="christmas_victorian"] .victorian-header-garland {
+  display: block;
+  position: absolute;
+  z-index: 2;
+  top: -7px;
+  left: 0;
+  width: 100%;
+  height: 46px;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+}
+
+body[data-theme="christmas_victorian"] .victorian-header-lamp {
+  position: absolute;
+  top: 9px;
+  z-index: 3;
+  width: 32px;
+  height: 50px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  pointer-events: none;
+  user-select: none;
+  transform-origin: 50% 0%;
+  animation: victorianLampSway 4.8s ease-in-out infinite;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5));
+}
+
+body[data-theme="christmas_victorian"] .victorian-header-lamp svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+body[data-theme="christmas_victorian"] .victorian-header-lamp-left {
+  left: 9px;
+}
+
+body[data-theme="christmas_victorian"] .victorian-header-lamp-right {
+  right: 9px;
+  animation-delay: -2.4s;
+}
+
+@keyframes victorianLampSway {
+  0%, 100% { transform: rotate(-3.2deg); }
+  50% { transform: rotate(3.2deg); }
+}
+
+body[data-theme="christmas_victorian"] .header h1,
+body[data-theme="christmas_victorian"] .header h1 * {
+  font-family: var(--vic-display);
+}
+
+body[data-theme="christmas_victorian"] .header h1 {
+  position: relative;
+  z-index: 2;
+  margin-bottom: 8px;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: var(--vic-brass-bright) !important;
+  text-shadow:
+    0 2px 0 #120B0D,
+    0 0 14px rgba(247, 217, 140, 0.28);
+  line-height: 1.2;
+}
+
+/* Thẻ Đồng bật/tắt Tuyết đêm Đông */
+body[data-theme="christmas_victorian"] #xmasSnowToggle {
+  position: relative;
+  z-index: 851;
+  margin: 0 auto 2px;
+  padding: 5px 14px;
+  min-height: 30px;
+  width: auto;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #2C171D 0%, #1B0F13 100%);
+  border: 1.5px solid var(--vic-brass-top);
+  color: var(--vic-brass-bright);
+  font-family: var(--vic-ui-font);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 195, 0.22),
+    0 2px 6px rgba(0, 0, 0, 0.45);
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+body[data-theme="christmas_victorian"] #xmasSnowToggle:hover {
+  background: linear-gradient(180deg, #3E1E27 0%, #261419 100%);
+  border-color: #FFF0BE;
+}
+
+body[data-theme="christmas_victorian"] #xmasSnowToggle[aria-pressed="false"] {
+  background: rgba(24, 17, 20, 0.72);
+  color: var(--vic-bay-muted);
+  border-color: rgba(206, 157, 70, 0.42);
+  box-shadow: none;
+}
+
+/* =========================================================
+   3. NAVBAR — THANH ĐIỀU HƯỚNG KEM NGÀ NẸP ĐỒNG THAU
+   ========================================================= */
+
+body[data-theme="christmas_victorian"] .app-navbar {
+  padding-top: 0;
+}
+
+body[data-theme="christmas_victorian"] .app-navbar-bar {
+  background: linear-gradient(180deg, var(--vic-paper-top) 0%, var(--vic-paper) 100%) !important;
+  border: 2px solid var(--vic-brass) !important;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1.5px 0 #FFFFFF,
+    inset 0 -2.5px 0 var(--vic-paper-lip),
+    0 4px 0 #0B0809,
+    0 10px 20px rgba(0, 0, 0, 0.38);
+}
+
+/* Công tắc bật/tắt form kiểu Rãnh Gỗ Gụ & Đồng Xu Đồng Thau trên nền Xanh Thông */
+body[data-theme="christmas_victorian"] .form-switch-track {
+  background: #23171B;
+  border: 1.5px solid var(--vic-brass-lip);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.6),
+    0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+body[data-theme="christmas_victorian"] .form-switch-track::before {
+  width: 19px;
+  height: 19px;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, #FFFDF8 0%, #DFCCA8 100%);
+  border: 0;
+  box-shadow:
+    inset 0 1px 0 #FFFFFF,
+    0 1px 3px rgba(0, 0, 0, 0.55);
+}
+
+body[data-theme="christmas_victorian"] .form-switch input:checked + .form-switch-track {
+  background: linear-gradient(90deg, #174934 0%, #246A4D 100%);
+  border-color: #0E3122;
+  box-shadow:
+    inset 0 1px 4px rgba(0, 0, 0, 0.45),
+    0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+body[data-theme="christmas_victorian"] .form-switch input:checked + .form-switch-track::before {
+  transform: translate(20px, -50%);
+  background: linear-gradient(180deg, #FFF3BD 0%, #D9A443 100%);
+  box-shadow:
+    0 0 8px rgba(247, 217, 140, 0.7),
+    inset 0 1px 0 #FFFFFF;
+}
+
+body[data-theme="christmas_victorian"] .app-navbar-session-timer {
+  font-family: var(--vic-ui-font);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--vic-bay);
+  color: var(--vic-brass-bright) !important;
+  border: 1.5px solid var(--vic-brass);
+  box-shadow:
+    inset 0 1.5px 4px rgba(0, 0, 0, 0.6),
+    0 1px 0 rgba(255, 255, 255, 0.78);
+}
+
+/* Nút Menu ☰ tạo dáng Phím Nhung Đỏ Rượu Vang Nẹp Đồng */
+body[data-theme="christmas_victorian"] .app-navbar-toggle {
+  background: linear-gradient(180deg, var(--vic-wine-top) 0%, var(--vic-wine) 100%) !important;
+  color: var(--vic-brass-bright) !important;
+  border-radius: 9px;
+  border: 1.5px solid var(--vic-wine-lip) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 232, 185, 0.4),
+    inset 0 -2px 0 var(--vic-wine-lip),
+    0 2px 0 #160C0F;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+
+body[data-theme="christmas_victorian"] .app-navbar-toggle:hover {
+  background: linear-gradient(180deg, var(--vic-brass-top) 0%, var(--vic-brass) 100%) !important;
+  color: var(--vic-ink) !important;
+  border-color: var(--vic-brass-seam) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 250, 224, 0.75),
+    inset 0 -2px 0 var(--vic-brass-lip),
+    0 2px 0 #160C0F;
+}
+
+body[data-theme="christmas_victorian"] .app-navbar-toggle:active {
+  transform: translateY(1.5px);
+}
+
+body[data-theme="christmas_victorian"] .app-navbar-dropdown {
+  max-width: calc(100vw - 24px);
+  z-index: 1002;
+  padding: 8px;
+  background: linear-gradient(180deg, var(--vic-paper-top) 0%, var(--vic-paper) 100%) !important;
+  color: var(--vic-ink) !important;
+  border: 2px solid var(--vic-brass) !important;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 0 0 2px #FFFDF8,
+    inset 0 0 0 3px rgba(23, 73, 52, 0.22),
+    0 6px 0 #0B0809,
+    0 18px 34px rgba(0, 0, 0, 0.56);
+}
+
+body[data-theme="christmas_victorian"] .app-navbar-item {
+  color: var(--vic-ink) !important;
+  font-weight: 700;
+  border-radius: 8px;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+body[data-theme="christmas_victorian"] .app-navbar-item:hover {
+  background: linear-gradient(90deg, var(--vic-pine) 0%, #1F5B41 100%) !important;
+  color: var(--vic-brass-bright) !important;
+}
+
+body[data-theme="christmas_victorian"] .app-navbar-divider {
+  height: 1.5px;
+  background: rgba(110, 19, 35, 0.18);
+}
+
+body[data-theme="christmas_victorian"] .app-navbar-section-label {
+  font-family: var(--vic-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vic-wine) !important;
+}
+
+/* =========================================================
+   4. THẺ KEM NGÀ SÁP ONG 2 LỚP (.card) & FORM NHUNG ĐỎ ĐỒNG THAU
+   ========================================================= */
+
+body[data-theme="christmas_victorian"] .card {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(180deg, var(--vic-paper-top) 0%, var(--vic-paper) 100%) !important;
+  color: var(--vic-ink) !important;
+  border: 2px solid var(--vic-brass) !important;
+  border-radius: 16px;
+  box-shadow:
+    inset 0 0 0 3px #FFFDF8,
+    inset 0 0 0 4px rgba(23, 73, 52, 0.24),
+    inset 0 -3px 0 var(--vic-paper-lip),
+    0 5px 0 #0B0809,
+    0 14px 28px rgba(0, 0, 0, 0.46);
+}
+
+/* Nẹp góc đồng thau cổ điển ở góc trên-trái & dưới-phải thẻ */
+body[data-theme="christmas_victorian"] .card::before,
+body[data-theme="christmas_victorian"] .card::after {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+body[data-theme="christmas_victorian"] .card::before {
+  top: 7px;
+  left: 7px;
+  border-top: 2px solid rgba(150, 25, 46, 0.52);
+  border-left: 2px solid rgba(150, 25, 46, 0.52);
+  border-top-left-radius: 4px;
+}
+
+body[data-theme="christmas_victorian"] .card::after {
+  right: 7px;
+  bottom: 9px;
+  border-right: 2px solid rgba(150, 25, 46, 0.52);
+  border-bottom: 2px solid rgba(150, 25, 46, 0.52);
+  border-bottom-right-radius: 4px;
+}
+
+body[data-theme="christmas_victorian"] .card-title,
+body[data-theme="christmas_victorian"] .card-title * {
+  font-family: var(--vic-display);
+}
+
+body[data-theme="christmas_victorian"] .card-title {
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  color: var(--vic-ink-title) !important;
+}
+
+body[data-theme="christmas_victorian"] #formMascots {
+  padding-bottom: 12px;
+  border-bottom: 1.5px solid rgba(23, 73, 52, 0.2);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.78);
+}
+
+body[data-theme="christmas_victorian"] .form-countdown {
+  font-family: var(--vic-ui-font);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--vic-bay);
+  color: var(--vic-brass-bright) !important;
+  border: 1.5px solid var(--vic-brass);
+  box-shadow:
+    inset 0 1.5px 4px rgba(0, 0, 0, 0.6),
+    0 1px 0 rgba(255, 255, 255, 0.78);
+}
+
+/* Ô nhập liệu nền giấy quyến sáng viền đồng thau */
+body[data-theme="christmas_victorian"] input[type="text"],
+body[data-theme="christmas_victorian"] input[type="number"],
+body[data-theme="christmas_victorian"] textarea {
+  background: var(--vic-vellum) !important;
+  color: var(--vic-ink) !important;
+  border: 1.5px solid #C49E59 !important;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 2px 4px rgba(45, 26, 15, 0.1),
+    0 1px 0 rgba(255, 255, 255, 0.85);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+body[data-theme="christmas_victorian"] input[type="text"]::placeholder,
+body[data-theme="christmas_victorian"] textarea::placeholder {
+  color: #846E5D !important;
+  opacity: 0.9;
+}
+
+body[data-theme="christmas_victorian"] input[type="text"]:focus,
+body[data-theme="christmas_victorian"] input[type="number"]:focus,
+body[data-theme="christmas_victorian"] textarea:focus {
+  background: #FFFFFF !important;
+  border-color: var(--vic-wine) !important;
+  outline: none !important;
+  box-shadow:
+    inset 0 1px 3px rgba(45, 26, 15, 0.08),
+    0 0 0 3px rgba(206, 157, 70, 0.30);
+}
+
+/* Nút GỬI BÀI HÁT tạo dáng Phím Nhung Đỏ Rượu Vang Nẹp Đồng Thau 3D */
+body[data-theme="christmas_victorian"] .btn-submit,
+body[data-theme="christmas_victorian"] .btn-submit * {
+  font-family: var(--vic-display);
+}
+
+body[data-theme="christmas_victorian"] .btn-submit {
+  position: relative;
+  padding: 13px 34px 15px;
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, var(--vic-wine-top) 0%, var(--vic-wine) 62%, #791123 100%) !important;
+  color: #FFF8EA !important;
+  border: 2px solid var(--vic-brass-top) !important;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 238, 192, 0.48),
+    inset 0 0 0 2px rgba(247, 217, 140, 0.18),
+    inset 0 -3px 0 var(--vic-wine-lip),
+    0 3.5px 0 #160C0F,
+    0 8px 16px rgba(0, 0, 0, 0.34);
+  text-shadow: 0 1px 2px rgba(40, 4, 10, 0.6);
+  transition: background 0.16s ease, transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+/* Đinh tán hoa thị đồng thau đối xứng hai bên nút chính */
+body[data-theme="christmas_victorian"] .btn-submit::before,
+body[data-theme="christmas_victorian"] .btn-submit::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  transform: translateY(-50%) rotate(45deg);
+  background: var(--vic-brass-bright);
+  border: 1px solid #68440D;
+  box-shadow: 0 0 6px rgba(247, 217, 140, 0.55);
+  pointer-events: none;
+}
+
+body[data-theme="christmas_victorian"] .btn-submit::before {
+  left: 15px;
+}
+
+body[data-theme="christmas_victorian"] .btn-submit::after {
+  right: 15px;
+}
+
+body[data-theme="christmas_victorian"] .btn-submit:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--vic-wine-hover) 0%, #A71D34 62%, #851326 100%) !important;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 242, 205, 0.6),
+    inset 0 0 0 2px rgba(247, 217, 140, 0.25),
+    inset 0 -3px 0 var(--vic-wine-lip),
+    0 4.5px 0 #160C0F,
+    0 10px 20px rgba(0, 0, 0, 0.4);
+}
+
+body[data-theme="christmas_victorian"] .btn-submit:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 3px rgba(0, 0, 0, 0.35),
+    0 1px 0 #160C0F;
+}
+
+body[data-theme="christmas_victorian"] .btn-submit:disabled {
+  background: #D8CCB4 !important;
+  color: #746656 !important;
+  border-color: #B6A382 !important;
+  box-shadow: inset 0 -2px 0 #C1B296;
+  text-shadow: none;
+  opacity: 0.88;
+}
+
+body[data-theme="christmas_victorian"] .btn-submit:disabled::before,
+body[data-theme="christmas_victorian"] .btn-submit:disabled::after {
+  background: #AE9D7D;
+  border-color: #88785B;
+  box-shadow: none;
+}
+
+/* =========================================================
+   5. ONLINE BAR & CHI TIẾT NGƯỜI DÙNG ĐANG ONLINE
+   ========================================================= */
+
+body[data-theme="christmas_victorian"] .online-bar {
+  background: linear-gradient(180deg, var(--vic-paper-top) 0%, var(--vic-paper) 100%) !important;
+  color: var(--vic-ink) !important;
+  border: 2px solid var(--vic-brass) !important;
+  border-radius: 13px;
+  box-shadow:
+    inset 0 1.5px 0 #FFFFFF,
+    inset 0 -2.5px 0 var(--vic-paper-lip),
+    0 4px 0 #0B0809;
+}
+
+body[data-theme="christmas_victorian"] .online-summary {
+  color: var(--vic-ink) !important;
+  font-weight: 700;
+}
+
+body[data-theme="christmas_victorian"] #onlineUserCount {
+  font-family: var(--vic-ui-font);
+  font-size: 14px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--vic-pine);
+  color: var(--vic-brass-bright) !important;
+  border: 1.5px solid var(--vic-brass);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+body[data-theme="christmas_victorian"] .online-details-toggle {
+  background: linear-gradient(180deg, var(--vic-brass-top) 0%, var(--vic-brass) 100%) !important;
+  color: var(--vic-ink) !important;
+  border: 1.5px solid var(--vic-brass-seam) !important;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 224, 0.72),
+    inset 0 -2px 0 var(--vic-brass-lip);
+}
+
+body[data-theme="christmas_victorian"] .online-details-toggle:hover {
+  background: linear-gradient(180deg, var(--vic-wine-top) 0%, var(--vic-wine) 100%) !important;
+  color: var(--vic-brass-bright) !important;
+  border-color: var(--vic-wine-lip) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 185, 0.4),
+    inset 0 -2px 0 var(--vic-wine-lip);
+}
+
+body[data-theme="christmas_victorian"] .online-details {
+  background: linear-gradient(180deg, var(--vic-paper-top) 0%, var(--vic-paper) 100%) !important;
+  color: var(--vic-ink) !important;
+  border: 2px solid var(--vic-brass) !important;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 0 0 2.5px #FFFDF8,
+    inset 0 -2.5px 0 var(--vic-paper-lip),
+    0 5px 0 #0B0809;
+}
+
+body[data-theme="christmas_victorian"] .online-detail-title,
+body[data-theme="christmas_victorian"] .online-detail-title * {
+  font-family: var(--vic-display);
+}
+
+body[data-theme="christmas_victorian"] .online-detail-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  color: var(--vic-ink-title) !important;
+}
+
+body[data-theme="christmas_victorian"] .online-user-chip {
+  background: var(--vic-bay) !important;
+  color: var(--vic-bay-text) !important;
+  border: 1.5px solid var(--vic-bay-border) !important;
+  border-left: 3.5px solid var(--vic-pine-top) !important;
+  border-radius: 8px;
+}
+
+body[data-theme="christmas_victorian"] .online-connections,
+body[data-theme="christmas_victorian"] .online-empty {
+  color: var(--vic-ink-muted) !important;
+}
+
+body[data-theme="christmas_victorian"] .online-connections strong {
+  color: var(--vic-wine) !important;
+}
+
+/* =========================================================
+   6. PLAYLIST SCANNER & PREVIEW — KEM NGÀ & KHOANG GỖ GỤ
+   ========================================================= */
+
+body[data-theme="christmas_victorian"] #playlistScanPanel {
+  background: linear-gradient(180deg, var(--vic-paper-top) 0%, var(--vic-paper) 100%) !important;
+  border: 2px solid var(--vic-brass) !important;
+  border-radius: 16px !important;
+  color: var(--vic-ink) !important;
+  box-shadow:
+    inset 0 0 0 3px #FFFDF8,
+    inset 0 -3px 0 var(--vic-paper-lip),
+    0 5px 0 #0B0809,
+    0 14px 26px rgba(0, 0, 0, 0.45) !important;
+}
+
+body[data-theme="christmas_victorian"] #playlistResultPanel {
+  background: var(--vic-bay) !important;
+  border: 2px solid var(--vic-brass) !important;
+  border-radius: 12px !important;
+  color: var(--vic-bay-text) !important;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55) !important;
+}
+
+body[data-theme="christmas_victorian"] #playlistScanStatus,
+body[data-theme="christmas_victorian"] #playlistSelectedCount {
+  color: var(--vic-ink-muted);
+  font-weight: 700;
+}
+
+body[data-theme="christmas_victorian"] #playlistScanPanel input[type="checkbox"] {
+  accent-color: var(--vic-wine);
+  cursor: pointer;
+}
+
+body[data-theme="christmas_victorian"] #playlistVideoList > div {
+  background: var(--vic-bay) !important;
+  border: 1.5px solid var(--vic-bay-border) !important;
+  border-radius: 10px !important;
+  color: var(--vic-bay-text) !important;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+body[data-theme="christmas_victorian"] #playlistVideoList > div:hover {
+  background: var(--vic-bay-hover) !important;
+  border-color: var(--vic-brass-bright) !important;
+}
+
+body[data-theme="christmas_victorian"] #playlistProgressBar {
+  background: linear-gradient(90deg, var(--vic-pine-top) 0%, var(--vic-brass-top) 100%) !important;
+}
+
+body[data-theme="christmas_victorian"] #playlistPreviewContinue {
+  font-family: var(--vic-display);
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, var(--vic-wine-top) 0%, var(--vic-wine) 100%) !important;
+  color: #FFF8EA !important;
+  border: 2px solid var(--vic-brass-top) !important;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 238, 192, 0.45),
+    inset 0 -2.5px 0 var(--vic-wine-lip),
+    0 2.5px 0 #160C0F !important;
+}
+
+body[data-theme="christmas_victorian"] #playlistPreviewCancel {
+  font-family: var(--vic-display);
+  font-weight: 800;
+  background: linear-gradient(180deg, var(--vic-brass-top) 0%, var(--vic-brass) 100%) !important;
+  color: var(--vic-ink) !important;
+  border: 2px solid var(--vic-brass-seam) !important;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 250, 224, 0.72),
+    inset 0 -2.5px 0 var(--vic-brass-lip),
+    0 2.5px 0 #160C0F !important;
+}
+
+body[data-theme="christmas_victorian"] #playlistResultClose {
+  font-family: var(--vic-display);
+  font-weight: 800;
+  background: var(--vic-bay-elevated) !important;
+  color: var(--vic-brass-bright) !important;
+  border: 1.5px solid var(--vic-brass) !important;
+  border-radius: 9px;
+}
+
+/* =========================================================
+   7. PHASE 3 — ĐẦU PHÁT NHẠC VELVET BRASS (#playerCard) &
+      ĐỒNG HỒ QUẢ QUÝT ĐỒNG THAU (wheelCanvas)
+   ========================================================= */
+
+body[data-theme="christmas_victorian"] #playerCard {
+  background: linear-gradient(180deg, var(--vic-paper-top) 0%, var(--vic-paper) 100%) !important;
+  color: var(--vic-ink) !important;
+  border: 2px solid var(--vic-brass) !important;
+  border-top: 6px solid var(--vic-wine) !important;
+  border-radius: 18px !important;
+  box-shadow:
+    inset 0 0 0 3px #FFFDF8,
+    inset 0 0 0 4px rgba(23, 73, 52, 0.24),
+    inset 0 -3.5px 0 var(--vic-paper-lip),
+    0 6px 0 #0B0809,
+    0 16px 32px rgba(0, 0, 0, 0.52) !important;
+}
+
+body[data-theme="christmas_victorian"] #playerCard .card-title,
+body[data-theme="christmas_victorian"] #playerCard #playerTitleText {
+  font-family: var(--vic-display);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--vic-ink-title) !important;
+}
+
+body[data-theme="christmas_victorian"] #playerCard .player-label,
+body[data-theme="christmas_victorian"] #playerCard .winner-sender-row,
+body[data-theme="christmas_victorian"] #playerCard .winner-sender-label,
+body[data-theme="christmas_victorian"] #playerCard .action-label {
+  color: var(--vic-ink-muted) !important;
+  font-weight: 700;
+}
+
+body[data-theme="christmas_victorian"] #playerCard #winnerUser,
+body[data-theme="christmas_victorian"] #playerCard .action-user {
+  display: inline-block;
+  padding: 1px 10px;
+  border-radius: 999px;
+  background: var(--vic-pine);
+  color: var(--vic-brass-bright) !important;
+  border: 1.5px solid var(--vic-brass);
+  font-weight: 800;
+}
+
+body[data-theme="christmas_victorian"] #playerCard .audio-notice {
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-weight: 700;
+}
+
+body[data-theme="christmas_victorian"] #playerCard .audio-notice.unmuted {
+  background: var(--vic-pine) !important;
+  color: var(--vic-brass-bright) !important;
+  border: 1.5px solid var(--vic-brass);
+}
+
+body[data-theme="christmas_victorian"] #playerCard .audio-notice.muted {
+  background: #35161E !important;
+  color: #FFE4C4 !important;
+  border: 1.5px solid var(--vic-wine-top);
+}
+
+body[data-theme="christmas_victorian"] #playerCard .player-wrapper {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border: 3px solid var(--vic-brass);
+  border-radius: 12px;
+  background: #0E090B;
+  box-shadow:
+    0 2px 0 rgba(255, 255, 255, 0.8),
+    0 6px 16px rgba(0, 0, 0, 0.36);
+}
+
+body[data-theme="christmas_victorian"] #playerCard .playback-timeline {
+  min-width: 0;
+  margin-top: 12px;
+  padding: 10px 13px 13px;
+  background: var(--vic-bay) !important;
+  border: 2px solid var(--vic-brass) !important;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.62),
+    0 1.5px 0 rgba(255, 255, 255, 0.8);
+}
+
+body[data-theme="christmas_victorian"] #playerCard .audio-controls {
+  min-width: 0;
+  margin-top: 10px;
+  padding: 10px clamp(7px, 2vw, 13px);
+  background: var(--vic-bay) !important;
+  border: 2px solid var(--vic-brass) !important;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.62),
+    0 1.5px 0 rgba(255, 255, 255, 0.8);
+}
+
+body[data-theme="christmas_victorian"] #playerCard #playbackCurrentTime,
+body[data-theme="christmas_victorian"] #playerCard #playbackDuration {
+  font-family: var(--vic-ui-font);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+body[data-theme="christmas_victorian"] #playerCard #playbackCurrentTime {
+  color: var(--vic-brass-bright) !important;
+  text-shadow: 0 0 8px rgba(247, 217, 140, 0.32);
+}
+
+body[data-theme="christmas_victorian"] #playerCard #playbackDuration {
+  color: var(--vic-bay-muted) !important;
+}
+
+body[data-theme="christmas_victorian"] #playerCard .btn-playback-control {
+  background: linear-gradient(180deg, var(--vic-wine-top) 0%, var(--vic-wine) 100%) !important;
+  color: var(--vic-brass-bright) !important;
+  border: 1.5px solid var(--vic-brass-top) !important;
+  border-radius: 8px !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 192, 0.45),
+    inset 0 -2px 0 var(--vic-wine-lip),
+    0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+body[data-theme="christmas_victorian"] #playerCard .btn-playback-control:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--vic-wine-hover) 0%, #A71D34 100%) !important;
+}
+
+/* Thanh trượt Timeline chạy màu thật trên Chromium/WebView2 bằng --neon-timeline-progress */
+body[data-theme="christmas_victorian"] #playerCard #playbackTimeline {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent !important;
+  touch-action: pan-y;
+}
+
+body[data-theme="christmas_victorian"] #playerCard #playbackTimeline::-webkit-slider-runnable-track {
+  height: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    #9E1B32 0%,
+    #E2B45A var(--neon-timeline-progress, 0%),
+    #2D1F23 var(--neon-timeline-progress, 0%),
+    #2D1F23 100%
+  );
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+body[data-theme="christmas_victorian"] #playerCard #playbackTimeline::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #FFF7CC 0%, #D6A141 100%);
+  border: 2px solid #231418;
+  box-shadow:
+    0 0 8px rgba(247, 217, 140, 0.5),
+    inset 0 1px 0 #FFFFFF;
+}
+
+body[data-theme="christmas_victorian"] #playerCard #playbackTimeline::-moz-range-track {
+  height: 8px;
+  border: 0;
+  border-radius: 999px;
+  background: #2D1F23;
+}
+
+body[data-theme="christmas_victorian"] #playerCard #playbackTimeline::-moz-range-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #9E1B32, #E2B45A);
+}
+
+body[data-theme="christmas_victorian"] #playerCard #playbackTimeline::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #FFF7CC 0%, #D6A141 100%);
+  border: 2px solid #231418;
+  box-shadow: 0 0 8px rgba(247, 217, 140, 0.5);
+}
+
+body[data-theme="christmas_victorian"] #playerCard #playbackTimeline:disabled {
+  opacity: 0.9;
+  cursor: default;
+}
+
+body[data-theme="christmas_victorian"] #playerCard .btn-playback-sync,
+body[data-theme="christmas_victorian"] #playerCard .btn-audio-toggle,
+body[data-theme="christmas_victorian"] #playerCard .btn-auto-play {
+  background: linear-gradient(180deg, var(--vic-brass-top) 0%, var(--vic-brass) 100%) !important;
+  color: var(--vic-ink) !important;
+  border: 1.5px solid var(--vic-brass-seam) !important;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 250, 224, 0.72),
+    inset 0 -2.5px 0 var(--vic-brass-lip),
+    0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+/* Khi bật nhạc: phím Loa sáng màu Xanh Thông Hoàng Gia */
+body[data-theme="christmas_victorian"] #playerCard .btn-audio-toggle.enabled {
+  background: linear-gradient(180deg, var(--vic-pine-top) 0%, var(--vic-pine) 100%) !important;
+  color: var(--vic-brass-bright) !important;
+  border-color: var(--vic-brass-top) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(190, 255, 224, 0.35),
+    inset 0 -2.5px 0 var(--vic-pine-lip),
+    0 0 10px rgba(35, 101, 73, 0.35);
+}
+
+body[data-theme="christmas_victorian"] #playerCard .btn-playback-sync:hover:not(:disabled),
+body[data-theme="christmas_victorian"] #playerCard .btn-audio-toggle:hover:not(:disabled),
+body[data-theme="christmas_victorian"] #playerCard .btn-auto-play:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--vic-wine-top) 0%, var(--vic-wine) 100%) !important;
+  color: var(--vic-brass-bright) !important;
+  border-color: var(--vic-brass-top) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 238, 192, 0.45),
+    inset 0 -2.5px 0 var(--vic-wine-lip);
+}
+
+body[data-theme="christmas_victorian"] #playerCard #volumeSlider {
+  height: 8px;
+  border-radius: 999px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+  touch-action: pan-y;
+}
+
+body[data-theme="christmas_victorian"] #playerCard #volumeSlider::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: transparent;
+}
+
+body[data-theme="christmas_victorian"] #playerCard #volumeSlider::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #FFF7CC 0%, #D6A141 100%);
+  border: 2px solid #231418;
+  box-shadow:
+    0 0 8px rgba(247, 217, 140, 0.5),
+    inset 0 1px 0 #FFFFFF;
+}
+
+body[data-theme="christmas_victorian"] #playerCard #volumeSlider::-moz-range-track {
+  height: 8px;
+  border-radius: 999px;
+  background: #2D1F23;
+}
+
+body[data-theme="christmas_victorian"] #playerCard #volumeSlider::-moz-range-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #9E1B32, #E2B45A);
+}
+
+body[data-theme="christmas_victorian"] #playerCard #volumeSlider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #FFF7CC 0%, #D6A141 100%);
+  border: 2px solid #231418;
+  box-shadow: 0 0 8px rgba(247, 217, 140, 0.5);
+}
+
+body[data-theme="christmas_victorian"] #playerCard .am-luong {
+  background: #110C0E !important;
+  border: 1.5px solid var(--vic-brass) !important;
+  border-radius: 9px;
+  box-shadow: inset 0 1.5px 4px rgba(0, 0, 0, 0.65);
+}
+
+body[data-theme="christmas_victorian"] #playerCard #volumeValue {
+  font-family: var(--vic-ui-font);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--vic-brass-bright) !important;
+}
+
+/* Vỏ Đồng Hồ Quả Quýt Đồng Thau quanh Vòng Quay */
+body[data-theme="christmas_victorian"] .wheel-container {
+  position: relative;
+  isolation: isolate;
+  z-index: 0;
+  margin: 18px auto 28px auto;
+  border-radius: 50%;
+}
+
+/* Vành khía bánh răng đồng hồ quả quýt bên ngoài */
+body[data-theme="christmas_victorian"] .wheel-container::before {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  z-index: -1;
+  border-radius: 50%;
+  border: 1.5px solid rgba(247, 217, 140, 0.62);
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(234, 193, 109, 0.72) 0deg 2deg,
+    transparent 2deg 6deg
+  );
+  -webkit-mask: radial-gradient(circle, transparent 0 82%, #000 83% 100%);
+  mask: radial-gradient(circle, transparent 0 82%, #000 83% 100%);
+  filter: drop-shadow(0 0 6px rgba(217, 168, 78, 0.35));
+  pointer-events: none;
+}
+
+body[data-theme="christmas_victorian"] .wheel-container canvas {
+  position: relative;
+  z-index: 1;
+  background: #171114;
+  box-shadow:
+    0 0 0 5px #1A1215,
+    0 0 0 8px #DFB15B,
+    0 9px 0 #0A0708,
+    0 20px 36px rgba(0, 0, 0, 0.6);
+}
+
+body[data-theme="christmas_victorian"] .wheel-container .pointer {
+  z-index: 3;
+  top: -15px;
+  border-left-width: 13px;
+  border-right-width: 13px;
+  border-top: 22px solid var(--vic-wine-top);
+  filter:
+    drop-shadow(0 2px 0 #F7D98C)
+    drop-shadow(0 -1.5px 0 #F7D98C)
+    drop-shadow(0 4px 6px rgba(0, 0, 0, 0.55));
+}
+
+/* =========================================================
+   8. PHASE 4A — COMMUNITY CHAT (PHÒNG KHÁCH LÒ SƯỞI VICTORIAN)
+   ========================================================= */
+
+body[data-theme="christmas_victorian"] #communityChatCard {
+  background: linear-gradient(180deg, var(--vic-paper-top) 0%, var(--vic-paper) 100%) !important;
+  border: 2px solid var(--vic-brass) !important;
+  border-radius: 16px;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-title,
+body[data-theme="christmas_victorian"] .community-chat-title * {
+  font-family: var(--vic-display);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-title {
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  color: var(--vic-ink-title);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-retention {
+  color: var(--vic-ink-muted);
+  font-weight: 600;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-manage-btn {
+  background: linear-gradient(180deg, var(--vic-brass-top) 0%, var(--vic-brass) 100%);
+  color: var(--vic-ink);
+  border: 1.5px solid var(--vic-brass-seam);
+  border-radius: 8px;
+  font-weight: 700;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 224, 0.72),
+    inset 0 -2px 0 var(--vic-brass-lip);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-manage-btn:hover {
+  background: linear-gradient(180deg, var(--vic-wine-top) 0%, var(--vic-wine) 100%);
+  color: var(--vic-brass-bright);
+  border-color: var(--vic-wine-lip);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 185, 0.4),
+    inset 0 -2px 0 var(--vic-wine-lip);
+}
+
+body[data-theme="christmas_victorian"] #communityChatMessages {
+  scrollbar-width: thin;
+  scrollbar-color: var(--vic-brass) #120C0E;
+}
+
+body[data-theme="christmas_victorian"] #communityChatMessages:not(.has-custom-background) {
+  background-color: #161013 !important;
+  background-image:
+    radial-gradient(rgba(247, 217, 140, 0.05) 1px, transparent 1px),
+    radial-gradient(circle at 50% 0%, rgba(150, 25, 46, 0.18) 0%, transparent 62%),
+    radial-gradient(circle at 15% 100%, rgba(23, 73, 52, 0.22) 0%, transparent 58%) !important;
+  background-size: 16px 16px, 100% 100%, 100% 100% !important;
+  border: 2px solid var(--vic-brass) !important;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 3px 10px rgba(0, 0, 0, 0.65),
+    0 1.5px 0 rgba(255, 255, 255, 0.8);
+}
+
+body[data-theme="christmas_victorian"] #communityChatMessages.has-custom-background {
+  border: 2px solid var(--vic-brass) !important;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 2px 8px rgba(0, 0, 0, 0.45),
+    0 1.5px 0 rgba(255, 255, 255, 0.8);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-empty {
+  color: var(--vic-bay-muted);
+  font-weight: 600;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-load-more {
+  background: var(--vic-bay-elevated);
+  color: var(--vic-brass-bright);
+  border: 1.5px solid var(--vic-bay-border);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-load-more:hover:not(:disabled) {
+  background: var(--vic-wine);
+  color: #FFF8EA;
+  border-color: var(--vic-brass-bright);
+}
+
+/* Bong bóng tin nhắn Gỗ Gụ, Xanh Thông & Nhung Đỏ Rượu Vang */
+body[data-theme="christmas_victorian"] .community-chat-message {
+  --community-chat-bubble-bg: #271C21;
+  background: rgba(39, 28, 33, 0.94) !important;
+  color: var(--vic-bay-text) !important;
+  border: 1.5px solid rgba(217, 168, 78, 0.36) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 195, 0.07),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-message.is-own {
+  --community-chat-bubble-bg: #174330;
+  background: linear-gradient(135deg, rgba(26, 78, 56, 0.95) 0%, rgba(18, 54, 39, 0.95) 100%) !important;
+  color: #FAF4E6 !important;
+  border: 1.5px solid rgba(247, 217, 140, 0.58) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 204, 0.14),
+    0 2px 8px rgba(0, 0, 0, 0.38);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-message.is-emphasized {
+  --community-chat-bubble-bg: #88172B;
+  background: linear-gradient(135deg, rgba(164, 27, 50, 0.96) 0%, rgba(116, 17, 34, 0.96) 100%) !important;
+  color: #FFFDF7 !important;
+  border: 2px solid var(--vic-brass-bright) !important;
+  box-shadow:
+    0 0 14px rgba(234, 193, 109, 0.28),
+    0 3px 10px rgba(0, 0, 0, 0.42);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-sender {
+  color: var(--vic-brass-bright);
+  font-weight: 800;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-message.is-own .community-chat-sender {
+  color: #FFE7A4;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-time,
+body[data-theme="christmas_victorian"] .community-chat-edited-label {
+  color: var(--vic-bay-muted);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-message.is-own .community-chat-time,
+body[data-theme="christmas_victorian"] .community-chat-message.is-own .community-chat-edited-label {
+  color: rgba(250, 241, 224, 0.8);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-read-icon {
+  color: var(--vic-brass-bright);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-sender-avatar {
+  border: 1.5px solid var(--vic-brass);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.38);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-reply-quote {
+  background: rgba(12, 8, 10, 0.5);
+  border-left: 3px solid var(--vic-brass-top);
+  color: var(--vic-bay-text);
+  border-radius: 4px;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-message-image {
+  border: 1.5px solid rgba(217, 168, 78, 0.48);
+  border-radius: 7px;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-message-actions {
+  border-top: 1px solid rgba(247, 217, 140, 0.16);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-action-btn {
+  color: #EADBC4;
+  border-radius: 6px;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-action-btn:hover,
+body[data-theme="christmas_victorian"] .community-chat-action-btn:focus-visible {
+  color: var(--vic-brass-bright);
+  background: rgba(247, 217, 140, 0.16);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-reaction-picker {
+  background: var(--vic-bay) !important;
+  color: var(--vic-bay-text) !important;
+  border: 1.5px solid var(--vic-brass) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-reaction-choice:hover,
+body[data-theme="christmas_victorian"] .community-chat-reaction-expand:hover {
+  background: rgba(247, 217, 140, 0.18);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-reaction-result {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(25, 18, 21, 0.88);
+  color: var(--vic-bay-text);
+  border: 1px solid rgba(217, 168, 78, 0.38);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-reaction-result.is-selected {
+  background: rgba(23, 73, 52, 0.92);
+  border-color: var(--vic-brass-bright);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-reaction-avatar {
+  border-color: #191215;
+}
+
+/* Thư viện hình nền Community Chat */
+body[data-theme="christmas_victorian"] .community-chat-bg-manager {
+  background: var(--vic-paper-soft) !important;
+  color: var(--vic-ink) !important;
+  border: 2px solid var(--vic-brass) !important;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-manager-head strong {
+  font-family: var(--vic-display);
+  font-size: 14.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--vic-ink-title);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-manager-head button {
+  background: linear-gradient(180deg, var(--vic-brass-top) 0%, var(--vic-brass) 100%);
+  color: var(--vic-ink);
+  border: 1.5px solid var(--vic-brass-seam);
+  border-radius: 8px;
+  box-shadow: inset 0 -1.5px 0 var(--vic-brass-lip);
+  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-manager-head button:hover {
+  background: linear-gradient(180deg, var(--vic-wine-top) 0%, var(--vic-wine) 100%);
+  color: var(--vic-brass-bright);
+  border-color: var(--vic-wine-lip);
+  box-shadow: inset 0 -1.5px 0 var(--vic-wine-lip);
+  transform: scale(1.04);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-manager-head button:active {
+  transform: scale(0.95);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-upload-label,
+body[data-theme="christmas_victorian"] #communityChatBackgroundPreviewUploadBtn {
+  background: linear-gradient(180deg, var(--vic-wine-top) 0%, var(--vic-wine) 100%);
+  color: #FFF8EA;
+  border: 1.5px solid var(--vic-brass-top);
+  border-radius: 8px;
+  font-weight: 700;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 192, 0.45),
+    inset 0 -2px 0 var(--vic-wine-lip);
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-upload-label:hover,
+body[data-theme="christmas_victorian"] #communityChatBackgroundPreviewUploadBtn:hover {
+  background: linear-gradient(180deg, var(--vic-wine-hover) 0%, #A71D34 100%);
+  transform: translateY(-1px);
+}
+
+body[data-theme="christmas_victorian"] #communityChatBackgroundPreviewCancelBtn {
+  background: var(--vic-paper);
+  color: var(--vic-ink);
+  border: 1.5px solid var(--vic-brass);
+  font-weight: 700;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-item {
+  background: var(--vic-bay);
+  color: var(--vic-bay-text);
+  border: 1.5px solid var(--vic-bay-border);
+  border-radius: 10px;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-item-name,
+body[data-theme="christmas_victorian"] .community-chat-bg-item-uploader {
+  color: var(--vic-bay-muted);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-item.active {
+  outline: 2px solid var(--vic-brass-bright);
+  border-color: var(--vic-brass-bright);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-item button:not(.delete) {
+  background: linear-gradient(180deg, var(--vic-wine-top) 0%, var(--vic-wine) 100%) !important;
+  color: #FFF8EA !important;
+  border: 1.5px solid var(--vic-brass-top) !important;
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--vic-wine-lip);
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-item button:not(.delete):hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--vic-wine-hover) 0%, #A71D34 100%) !important;
+  transform: translateY(-1px);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-item button:not(.delete):disabled {
+  background: var(--vic-pine) !important;
+  color: var(--vic-brass-bright) !important;
+  border-color: var(--vic-brass) !important;
+  box-shadow: none;
+  opacity: 0.95;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-item button.delete {
+  background: var(--vic-bay-elevated) !important;
+  color: var(--vic-bay-text) !important;
+  border: 1.5px solid var(--vic-bay-border) !important;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-item button.delete:hover:not(:disabled) {
+  background: #4E1320 !important;
+  color: #FFD9CE !important;
+  border-color: var(--vic-wine-top) !important;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-reset-btn {
+  background: linear-gradient(180deg, var(--vic-paper-top) 0%, var(--vic-paper) 100%) !important;
+  color: var(--vic-ink) !important;
+  border: 1.5px solid var(--vic-brass) !important;
+  border-radius: 9px;
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--vic-paper-lip);
+  transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-reset-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--vic-brass-top) 0%, var(--vic-brass) 100%) !important;
+  border-color: var(--vic-brass-seam) !important;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 -2px 0 var(--vic-brass-lip),
+    0 3px 0 #160C0F;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-bg-reset-btn:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-compose-preview,
+body[data-theme="christmas_victorian"] .community-chat-image-preview {
+  background: var(--vic-bay) !important;
+  color: var(--vic-bay-text) !important;
+  border: 1.5px solid var(--vic-bay-border) !important;
+  border-left: 3.5px solid var(--vic-brass-top) !important;
+  border-radius: 8px;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-compose-preview-title {
+  color: var(--vic-brass-bright);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-compose-preview button,
+body[data-theme="christmas_victorian"] .community-chat-image-preview-cancel {
+  background: var(--vic-bay-elevated);
+  color: var(--vic-bay-text);
+  border: 1px solid var(--vic-bay-border);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-compose-preview button:hover,
+body[data-theme="christmas_victorian"] .community-chat-image-preview-cancel:hover {
+  background: var(--vic-wine);
+  color: #FFF8EA;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-emoji-picker {
+  background: var(--vic-bay) !important;
+  color: var(--vic-bay-text) !important;
+  border: 2px solid var(--vic-brass) !important;
+  box-shadow:
+    0 0 0 3px var(--vic-paper),
+    0 14px 28px rgba(0, 0, 0, 0.58);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-emoji-picker button:hover {
+  background: var(--vic-bay-hover);
+}
+
+body[data-theme="christmas_victorian"] .community-chat-input {
+  caret-color: var(--vic-wine);
+}
+
+body[data-theme="christmas_victorian"] #communityChatEmojiBtn,
+body[data-theme="christmas_victorian"] .community-chat-image-btn {
+  background: linear-gradient(180deg, var(--vic-brass-top) 0%, var(--vic-brass) 100%) !important;
+  color: var(--vic-ink) !important;
+  border: 1.5px solid var(--vic-brass-seam) !important;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 250, 224, 0.72),
+    inset 0 -2.5px 0 var(--vic-brass-lip),
+    0 2px 0 #160C0F;
+}
+
+body[data-theme="christmas_victorian"] #communityChatEmojiBtn:hover,
+body[data-theme="christmas_victorian"] .community-chat-image-btn:hover {
+  background: linear-gradient(180deg, #F6D588 0%, #DAA94E 100%) !important;
+}
+
+body[data-theme="christmas_victorian"] #communityChatSendBtn {
+  background: linear-gradient(180deg, var(--vic-wine-top) 0%, var(--vic-wine) 100%) !important;
+  color: #FFF8EA !important;
+  border: 1.5px solid var(--vic-brass-top) !important;
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 238, 192, 0.45),
+    inset 0 -2.5px 0 var(--vic-wine-lip),
+    0 2px 0 #160C0F;
+}
+
+body[data-theme="christmas_victorian"] #communityChatSendBtn:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--vic-wine-hover) 0%, #A71D34 100%) !important;
+}
+
+body[data-theme="christmas_victorian"] .community-chat-footer,
+body[data-theme="christmas_victorian"] #communityChatStatus {
+  color: var(--vic-ink-muted);
+  font-weight: 600;
+}
+
+body[data-theme="christmas_victorian"] #communityChatCounter {
+  font-family: var(--vic-ui-font);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--vic-ink-title);
+}
+
+/* =========================================================
+   9. PHASE 4B — DANH SÁCH BÀI HÁT, KỊCH BẢN & BLACKLIST
+   ========================================================= */
+
+body[data-theme="christmas_victorian"] .btn-reset {
+  background: linear-gradient(180deg, var(--vic-brass-top) 0%, var(--vic-brass) 100%) !important;
+  color: var(--vic-ink) !important;
+  border: 1.5px solid var(--vic-brass-seam) !important;
+  border-radius: 9px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 224, 0.72),
+    inset 0 -2px 0 var(--vic-brass-lip);
+}
+
+body[data-theme="christmas_victorian"] .btn-reset:hover {
+  background: linear-gradient(180deg, var(--vic-wine-top) 0%, var(--vic-wine) 100%) !important;
+  color: var(--vic-brass-bright) !important;
+  border-color: var(--vic-wine-lip) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 185, 0.4),
+    inset 0 -2px 0 var(--vic-wine-lip);
+}
+
+body[data-theme="christmas_victorian"] .song-list {
+  padding: 10px;
+  border-radius: 12px;
+  background: #161013 !important;
+  border: 2px solid var(--vic-brass) !important;
+  box-shadow:
+    inset 0 3px 9px rgba(0, 0, 0, 0.65),
+    0 1.5px 0 rgba(255, 255, 255, 0.8);
+  color: var(--vic-bay-text);
+  scrollbar-width: thin;
+  scrollbar-color: var(--vic-brass) #120C0E;
+}
+
+body[data-theme="christmas_victorian"] .song-item {
+  background: var(--vic-bay-elevated) !important;
+  color: var(--vic-bay-text) !important;
+  border: 1.5px solid var(--vic-bay-border) !important;
+  border-radius: 11px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+}
+
+body[data-theme="christmas_victorian"] .song-item:hover {
+  background: var(--vic-bay-hover) !important;
+  border-color: var(--vic-brass-bright) !important;
+}
+
+body[data-theme="christmas_victorian"] .song-item.is-playing {
+  background: linear-gradient(90deg, rgba(23, 73, 52, 0.78) 0%, #2C1920 100%) !important;
+  border: 1.5px solid var(--vic-brass-bright) !important;
+  box-shadow:
+    inset 4px 0 0 var(--vic-brass-bright),
+    0 0 14px rgba(234, 193, 109, 0.2) !important;
+}
+
+body[data-theme="christmas_victorian"] .song-index {
+  font-family: var(--vic-display);
+  font-size: 15.5px;
+  font-weight: 800;
+  color: var(--vic-brass-bright) !important;
+}
+
+body[data-theme="christmas_victorian"] .song-title {
+  color: #FFF8EA !important;
+  font-weight: 700;
+}
+
+body[data-theme="christmas_victorian"] .song-sender {
+  color: var(--vic-bay-muted) !important;
+}
+
+body[data-theme="christmas_victorian"] .song-sender-label {
+  color: var(--vic-brass-top) !important;
+  font-weight: 700;
+}
+
+body[data-theme="christmas_victorian"] .song-thumb {
+  background: #191215 !important;
+  border: 1.5px solid rgba(217, 168, 78, 0.48);
+  border-radius: 7px;
+}
+
+body[data-theme="christmas_victorian"] .song-thumb-play {
+  background: var(--vic-wine) !important;
+  color: var(--vic-brass-bright) !important;
+  border: 1.5px solid var(--vic-brass-bright);
+}
+
+body[data-theme="christmas_victorian"] .song-action-btn {
+  background: #1B1316;
+  border: 1.5px solid rgba(217, 168, 78, 0.34);
+  border-radius: 7px;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+body[data-theme="christmas_victorian"] .song-action-btn.btn-add-playlist {
+  color: #FF7885 !important;
+}
+
+body[data-theme="christmas_victorian"] .song-action-btn.btn-add-playlist.saved {
+  background: var(--vic-pine);
+  border-color: rgba(247, 217, 140, 0.55);
+  color: #6EF2B3 !important;
+  opacity: 0.95;
+}
+
+body[data-theme="christmas_victorian"] .song-action-btn.song-delete {
+  color: var(--vic-brass-bright) !important;
+}
+
+body[data-theme="christmas_victorian"] .song-action-btn:hover:not(:disabled) {
+  background: #3A222A;
+  border-color: var(--vic-brass-bright);
+}
+
+/* Cài đặt kịch bản */
+body[data-theme="christmas_victorian"] .script-settings-bar,
+body[data-theme="christmas_victorian"] .script-settings-details {
+  background: linear-gradient(180deg, var(--vic-paper-top) 0%, var(--vic-paper) 100%) !important;
+  color: var(--vic-ink) !important;
+  border: 2px solid var(--vic-brass) !important;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1.5px 0 #FFFFFF,
+    inset 0 -2.5px 0 var(--vic-paper-lip),
+    0 4px 0 #0B0809;
+}
+
+body[data-theme="christmas_victorian"] .script-settings-summary,
+body[data-theme="christmas_victorian"] .script-settings-summary * {
+  font-family: var(--vic-display);
+}
+
+body[data-theme="christmas_victorian"] .script-settings-summary {
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  color: var(--vic-ink-title) !important;
+}
+
+body[data-theme="christmas_victorian"] .script-settings-edit {
+  background: linear-gradient(180deg, var(--vic-brass-top) 0%, var(--vic-brass) 100%) !important;
+  color: var(--vic-ink) !important;
+  border: 1.5px solid var(--vic-brass-seam) !important;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 224, 0.72),
+    inset 0 -2px 0 var(--vic-brass-lip);
+}
+
+body[data-theme="christmas_victorian"] .script-settings-edit:hover {
+  background: linear-gradient(180deg, var(--vic-wine-top) 0%, var(--vic-wine) 100%) !important;
+  color: var(--vic-brass-bright) !important;
+  border-color: var(--vic-wine-lip) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 185, 0.4),
+    inset 0 -2px 0 var(--vic-wine-lip);
+}
+
+body[data-theme="christmas_victorian"] .script-settings-toggle {
+  background: var(--vic-bay);
+  border: 1.5px solid var(--vic-brass-lip);
+  color: var(--vic-bay-muted);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+
+body[data-theme="christmas_victorian"] .script-settings-toggle .script-toggle-knob {
+  top: 50%;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, #FFFDF8 0%, #DFCCA8 100%);
+}
+
+body[data-theme="christmas_victorian"] .script-settings-toggle.active,
+body[data-theme="christmas_victorian"] .script-settings-toggle[aria-pressed="true"] {
+  background: linear-gradient(90deg, #174934 0%, #246A4D 100%);
+  color: #FFF8EA;
+  border-color: #0E3122;
+}
+
+body[data-theme="christmas_victorian"] .script-settings-toggle.active .script-toggle-knob {
+  transform: translate(36px, -50%);
+  background: linear-gradient(180deg, #FFF3BD 0%, #D9A443 100%);
+  box-shadow: 0 0 8px rgba(247, 217, 140, 0.7);
+}
+
+body[data-theme="christmas_victorian"] .script-settings-field label,
+body[data-theme="christmas_victorian"] .script-settings-unit {
+  color: var(--vic-ink) !important;
+  font-weight: 700;
+}
+
+body[data-theme="christmas_victorian"] .script-settings-confirm {
+  font-family: var(--vic-display);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  background: linear-gradient(180deg, var(--vic-wine-top) 0%, var(--vic-wine) 100%) !important;
+  color: #FFF8EA !important;
+  border: 1.5px solid var(--vic-brass-top) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 192, 0.45),
+    inset 0 -2.5px 0 var(--vic-wine-lip);
+}
+
+body[data-theme="christmas_victorian"] .script-settings-reset {
+  font-family: var(--vic-display);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  background: linear-gradient(180deg, var(--vic-brass-top) 0%, var(--vic-brass) 100%) !important;
+  color: var(--vic-ink) !important;
+  border: 1.5px solid var(--vic-brass-seam) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 224, 0.72),
+    inset 0 -2.5px 0 var(--vic-brass-lip);
+}
+
+/* Blacklist */
+body[data-theme="christmas_victorian"] .blacklist-bar,
+body[data-theme="christmas_victorian"] .blacklist-details {
+  background: linear-gradient(180deg, var(--vic-paper-top) 0%, var(--vic-paper) 100%) !important;
+  color: var(--vic-ink) !important;
+  border: 2px solid var(--vic-brass) !important;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1.5px 0 #FFFFFF,
+    inset 0 -2.5px 0 var(--vic-paper-lip),
+    0 4px 0 #0B0809;
+}
+
+body[data-theme="christmas_victorian"] .blacklist-summary,
+body[data-theme="christmas_victorian"] .blacklist-summary *,
+body[data-theme="christmas_victorian"] .blacklist-detail-title,
+body[data-theme="christmas_victorian"] .blacklist-detail-title * {
+  font-family: var(--vic-display);
+}
+
+body[data-theme="christmas_victorian"] .blacklist-summary,
+body[data-theme="christmas_victorian"] .blacklist-detail-title {
+  color: var(--vic-ink-title) !important;
+  font-weight: 800;
+}
+
+body[data-theme="christmas_victorian"] #blacklistCount {
+  font-family: var(--vic-ui-font);
+  font-size: 14px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--vic-wine);
+  color: #FFF8EA !important;
+  border: 1.5px solid var(--vic-brass-top);
+}
+
+body[data-theme="christmas_victorian"] .blacklist-details-toggle {
+  background: linear-gradient(180deg, var(--vic-brass-top) 0%, var(--vic-brass) 100%) !important;
+  color: var(--vic-ink) !important;
+  border: 1.5px solid var(--vic-brass-seam) !important;
+  border-radius: 8px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 224, 0.72),
+    inset 0 -2px 0 var(--vic-brass-lip);
+}
+
+body[data-theme="christmas_victorian"] .blacklist-details-toggle:hover {
+  background: linear-gradient(180deg, var(--vic-wine-top) 0%, var(--vic-wine) 100%) !important;
+  color: var(--vic-brass-bright) !important;
+  border-color: var(--vic-wine-lip) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 185, 0.4),
+    inset 0 -2px 0 var(--vic-wine-lip);
+}
+
+body[data-theme="christmas_victorian"] .blacklist-list {
+  padding: 8px;
+  border-radius: 11px;
+  background: #161013;
+  border: 2px solid var(--vic-brass);
+  box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.6);
+  scrollbar-width: thin;
+  scrollbar-color: var(--vic-brass) #120C0E;
+}
+
+body[data-theme="christmas_victorian"] .blacklist-item {
+  background: var(--vic-bay-elevated) !important;
+  border: 1.5px solid var(--vic-bay-border) !important;
+  border-left: 4px solid var(--vic-wine-top) !important;
+  border-radius: 9px;
+}
+
+body[data-theme="christmas_victorian"] .blacklist-user-reason {
+  color: var(--vic-brass-bright) !important;
+}
+
+body[data-theme="christmas_victorian"] .blacklist-title {
+  color: var(--vic-bay-text) !important;
+}
+
+body[data-theme="christmas_victorian"] .blacklist-empty {
+  color: var(--vic-bay-muted) !important;
+}
+
+body[data-theme="christmas_victorian"] .btn-unblock-song {
+  background: linear-gradient(180deg, var(--vic-pine-top) 0%, var(--vic-pine) 100%) !important;
+  color: #FFF8EA !important;
+  border: 1.5px solid var(--vic-brass-top) !important;
+  box-shadow: inset 0 -2px 0 var(--vic-pine-lip);
+}
+
+body[data-theme="christmas_victorian"] .btn-unblock-song:hover {
+  background: linear-gradient(180deg, var(--vic-wine-top) 0%, var(--vic-wine) 100%) !important;
+  color: var(--vic-brass-bright) !important;
+  box-shadow: inset 0 -2px 0 var(--vic-wine-lip);
+}
+
+/* =========================================================
+   10. PHASE 5 — HỘP THOẠI RƯƠNG NHẠC CỔ (THEME & MY PLAYLIST)
+       + THANH CUỘN ĐỒNG THAU & TỐI ƯU MOBILE
+   ========================================================= */
+
+body[data-theme="christmas_victorian"] .gems-theme-dialog,
+body[data-theme="christmas_victorian"] .playlist-picker-card {
+  background: linear-gradient(180deg, var(--vic-paper-top) 0%, var(--vic-paper) 100%) !important;
+  color: var(--vic-ink) !important;
+  border: 2px solid var(--vic-brass) !important;
+  border-radius: 18px;
+  box-shadow:
+    inset 0 0 0 3px #FFFDF8,
+    inset 0 0 0 4px rgba(23, 73, 52, 0.24),
+    inset 0 -3.5px 0 var(--vic-paper-lip),
+    0 8px 0 #0B0809,
+    0 24px 48px rgba(0, 0, 0, 0.66) !important;
+}
+
+body[data-theme="christmas_victorian"] .gems-theme-dialog h2,
+body[data-theme="christmas_victorian"] .playlist-picker-title {
+  padding: 10px 16px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #183E2E 0%, #241419 100%);
+  color: var(--vic-brass-bright) !important;
+  font-family: var(--vic-display);
+  font-size: 18px;
+  font-weight: 800;
+  border: 1.5px solid var(--vic-brass-top);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 195, 0.25);
+}
+
+body[data-theme="christmas_victorian"] .gems-theme-options,
+body[data-theme="christmas_victorian"] .playlist-picker-list {
+  padding: 10px;
+  border-radius: 13px;
+  background: var(--vic-bay);
+  border: 2px solid var(--vic-brass);
+  box-shadow: inset 0 2px 7px rgba(0, 0, 0, 0.6);
+  scrollbar-width: thin;
+  scrollbar-color: var(--vic-brass) #120C0E;
+}
+
+body[data-theme="christmas_victorian"] .gems-theme-option {
+  background: var(--vic-bay-elevated) !important;
+  border: 1.5px solid var(--vic-bay-border) !important;
+  color: var(--vic-bay-text) !important;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+body[data-theme="christmas_victorian"] .gems-theme-option:hover {
+  border-color: var(--vic-brass-bright) !important;
+  background: var(--vic-bay-hover) !important;
+}
+
+body[data-theme="christmas_victorian"] .gems-theme-option[aria-pressed="true"] {
+  border-color: var(--vic-brass-bright) !important;
+  background: linear-gradient(90deg, rgba(23, 73, 52, 0.72) 0%, #2B181E 100%) !important;
+  box-shadow: inset 3.5px 0 0 var(--vic-brass-top);
+}
+
+body[data-theme="christmas_victorian"] .gems-theme-option-copy strong {
+  color: #FFF8EA !important;
+}
+
+body[data-theme="christmas_victorian"] .gems-theme-option-copy small {
+  color: var(--vic-bay-muted) !important;
+}
+
+body[data-theme="christmas_victorian"] .gems-theme-option-state {
+  background: #110C0E !important;
+  color: var(--vic-brass-bright) !important;
+  border: 1px solid rgba(217, 168, 78, 0.42);
+}
+
+body[data-theme="christmas_victorian"] .gems-theme-option[aria-pressed="true"] .gems-theme-option-state {
+  background: var(--vic-wine) !important;
+  color: #FFF8EA !important;
+  border-color: var(--vic-brass-bright);
+}
+
+body[data-theme="christmas_victorian"] .gems-theme-dialog-actions {
+  border-top: 0;
+}
+
+body[data-theme="christmas_victorian"] #gemsThemeSave,
+body[data-theme="christmas_victorian"] .playlist-picker-create button {
+  font-family: var(--vic-display);
+  background: linear-gradient(180deg, var(--vic-wine-top) 0%, var(--vic-wine) 100%) !important;
+  color: #FFF8EA !important;
+  border: 2px solid var(--vic-brass-top) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 238, 192, 0.45),
+    inset 0 -2.5px 0 var(--vic-wine-lip);
+  font-weight: 800;
+}
+
+body[data-theme="christmas_victorian"] #gemsThemeSave:hover:not(:disabled),
+body[data-theme="christmas_victorian"] .playlist-picker-create button:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--vic-wine-hover) 0%, #A71D34 100%) !important;
+}
+
+body[data-theme="christmas_victorian"] #gemsThemeSave:disabled {
+  background: #D8CCB4 !important;
+  color: #746656 !important;
+  border-color: #B6A382 !important;
+  box-shadow: none;
+}
+
+body[data-theme="christmas_victorian"] #gemsThemeRollback,
+body[data-theme="christmas_victorian"] #gemsThemeClose,
+body[data-theme="christmas_victorian"] .playlist-picker-cancel {
+  font-family: var(--vic-display);
+  background: linear-gradient(180deg, var(--vic-brass-top) 0%, var(--vic-brass) 100%) !important;
+  color: var(--vic-ink) !important;
+  border: 2px solid var(--vic-brass-seam) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 224, 0.72),
+    inset 0 -2.5px 0 var(--vic-brass-lip);
+  font-weight: 800;
+}
+
+body[data-theme="christmas_victorian"] #gemsThemeRollback:disabled {
+  background: #E2D6BF !important;
+  color: #82735E !important;
+  border-color: #BFAE8F !important;
+  box-shadow: none;
+}
+
+body[data-theme="christmas_victorian"] .gems-theme-status {
+  color: var(--vic-ink-muted) !important;
+  font-weight: 600;
+}
+
+body[data-theme="christmas_victorian"] .playlist-picker-option {
+  background: var(--vic-bay-elevated) !important;
+  color: var(--vic-bay-text) !important;
+  border: 1.5px solid var(--vic-bay-border) !important;
+  border-left: 3.5px solid var(--vic-pine-top) !important;
+  border-radius: 9px;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+body[data-theme="christmas_victorian"] .playlist-picker-option:hover {
+  background: linear-gradient(90deg, var(--vic-wine) 0%, #6E1122 100%) !important;
+  color: #FFF8EA !important;
+  border-color: var(--vic-brass-bright) !important;
+}
+
+body[data-theme="christmas_victorian"] .playlist-picker-empty {
+  color: var(--vic-bay-muted) !important;
+}
+
+/* Thanh cuộn WebKit mảnh ánh Đồng Thau */
+body[data-theme="christmas_victorian"] #communityChatMessages::-webkit-scrollbar,
+body[data-theme="christmas_victorian"] .song-list::-webkit-scrollbar,
+body[data-theme="christmas_victorian"] #playlistScanPanel::-webkit-scrollbar,
+body[data-theme="christmas_victorian"] #playlistVideoList::-webkit-scrollbar,
+body[data-theme="christmas_victorian"] .blacklist-list::-webkit-scrollbar,
+body[data-theme="christmas_victorian"] .gems-theme-options::-webkit-scrollbar,
+body[data-theme="christmas_victorian"] .playlist-picker-list::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+body[data-theme="christmas_victorian"] #communityChatMessages::-webkit-scrollbar-track,
+body[data-theme="christmas_victorian"] .song-list::-webkit-scrollbar-track,
+body[data-theme="christmas_victorian"] #playlistScanPanel::-webkit-scrollbar-track,
+body[data-theme="christmas_victorian"] #playlistVideoList::-webkit-scrollbar-track,
+body[data-theme="christmas_victorian"] .blacklist-list::-webkit-scrollbar-track,
+body[data-theme="christmas_victorian"] .gems-theme-options::-webkit-scrollbar-track,
+body[data-theme="christmas_victorian"] .playlist-picker-list::-webkit-scrollbar-track {
+  background: #110C0E;
+  border-radius: 999px;
+}
+
+body[data-theme="christmas_victorian"] #communityChatMessages::-webkit-scrollbar-thumb,
+body[data-theme="christmas_victorian"] .song-list::-webkit-scrollbar-thumb,
+body[data-theme="christmas_victorian"] #playlistScanPanel::-webkit-scrollbar-thumb,
+body[data-theme="christmas_victorian"] #playlistVideoList::-webkit-scrollbar-thumb,
+body[data-theme="christmas_victorian"] .blacklist-list::-webkit-scrollbar-thumb,
+body[data-theme="christmas_victorian"] .gems-theme-options::-webkit-scrollbar-thumb,
+body[data-theme="christmas_victorian"] .playlist-picker-list::-webkit-scrollbar-thumb {
+  background: var(--vic-brass);
+  border-radius: 999px;
+}
+
+body[data-theme="christmas_victorian"] #communityChatMessages::-webkit-scrollbar-thumb:hover,
+body[data-theme="christmas_victorian"] .song-list::-webkit-scrollbar-thumb:hover,
+body[data-theme="christmas_victorian"] .gems-theme-options::-webkit-scrollbar-thumb:hover,
+body[data-theme="christmas_victorian"] .playlist-picker-list::-webkit-scrollbar-thumb:hover {
+  background: var(--vic-brass-bright);
+}
+
+/* Focus-visible & Mobile / Reduced Motion */
+body[data-theme="christmas_victorian"] button:focus-visible,
+body[data-theme="christmas_victorian"] input:focus-visible,
+body[data-theme="christmas_victorian"] textarea:focus-visible,
+body[data-theme="christmas_victorian"] a:focus-visible {
+  outline: 2px solid var(--vic-brass-bright) !important;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  body[data-theme="christmas_victorian"] .header {
+    padding: 20px 36px 11px;
   }
 
-  /* The card frame changes to moss green only while playback is active.
-    The existing playback-control aria-label is updated by the app's
-    authoritative playback state handler. */
-  body[data-theme="christmas_victorian"] #playerCard:has(#btnPlaybackControl[aria-label="Tạm dừng"]) {
-    border-color: var(--gems-victorian-moss) !important;
-    box-shadow:
-      inset 0 0 0 1px rgba(233, 221, 200, .08),
-      0 0 0 1px rgba(52, 76, 58, .42),
-      0 7px 22px rgba(0, 0, 0, .34) !important;
+  body[data-theme="christmas_victorian"] .header h1 {
+    font-size: 21px;
   }
 
-  body[data-theme="christmas_victorian"] #playerCard .player-label,
-  body[data-theme="christmas_victorian"] #playerCard #playerTitleText,
-  body[data-theme="christmas_victorian"] #playerCard .winner-sender-row,
-  body[data-theme="christmas_victorian"] #playerCard .winner-sender-label,
-  body[data-theme="christmas_victorian"] #playerCard #winnerUser,
-  body[data-theme="christmas_victorian"] #playerCard .playback-time-row,
-  body[data-theme="christmas_victorian"] #playerCard #playbackCurrentTime,
-  body[data-theme="christmas_victorian"] #playerCard #playbackDuration {
-    color: var(--gems-victorian-ivory) !important;
+  body[data-theme="christmas_victorian"] .victorian-header-lamp {
+    top: 11px;
+    width: 26px;
+    height: 41px;
   }
 
-  /* Recessed velvet-toned control wells. */
-  body[data-theme="christmas_victorian"] #playerCard .playback-timeline,
-  body[data-theme="christmas_victorian"] #playerCard .audio-controls {
-    background: #51232B !important;
-    border: 1px solid rgba(197, 161, 90, .42) !important;
-    color: var(--gems-victorian-ivory) !important;
-    box-shadow: inset 0 1px 4px rgba(0, 0, 0, .22);
+  body[data-theme="christmas_victorian"] .victorian-header-lamp-left {
+    left: 6px;
   }
 
-  /* Admin Play/Pause: antique-gold focal control. */
-  body[data-theme="christmas_victorian"] #playerCard .btn-playback-control {
-    background: var(--gems-victorian-gold) !important;
-    color: #211B1B !important;
-    border: 1px solid #E0C27D !important;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, .28);
-  }
-  body[data-theme="christmas_victorian"] #playerCard .btn-playback-control:hover:not(:disabled) {
-    background: #D8B96F !important;
-    color: #211B1B !important;
-  }
-  body[data-theme="christmas_victorian"] #playerCard .btn-playback-control:disabled {
-    opacity: .48;
+  body[data-theme="christmas_victorian"] .victorian-header-lamp-right {
+    right: 6px;
   }
 
-  /* Bronze timeline rail with a gold progress indicator and thumb. */
-  body[data-theme="christmas_victorian"] #playerCard #playbackTimeline {
-    height: 18px;
-    background: transparent !important;
-    accent-color: var(--gems-victorian-gold);
-    cursor: pointer;
-  }
-  body[data-theme="christmas_victorian"] #playerCard #playbackTimeline::-webkit-slider-runnable-track {
-    height: 5px;
-    background: var(--gems-victorian-bronze);
-    border: 0;
-    border-radius: 999px;
-  }
-  body[data-theme="christmas_victorian"] #playerCard #playbackTimeline::-moz-range-track {
-    height: 5px;
-    background: var(--gems-victorian-bronze);
-    border: 0;
-    border-radius: 999px;
-  }
-  body[data-theme="christmas_victorian"] #playerCard #playbackTimeline::-moz-range-progress {
-    height: 5px;
-    background: var(--gems-victorian-gold);
-    border-radius: 999px;
-  }
-  /* Explicitly normalize the native range control so the thumb stays
-    vertically centered on the custom rail across Chromium and Firefox. */
-  body[data-theme="christmas_victorian"] #playerCard #playbackTimeline {
-    -webkit-appearance: none;
-    appearance: none;
-    box-sizing: border-box;
-    vertical-align: middle;
-  }
-  body[data-theme="christmas_victorian"] #playerCard #playbackTimeline::-webkit-slider-runnable-track {
-    height: 5px;
-  }
-  body[data-theme="christmas_victorian"] #playerCard #playbackTimeline::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 16px;
-    height: 16px;
-    margin-top: -5.5px;
-    border: 1px solid #E0C27D;
-    border-radius: 50%;
-    background: var(--gems-victorian-gold);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
-  }
-  body[data-theme="christmas_victorian"] #playerCard #playbackTimeline::-moz-range-thumb {
-    width: 16px;
-    height: 16px;
-    box-sizing: border-box;
-    border: 1px solid #E0C27D;
-    border-radius: 50%;
-    background: var(--gems-victorian-gold);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
-  }
-  body[data-theme="christmas_victorian"] #playerCard #playbackTimeline:disabled {
-    opacity: .45;
-    cursor: not-allowed;
+  body[data-theme="christmas_victorian"] #playerCard .card-title,
+  body[data-theme="christmas_victorian"] #playerCard #playerTitleText {
+    font-size: 16.5px;
   }
 
-  /* Keep secondary audio actions visually subordinate to Play/Pause. */
-  body[data-theme="christmas_victorian"] #playerCard .btn-playback-sync {
-    background: var(--gems-victorian-gold) !important;
-    color: #211B1B !important;
-    border: 1px solid #E0C27D !important;
+  body[data-theme="christmas_victorian"] #playerCard #volumeSlider {
+    min-width: 55px;
   }
-  body[data-theme="christmas_victorian"] #playerCard .btn-auto-play,
-  body[data-theme="christmas_victorian"] #playerCard .btn-audio-toggle {
-    background: #3D2929 !important;
-    color: var(--gems-victorian-ivory) !important;
-    border: 1px solid rgba(197, 161, 90, .5) !important;
+}
+
+@media (max-width: 380px) {
+  body[data-theme="christmas_victorian"] .header h1 {
+    font-size: 18.5px;
   }
 
-  @media (max-width: 600px) {
-    body[data-theme="christmas_victorian"] #playerCard {
-      box-shadow: 0 4px 14px rgba(0, 0, 0, .28) !important;
-    }
-    body[data-theme="christmas_victorian"] #playerCard:has(#btnPlaybackControl[aria-label="Tạm dừng"]) {
-      box-shadow: 0 0 0 1px rgba(52, 76, 58, .42), 0 4px 14px rgba(0, 0, 0, .28) !important;
-    }
+  body[data-theme="christmas_victorian"] .btn-submit {
+    padding-inline: 28px;
+    font-size: 15px;
   }
+
+  body[data-theme="christmas_victorian"] .wheel-container {
+    max-width: calc(100vw - 56px);
+    width: calc(100vw - 56px);
+  }
+
+  body[data-theme="christmas_victorian"] .wheel-container canvas {
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 1 / 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-theme="christmas_victorian"] .victorian-header-lamp {
+    animation: none !important;
+  }
+
+  body[data-theme="christmas_victorian"] button,
+  body[data-theme="christmas_victorian"] .song-item,
+  body[data-theme="christmas_victorian"] .gems-theme-option,
+  body[data-theme="christmas_victorian"] .playlist-picker-option {
+    transition: none !important;
+  }
+}

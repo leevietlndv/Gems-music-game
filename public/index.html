@@ -19,9 +19,9 @@
   <!-- Theme stylesheets (giữ đúng thứ tự cascade như bản gốc) -->
   <link rel="stylesheet" href="/css/themes/cyber.css">
   <link rel="stylesheet" href="/css/themes/christmas.css">
-  <link rel="stylesheet" href="/css/themes/christmas-victorian.css">
   <link rel="stylesheet" href="/css/theme-preview.css">
   <link rel="stylesheet" href="/css/theme-guards.css">
+  <link rel="stylesheet" href="/css/themes/christmas-victorian.css">
   <link rel="stylesheet" href="/css/themes/tet-vietnam.css">
   <link rel="stylesheet" href="/css/themes/neon-glass.css">
   <link rel="stylesheet" href="/css/themes/sport-arena.css">
@@ -171,6 +171,80 @@
         <rect x="13.5" y="37.5" width="13" height="4" rx="1.5" fill="#E5B23A" stroke="#7A4E08" stroke-width="0.8"/>
         <circle cx="20" cy="44" r="2.1" fill="#F7D569"/>
         <path d="M17.5 45.5 L16 58 M20 46 L20 60 M22.5 45.5 L24 58" stroke="#F4C95D" stroke-width="1.35" stroke-linecap="round"/>
+      </svg>
+    </span>
+    <!-- Victorian Christmas: vòng cành thông hoàng gia, quả holly đỏ & đôi đèn bão đồng thau ấm áp -->
+    <svg class="victorian-header-garland" viewBox="0 0 480 48" role="presentation" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="vicBrassGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#FCE4A4"/>
+          <stop offset="0.55" stop-color="#D9A84E"/>
+          <stop offset="1" stop-color="#8F631B"/>
+        </linearGradient>
+        <radialGradient id="vicLampGlow" cx="50%" cy="50%" r="55%">
+          <stop offset="0" stop-color="#FFF7D6"/>
+          <stop offset="0.52" stop-color="#F6C868"/>
+          <stop offset="1" stop-color="#C57D1E" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <path d="M12 6 C125 32 355 32 468 6" fill="none" stroke="#143B2B" stroke-width="5.5" stroke-linecap="round"/>
+      <path d="M12 6 C125 32 355 32 468 6" fill="none" stroke="#D9A84E" stroke-width="1.2" stroke-dasharray="4 7" opacity="0.85"/>
+      <g fill="#205840" stroke="#0E2A1E" stroke-width="0.6">
+        <ellipse cx="42" cy="11" rx="3.2" ry="8.5" transform="rotate(-52 42 11)"/>
+        <ellipse cx="64" cy="14" rx="3.2" ry="8.5" transform="rotate(48 64 14)"/>
+        <ellipse cx="106" cy="19" rx="3.2" ry="8.5" transform="rotate(-55 106 19)"/>
+        <ellipse cx="132" cy="21" rx="3.2" ry="8.5" transform="rotate(52 132 21)"/>
+        <ellipse cx="176" cy="24" rx="3.1" ry="8" transform="rotate(-58 176 24)"/>
+        <ellipse cx="304" cy="24" rx="3.1" ry="8" transform="rotate(58 304 24)"/>
+        <ellipse cx="348" cy="21" rx="3.2" ry="8.5" transform="rotate(-52 348 21)"/>
+        <ellipse cx="374" cy="19" rx="3.2" ry="8.5" transform="rotate(55 374 19)"/>
+        <ellipse cx="416" cy="14" rx="3.2" ry="8.5" transform="rotate(-48 416 14)"/>
+        <ellipse cx="438" cy="11" rx="3.2" ry="8.5" transform="rotate(52 438 11)"/>
+      </g>
+      <!-- Nơ nhung đỏ rượu vang & chùm quả Holly hai bên -->
+      <g stroke="#E5B962" stroke-width="0.85">
+        <path d="M118 19 C110 10 101 12 104 19 C108 24 114 22 118 19 C122 22 128 24 132 19 C135 12 126 10 118 19Z" fill="#9E1B32"/>
+        <path d="M362 19 C354 10 345 12 348 19 C352 24 358 22 362 19 C366 22 372 24 376 19 C379 12 370 10 362 19Z" fill="#9E1B32"/>
+      </g>
+      <g fill="#C6233B" stroke="#5A0B18" stroke-width="0.55">
+        <circle cx="175" cy="23" r="2.6"/><circle cx="180" cy="25" r="2.3"/>
+        <circle cx="305" cy="23" r="2.6"/><circle cx="300" cy="25" r="2.3"/>
+      </g>
+      <!-- Nơ nhung & đôi chuông đồng thau ở chính giữa diềm trên -->
+      <g transform="translate(240 21)">
+        <path d="M0 -2 C-7 -10 -15 -7 -12 0 C-8 4 -3 2 0 -2 C3 2 8 4 12 0 C15 -7 7 -10 0 -2Z" fill="#9E1B32" stroke="#E5B962" stroke-width="0.9"/>
+        <path d="M-4 0 C-7 1 -9 4 -8 9 L-11 13 Q-5 16 0 13 L-1 8 C-1 4 -2 1 -4 0Z" fill="url(#vicBrassGrad)" stroke="#6E4A10" stroke-width="0.75"/>
+        <path d="M4 0 C2 1 1 4 1 8 L0 13 Q5 16 11 13 L8 9 C9 4 7 1 4 0Z" fill="url(#vicBrassGrad)" stroke="#6E4A10" stroke-width="0.75"/>
+        <circle cx="-5" cy="14.5" r="1.5" fill="#9E1B32"/>
+        <circle cx="5" cy="14.5" r="1.5" fill="#9E1B32"/>
+      </g>
+    </svg>
+    <span class="victorian-header-lamp victorian-header-lamp-left" aria-hidden="true">
+      <svg viewBox="0 0 38 58" width="32" height="50" focusable="false" aria-hidden="true">
+        <circle cx="19" cy="29" r="17" fill="url(#vicLampGlow)" opacity="0.72"/>
+        <line x1="19" y1="0" x2="19" y2="9" stroke="#E2B45A" stroke-width="1.8"/>
+        <path d="M12 13 L19 7 L26 13 Z" fill="url(#vicBrassGrad)" stroke="#6B4810" stroke-width="0.8"/>
+        <rect x="11" y="13" width="16" height="3" rx="1" fill="#D9A84E" stroke="#6B4810" stroke-width="0.7"/>
+        <polygon points="12.5,16 25.5,16 23.5,38 14.5,38" fill="rgba(255,239,190,0.26)" stroke="#E5B962" stroke-width="1.2"/>
+        <line x1="19" y1="16" x2="19" y2="38" stroke="#D9A84E" stroke-width="0.85" opacity="0.8"/>
+        <ellipse cx="19" cy="28" rx="3.2" ry="5.5" fill="#FFF5C4"/>
+        <ellipse cx="19" cy="29" rx="1.7" ry="3.2" fill="#FFFFFF"/>
+        <rect x="13" y="38" width="12" height="3.2" rx="1" fill="url(#vicBrassGrad)" stroke="#6B4810" stroke-width="0.7"/>
+        <path d="M16 41.2 L19 47 L22 41.2 Z" fill="#B6832C"/>
+      </svg>
+    </span>
+    <span class="victorian-header-lamp victorian-header-lamp-right" aria-hidden="true">
+      <svg viewBox="0 0 38 58" width="32" height="50" focusable="false" aria-hidden="true">
+        <circle cx="19" cy="29" r="17" fill="url(#vicLampGlow)" opacity="0.72"/>
+        <line x1="19" y1="0" x2="19" y2="9" stroke="#E2B45A" stroke-width="1.8"/>
+        <path d="M12 13 L19 7 L26 13 Z" fill="url(#vicBrassGrad)" stroke="#6B4810" stroke-width="0.8"/>
+        <rect x="11" y="13" width="16" height="3" rx="1" fill="#D9A84E" stroke="#6B4810" stroke-width="0.7"/>
+        <polygon points="12.5,16 25.5,16 23.5,38 14.5,38" fill="rgba(255,239,190,0.26)" stroke="#E5B962" stroke-width="1.2"/>
+        <line x1="19" y1="16" x2="19" y2="38" stroke="#D9A84E" stroke-width="0.85" opacity="0.8"/>
+        <ellipse cx="19" cy="28" rx="3.2" ry="5.5" fill="#FFF5C4"/>
+        <ellipse cx="19" cy="29" rx="1.7" ry="3.2" fill="#FFFFFF"/>
+        <rect x="13" y="38" width="12" height="3.2" rx="1" fill="url(#vicBrassGrad)" stroke="#6B4810" stroke-width="0.7"/>
+        <path d="M16 41.2 L19 47 L22 41.2 Z" fill="#B6832C"/>
       </svg>
     </span>
     <h1>🎵 GEMS Radio</h1>
@@ -713,8 +787,8 @@
           <span class="gems-theme-option-state" data-theme-state>—</span>
         </button>
         <button class="gems-theme-option" type="button" data-theme-preview="christmas_victorian" aria-pressed="false">
-          <span class="gems-theme-swatch" style="background:linear-gradient(135deg,#211B1B 34%,#722B35 34% 67%,#344C3A 67%)"></span>
-          <span class="gems-theme-option-copy"><strong>Victorian Christmas</strong><small>Giáng sinh cổ điển phong cách Dark Victorian</small></span>
+          <span class="gems-theme-swatch" style="background:linear-gradient(135deg,#153B2B 34%,#F4EAD5 34% 67%,#9E1B32 67%)"></span>
+          <span class="gems-theme-option-copy"><strong>Victorian Christmas</strong><small>Dinh thự đêm Đông, đồng hồ đồng thau, nhung đỏ &amp; thông xanh</small></span>
           <span class="gems-theme-option-state" data-theme-state>—</span>
         </button>
         <button class="gems-theme-option" type="button" data-theme-preview="tet_vietnam" aria-pressed="false">
