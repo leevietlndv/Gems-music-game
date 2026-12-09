@@ -764,6 +764,12 @@ body[data-theme="christmas_victorian"] #playerCard #playerTitleText {
   color: var(--vic-ink-title) !important;
 }
 
+body[data-theme="christmas_victorian"] #playerCard .winner-sender-row {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 body[data-theme="christmas_victorian"] #playerCard .player-label,
 body[data-theme="christmas_victorian"] #playerCard .winner-sender-row,
 body[data-theme="christmas_victorian"] #playerCard .winner-sender-label,
@@ -772,14 +778,10 @@ body[data-theme="christmas_victorian"] #playerCard .action-label {
   font-weight: 700;
 }
 
+/* Tên người gửi & người play gọn trên 1 hàng, nhấn sắc Nhung Đỏ Rượu Vang */
 body[data-theme="christmas_victorian"] #playerCard #winnerUser,
 body[data-theme="christmas_victorian"] #playerCard .action-user {
-  display: inline-block;
-  padding: 1px 10px;
-  border-radius: 999px;
-  background: var(--vic-pine);
-  color: var(--vic-brass-bright) !important;
-  border: 1.5px solid var(--vic-brass);
+  color: var(--vic-wine) !important;
   font-weight: 800;
 }
 

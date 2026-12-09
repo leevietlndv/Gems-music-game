@@ -764,6 +764,12 @@ body[data-theme="tet_vietnam"] #playerCard #playerTitleText {
   color: var(--tet-ink-title) !important;
 }
 
+body[data-theme="tet_vietnam"] #playerCard .winner-sender-row {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 body[data-theme="tet_vietnam"] #playerCard .player-label,
 body[data-theme="tet_vietnam"] #playerCard .winner-sender-row,
 body[data-theme="tet_vietnam"] #playerCard .winner-sender-label,
@@ -772,15 +778,10 @@ body[data-theme="tet_vietnam"] #playerCard .action-label {
   font-weight: 700;
 }
 
-/* Ấn Sơn Hạ thếp vàng cho tên người gửi bài đang phát */
+/* Tên người gửi & người play gọn trên 1 hàng, nhấn sắc Đỏ Chu Sa nổi bật */
 body[data-theme="tet_vietnam"] #playerCard #winnerUser,
 body[data-theme="tet_vietnam"] #playerCard .action-user {
-  display: inline-block;
-  padding: 1px 10px;
-  border-radius: 999px;
-  background: var(--tet-bay);
-  color: var(--tet-gold-bright) !important;
-  border: 1.5px solid var(--tet-gold);
+  color: var(--tet-cinnabar) !important;
   font-weight: 800;
 }
 

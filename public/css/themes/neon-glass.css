@@ -1,1779 +1,1936 @@
 /* =========================================================
-      GEMS RADIO — NEON GLASS
-      CONSOLIDATED THEME CSS
-      Foundation + Phase 2A–2F
-      CSS only — isolated from all other themes
-      ========================================================= */
-
-    /* =========================================================
-      1. FOUNDATION — COLOR TOKENS & PAGE BACKGROUND
-      ========================================================= */
-
-    body[data-theme="neon-glass"] {
-      color-scheme: dark;
-
-      --gems-glass-bg: #090713;
-      --gems-glass-bg-deep: #05040B;
-
-      --gems-glass-purple: #8B5CF6;
-      --gems-glass-purple-light: #B794FF;
-      --gems-glass-cyan: #00E5FF;
-      --gems-glass-pink: #FF4FD8;
-
-      --gems-glass-panel: rgba(20, 15, 38, 0.42);
-      --gems-glass-panel-strong: rgba(18, 13, 32, 0.56);
-      --gems-glass-panel-soft: rgba(255, 255, 255, 0.065);
-
-      --gems-glass-border: rgba(190, 160, 255, 0.28);
-      --gems-glass-border-bright: rgba(0, 229, 255, 0.52);
-
-      --gems-glass-text: #F5F1FF;
-      --gems-glass-text-muted: #C2B8D9;
-
-      --gems-glass-glow-purple: rgba(139, 92, 246, 0.24);
-      --gems-glass-glow-cyan: rgba(0, 229, 255, 0.16);
-      --gems-glass-glow-pink: rgba(255, 79, 216, 0.12);
-
-      --gems-glass-blur: 11px;
-      --gems-glass-blur-strong: 13px;
-      --gems-glass-shadow: 0 12px 36px rgba(0, 0, 0, 0.34);
-
-      background-color: var(--gems-glass-bg) !important;
-      background-image:
-        radial-gradient(
-          ellipse at 12% 12%,
-          rgba(139, 92, 246, 0.20) 0%,
-          transparent 42%
-        ),
-        radial-gradient(
-          ellipse at 88% 24%,
-          rgba(0, 229, 255, 0.12) 0%,
-          transparent 38%
-        ),
-        radial-gradient(
-          ellipse at 50% 100%,
-          rgba(255, 79, 216, 0.09) 0%,
-          transparent 48%
-        ),
-        linear-gradient(
-          145deg,
-          #090713 0%,
-          #100B20 48%,
-          #070611 100%
-        ) !important;
-
-      background-attachment: fixed !important;
-      color: var(--gems-glass-text) !important;
-      position: relative;
-      z-index: 0;
-    }
-
-    /* Full-screen Star Galaxy & Shooting Stars canvas trên nền body lớn (phía sau các tấm kính mờ) */
-    body[data-theme="neon-glass"] #neonGalaxyCanvas {
-      display: block;
-      position: fixed;
-      inset: 0;
-      width: 100vw !important;
-      height: 100vh !important;
-      z-index: -1;
-      pointer-events: none;
-      border-radius: 0 !important;
-      box-shadow: none !important;
-      filter: none !important;
-      margin: 0 !important;
-      background: transparent !important;
-    }
-
-
-    /* =========================================================
-      2. MAIN GLASS SURFACES
-      ========================================================= */
-
-    /* Header — Interactive Galaxy Toggle Button */
-    body[data-theme="neon-glass"] .header {
-      position: relative;
-      isolation: isolate;
-      overflow: hidden;
-      padding: 13px 16px;
-      border: 1px solid var(--gems-glass-border);
-      border-radius: 16px;
-      background: linear-gradient(
-        135deg,
-        rgba(139, 92, 246, 0.18),
-        rgba(20, 15, 38, 0.44),
-        rgba(0, 229, 255, 0.10)
-      );
-      backdrop-filter: blur(var(--gems-glass-blur)) saturate(140%);
-      -webkit-backdrop-filter: blur(var(--gems-glass-blur)) saturate(140%);
-      box-shadow:
-        0 8px 28px rgba(0, 0, 0, 0.26),
-        0 0 18px rgba(139, 92, 246, 0.10),
-        inset 0 1px 0 rgba(255, 255, 255, 0.14);
-      cursor: pointer;
-      user-select: none;
-      -webkit-tap-highlight-color: transparent;
-      transition:
-        background 0.22s ease,
-        border-color 0.22s ease,
-        box-shadow 0.22s ease,
-        transform 0.16s ease,
-        opacity 0.2s ease;
-    }
-
-    body[data-theme="neon-glass"] .header h1 {
-      margin-bottom: 0;
-      transition: text-shadow 0.22s ease, opacity 0.2s ease, color 0.2s ease;
-      text-shadow:
-        0 0 14px rgba(139, 92, 246, 0.35),
-        0 0 8px rgba(0, 229, 255, 0.16);
-    }
-
-    body[data-theme="neon-glass"] .header:hover {
-      border-color: var(--gems-glass-border-bright);
-      background: linear-gradient(
-        135deg,
-        rgba(139, 92, 246, 0.30),
-        rgba(25, 19, 46, 0.80),
-        rgba(0, 229, 255, 0.18)
-      );
-      box-shadow:
-        0 10px 30px rgba(0, 0, 0, 0.30),
-        0 0 22px var(--gems-glass-glow-purple),
-        0 0 16px var(--gems-glass-glow-cyan),
-        inset 0 1px 0 rgba(255, 255, 255, 0.18);
-      transform: translateY(-1px);
-    }
-
-    body[data-theme="neon-glass"] .header:hover h1 {
-      color: #FFFFFF;
-      opacity: 1;
-      text-shadow:
-        0 0 18px rgba(0, 229, 255, 0.48),
-        0 0 24px rgba(139, 92, 246, 0.42);
-    }
-
-    body[data-theme="neon-glass"] .header:active {
-      transform: scale(0.985);
-      box-shadow:
-        inset 0 2px 10px rgba(0, 0, 0, 0.32),
-        0 0 14px var(--gems-glass-glow-cyan);
-    }
-
-    body[data-theme="neon-glass"] .header:focus-visible {
-      outline: 2px solid var(--gems-glass-cyan);
-      outline-offset: 3px;
-    }
-
-    /* Trạng thái khi người dùng bấm tắt hiệu ứng thiên hà: dịu nhẹ đi nhưng hover vẫn rực sáng */
-    body[data-theme="neon-glass"] .header[data-galaxy-active="false"] {
-      border-color: rgba(190, 160, 255, 0.18);
-      background: linear-gradient(
-        135deg,
-        rgba(139, 92, 246, 0.08),
-        rgba(16, 12, 31, 0.40),
-        rgba(0, 229, 255, 0.04)
-      );
-      box-shadow:
-        0 6px 22px rgba(0, 0, 0, 0.22),
-        inset 0 1px 0 rgba(255, 255, 255, 0.08);
-    }
-
-    body[data-theme="neon-glass"] .header[data-galaxy-active="false"] h1 {
-      opacity: 0.78;
-      text-shadow: none;
-    }
-
-    body[data-theme="neon-glass"] .header[data-galaxy-active="false"]:hover {
-      border-color: var(--gems-glass-border-bright);
-      box-shadow:
-        0 10px 28px rgba(0, 0, 0, 0.28),
-        0 0 18px var(--gems-glass-glow-purple),
-        0 0 14px var(--gems-glass-glow-cyan),
-        inset 0 1px 0 rgba(255, 255, 255, 0.16);
-    }
-
-    body[data-theme="neon-glass"] .header[data-galaxy-active="false"]:hover h1 {
-      opacity: 1;
-      text-shadow:
-        0 0 16px rgba(0, 229, 255, 0.42),
-        0 0 20px rgba(139, 92, 246, 0.36);
-    }
-
-    /* Navigation */
-    body[data-theme="neon-glass"] .app-navbar-bar {
-      background: var(--gems-glass-panel) !important;
-      border: 1px solid var(--gems-glass-border) !important;
-      border-radius: 13px;
-      backdrop-filter: blur(var(--gems-glass-blur)) saturate(140%);
-      -webkit-backdrop-filter: blur(var(--gems-glass-blur)) saturate(140%);
-      box-shadow:
-        0 6px 22px rgba(0, 0, 0, 0.22),
-        inset 0 1px 0 rgba(255, 255, 255, 0.11);
-    }
-
-    /* Online bar — single definition */
-    body[data-theme="neon-glass"] .online-bar {
-      background: rgba(16, 12, 31, 0.42) !important;
-      border: 1px solid rgba(190, 160, 255, 0.24);
-      border-radius: 12px;
-      box-shadow:
-        0 5px 18px rgba(0, 0, 0, 0.20),
-        inset 0 1px 0 rgba(255, 255, 255, 0.09);
-      backdrop-filter: blur(10px) saturate(140%);
-      -webkit-backdrop-filter: blur(10px) saturate(140%);
-    }
-
-    /* Expanded online panel */
-    body[data-theme="neon-glass"] .online-details {
-      background: linear-gradient(
-        145deg,
-        rgba(30, 21, 54, 0.50),
-        rgba(12, 9, 27, 0.54)
-      ) !important;
-      color: var(--gems-glass-text) !important;
-      border: 1px solid rgba(183, 148, 255, 0.28) !important;
-      border-radius: 13px;
-      box-shadow:
-        0 8px 26px rgba(0, 0, 0, 0.25),
-        inset 0 1px 0 rgba(255, 255, 255, 0.09);
-      backdrop-filter: blur(11px) saturate(140%);
-      -webkit-backdrop-filter: blur(11px) saturate(140%);
-    }
-
-    /* Community Chat card — single definition */
-    body[data-theme="neon-glass"] #communityChatCard {
-      background: linear-gradient(
-        145deg,
-        rgba(30, 20, 55, 0.46),
-        rgba(10, 8, 24, 0.52)
-      ) !important;
-      border: 1px solid rgba(183, 148, 255, 0.30) !important;
-      border-radius: 17px;
-      backdrop-filter: blur(var(--gems-glass-blur)) saturate(140%);
-      -webkit-backdrop-filter: blur(var(--gems-glass-blur)) saturate(140%);
-      box-shadow:
-        0 12px 36px rgba(0, 0, 0, 0.30),
-        0 0 22px rgba(139, 92, 246, 0.10),
-        inset 0 1px 0 rgba(255, 255, 255, 0.12);
-    }
-
-    /* Player card — single definition */
-    body[data-theme="neon-glass"] #playerCard {
-      position: relative;
-      overflow: hidden;
-      isolation: isolate;
-      border: 1px solid rgba(139, 92, 246, 0.52) !important;
-      border-radius: 18px !important;
-      background: linear-gradient(
-        145deg,
-        rgba(31, 22, 55, 0.54),
-        rgba(9, 8, 22, 0.50)
-      ) !important;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.13),
-        inset 0 0 28px rgba(139, 92, 246, 0.08),
-        0 12px 36px rgba(0, 0, 0, 0.36),
-        0 0 22px rgba(139, 92, 246, 0.12) !important;
-      backdrop-filter: blur(var(--gems-glass-blur-strong)) saturate(140%);
-      -webkit-backdrop-filter: blur(var(--gems-glass-blur-strong)) saturate(140%);
-    }
-
-
-    /* =========================================================
-      3. BUTTONS & INPUTS
-      ========================================================= */
-
-    body[data-theme="neon-glass"] button:not(.app-navbar-item):not(.btn-submit) {
-      color: var(--gems-glass-text);
-      border: 1px solid var(--gems-glass-border);
-      background: linear-gradient(
-        135deg,
-        rgba(139, 92, 246, 0.22),
-        rgba(25, 19, 43, 0.82),
-        rgba(0, 229, 255, 0.09)
-      );
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.09),
-        0 4px 14px rgba(0, 0, 0, 0.20);
-      transition:
-        background 0.2s ease,
-        border-color 0.2s ease,
-        box-shadow 0.2s ease,
-        transform 0.15s ease,
-        opacity 0.2s ease;
-    }
-
-    body[data-theme="neon-glass"] button:not(.app-navbar-item):not(.btn-submit):hover:not(:disabled) {
-      border-color: var(--gems-glass-border-bright);
-      background: linear-gradient(
-        135deg,
-        rgba(139, 92, 246, 0.32),
-        rgba(25, 19, 43, 0.90),
-        rgba(0, 229, 255, 0.16)
-      );
-      box-shadow:
-        0 0 14px var(--gems-glass-glow-purple),
-        0 0 10px var(--gems-glass-glow-cyan),
-        inset 0 1px 0 rgba(255, 255, 255, 0.13);
-    }
-
-    body[data-theme="neon-glass"] button:not(.app-navbar-item):not(.btn-submit):active:not(:disabled) {
-      transform: scale(0.97);
-      box-shadow:
-        inset 0 2px 8px rgba(0, 0, 0, 0.30),
-        0 0 8px var(--gems-glass-glow-cyan);
-    }
-
-    body[data-theme="neon-glass"] button:not(.app-navbar-item):not(.btn-submit):focus-visible {
-      outline: 2px solid var(--gems-glass-cyan);
-      outline-offset: 3px;
-    }
-
-    body[data-theme="neon-glass"] button:disabled {
-      opacity: 0.42;
-      cursor: not-allowed;
-      box-shadow: none;
-    }
-
-    /* Main submit */
-    body[data-theme="neon-glass"] .btn-submit {
-      background: linear-gradient(
-        110deg,
-        rgba(139, 92, 246, 0.85),
-        rgba(0, 160, 210, 0.78)
-      );
-      border: 1px solid rgba(0, 229, 255, 0.55);
-      color: #FFFFFF;
-      box-shadow:
-        0 0 16px rgba(139, 92, 246, 0.20),
-        inset 0 1px 0 rgba(255, 255, 255, 0.20);
-    }
-
-    /* Text inputs */
-    body[data-theme="neon-glass"] input:not(
-      [type="checkbox"]
-    ):not(
-      [type="radio"]
-    ):not(
-      [type="range"]
-    ):not(
-      [type="file"]
-    ):not(
-      [type="hidden"]
-    ),
-    body[data-theme="neon-glass"] textarea,
-    body[data-theme="neon-glass"] select {
-      color: var(--gems-glass-text) !important;
-      background: rgba(12, 9, 25, 0.68) !important;
-      border: 1px solid var(--gems-glass-border) !important;
-      border-radius: 9px;
-      box-shadow:
-        inset 0 2px 8px rgba(0, 0, 0, 0.20),
-        0 2px 10px rgba(0, 0, 0, 0.12);
-      transition:
-        border-color 0.2s ease,
-        box-shadow 0.2s ease,
-        background 0.2s ease;
-    }
-
-    body[data-theme="neon-glass"] input::placeholder,
-    body[data-theme="neon-glass"] textarea::placeholder {
-      color: var(--gems-glass-text-muted) !important;
-      opacity: 0.72;
-    }
-
-    body[data-theme="neon-glass"] input:not(
-      [type="checkbox"]
-    ):not(
-      [type="radio"]
-    ):not(
-      [type="range"]
-    ):not(
-      [type="file"]
-    ):not(
-      [type="hidden"]
-    ):focus,
-    body[data-theme="neon-glass"] textarea:focus,
-    body[data-theme="neon-glass"] select:focus {
-      outline: none;
-      border-color: var(--gems-glass-cyan) !important;
-      background: rgba(15, 12, 32, 0.88) !important;
-      box-shadow:
-        0 0 0 2px rgba(0, 229, 255, 0.10),
-        0 0 14px var(--gems-glass-glow-cyan),
-        inset 0 2px 8px rgba(0, 0, 0, 0.18);
-    }
-
-    body[data-theme="neon-glass"] .community-chat-input {
-      background: rgba(15, 11, 30, 0.76) !important;
-      color: var(--gems-glass-text) !important;
-      border: 1px solid rgba(183, 148, 255, 0.30) !important;
-      border-radius: 10px;
-      box-shadow: inset 0 1px 7px rgba(0, 0, 0, 0.18);
-      caret-color: var(--gems-glass-cyan);
-    }
-
-    body[data-theme="neon-glass"] .community-chat-input::placeholder {
-      color: #9185A9;
-    }
-
-    body[data-theme="neon-glass"] .community-chat-input:focus {
-      border-color: rgba(0, 229, 255, 0.72) !important;
-      box-shadow:
-        0 0 0 2px rgba(0, 229, 255, 0.09),
-        0 0 14px rgba(0, 229, 255, 0.10),
-        inset 0 1px 7px rgba(0, 0, 0, 0.18);
-    }
-
-    body[data-theme="neon-glass"] select option {
-      color: var(--gems-glass-text);
-      background: #100B20;
-    }
-
-    body[data-theme="neon-glass"] input[type="range"] {
-      accent-color: var(--gems-glass-cyan);
-    }
-
-
-    /* =========================================================
-      4. MUSIC PLAYER & PLAYBACK HUD
-      ========================================================= */
-
-    body[data-theme="neon-glass"] #playerCard .card-title,
-    body[data-theme="neon-glass"] #playerCard .player-label,
-    body[data-theme="neon-glass"] #playerCard #playerTitleText {
-      color: var(--gems-glass-text) !important;
-      text-shadow: 0 0 12px var(--gems-glass-glow-purple);
-    }
-
-    body[data-theme="neon-glass"] #playerCard #playerTitleText {
-      overflow-wrap: anywhere;
-    }
-
-    body[data-theme="neon-glass"] #playerCard .winner-sender-row,
-    body[data-theme="neon-glass"] #playerCard .winner-sender-label {
-      color: var(--gems-glass-text-muted) !important;
-    }
-
-    body[data-theme="neon-glass"] #playerCard #winnerUser {
-      color: var(--gems-glass-cyan) !important;
-      text-shadow: 0 0 9px var(--gems-glass-glow-cyan);
-    }
-
-    body[data-theme="neon-glass"] #playerCard .player-wrapper {
-      border: 1px solid var(--gems-glass-border);
-      border-radius: 13px;
-      background: #05040B;
-      box-shadow:
-        0 0 0 1px rgba(139, 92, 246, 0.08),
-        0 0 20px rgba(0, 229, 255, 0.08);
-    }
-
-    body[data-theme="neon-glass"] #playerCard .playback-timeline,
-    body[data-theme="neon-glass"] #playerCard .audio-controls {
-      border: 1px solid var(--gems-glass-border);
-      border-radius: 13px;
-      background: rgba(8, 7, 20, 0.62) !important;
-      color: var(--gems-glass-text) !important;
-      box-shadow:
-        inset 0 1px 5px rgba(0, 0, 0, 0.28),
-        0 0 14px rgba(139, 92, 246, 0.06);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-    }
-
-    body[data-theme="neon-glass"] #playerCard .playback-time-row {
-      color: var(--gems-glass-text-muted) !important;
-    }
-
-    body[data-theme="neon-glass"] #playerCard #playbackCurrentTime {
-      color: var(--gems-glass-cyan) !important;
-      text-shadow: 0 0 9px var(--gems-glass-glow-cyan);
-    }
-
-    body[data-theme="neon-glass"] #playerCard #playbackDuration {
-      color: var(--gems-glass-text-muted) !important;
-    }
-
-    body[data-theme="neon-glass"] #playerCard .btn-playback-control {
-      border: 1px solid rgba(0, 229, 255, 0.55) !important;
-      border-radius: 10px !important;
-      background: linear-gradient(
-        135deg,
-        rgba(139, 92, 246, 0.92),
-        rgba(0, 180, 220, 0.82)
-      ) !important;
-      color: #FFFFFF !important;
-      box-shadow:
-        0 0 12px rgba(0, 229, 255, 0.16),
-        0 0 18px rgba(139, 92, 246, 0.18);
-    }
-
-    body[data-theme="neon-glass"] #playerCard .btn-playback-control:hover:not(:disabled) {
-      box-shadow:
-        0 0 16px rgba(0, 229, 255, 0.28),
-        0 0 24px rgba(139, 92, 246, 0.24);
-    }
-
-    body[data-theme="neon-glass"] #playerCard .btn-playback-control:disabled {
-      opacity: 0.42;
-      cursor: not-allowed;
-    }
-
-    /* =========================================
-       PLAYER — TIMELINE
-    ========================================= */
-
-    body[data-theme="neon-glass"] #playerCard #playbackTimeline {
-      -webkit-appearance: none;
-      appearance: none;
-      display: block;
-      width: 100%;
-      height: 18px;
-      margin: 0;
-      padding: 0;
-      background: transparent;
-      cursor: pointer;
-    }
-
-    body[data-theme="neon-glass"] #playerCard #playbackTimeline::-webkit-slider-runnable-track {
-      height: 5px;
-      border: 0;
-      border-radius: 999px;
-      background: linear-gradient(
-        to right,
-        #8B5CF6 0%,
-        #00E5FF var(--neon-timeline-progress, 0%),
-        #302744 var(--neon-timeline-progress, 0%),
-        #302744 100%
-      );
-    }
-
-    body[data-theme="neon-glass"] #playerCard #playbackTimeline::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 15px;
-      height: 15px;
-      margin-top: -5px;
-      border: 2px solid #E9FCFF;
-      border-radius: 50%;
-      background: var(--gems-glass-cyan);
-      box-shadow:
-        0 0 7px var(--gems-glass-cyan),
-        0 0 15px rgba(0, 229, 255, 0.48);
-    }
-
-    body[data-theme="neon-glass"] #playerCard #playbackTimeline::-moz-range-track {
-      height: 5px;
-      border: 0;
-      border-radius: 999px;
-      background: #302744;
-    }
-
-    body[data-theme="neon-glass"] #playerCard #playbackTimeline::-moz-range-progress {
-      height: 5px;
-      border-radius: 999px;
-      background: linear-gradient(
-        90deg,
-        var(--gems-glass-purple),
-        var(--gems-glass-cyan)
-      );
-    }
-
-    body[data-theme="neon-glass"] #playerCard #playbackTimeline::-moz-range-thumb {
-      width: 13px;
-      height: 13px;
-      border: 2px solid #E9FCFF;
-      border-radius: 50%;
-      background: var(--gems-glass-cyan);
-      box-shadow:
-        0 0 7px var(--gems-glass-cyan),
-        0 0 15px rgba(0, 229, 255, 0.48);
-    }
-
-    body[data-theme="neon-glass"] #playerCard #playbackTimeline:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
-
-
-    /* =========================================
-       PLAYER — SECONDARY PLAYBACK BUTTONS
-    ========================================= */
-
-    body[data-theme="neon-glass"] #playerCard .btn-playback-sync,
-    body[data-theme="neon-glass"] #playerCard .btn-audio-toggle,
-    body[data-theme="neon-glass"] #playerCard .btn-auto-play {
-      border: 1px solid var(--gems-glass-border-bright);
-      border-radius: 10px;
-      background: rgba(28, 22, 49, 0.88);
-      color: var(--gems-glass-cyan);
-      box-shadow: 0 0 10px rgba(0, 229, 255, 0.08);
-    }
-
-    body[data-theme="neon-glass"] #playerCard .btn-playback-sync:hover:not(:disabled),
-    body[data-theme="neon-glass"] #playerCard .btn-audio-toggle:hover:not(:disabled),
-    body[data-theme="neon-glass"] #playerCard .btn-auto-play:hover:not(:disabled) {
-      background: rgba(54, 38, 86, 0.96);
-      box-shadow: 0 0 14px rgba(0, 229, 255, 0.20);
-    }
-
-
-    /* =========================================
-       PLAYER — VOLUME SLIDER
-       Single definition
-    ========================================= */
-
-    body[data-theme="neon-glass"] #playerCard #volumeSlider {
-      -webkit-appearance: none;
-      appearance: none;
-      flex: 1 1 auto;
-      width: auto;
-      min-width: 0;
-      height: 6px;
-      margin: 0;
-      padding: 0;
-      border: 0;
-      border-radius: 999px;
-      box-sizing: border-box;
-      cursor: pointer;
-    }
-
-    body[data-theme="neon-glass"] #playerCard #volumeSlider::-webkit-slider-runnable-track {
-      height: 6px;
-      border: 0;
-      border-radius: 999px;
-      background: transparent;
-    }
-
-    body[data-theme="neon-glass"] #playerCard #volumeSlider::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
-      width: 15px;
-      height: 15px;
-      margin-top: -4.5px;
-      border: 2px solid #F5F1FF;
-      border-radius: 50%;
-      background: var(--gems-glass-cyan);
-      box-shadow: 0 0 10px rgba(0, 229, 255, 0.65);
-    }
-
-    body[data-theme="neon-glass"] #playerCard #volumeSlider::-moz-range-track {
-      height: 6px;
-      border: 0;
-      border-radius: 999px;
-      background: #302744;
-    }
-
-    body[data-theme="neon-glass"] #playerCard #volumeSlider::-moz-range-progress {
-      height: 6px;
-      border-radius: 999px;
-      background: linear-gradient(
-        90deg,
-        var(--gems-glass-purple),
-        var(--gems-glass-cyan)
-      );
-    }
-
-    body[data-theme="neon-glass"] #playerCard #volumeSlider::-moz-range-thumb {
-      width: 11px;
-      height: 11px;
-      border: 2px solid #F5F1FF;
-      border-radius: 50%;
-      background: var(--gems-glass-cyan);
-      box-shadow: 0 0 10px rgba(0, 229, 255, 0.65);
-    }
-
-
-    /* =========================================
-       PLAYER — VOLUME VALUE
-    ========================================= */
-
-    body[data-theme="neon-glass"] #playerCard .am-luong {
-      background: linear-gradient(
-        135deg,
-        rgba(139, 92, 246, 0.25),
-        rgba(0, 229, 255, 0.12)
-      );
-      border: 1px solid rgba(0, 229, 255, 0.35);
-      border-radius: 10px;
-      box-shadow:
-        0 0 12px rgba(0, 229, 255, 0.10),
-        inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-    }
-
-    body[data-theme="neon-glass"] #playerCard .am-luong,
-    body[data-theme="neon-glass"] #playerCard #volumeValue {
-      color: var(--gems-glass-cyan);
-      font-variant-numeric: tabular-nums;
-      text-shadow: 0 0 8px var(--gems-glass-glow-cyan);
-    }
-
-    body[data-theme="neon-glass"] #playerCard #volumeValue {
-      -webkit-text-fill-color: var(--gems-glass-cyan);
-      font-weight: 700;
-    }
-
-
-    /* =========================================
-       PLAYER — AUDIO NOTICE
-    ========================================= */
-
-    body[data-theme="neon-glass"] #playerCard .audio-notice {
-      border: 1px solid var(--gems-glass-border);
-      border-radius: 8px;
-      background: rgba(139, 92, 246, 0.12);
-      color: var(--gems-glass-text-muted);
-    }
-
-    /* =========================================================
-      5. COMMUNITY CHAT
-      ========================================================= */
-
-    body[data-theme="neon-glass"] #communityChatCard .community-chat-heading {
-      border-bottom: 1px solid rgba(183, 148, 255, 0.16);
-      padding-bottom: 9px;
-      margin-bottom: 9px;
-    }
-
-    body[data-theme="neon-glass"] #communityChatCard .community-chat-title {
-      color: #F5F1FF;
-      text-shadow: 0 0 12px rgba(139, 92, 246, 0.30);
-    }
-
-    body[data-theme="neon-glass"] #communityChatCard .community-chat-retention {
-      color: #B8AECF;
-    }
-
-    /* Đồng bộ thanh cuộn tím cho mọi trạng thái Community Chat (kể cả khi bật ảnh nền riêng) */
-    body[data-theme="neon-glass"] #communityChatMessages {
-      scrollbar-width: thin;
-      scrollbar-color: rgba(139, 92, 246, .55) transparent;
-    }
-
-    /* Chat history without custom background — giảm độ đục lớp lồng bên trong để xuyên thấu thiên hà */
-    body[data-theme="neon-glass"] #communityChatMessages:not(.has-custom-background) {
-      background: linear-gradient(
-        145deg,
-        rgba(10, 7, 24, 0.28),
-        rgba(18, 12, 36, 0.22)
-      ) !important;
-      border: 1px solid rgba(183, 148, 255, 0.22) !important;
-      border-radius: 12px;
-      box-shadow: inset 0 1px 12px rgba(0, 0, 0, 0.16);
-    }
-
-    /* Preserve user's custom background */
-    body[data-theme="neon-glass"] #communityChatMessages.has-custom-background {
-      border: 1px solid rgba(183, 148, 255, 0.24) !important;
-      border-radius: 12px;
-    }
-
-    /* Message bubbles — giữ độ đục vừa đủ để chữ sắc nét dễ đọc trên nền kính trong */
-    body[data-theme="neon-glass"] .community-chat-message {
-      background: rgba(24, 17, 46, 0.72) !important;
-      color: #F5F1FF !important;
-      border: 1px solid rgba(183, 148, 255, 0.26);
-      box-shadow:
-        0 4px 14px rgba(0, 0, 0, 0.18),
-        inset 0 1px 0 rgba(255, 255, 255, 0.06);
-      backdrop-filter: blur(10px) saturate(130%);
-      -webkit-backdrop-filter: blur(10px) saturate(130%);
-    }
-
-    body[data-theme="neon-glass"] .community-chat-message.is-own {
-      background: rgba(48, 27, 78, 0.74) !important;
-      border-color: rgba(0, 229, 255, 0.30);
-      box-shadow:
-        0 4px 16px rgba(0, 0, 0, 0.18),
-        0 0 12px rgba(0, 229, 255, 0.07),
-        inset 0 1px 0 rgba(255, 255, 255, 0.06);
-    }
-
-    body[data-theme="neon-glass"] .community-chat-message-meta {
-      color: #B8AECF;
-    }
-
-    body[data-theme="neon-glass"] .community-chat-sender {
-      color: #DCCBFF;
-    }
-
-    body[data-theme="neon-glass"] .community-chat-read-icon {
-      color: var(--gems-glass-cyan);
-    }
-
-    body[data-theme="neon-glass"] .community-chat-time {
-      color: #A99DBF;
-    }
-
-    body[data-theme="neon-glass"] .community-chat-message-text {
-      color: #F5F1FF;
-    }
-
-    body[data-theme="neon-glass"] .community-chat-edited-label {
-      color: #B8AECF;
-    }
-
-    body[data-theme="neon-glass"] .community-chat-sender-avatar {
-      border: 1.5px solid rgba(183, 148, 255, 0.48);
-      box-shadow: 0 0 10px rgba(139, 92, 246, 0.18);
-    }
-
-    body[data-theme="neon-glass"] .community-chat-message-actions {
-      border-top: 1px solid rgba(183, 148, 255, 0.12);
-    }
-
-    body[data-theme="neon-glass"] .community-chat-action-btn {
-      color: #CFC3E8;
-      border-radius: 7px;
-      transition:
-        background 160ms ease,
-        color 160ms ease,
-        opacity 160ms ease;
-    }
-
-    body[data-theme="neon-glass"] .community-chat-action-btn:hover,
-    body[data-theme="neon-glass"] .community-chat-action-btn:focus-visible {
-      color: var(--gems-glass-cyan);
-      background: rgba(0, 229, 255, 0.10);
-    }
-
-    /* Reaction picker */
-    body[data-theme="neon-glass"] .community-chat-reaction-picker {
-      background: rgba(18, 13, 35, 0.90) !important;
-      border: 1px solid rgba(183, 148, 255, 0.30) !important;
-      border-radius: 14px;
-      box-shadow:
-        0 8px 24px rgba(0, 0, 0, 0.30),
-        0 0 14px rgba(139, 92, 246, 0.12);
-      color: #F5F1FF;
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-    }
-
-    body[data-theme="neon-glass"] .community-chat-reaction-choice:hover,
-    body[data-theme="neon-glass"] .community-chat-reaction-expand:hover,
-    body[data-theme="neon-glass"] .community-chat-reaction-choice:focus-visible,
-    body[data-theme="neon-glass"] .community-chat-reaction-expand:focus-visible {
-      background: rgba(139, 92, 246, 0.22);
-    }
-
-    body[data-theme="neon-glass"] .community-chat-reaction-result {
-      background: rgba(25, 18, 48, 0.78);
-      color: #F5F1FF;
-      border: 1px solid rgba(183, 148, 255, 0.24);
-      border-radius: 999px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
-    }
-
-    body[data-theme="neon-glass"] .community-chat-reaction-result.is-selected {
-      background: rgba(0, 229, 255, 0.14);
-      border-color: rgba(0, 229, 255, 0.62);
-      box-shadow: 0 0 10px rgba(0, 229, 255, 0.14);
-    }
-
-    body[data-theme="neon-glass"] .community-chat-reaction-avatar {
-      border-color: #171027;
-    }
-
-    body[data-theme="neon-glass"] .community-chat-compose {
-      margin-top: 11px;
-    }
-
-    /* Emoji and send buttons */
-    body[data-theme="neon-glass"] .community-chat-emoji-btn {
-      background: rgba(139, 92, 246, 0.16) !important;
-      color: #DCCBFF !important;
-      border: 1px solid rgba(183, 148, 255, 0.30) !important;
-    }
-
-    body[data-theme="neon-glass"] .community-chat-emoji-btn:hover {
-      background: rgba(139, 92, 246, 0.28) !important;
-      color: #FFFFFF !important;
-      box-shadow: 0 0 12px rgba(139, 92, 246, 0.18);
-    }
-
-    body[data-theme="neon-glass"] .community-chat-send-btn {
-      background: linear-gradient(
-        135deg,
-        #7046C8,
-        #8B5CF6 55%,
-        #00AFC4
-      ) !important;
-      color: #FFFFFF !important;
-      border: 1px solid rgba(190, 160, 255, 0.44) !important;
-      box-shadow:
-        0 4px 13px rgba(0, 0, 0, 0.24),
-        0 0 13px rgba(139, 92, 246, 0.20);
-    }
-
-    body[data-theme="neon-glass"] .community-chat-send-btn:hover:not(:disabled) {
-      box-shadow:
-        0 4px 16px rgba(0, 0, 0, 0.28),
-        0 0 18px rgba(0, 229, 255, 0.22);
-    }
-
-    body[data-theme="neon-glass"] .community-chat-send-btn:disabled {
-      opacity: 0.42;
-      box-shadow: none;
-    }
-
-    /* Emoji picker */
-    body[data-theme="neon-glass"] .community-chat-emoji-picker {
-      background: rgba(18, 13, 35, 0.94);
-      border: 1px solid rgba(183, 148, 255, 0.30);
-      border-radius: 13px;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-    }
-
-    body[data-theme="neon-glass"] .community-chat-emoji-picker[hidden] {
-      display: none !important;
-    }
-
-    body[data-theme="neon-glass"] .community-chat-emoji-picker button {
-      border-radius: 8px;
-      background: transparent;
-      color: #F5F1FF;
-    }
-
-    body[data-theme="neon-glass"] .community-chat-emoji-picker button:hover {
-      background: rgba(139, 92, 246, 0.22);
-    }
-
-    body[data-theme="neon-glass"] .community-chat-compose-preview {
-      background: rgba(25, 18, 48, 0.78);
-      border-left-color: var(--gems-glass-cyan);
-      border-top: 1px solid rgba(183, 148, 255, 0.18);
-      border-right: 1px solid rgba(183, 148, 255, 0.18);
-      border-bottom: 1px solid rgba(183, 148, 255, 0.18);
-      color: #F5F1FF;
-    }
-
-    body[data-theme="neon-glass"] .community-chat-compose-preview button {
-      background: rgba(139, 92, 246, 0.20);
-      color: #F5F1FF;
-    }
-
-    body[data-theme="neon-glass"] .community-chat-footer,
-    body[data-theme="neon-glass"] #communityChatStatus,
-    body[data-theme="neon-glass"] #communityChatCounter {
-      color: #B8AECF;
-    }
-
-    body[data-theme="neon-glass"] #communityChatCounter {
-      color: var(--gems-glass-cyan);
-      font-variant-numeric: tabular-nums;
-    }
-
-
-    /* =========================================================
-      6. SECONDARY PANELS, MENUS & DIALOGS
-      ========================================================= */
-
-    body[data-theme="neon-glass"] .script-settings-details,
-    body[data-theme="neon-glass"] .blacklist-details {
-      background: linear-gradient(
-        145deg,
-        rgba(30, 21, 54, 0.48),
-        rgba(12, 9, 27, 0.52)
-      ) !important;
-      color: var(--gems-glass-text) !important;
-      border: 1px solid rgba(183, 148, 255, 0.28) !important;
-      box-shadow:
-        0 8px 26px rgba(0, 0, 0, 0.25),
-        inset 0 1px 0 rgba(255, 255, 255, 0.09);
-      backdrop-filter: blur(11px) saturate(140%);
-      -webkit-backdrop-filter: blur(11px) saturate(140%);
-    }
-
-    /* Hộp thoại modal nổi đè lên các thẻ khác: giữ độ đục cao hơn để không lẫn chữ phía dưới */
-    body[data-theme="neon-glass"] .playlist-picker-card {
-      background: linear-gradient(
-        145deg,
-        rgba(30, 21, 54, 0.82),
-        rgba(12, 9, 27, 0.86)
-      ) !important;
-      color: var(--gems-glass-text) !important;
-      border: 1px solid rgba(183, 148, 255, 0.30) !important;
-      box-shadow:
-        0 12px 34px rgba(0, 0, 0, 0.36),
-        inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      backdrop-filter: blur(16px) saturate(135%);
-      -webkit-backdrop-filter: blur(16px) saturate(135%);
-    }
-
-    body[data-theme="neon-glass"] .online-detail-title,
-    body[data-theme="neon-glass"] .script-settings-summary,
-    body[data-theme="neon-glass"] .blacklist-title,
-    body[data-theme="neon-glass"] .blacklist-summary {
-      color: #E5D8FF !important;
-    }
-
-    body[data-theme="neon-glass"] .online-empty,
-    body[data-theme="neon-glass"] .blacklist-empty,
-    body[data-theme="neon-glass"] .script-settings-unit,
-    body[data-theme="neon-glass"] .blacklist-user-reason {
-      color: #B8AECF !important;
-    }
-
-    /* Navbar dropdown */
-    body[data-theme="neon-glass"] .app-navbar-dropdown {
-      background: rgba(15, 10, 31, 0.94) !important;
-      color: #F5F1FF !important;
-      border: 1px solid rgba(183, 148, 255, 0.32) !important;
-      border-radius: 13px;
-      box-shadow:
-        0 12px 32px rgba(0, 0, 0, 0.38),
-        0 0 18px rgba(139, 92, 246, 0.12);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-    }
-    /* Navbar items — thống nhất button và anchor */
-    body[data-theme="neon-glass"] .app-navbar-dropdown > .app-navbar-item {
-      display: flex;
-      align-items: center;
-      justify-content: flex-start;
-
-      width: 100%;
-      min-height: 40px;
-      box-sizing: border-box;
-
-      padding: 9px 10px;
-      margin: 0;
-
-      border: 1px solid transparent;
-      border-radius: 7px;
-
-      background: transparent;
-      color: var(--gems-glass-text);
-
-      box-shadow: none;
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-
-      font-size: 14px;
-      font-weight: 600;
-      line-height: 1.4;
-      text-align: left;
-      text-decoration: none;
-
-      transform: none;
-      transition:
-        background 0.18s ease,
-        color 0.18s ease;
-    }
-
-    body[data-theme="neon-glass"] .app-navbar-dropdown > .app-navbar-item:hover {
-      background: rgba(139, 92, 246, 0.16);
-      border-color: rgba(183, 148, 255, 0.18);
-      color: #FFFFFF;
-      box-shadow: none;
-    }
-
-    body[data-theme="neon-glass"] .app-navbar-dropdown > .app-navbar-item:active {
-      transform: none;
-      box-shadow: none;
-    }
-
-    body[data-theme="neon-glass"] .app-navbar-dropdown > .app-navbar-item:focus-visible {
-      outline: 2px solid var(--gems-glass-cyan);
-      outline-offset: -2px;
-      box-shadow: none;
-    }
-    /* Blacklist row */
-    body[data-theme="neon-glass"] .blacklist-item {
-      background: rgba(28, 20, 49, 0.76) !important;
-      color: #F5F1FF !important;
-      border: 1px solid rgba(183, 148, 255, 0.19) !important;
-      border-radius: 10px;
-      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.16);
-    }
-
-    body[data-theme="neon-glass"] .blacklist-user-name {
-      color: #F5F1FF !important;
-    }
-
-    /* Online user chips — single definition */
-    body[data-theme="neon-glass"] .online-user-chip {
-      background: rgba(139, 92, 246, 0.12);
-      color: #E8DFFF;
-      border: 1px solid rgba(190, 160, 255, 0.20);
-      border-radius: 20px;
-      transition:
-        background 0.18s ease,
-        border-color 0.18s ease;
-    }
-
-    body[data-theme="neon-glass"] .online-user-chip:hover {
-      background: rgba(139, 92, 246, 0.20);
-      border-color: rgba(0, 229, 255, 0.35);
-    }
-
-    /* Theme Preview overlay */
-    body[data-theme="neon-glass"] .gems-theme-overlay {
-      background: rgba(4, 3, 12, 0.76) !important;
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-    }
-
-    body[data-theme="neon-glass"] .gems-theme-dialog {
-      background: linear-gradient(
-        145deg,
-        rgba(31, 22, 57, 0.97),
-        rgba(10, 8, 24, 0.98)
-      ) !important;
-      color: #F5F1FF !important;
-      border: 1px solid rgba(183, 148, 255, 0.38) !important;
-      border-radius: 17px;
-      box-shadow:
-        0 20px 60px rgba(0, 0, 0, 0.52),
-        0 0 26px rgba(139, 92, 246, 0.14);
-    }
-
-    body[data-theme="neon-glass"] .gems-theme-dialog h2 {
-      color: #F5F1FF !important;
-      text-shadow: 0 0 12px rgba(139, 92, 246, 0.25);
-    }
-
-    body[data-theme="neon-glass"] .gems-theme-help {
-      color: #B8AECF !important;
-    }
-
-    body[data-theme="neon-glass"] .gems-theme-option {
-      background: rgba(255, 255, 255, 0.045) !important;
-      color: #F5F1FF !important;
-      border: 1px solid rgba(183, 148, 255, 0.22) !important;
-      border-radius: 11px;
-      transition:
-        background 160ms ease,
-        border-color 160ms ease,
-        box-shadow 160ms ease;
-    }
-
-    body[data-theme="neon-glass"] .gems-theme-option:hover {
-      background: rgba(139, 92, 246, 0.13) !important;
-      border-color: rgba(183, 148, 255, 0.48) !important;
-    }
-
-    body[data-theme="neon-glass"] .gems-theme-option[aria-pressed="true"] {
-      background: rgba(0, 229, 255, 0.09) !important;
-      border-color: rgba(0, 229, 255, 0.66) !important;
-      box-shadow:
-        0 0 13px rgba(0, 229, 255, 0.10),
-        inset 0 0 12px rgba(0, 229, 255, 0.035);
-    }
-
-    body[data-theme="neon-glass"] .gems-theme-option-copy strong {
-      color: #F5F1FF !important;
-    }
-
-    body[data-theme="neon-glass"] .gems-theme-option-copy small,
-    body[data-theme="neon-glass"] .gems-theme-option-state {
-      color: #B8AECF !important;
-    }
-
-
-    /* =========================================================
-      7. SONG LIST & STATUS INDICATORS
-      ========================================================= */
-
-    body[data-theme="neon-glass"] .song-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      scrollbar-width: thin;
-      scrollbar-color: rgba(139, 92, 246, .55) transparent;
-    }
-
-    body[data-theme="neon-glass"] .song-item {
-      background:
-        linear-gradient(
-          125deg,
-          rgba(139, 92, 246, .105),
-          rgba(0, 229, 255, .035)
-        ),
-        rgba(15, 12, 28, .68) !important;
-
-      border: 1px solid rgba(190, 160, 255, .16) !important;
-      border-radius: 12px;
-      box-shadow: 0 5px 16px rgba(0, 0, 0, .20);
-      transition: background .2s ease, border-color .2s ease,
-                  box-shadow .2s ease, transform .2s ease;
-    }
-
-    body[data-theme="neon-glass"] .song-item:hover {
-      background:
-        linear-gradient(
-          125deg,
-          rgba(139, 92, 246, .16),
-          rgba(0, 229, 255, .065)
-        ),
-        rgba(20, 15, 38, .82) !important;
-
-      border-color: rgba(0, 229, 255, .32) !important;
-      box-shadow: 0 7px 20px rgba(0, 229, 255, .09);
-    }
-
-    body[data-theme="neon-glass"] .song-item.is-playing {
-      background:
-        linear-gradient(
-          115deg,
-          rgba(139, 92, 246, .22),
-          rgba(0, 229, 255, .09)
-        ),
-        rgba(18, 14, 34, .90) !important;
-
-      border-color: rgba(0, 229, 255, .72) !important;
-      box-shadow:
-        inset 3px 0 0 rgba(0, 229, 255, .85),
-        0 0 14px rgba(0, 229, 255, .13);
-    }
-
-    body[data-theme="neon-glass"] .song-index {
-      color: #00E5FF;
-      text-shadow: 0 0 8px rgba(0, 229, 255, .45);
-    }
-
-    body[data-theme="neon-glass"] .song-title {
-      color: #F5F1FF;
-    }
-
-    body[data-theme="neon-glass"] .song-sender {
-      color: #B8AECF;
-    }
-
-    body[data-theme="neon-glass"] .song-sender-label {
-      color: #B794FF;
-    }
-
-    body[data-theme="neon-glass"] .song-thumb {
-      border: 1px solid rgba(190, 160, 255, .28);
-      border-radius: 9px;
-      box-shadow: 0 3px 12px rgba(0, 0, 0, .3);
-    }
-
-    body[data-theme="neon-glass"] .song-thumb-play {
-      background: #00E5FF;
-      color: #090713;
-      box-shadow: 0 0 12px rgba(0, 229, 255, .35);
-    }
-
-    /* Online status */
-    body[data-theme="neon-glass"] .online-summary {
-      color: #DCD4F2;
-    }
-
-    body[data-theme="neon-glass"] #onlineUserCount {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 25px;
-      min-height: 22px;
-      padding: 2px 8px;
-      color: var(--gems-glass-cyan);
-      background: rgba(0, 229, 255, 0.09);
-      border: 1px solid rgba(0, 229, 255, 0.28);
-      border-radius: 20px;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      text-shadow: 0 0 9px rgba(0, 229, 255, 0.28);
-    }
-
-    body[data-theme="neon-glass"] .online-connections {
-      color: #B8AECF;
-      border-top: 1px solid rgba(190, 160, 255, 0.12);
-    }
-
-
-    /* =========================================================
-      8. SCROLLBARS, FOCUS & MICRO-INTERACTIONS
-      ========================================================= */
-
-    body[data-theme="neon-glass"] .song-list,
-    body[data-theme="neon-glass"] #communityChatMessages,
-    body[data-theme="neon-glass"] #onlineUserList,
-    body[data-theme="neon-glass"] .blacklist-list,
-    body[data-theme="neon-glass"] .community-chat-bg-list,
-    body[data-theme="neon-glass"] .playlist-picker-list {
-      scrollbar-width: thin;
-      scrollbar-color: rgba(139, 92, 246, .55) transparent;
-    }
-
-    body[data-theme="neon-glass"] .community-chat-message-image {
-      border: 1px solid rgba(183, 148, 255, 0.24);
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.24);
-    }
-
-    body[data-theme="neon-glass"] .song-list::-webkit-scrollbar,
-    body[data-theme="neon-glass"] #communityChatMessages::-webkit-scrollbar,
-    body[data-theme="neon-glass"] #onlineUserList::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-
-    body[data-theme="neon-glass"] .song-list::-webkit-scrollbar-track,
-    body[data-theme="neon-glass"] #communityChatMessages::-webkit-scrollbar-track,
-    body[data-theme="neon-glass"] #onlineUserList::-webkit-scrollbar-track {
-      background: rgba(255, 255, 255, 0.025);
-      border-radius: 10px;
-    }
-
-    body[data-theme="neon-glass"] .song-list::-webkit-scrollbar-thumb,
-    body[data-theme="neon-glass"] #communityChatMessages::-webkit-scrollbar-thumb,
-    body[data-theme="neon-glass"] #onlineUserList::-webkit-scrollbar-thumb {
-      background: linear-gradient(
-        180deg,
-        rgba(167, 139, 250, 0.65),
-        rgba(0, 229, 255, 0.42)
-      );
-      border-radius: 10px;
-    }
-
-    body[data-theme="neon-glass"] .song-thumb-wrap:focus-visible,
-    body[data-theme="neon-glass"] .song-item button:focus-visible,
-    body[data-theme="neon-glass"] .online-bar button:focus-visible {
-      outline: 2px solid var(--gems-glass-cyan);
-      outline-offset: 3px;
-      box-shadow: 0 0 0 4px rgba(0, 229, 255, 0.12);
-    }
-
-    body[data-theme="neon-glass"] .song-item button,
-    body[data-theme="neon-glass"] .online-bar button,
-    body[data-theme="neon-glass"] .online-user-chip {
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    body[data-theme="neon-glass"] .song-item button:active,
-    body[data-theme="neon-glass"] .online-bar button:active {
-      transform: scale(0.96);
-    }
-
-
-    /* =========================================================
-      9. RESPONSIVE — MOBILE
-      ========================================================= */
-
-    @media (max-width: 600px) {
-
-      body[data-theme="neon-glass"] .header,
-      body[data-theme="neon-glass"] .app-navbar-bar,
-      body[data-theme="neon-glass"] .online-bar,
-      body[data-theme="neon-glass"] .online-details,
-      body[data-theme="neon-glass"] #communityChatCard,
-      body[data-theme="neon-glass"] #playerCard {
-        backdrop-filter: blur(9px) saturate(135%);
-        -webkit-backdrop-filter: blur(9px) saturate(135%);
-      }
-
-      body[data-theme="neon-glass"] #playerCard {
-        border-radius: 15px !important;
-      }
-
-      body[data-theme="neon-glass"] #playerCard .playback-timeline,
-      body[data-theme="neon-glass"] #playerCard .audio-controls {
-        border-radius: 11px;
-      }
-
-      body[data-theme="neon-glass"] #playerCard .audio-controls {
-        min-width: 0;
-      }
-
-      body[data-theme="neon-glass"] #playerCard #volumeSlider {
-        min-width: 55px;
-      }
-
-      body[data-theme="neon-glass"] .community-chat-message,
-      body[data-theme="neon-glass"] .community-chat-reaction-picker,
-      body[data-theme="neon-glass"] .community-chat-emoji-picker {
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
-      }
-
-      body[data-theme="neon-glass"] #communityChatMessages {
-        scroll-behavior: auto;
-      }
-
-      body[data-theme="neon-glass"] .script-settings-details,
-      body[data-theme="neon-glass"] .blacklist-details,
-      body[data-theme="neon-glass"] .playlist-picker-card,
-      body[data-theme="neon-glass"] .app-navbar-dropdown,
-      body[data-theme="neon-glass"] .gems-theme-dialog {
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
-      }
-
-      body[data-theme="neon-glass"] .song-item {
-        border-radius: 10px;
-      }
-
-      body[data-theme="neon-glass"] .song-item:hover {
-        transform: none;
-      }
-
-      body[data-theme="neon-glass"] button:hover:not(:disabled) {
-        box-shadow:
-          0 0 9px var(--gems-glass-glow-purple),
-          inset 0 1px 0 rgba(255, 255, 255, 0.10);
-      }
-    }
-
-
-    /* =========================================================
-      10. FALLBACK — NO BACKDROP FILTER SUPPORT
-      ========================================================= */
-
-    @supports not (backdrop-filter: blur(1px)) {
-
-      body[data-theme="neon-glass"] .header,
-      body[data-theme="neon-glass"] .app-navbar-bar,
-      body[data-theme="neon-glass"] .online-bar,
-      body[data-theme="neon-glass"] .online-details,
-      body[data-theme="neon-glass"] #communityChatCard,
-      body[data-theme="neon-glass"] #playerCard,
-      body[data-theme="neon-glass"] .card:has(#formMascots),
-      body[data-theme="neon-glass"] .card:has(> #songList),
-      body[data-theme="neon-glass"] #scriptSettings > .script-settings-bar,
-      body[data-theme="neon-glass"] #scriptSettings > #scriptSettingsDetails,
-      body[data-theme="neon-glass"] #blacklistBar,
-      body[data-theme="neon-glass"] #blacklistDetails,
-      body[data-theme="neon-glass"] #playlistScanPanel,
-      body[data-theme="neon-glass"] #playlistResultPanel {
-        background: rgba(16, 12, 31, 0.92) !important;
-      }
-
-      body[data-theme="neon-glass"] .community-chat-message,
-      body[data-theme="neon-glass"] .community-chat-reaction-picker,
-      body[data-theme="neon-glass"] .community-chat-emoji-picker,
-      body[data-theme="neon-glass"] .online-details,
-      body[data-theme="neon-glass"] .script-settings-details,
-      body[data-theme="neon-glass"] .blacklist-details,
-      body[data-theme="neon-glass"] .playlist-picker-card,
-      body[data-theme="neon-glass"] .app-navbar-dropdown,
-      body[data-theme="neon-glass"] .gems-theme-dialog {
-        backdrop-filter: none;
-        -webkit-backdrop-filter: none;
-      }
-    }
-
-
-    /* =========================================================
-      11. ACCESSIBILITY — REDUCED MOTION
-      ========================================================= */
-
-    @media (prefers-reduced-motion: reduce) {
-
-      body[data-theme="neon-glass"] #playerCard button {
-        transition: none !important;
-      }
-
-      body[data-theme="neon-glass"] .community-chat-action-btn,
-      body[data-theme="neon-glass"] .gems-theme-option {
-        transition: none;
-      }
-
-      body[data-theme="neon-glass"] .song-item,
-      body[data-theme="neon-glass"] .song-item button,
-      body[data-theme="neon-glass"] .online-user-chip {
-        transition: none !important;
-        animation: none !important;
-      }
-    }
-
-
-    /* =========================================
-      NEON GLASS – OUTER FORM CARD & SONG LIST CARD
-      Khung kính trong suốt bao quanh khu vực gửi bài & danh sách bài
-    ========================================= */
-    body[data-theme="neon-glass"] .card:has(#formMascots),
-    body[data-theme="neon-glass"] .card:has(> #songList) {
-      background:
-        linear-gradient(
-          135deg,
-          rgba(139, 92, 246, 0.14),
-          rgba(0, 229, 255, 0.06),
-          rgba(255, 79, 216, 0.045)
-        ),
-        rgba(15, 11, 30, 0.44);
-
-      border: 1px solid rgba(190, 160, 255, 0.30);
-      border-radius: 18px;
-
-      box-shadow:
-        0 10px 30px rgba(0, 0, 0, 0.28),
-        0 0 22px rgba(139, 92, 246, 0.10),
-        inset 0 1px 0 rgba(255, 255, 255, 0.12);
-
-      -webkit-backdrop-filter: blur(11px) saturate(140%);
-      backdrop-filter: blur(11px) saturate(140%);
-    }
-    /* NEON GLASS – SCRIPT SETTINGS */
-
-    body[data-theme="neon-glass"] #scriptSettings {
-      background: transparent !important;
-      border: none !important;
-      box-shadow: none !important;
-    }
-
-    body[data-theme="neon-glass"] #scriptSettings > .script-settings-bar,
-    body[data-theme="neon-glass"] #scriptSettings > #scriptSettingsDetails {
-      background:
-        linear-gradient(135deg,
-          rgba(139, 92, 246, .14),
-          rgba(0, 229, 255, .06),
-          rgba(255, 79, 216, .045)),
-        rgba(15, 11, 30, .44) !important;
-
-      border: 1px solid rgba(190, 160, 255, .30) !important;
-      border-radius: 16px !important;
-
-      box-shadow:
-        0 8px 24px rgba(0, 0, 0, .26),
-        0 0 18px rgba(139, 92, 246, .10),
-        inset 0 1px 0 rgba(255, 255, 255, .11) !important;
-
-      -webkit-backdrop-filter: blur(11px) saturate(140%);
-      backdrop-filter: blur(11px) saturate(140%);
-    }
-
-    body[data-theme="neon-glass"] #scriptSettings > .script-settings-bar {
-      margin-bottom: 8px;
-    }
-
-    /* NEON GLASS – BLACKLIST */
-
-    body[data-theme="neon-glass"] #blacklistBar,
-    body[data-theme="neon-glass"] #blacklistDetails {
-      background:
-        linear-gradient(135deg,
-          rgba(139, 92, 246, .14),
-          rgba(0, 229, 255, .06),
-          rgba(255, 79, 216, .045)),
-        rgba(15, 11, 30, .44) !important;
-
-      border: 1px solid rgba(190, 160, 255, .30) !important;
-      border-radius: 16px !important;
-
-      box-shadow:
-        0 8px 24px rgba(0, 0, 0, .26),
-        0 0 18px rgba(139, 92, 246, .10),
-        inset 0 1px 0 rgba(255, 255, 255, .11) !important;
-
-      -webkit-backdrop-filter: blur(11px) saturate(140%);
-      backdrop-filter: blur(11px) saturate(140%);
-    }
-
-/* Timeline slider */
-body[data-theme="neon-glass"] #playerCard #playbackTimeline {
-  -webkit-appearance: none !important;
-  appearance: none !important;
-
-  display: block !important;
-  width: 100% !important;
-  height: 18px !important;
-
+   GEMS RADIO — NEON GLASS (2026 LIQUID CRYSTAL OVERHAUL)
+   Ngôn ngữ thiết kế: Liquid Crystal Sapphire · Periwinkle Ice ·
+   Aurora Lavender Glassmorphism (cảm hứng từ SoundWave UI)
+   Trọn bộ Phase 1 -> Phase 5 · Cô lập 100% dưới body[data-theme="neon-glass"]
+   ========================================================= */
+
+/* =========================================================
+   1. FOUNDATION — SAPPHIRE-PERIWINKLE MESH & CRYSTAL TOKENS
+   ========================================================= */
+
+body[data-theme="neon-glass"] {
+  color-scheme: dark;
+  overflow-x: hidden;
+  position: relative;
+  z-index: 0;
+  -webkit-tap-highlight-color: rgba(164, 148, 255, 0.18);
+
+  /* Tông nền Sapphire - Indigo - Periwinkle có chiều sâu ánh sáng để kính khúc xạ trong vắt */
+  --ng-bg-sapphire: #192162;
+  --ng-bg-indigo: #23216C;
+  --ng-bg-deep: #111647;
+
+  /* Thịt kính sương trắng - xanh băng (KHÔNG pha đen đục) */
+  --ng-glass-surface: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(204, 218, 255, 0.11) 52%,
+    rgba(168, 138, 255, 0.13) 100%
+  );
+  --ng-glass-surface-hover: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.30) 0%,
+    rgba(210, 224, 255, 0.17) 52%,
+    rgba(178, 144, 255, 0.20) 100%
+  );
+  --ng-glass-pill: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(196, 212, 255, 0.12) 100%
+  );
+
+  /* Kính nổi cho Popup / Dropdown đè lên chữ phía sau */
+  --ng-glass-floating: linear-gradient(
+    145deg,
+    rgba(46, 56, 138, 0.74) 0%,
+    rgba(36, 34, 108, 0.78) 100%
+  );
+
+  /* Kính Active / CTA Tím Periwinkle phát sáng (chuẩn thẻ Pop / Home / Pause của SoundWave) */
+  --ng-cta-glass: linear-gradient(
+    135deg,
+    rgba(186, 124, 255, 0.82) 0%,
+    rgba(128, 114, 255, 0.74) 52%,
+    rgba(96, 182, 255, 0.72) 100%
+  );
+  --ng-cta-glass-hover: linear-gradient(
+    135deg,
+    rgba(202, 142, 255, 0.90) 0%,
+    rgba(142, 126, 255, 0.84) 52%,
+    rgba(114, 198, 255, 0.82) 100%
+  );
+
+  /* Viền khúc xạ pha lê & Bóng đổ xanh Sapphire */
+  --ng-rim: rgba(255, 255, 255, 0.36);
+  --ng-rim-soft: rgba(255, 255, 255, 0.26);
+  --ng-rim-bright: rgba(255, 255, 255, 0.66);
+  --ng-specular-top: inset 0 1px 1px rgba(255, 255, 255, 0.50);
+  --ng-specular-bottom: inset 0 -1px 1px rgba(154, 186, 255, 0.18);
+  --ng-shadow: 0 14px 34px rgba(8, 12, 48, 0.32), 0 2px 10px rgba(96, 124, 255, 0.12);
+
+  /* Màu nhấn ánh sáng & chữ */
+  --ng-ice-cyan: #8CE8FF;
+  --ng-periwinkle: #B8C7FF;
+  --ng-lavender: #E5A6FF;
+  --ng-violet: #A37BFF;
+  --ng-text: #FFFFFF;
+  --ng-text-soft: rgba(235, 241, 255, 0.82);
+  --ng-text-muted: rgba(210, 220, 252, 0.68);
+
+  --ng-blur: 20px;
+  --ng-blur-strong: 24px;
+
+  --ng-display: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --ng-ui-font: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+  --gems-chat-accent: #9A7BFF;
+  --gems-chat-accent-contrast: #FFFFFF;
+  --gems-chat-picker-bg: rgba(42, 50, 126, 0.82);
+  --gems-chat-picker-text: #FFFFFF;
+
+  /* Nền Mesh Gradient Xanh Sapphire - Tím Periwinkle - Quầng Băng Sáng chuẩn ảnh mẫu SoundWave */
+  background-color: var(--ng-bg-sapphire) !important;
+  background-image:
+    radial-gradient(ellipse at 12% 8%, rgba(124, 162, 255, 0.55) 0%, transparent 44%),
+    radial-gradient(ellipse at 90% 12%, rgba(102, 208, 255, 0.38) 0%, transparent 40%),
+    radial-gradient(ellipse at 50% 34%, rgba(164, 110, 255, 0.36) 0%, transparent 48%),
+    radial-gradient(ellipse at 52% 68%, rgba(218, 112, 255, 0.22) 0%, transparent 46%),
+    radial-gradient(ellipse at 16% 90%, rgba(98, 140, 255, 0.36) 0%, transparent 46%),
+    radial-gradient(ellipse at 86% 92%, rgba(138, 108, 255, 0.32) 0%, transparent 45%),
+    linear-gradient(160deg, #1F2B78 0%, #24216E 46%, #141952 100%) !important;
+  background-attachment: fixed !important;
+  color: var(--ng-text) !important;
+}
+
+/* Canvas Thiên hà & Sao băng nằm ngay dưới các tấm kính pha lê */
+body[data-theme="neon-glass"] #neonGalaxyCanvas {
+  display: block;
+  position: fixed;
+  inset: 0;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  filter: none !important;
   margin: 0 !important;
-  padding: 0 !important;
-
   background: transparent !important;
+}
+
+/* =========================================================
+   2. HEADER — CRYSTAL INTERACTIVE GALAXY TOGGLE
+   ========================================================= */
+
+body[data-theme="neon-glass"] .header {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 13px 18px;
+  border-radius: 20px;
+  background: var(--ng-glass-surface);
+  border: 1px solid var(--ng-rim);
+  backdrop-filter: blur(var(--ng-blur)) saturate(175%);
+  -webkit-backdrop-filter: blur(var(--ng-blur)) saturate(175%);
+  box-shadow:
+    var(--ng-specular-top),
+    var(--ng-specular-bottom),
+    var(--ng-shadow);
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background 0.22s ease,
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    transform 0.16s ease,
+    opacity 0.2s ease;
+}
+
+/* Dải ánh sáng phản quang chéo cực nhẹ trên mặt kính Header */
+body[data-theme="neon-glass"] .header::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.04) 36%,
+    transparent 60%
+  );
+  pointer-events: none;
+}
+
+body[data-theme="neon-glass"] .header h1,
+body[data-theme="neon-glass"] .header h1 * {
+  font-family: var(--ng-display);
+}
+
+body[data-theme="neon-glass"] .header h1 {
+  position: relative;
+  z-index: 1;
+  margin-bottom: 0;
+  font-size: 23px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #FFFFFF;
+  text-shadow:
+    0 2px 12px rgba(84, 108, 235, 0.45),
+    0 0 18px rgba(255, 255, 255, 0.24);
+  transition: text-shadow 0.22s ease, opacity 0.2s ease;
+}
+
+body[data-theme="neon-glass"] .header:hover {
+  border-color: var(--ng-rim-bright);
+  background: var(--ng-glass-surface-hover);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.65),
+    0 14px 36px rgba(8, 12, 48, 0.36),
+    0 0 24px rgba(164, 138, 255, 0.32);
+  transform: translateY(-1px);
+}
+
+body[data-theme="neon-glass"] .header:active {
+  transform: scale(0.986);
+}
+
+body[data-theme="neon-glass"] .header[data-galaxy-active="false"] {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.13) 0%,
+    rgba(190, 206, 255, 0.07) 100%
+  );
+}
+
+body[data-theme="neon-glass"] .header[data-galaxy-active="false"] h1 {
+  opacity: 0.82;
+  text-shadow: none;
+}
+
+body[data-theme="neon-glass"] .header[data-galaxy-active="false"]:hover {
+  border-color: var(--ng-rim-bright);
+}
+
+body[data-theme="neon-glass"] .header[data-galaxy-active="false"]:hover h1 {
+  opacity: 1;
+}
+
+/* =========================================================
+   3. FROSTED CRYSTAL NAVBAR & DROPDOWN MENU
+   ========================================================= */
+
+body[data-theme="neon-glass"] .app-navbar-bar {
+  background: var(--ng-glass-surface) !important;
+  border: 1px solid var(--ng-rim) !important;
+  border-radius: 16px;
+  backdrop-filter: blur(var(--ng-blur)) saturate(175%);
+  -webkit-backdrop-filter: blur(var(--ng-blur)) saturate(175%);
+  box-shadow:
+    var(--ng-specular-top),
+    var(--ng-specular-bottom),
+    0 10px 26px rgba(8, 12, 48, 0.26);
+}
+
+/* Công tắc đóng/mở form bằng kính pha lê phát sáng Tím - Băng */
+body[data-theme="neon-glass"] .form-switch-track {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  box-shadow: inset 0 1px 4px rgba(10, 14, 52, 0.28);
+}
+
+body[data-theme="neon-glass"] .form-switch-track::before {
+  width: 19px;
+  height: 19px;
+  left: 2.5px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: radial-gradient(circle at 35% 30%, #FFFFFF 0%, #E3EAFF 100%);
+  border: 0;
+  box-shadow: 0 2px 6px rgba(10, 15, 54, 0.38);
+}
+
+body[data-theme="neon-glass"] .form-switch input:checked + .form-switch-track {
+  background: linear-gradient(90deg, rgba(176, 118, 255, 0.82) 0%, rgba(102, 188, 255, 0.80) 100%);
+  border-color: rgba(255, 255, 255, 0.68);
+  box-shadow:
+    0 0 14px rgba(154, 122, 255, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+body[data-theme="neon-glass"] .form-switch input:checked + .form-switch-track::before {
+  transform: translate(20px, -50%);
+  background: #FFFFFF;
+  box-shadow:
+    0 0 10px rgba(255, 255, 255, 0.85),
+    0 2px 5px rgba(26, 20, 88, 0.35);
+}
+
+body[data-theme="neon-glass"] .app-navbar-session-timer {
+  font-family: var(--ng-ui-font);
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+body[data-theme="neon-glass"] .app-navbar-toggle {
+  background: var(--ng-glass-pill) !important;
+  color: #FFFFFF !important;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.38) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 4px 12px rgba(10, 14, 52, 0.22);
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+}
+
+body[data-theme="neon-glass"] .app-navbar-toggle:hover {
+  background: var(--ng-cta-glass) !important;
+  border-color: var(--ng-rim-bright) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 0 16px rgba(154, 120, 255, 0.42);
+}
+
+body[data-theme="neon-glass"] .app-navbar-toggle:active {
+  transform: scale(0.95);
+}
+
+body[data-theme="neon-glass"] .app-navbar-dropdown {
+  max-width: calc(100vw - 24px);
+  z-index: 1002;
+  padding: 8px;
+  background: var(--ng-glass-floating) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.42) !important;
+  border-radius: 18px;
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.48),
+    0 18px 44px rgba(6, 10, 42, 0.52);
+}
+
+body[data-theme="neon-glass"] .app-navbar-item {
+  color: #FFFFFF !important;
+  font-weight: 700;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+body[data-theme="neon-glass"] .app-navbar-item:hover {
+  background: rgba(255, 255, 255, 0.18) !important;
+  border-color: rgba(255, 255, 255, 0.36);
+  color: #FFFFFF !important;
+}
+
+body[data-theme="neon-glass"] .app-navbar-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.20);
+}
+
+body[data-theme="neon-glass"] .app-navbar-section-label {
+  font-family: var(--ng-display);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ng-ice-cyan) !important;
+}
+
+/* =========================================================
+   4. LIQUID CRYSTAL CARDS (.card), INPUTS & LUMINOUS CTA
+   ========================================================= */
+
+body[data-theme="neon-glass"] .card {
+  position: relative;
+  isolation: isolate;
+  background: var(--ng-glass-surface) !important;
+  color: var(--ng-text) !important;
+  border: 1px solid var(--ng-rim) !important;
+  border-radius: 22px;
+  backdrop-filter: blur(var(--ng-blur)) saturate(175%);
+  -webkit-backdrop-filter: blur(var(--ng-blur)) saturate(175%);
+  box-shadow:
+    var(--ng-specular-top),
+    var(--ng-specular-bottom),
+    var(--ng-shadow);
+}
+
+body[data-theme="neon-glass"] .card-title,
+body[data-theme="neon-glass"] .card-title * {
+  font-family: var(--ng-display);
+}
+
+body[data-theme="neon-glass"] .card-title {
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: 0.015em;
+  color: #FFFFFF !important;
+  text-shadow: 0 1px 8px rgba(30, 42, 130, 0.35);
+}
+
+body[data-theme="neon-glass"] #formMascots {
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+body[data-theme="neon-glass"] .form-countdown {
+  font-family: var(--ng-ui-font);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+/* Khe nhập liệu bằng kính sương sáng trong (không đen đục) */
+body[data-theme="neon-glass"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
+body[data-theme="neon-glass"] textarea,
+body[data-theme="neon-glass"] select {
+  background: rgba(18, 25, 82, 0.26) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.32) !important;
+  border-radius: 13px;
+  box-shadow:
+    inset 0 1px 6px rgba(8, 12, 48, 0.22),
+    0 1px 0 rgba(255, 255, 255, 0.18);
+  caret-color: var(--ng-ice-cyan);
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+
+body[data-theme="neon-glass"] input::placeholder,
+body[data-theme="neon-glass"] textarea::placeholder {
+  color: rgba(224, 232, 255, 0.68) !important;
+  opacity: 1;
+}
+
+body[data-theme="neon-glass"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):focus,
+body[data-theme="neon-glass"] textarea:focus,
+body[data-theme="neon-glass"] select:focus {
+  outline: none !important;
+  background: rgba(26, 36, 106, 0.36) !important;
+  border-color: rgba(255, 255, 255, 0.72) !important;
+  box-shadow:
+    0 0 0 3px rgba(164, 148, 255, 0.28),
+    0 0 16px rgba(140, 226, 255, 0.22),
+    inset 0 1px 4px rgba(8, 12, 48, 0.18);
+}
+
+/* Nút GỬI BÀI HÁT: Viên Nang Pha Lê Tím Periwinkle Phát Sáng (chuẩn thẻ Pop / Home / Pause của SoundWave) */
+body[data-theme="neon-glass"] .btn-submit,
+body[data-theme="neon-glass"] .btn-submit * {
+  font-family: var(--ng-display);
+}
+
+body[data-theme="neon-glass"] .btn-submit {
+  padding: 13px 24px;
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: var(--ng-cta-glass) !important;
+  color: #FFFFFF !important;
+  border: 1px solid var(--ng-rim-bright) !important;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.58),
+    inset 0 -1px 2px rgba(84, 62, 210, 0.35),
+    0 8px 24px rgba(114, 86, 255, 0.38),
+    0 0 18px rgba(166, 130, 255, 0.26);
+  text-shadow: 0 1px 4px rgba(42, 24, 118, 0.42);
+  transition: background 0.18s ease, transform 0.14s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+body[data-theme="neon-glass"] .btn-submit:hover:not(:disabled) {
+  background: var(--ng-cta-glass-hover) !important;
+  border-color: rgba(255, 255, 255, 0.85) !important;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.72),
+    0 10px 28px rgba(124, 96, 255, 0.48),
+    0 0 22px rgba(140, 220, 255, 0.32);
+}
+
+body[data-theme="neon-glass"] .btn-submit:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+body[data-theme="neon-glass"] .btn-submit:disabled {
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: rgba(226, 234, 255, 0.58) !important;
+  border-color: rgba(255, 255, 255, 0.20) !important;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+/* =========================================================
+   5. ONLINE BAR & EXPANDED ONLINE CRYSTAL PANEL
+   ========================================================= */
+
+body[data-theme="neon-glass"] .online-bar {
+  background: var(--ng-glass-surface) !important;
+  color: #FFFFFF !important;
+  border: 1px solid var(--ng-rim) !important;
+  border-radius: 15px;
+  backdrop-filter: blur(var(--ng-blur)) saturate(175%);
+  -webkit-backdrop-filter: blur(var(--ng-blur)) saturate(175%);
+  box-shadow:
+    var(--ng-specular-top),
+    var(--ng-specular-bottom),
+    0 8px 22px rgba(8, 12, 48, 0.24);
+}
+
+body[data-theme="neon-glass"] .online-summary {
+  color: var(--ng-text-soft) !important;
+  font-weight: 700;
+}
+
+body[data-theme="neon-glass"] #onlineUserCount {
+  font-family: var(--ng-ui-font);
+  font-size: 14px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 27px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--ng-cta-glass);
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  box-shadow: 0 0 12px rgba(154, 120, 255, 0.36);
+}
+
+body[data-theme="neon-glass"] .online-details-toggle {
+  background: var(--ng-glass-pill) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.36) !important;
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+body[data-theme="neon-glass"] .online-details-toggle:hover {
+  background: var(--ng-cta-glass) !important;
+  border-color: var(--ng-rim-bright) !important;
+}
+
+body[data-theme="neon-glass"] .online-details {
+  background: var(--ng-glass-surface) !important;
+  color: #FFFFFF !important;
+  border: 1px solid var(--ng-rim) !important;
+  border-radius: 17px;
+  backdrop-filter: blur(var(--ng-blur)) saturate(175%);
+  -webkit-backdrop-filter: blur(var(--ng-blur)) saturate(175%);
+  box-shadow:
+    var(--ng-specular-top),
+    var(--ng-shadow);
+}
+
+body[data-theme="neon-glass"] .online-detail-title,
+body[data-theme="neon-glass"] .online-detail-title * {
+  font-family: var(--ng-display);
+}
+
+body[data-theme="neon-glass"] .online-detail-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #FFFFFF !important;
+}
+
+body[data-theme="neon-glass"] .online-user-chip {
+  background: rgba(255, 255, 255, 0.18) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+
+body[data-theme="neon-glass"] .online-connections,
+body[data-theme="neon-glass"] .online-empty {
+  color: var(--ng-text-soft) !important;
+}
+
+body[data-theme="neon-glass"] .online-connections strong {
+  color: var(--ng-ice-cyan) !important;
+}
+
+/* =========================================================
+   6. PLAYLIST SCANNER & PREVIEW — FROSTED CRYSTAL SYNC
+   ========================================================= */
+
+body[data-theme="neon-glass"] #playlistScanPanel {
+  background: var(--ng-glass-surface) !important;
+  border: 1px solid var(--ng-rim) !important;
+  border-radius: 20px !important;
+  color: #FFFFFF !important;
+  backdrop-filter: blur(var(--ng-blur)) saturate(175%);
+  -webkit-backdrop-filter: blur(var(--ng-blur)) saturate(175%);
+  box-shadow:
+    var(--ng-specular-top),
+    var(--ng-shadow) !important;
+}
+
+body[data-theme="neon-glass"] #playlistResultPanel {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border: 1px solid rgba(255, 255, 255, 0.32) !important;
+  border-radius: 15px !important;
+  color: #FFFFFF !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+}
+
+body[data-theme="neon-glass"] #playlistScanStatus,
+body[data-theme="neon-glass"] #playlistSelectedCount {
+  color: var(--ng-text-soft);
+  font-weight: 700;
+}
+
+body[data-theme="neon-glass"] #playlistScanPanel input[type="checkbox"] {
+  accent-color: #A87BFF;
   cursor: pointer;
 }
 
-body[data-theme="neon-glass"] #playerCard #playbackTimeline::-webkit-slider-runnable-track {
-  height: 5px;
-  border: none;
-  border-radius: 999px;
+body[data-theme="neon-glass"] #playlistVideoList > div {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  border-radius: 13px !important;
+  color: #FFFFFF !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30);
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
 
+body[data-theme="neon-glass"] #playlistVideoList > div:hover {
+  background: rgba(255, 255, 255, 0.24) !important;
+  border-color: rgba(255, 255, 255, 0.58) !important;
+}
+
+body[data-theme="neon-glass"] #playlistProgressBar {
+  background: linear-gradient(90deg, #E28EFF 0%, #9896FF 55%, #7CCBFF 100%) !important;
+}
+
+body[data-theme="neon-glass"] #playlistPreviewContinue {
+  font-family: var(--ng-display);
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: var(--ng-cta-glass) !important;
+  color: #FFFFFF !important;
+  border: 1px solid var(--ng-rim-bright) !important;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 6px 18px rgba(120, 92, 255, 0.36) !important;
+}
+
+body[data-theme="neon-glass"] #playlistPreviewCancel,
+body[data-theme="neon-glass"] #playlistResultClose {
+  font-family: var(--ng-display);
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.38) !important;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38) !important;
+}
+
+/* =========================================================
+   7. PHASE 3 — SOUNDWAVE CRYSTAL PLAYER CARD & GLASS WHEEL
+   ========================================================= */
+
+body[data-theme="neon-glass"] #playerCard {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(202, 218, 255, 0.12) 48%,
+    rgba(168, 132, 255, 0.16) 100%
+  ) !important;
+  border: 1px solid rgba(255, 255, 255, 0.44) !important;
+  border-radius: 24px !important;
+  backdrop-filter: blur(var(--ng-blur-strong)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--ng-blur-strong)) saturate(180%);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.56),
+    inset 0 -1px 1px rgba(154, 186, 255, 0.20),
+    0 18px 42px rgba(8, 12, 50, 0.36),
+    0 0 28px rgba(145, 114, 255, 0.18) !important;
+}
+
+body[data-theme="neon-glass"] #playerCard .card-title,
+body[data-theme="neon-glass"] #playerCard #playerTitleText {
+  font-family: var(--ng-display);
+  font-size: 18.5px;
+  font-weight: 800;
+  color: #FFFFFF !important;
+  text-shadow: 0 2px 12px rgba(24, 34, 110, 0.45);
+}
+
+/* Khóa dòng Người gửi & Play bởi luôn gọn trên 1 hàng */
+body[data-theme="neon-glass"] #playerCard .winner-sender-row {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body[data-theme="neon-glass"] #playerCard .player-label,
+body[data-theme="neon-glass"] #playerCard .winner-sender-row,
+body[data-theme="neon-glass"] #playerCard .winner-sender-label,
+body[data-theme="neon-glass"] #playerCard .action-label {
+  color: var(--ng-text-soft) !important;
+  font-weight: 600;
+}
+
+body[data-theme="neon-glass"] #playerCard #winnerUser,
+body[data-theme="neon-glass"] #playerCard .action-user {
+  color: var(--ng-ice-cyan) !important;
+  font-weight: 800;
+  text-shadow: 0 0 10px rgba(140, 232, 255, 0.38);
+}
+
+body[data-theme="neon-glass"] #playerCard .audio-notice {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.40);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.40);
+}
+
+body[data-theme="neon-glass"] #playerCard .audio-notice.unmuted {
+  background: rgba(120, 214, 255, 0.24) !important;
+  color: #FFFFFF !important;
+}
+
+body[data-theme="neon-glass"] #playerCard .audio-notice.muted {
+  background: rgba(188, 128, 255, 0.26) !important;
+  color: #FFFFFF !important;
+}
+
+/* Khung Video viền pha lê trắng mảnh (giống khung bìa Album ở màn hình giữa SoundWave) */
+body[data-theme="neon-glass"] #playerCard .player-wrapper {
+  border: 1.5px solid rgba(255, 255, 255, 0.52);
+  border-radius: 18px;
+  background: rgba(10, 14, 48, 0.45);
+  box-shadow:
+    0 10px 28px rgba(8, 12, 48, 0.36),
+    0 0 22px rgba(162, 120, 255, 0.20);
+}
+
+/* Hai khoang điều khiển Timeline & Audio bằng kính sương trong suốt (xóa bỏ nền đen #080714 cũ) */
+body[data-theme="neon-glass"] #playerCard .playback-timeline {
+  margin-top: 12px;
+  padding: 10px 14px 13px;
+  background: rgba(255, 255, 255, 0.13) !important;
+  border: 1px solid rgba(255, 255, 255, 0.32) !important;
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 6px 18px rgba(8, 12, 48, 0.18);
+}
+
+body[data-theme="neon-glass"] #playerCard .audio-controls {
+  margin-top: 10px;
+  padding: 10px clamp(7px, 2vw, 13px);
+  background: rgba(255, 255, 255, 0.13) !important;
+  border: 1px solid rgba(255, 255, 255, 0.32) !important;
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 6px 18px rgba(8, 12, 48, 0.18);
+}
+
+body[data-theme="neon-glass"] #playerCard #playbackCurrentTime,
+body[data-theme="neon-glass"] #playerCard #playbackDuration {
+  font-family: var(--ng-ui-font);
+  font-size: 14.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+body[data-theme="neon-glass"] #playerCard #playbackCurrentTime {
+  color: #FFFFFF !important;
+}
+
+body[data-theme="neon-glass"] #playerCard #playbackDuration {
+  color: var(--ng-text-soft) !important;
+}
+
+/* Nút Play/Pause kiểu Khối Cầu Pha Lê Tím Phát Sáng ở màn hình giữa SoundWave */
+body[data-theme="neon-glass"] #playerCard .btn-playback-control {
+  background: var(--ng-cta-glass) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  border-radius: 999px !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.62),
+    0 4px 16px rgba(140, 102, 255, 0.46),
+    0 0 14px rgba(196, 152, 255, 0.34);
+}
+
+body[data-theme="neon-glass"] #playerCard .btn-playback-control:hover:not(:disabled) {
+  background: var(--ng-cta-glass-hover) !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.75),
+    0 6px 20px rgba(150, 114, 255, 0.58);
+}
+
+/* Thanh trượt Timeline chuẩn màn hình giữa SoundWave: Lavender-Hồng -> Lam trên rãnh sương trắng */
+body[data-theme="neon-glass"] #playerCard #playbackTimeline {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent !important;
+  touch-action: pan-y;
+}
+
+body[data-theme="neon-glass"] #playerCard #playbackTimeline::-webkit-slider-runnable-track {
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
   background: linear-gradient(
     to right,
-    #8B5CF6 0%,
-    #00E5FF var(--neon-timeline-progress, 0%),
-    #302744 var(--neon-timeline-progress, 0%),
-    #302744 100%
+    #E28EFF 0%,
+    #9896FF calc(var(--neon-timeline-progress, 0%) * 0.6),
+    #7CCBFF var(--neon-timeline-progress, 0%),
+    rgba(255, 255, 255, 0.24) var(--neon-timeline-progress, 0%),
+    rgba(255, 255, 255, 0.24) 100%
   );
 }
 
 body[data-theme="neon-glass"] #playerCard #playbackTimeline::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-
-  width: 15px;
-  height: 15px;
-  margin-top: -5px;
-
-  border: 2px solid #F5F1FF;
+  width: 17px;
+  height: 17px;
+  margin-top: -5.5px;
   border-radius: 50%;
-  background: #00E5FF;
-
-  box-shadow: 0 0 10px rgba(0, 229, 255, .65);
+  background: radial-gradient(circle at 35% 32%, #FFFFFF 0%, #DFC8FF 58%, #A68CFF 100%);
+  border: 2px solid #FFFFFF;
+  box-shadow:
+    0 0 10px rgba(212, 166, 255, 0.85),
+    0 2px 6px rgba(14, 18, 66, 0.38);
 }
 
 body[data-theme="neon-glass"] #playerCard #playbackTimeline::-moz-range-track {
-  height: 5px;
-  border: none;
+  height: 6px;
+  border: 0;
   border-radius: 999px;
-  background: #302744;
+  background: rgba(255, 255, 255, 0.24);
 }
 
 body[data-theme="neon-glass"] #playerCard #playbackTimeline::-moz-range-progress {
-  height: 5px;
+  height: 6px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #8B5CF6, #00E5FF);
+  background: linear-gradient(90deg, #E28EFF, #9896FF, #7CCBFF);
 }
 
 body[data-theme="neon-glass"] #playerCard #playbackTimeline::-moz-range-thumb {
-  width: 11px;
-  height: 11px;
-
-  border: 2px solid #F5F1FF;
+  width: 15px;
+  height: 15px;
   border-radius: 50%;
-  background: #00E5FF;
-
-  box-shadow: 0 0 10px rgba(0, 229, 255, .65);
+  background: radial-gradient(circle at 35% 32%, #FFFFFF 0%, #DFC8FF 58%, #A68CFF 100%);
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 0 10px rgba(212, 166, 255, 0.85);
 }
 
-/* Volume value – glass background */
-body[data-theme="neon-glass"] #playerCard .am-luong {
-  background: linear-gradient(
-    135deg,
-    rgba(139, 92, 246, .25),
-    rgba(0, 229, 255, .12)
-  ) !important;
+body[data-theme="neon-glass"] #playerCard #playbackTimeline:disabled {
+  opacity: 0.92;
+  cursor: default;
+}
 
-  border: 1px solid rgba(0, 229, 255, .35) !important;
-  border-radius: 10px !important;
-
+/* Các phím điều khiển phụ bằng kính mờ trắng - băng trong trẻo */
+body[data-theme="neon-glass"] #playerCard .btn-playback-sync,
+body[data-theme="neon-glass"] #playerCard .btn-audio-toggle,
+body[data-theme="neon-glass"] #playerCard .btn-auto-play {
+  background: var(--ng-glass-pill) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.38) !important;
+  border-radius: 12px;
   box-shadow:
-    0 0 12px rgba(0, 229, 255, .10),
-    inset 0 1px 0 rgba(255, 255, 255, .08) !important;
-
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 4px 12px rgba(8, 12, 48, 0.20);
 }
 
-body[data-theme="neon-glass"] #playerCard #volumeValue {
-  color: #00E5FF !important;
-  -webkit-text-fill-color: #00E5FF !important;
-  font-weight: 700 !important;
-  text-shadow: 0 0 9px rgba(0, 229, 255, .55);
+body[data-theme="neon-glass"] #playerCard .btn-audio-toggle.enabled {
+  background: var(--ng-cta-glass) !important;
+  border-color: rgba(255, 255, 255, 0.68) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 0 16px rgba(154, 120, 255, 0.38);
+}
+
+body[data-theme="neon-glass"] #playerCard .btn-playback-sync:hover:not(:disabled),
+body[data-theme="neon-glass"] #playerCard .btn-audio-toggle:hover:not(:disabled),
+body[data-theme="neon-glass"] #playerCard .btn-auto-play:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.30) !important;
+  border-color: rgba(255, 255, 255, 0.66) !important;
+}
+
+/* Thanh trượt Âm lượng đồng bộ pha lê */
+body[data-theme="neon-glass"] #playerCard #volumeSlider {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  height: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  touch-action: pan-y;
 }
 
 body[data-theme="neon-glass"] #playerCard #volumeSlider::-webkit-slider-runnable-track {
-  height: 6px !important;
-  min-height: 6px !important;
-  max-height: 6px !important;
-  border: 0 !important;
-  border-radius: 999px !important;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
 }
 
 body[data-theme="neon-glass"] #playerCard #volumeSlider::-webkit-slider-thumb {
-  -webkit-appearance: none !important;
-  appearance: none !important;
-  width: 14px !important;
-  height: 14px !important;
-  margin-top: -4px !important;
-  border: 2px solid #F5F1FF !important;
-  border-radius: 50% !important;
-  background: #00E5FF !important;
-  box-shadow: 0 0 10px rgba(0, 229, 255, 0.65) !important;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 17px;
+  height: 17px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #FFFFFF 0%, #DFC8FF 58%, #A68CFF 100%);
+  border: 2px solid #FFFFFF;
+  box-shadow:
+    0 0 10px rgba(212, 166, 255, 0.85),
+    0 2px 6px rgba(14, 18, 66, 0.38);
 }
 
 body[data-theme="neon-glass"] #playerCard #volumeSlider::-moz-range-track {
-  height: 6px !important;
-  border: 0 !important;
-  border-radius: 999px !important;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+body[data-theme="neon-glass"] #playerCard #volumeSlider::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #E28EFF, #9896FF, #7CCBFF);
 }
 
 body[data-theme="neon-glass"] #playerCard #volumeSlider::-moz-range-thumb {
-  width: 14px !important;
-  height: 14px !important;
-  border: 2px solid #F5F1FF !important;
-  border-radius: 50% !important;
-  background: #00E5FF !important;
-  box-shadow: 0 0 10px rgba(0, 229, 255, 0.65) !important;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 32%, #FFFFFF 0%, #DFC8FF 58%, #A68CFF 100%);
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 0 10px rgba(212, 166, 255, 0.85);
+}
+
+body[data-theme="neon-glass"] #playerCard .am-luong {
+  background: rgba(255, 255, 255, 0.18) !important;
+  border: 1px solid rgba(255, 255, 255, 0.40) !important;
+  border-radius: 11px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+body[data-theme="neon-glass"] #playerCard #volumeValue {
+  font-family: var(--ng-ui-font);
+  font-size: 14px;
+  font-weight: 800;
+  color: #FFFFFF !important;
+}
+
+/* Đĩa Vòng Quay Bằng Kính Mờ Trong Suốt Thực Thụ (xuyên thấy sao & nền Sapphire!) */
+body[data-theme="neon-glass"] .wheel-container {
+  margin: 16px auto 26px auto;
+}
+
+body[data-theme="neon-glass"] .wheel-container canvas {
+  background: rgba(255, 255, 255, 0.08) !important;
+  backdrop-filter: blur(14px) saturate(170%);
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
+  box-shadow:
+    0 0 0 7px rgba(255, 255, 255, 0.16),
+    0 0 0 8.5px rgba(255, 255, 255, 0.48),
+    0 16px 38px rgba(8, 12, 52, 0.38),
+    0 0 28px rgba(150, 118, 255, 0.26);
+}
+
+body[data-theme="neon-glass"] .wheel-container .pointer {
+  top: -15px;
+  border-left-width: 13px;
+  border-right-width: 13px;
+  border-top: 22px solid #DF96FF;
+  filter:
+    drop-shadow(0 1.5px 0 #FFFFFF)
+    drop-shadow(0 -1.5px 0 #FFFFFF)
+    drop-shadow(0 0 10px rgba(196, 142, 255, 0.75));
 }
 
 /* =========================================================
-   PLAYLIST SCANNER & PREVIEW — NEON GLASS SYNC
+   8. PHASE 4A — COMMUNITY CHAT (CRYSTAL FROSTED VIEWPORT)
    ========================================================= */
 
-body[data-theme="neon-glass"] #playlistScanPanel,
-body[data-theme="neon-glass"] #playlistResultPanel {
+body[data-theme="neon-glass"] #communityChatCard {
+  background: var(--ng-glass-surface) !important;
+  border: 1px solid var(--ng-rim) !important;
+  border-radius: 22px;
+  backdrop-filter: blur(var(--ng-blur)) saturate(175%);
+  -webkit-backdrop-filter: blur(var(--ng-blur)) saturate(175%);
+  box-shadow:
+    var(--ng-specular-top),
+    var(--ng-specular-bottom),
+    var(--ng-shadow);
+}
+
+body[data-theme="neon-glass"] .community-chat-title,
+body[data-theme="neon-glass"] .community-chat-title * {
+  font-family: var(--ng-display);
+}
+
+body[data-theme="neon-glass"] .community-chat-title {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #FFFFFF;
+  text-shadow: 0 1px 8px rgba(30, 42, 130, 0.35);
+}
+
+body[data-theme="neon-glass"] .community-chat-retention {
+  color: var(--ng-text-muted);
+}
+
+body[data-theme="neon-glass"] .community-chat-bg-manage-btn {
+  background: var(--ng-glass-pill);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  border-radius: 10px;
+  font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+body[data-theme="neon-glass"] .community-chat-bg-manage-btn:hover {
+  background: var(--ng-cta-glass);
+  border-color: var(--ng-rim-bright);
+}
+
+/* Khung lịch sử chat trong suốt nhẹ như sương để sao & quầng sáng xuyên qua */
+body[data-theme="neon-glass"] #communityChatMessages {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(206, 186, 255, 0.65) transparent;
+}
+
+body[data-theme="neon-glass"] #communityChatMessages:not(.has-custom-background) {
   background: linear-gradient(
     145deg,
-    rgba(30, 21, 54, 0.48),
-    rgba(12, 9, 27, 0.52)
+    rgba(255, 255, 255, 0.08) 0%,
+    rgba(164, 188, 255, 0.05) 100%
   ) !important;
-  border: 1px solid rgba(183, 148, 255, 0.30) !important;
-  border-radius: 16px !important;
-  color: var(--gems-glass-text) !important;
-  box-shadow:
-    0 12px 34px rgba(0, 0, 0, 0.30),
-    0 0 20px rgba(139, 92, 246, 0.09),
-    inset 0 1px 0 rgba(255, 255, 255, 0.11) !important;
-  backdrop-filter: blur(var(--gems-glass-blur)) saturate(140%);
-  -webkit-backdrop-filter: blur(var(--gems-glass-blur)) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  border-radius: 16px;
+  box-shadow: inset 0 1px 10px rgba(10, 15, 56, 0.16);
 }
 
-body[data-theme="neon-glass"] #playlistScanPanel input[type="checkbox"] {
-  accent-color: var(--gems-glass-cyan);
-  cursor: pointer;
+body[data-theme="neon-glass"] #communityChatMessages.has-custom-background {
+  border: 1px solid rgba(255, 255, 255, 0.36) !important;
+  border-radius: 16px;
 }
 
-body[data-theme="neon-glass"] #playlistSelectedCount,
-body[data-theme="neon-glass"] #playlistScanStatus {
-  color: var(--gems-glass-text-muted);
+body[data-theme="neon-glass"] .community-chat-empty {
+  color: var(--ng-text-soft);
 }
 
-body[data-theme="neon-glass"] #playlistVideoList > div {
-  background: rgba(25, 18, 48, 0.72) !important;
-  border: 1px solid rgba(183, 148, 255, 0.22) !important;
-  border-radius: 11px !important;
-  color: var(--gems-glass-text) !important;
-  box-shadow:
-    0 4px 12px rgba(0, 0, 0, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  transition: border-color 0.18s ease, background 0.18s ease;
+body[data-theme="neon-glass"] .community-chat-load-more {
+  background: rgba(255, 255, 255, 0.20);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
 }
 
-body[data-theme="neon-glass"] #playlistVideoList > div:hover {
-  background: rgba(34, 24, 62, 0.84) !important;
-  border-color: rgba(0, 229, 255, 0.36) !important;
+body[data-theme="neon-glass"] .community-chat-load-more:hover:not(:disabled) {
+  background: var(--ng-cta-glass);
+  border-color: var(--ng-rim-bright);
 }
 
-body[data-theme="neon-glass"] #playlistPreviewContinue {
+/* Bong bóng tin nhắn pha lê sương trắng & pha lê Tím Periwinkle (rõ chữ trên mọi nền) */
+body[data-theme="neon-glass"] .community-chat-message {
+  --community-chat-bubble-bg: rgba(46, 56, 138, 0.72);
   background: linear-gradient(
-    110deg,
-    rgba(139, 92, 246, 0.88),
-    rgba(0, 160, 210, 0.82)
+    135deg,
+    rgba(46, 60, 146, 0.56) 0%,
+    rgba(64, 52, 148, 0.48) 100%
   ) !important;
-  border: 1px solid rgba(0, 229, 255, 0.55) !important;
   color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.36) !important;
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
   box-shadow:
-    0 0 16px rgba(139, 92, 246, 0.20),
-    inset 0 1px 0 rgba(255, 255, 255, 0.20) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 6px 16px rgba(8, 12, 48, 0.22);
 }
 
-body[data-theme="neon-glass"] #playlistPreviewCancel,
-body[data-theme="neon-glass"] #playlistResultClose {
-  background: rgba(22, 16, 42, 0.82) !important;
-  border: 1px solid var(--gems-glass-border) !important;
-  color: var(--gems-glass-text) !important;
+body[data-theme="neon-glass"] .community-chat-message.is-own {
+  --community-chat-bubble-bg: rgba(132, 98, 246, 0.75);
+  background: linear-gradient(
+    135deg,
+    rgba(174, 118, 255, 0.64) 0%,
+    rgba(106, 132, 255, 0.56) 100%
+  ) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.56) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.50),
+    0 6px 18px rgba(96, 74, 224, 0.28);
+}
+
+body[data-theme="neon-glass"] .community-chat-message.is-emphasized {
+  background: linear-gradient(
+    135deg,
+    rgba(212, 122, 255, 0.74) 0%,
+    rgba(118, 136, 255, 0.68) 100%
+  ) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.82) !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.62),
+    0 0 20px rgba(186, 132, 255, 0.42);
+}
+
+body[data-theme="neon-glass"] .community-chat-sender {
+  color: var(--ng-ice-cyan);
+  font-weight: 800;
+}
+
+body[data-theme="neon-glass"] .community-chat-message.is-own .community-chat-sender {
+  color: #FFF4FF;
+}
+
+body[data-theme="neon-glass"] .community-chat-time,
+body[data-theme="neon-glass"] .community-chat-edited-label {
+  color: rgba(232, 238, 255, 0.78);
+}
+
+body[data-theme="neon-glass"] .community-chat-read-icon {
+  color: #FFFFFF;
+}
+
+body[data-theme="neon-glass"] .community-chat-sender-avatar {
+  border: 1.5px solid rgba(255, 255, 255, 0.58);
+  box-shadow: 0 2px 8px rgba(10, 14, 52, 0.28);
+}
+
+body[data-theme="neon-glass"] .community-chat-reply-quote {
+  background: rgba(16, 22, 74, 0.34);
+  border-left: 3px solid var(--ng-ice-cyan);
+  color: #FFFFFF;
+  border-radius: 6px;
+}
+
+/* Thu gọn thumbnail ảnh chat vừa vặn trong bong bóng kính */
+body[data-theme="neon-glass"] .community-chat-message-image {
+  max-height: 110px;
+  width: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.42);
 }
 
 @media (max-width: 600px) {
-  body[data-theme="neon-glass"] .card:has(#formMascots),
-  body[data-theme="neon-glass"] .card:has(> #songList),
-  body[data-theme="neon-glass"] #scriptSettings > .script-settings-bar,
-  body[data-theme="neon-glass"] #scriptSettings > #scriptSettingsDetails,
-  body[data-theme="neon-glass"] #blacklistBar,
-  body[data-theme="neon-glass"] #blacklistDetails,
-  body[data-theme="neon-glass"] #playlistScanPanel,
-  body[data-theme="neon-glass"] #playlistResultPanel {
-    backdrop-filter: blur(9px) saturate(135%);
-    -webkit-backdrop-filter: blur(9px) saturate(135%);
+  body[data-theme="neon-glass"] .community-chat-message-image {
+    max-height: 96px;
+  }
+}
+
+body[data-theme="neon-glass"] .community-chat-message-actions {
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+body[data-theme="neon-glass"] .community-chat-action-btn {
+  color: #FFFFFF;
+  border-radius: 7px;
+}
+
+body[data-theme="neon-glass"] .community-chat-action-btn:hover,
+body[data-theme="neon-glass"] .community-chat-action-btn:focus-visible {
+  background: rgba(255, 255, 255, 0.22);
+  color: var(--ng-ice-cyan);
+}
+
+body[data-theme="neon-glass"] .community-chat-reaction-picker {
+  background: var(--ng-glass-floating) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.46) !important;
+  border-radius: 16px;
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: 0 10px 26px rgba(6, 10, 42, 0.42);
+}
+
+body[data-theme="neon-glass"] .community-chat-reaction-choice:hover,
+body[data-theme="neon-glass"] .community-chat-reaction-expand:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+body[data-theme="neon-glass"] .community-chat-reaction-result {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(38, 48, 126, 0.58);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+body[data-theme="neon-glass"] .community-chat-reaction-result.is-selected {
+  background: var(--ng-cta-glass);
+  border-color: rgba(255, 255, 255, 0.70);
+}
+
+body[data-theme="neon-glass"] .community-chat-reaction-avatar {
+  border-color: rgba(255, 255, 255, 0.65);
+}
+
+/* Thư viện hình nền bằng kính sương trong trẻo */
+body[data-theme="neon-glass"] .community-chat-bg-manager {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.36) !important;
+  border-radius: 16px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+body[data-theme="neon-glass"] .community-chat-bg-manager-head button {
+  background: rgba(255, 255, 255, 0.20);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.40);
+  border-radius: 9px;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+
+body[data-theme="neon-glass"] .community-chat-bg-manager-head button:hover {
+  background: var(--ng-cta-glass);
+  border-color: var(--ng-rim-bright);
+  transform: scale(1.04);
+}
+
+body[data-theme="neon-glass"] .community-chat-bg-upload-label,
+body[data-theme="neon-glass"] #communityChatBackgroundPreviewUploadBtn {
+  background: var(--ng-cta-glass);
+  color: #FFFFFF;
+  border: 1px solid var(--ng-rim-bright);
+  border-radius: 10px;
+  font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.52);
+}
+
+body[data-theme="neon-glass"] #communityChatBackgroundPreviewCancelBtn {
+  background: rgba(255, 255, 255, 0.18);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+}
+
+body[data-theme="neon-glass"] .community-chat-bg-item {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 12px;
+}
+
+body[data-theme="neon-glass"] .community-chat-bg-item.active {
+  outline: 2px solid #FFFFFF;
+  border-color: #FFFFFF;
+}
+
+body[data-theme="neon-glass"] .community-chat-bg-item button:not(.delete) {
+  background: var(--ng-cta-glass) !important;
+  color: #FFFFFF !important;
+  border: 1px solid var(--ng-rim-bright) !important;
+  font-weight: 700;
+}
+
+body[data-theme="neon-glass"] .community-chat-bg-item button:not(.delete):disabled {
+  background: rgba(120, 214, 255, 0.28) !important;
+  color: #FFFFFF !important;
+  border-color: rgba(255, 255, 255, 0.55) !important;
+}
+
+body[data-theme="neon-glass"] .community-chat-bg-item button.delete {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.32) !important;
+}
+
+body[data-theme="neon-glass"] .community-chat-bg-item button.delete:hover:not(:disabled) {
+  background: rgba(255, 92, 138, 0.46) !important;
+  border-color: rgba(255, 198, 214, 0.68) !important;
+}
+
+body[data-theme="neon-glass"] .community-chat-bg-reset-btn {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.36) !important;
+  border-radius: 10px;
+  font-weight: 700;
+  transition: background 0.16s ease, transform 0.12s ease;
+}
+
+body[data-theme="neon-glass"] .community-chat-bg-reset-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.28) !important;
+  transform: translateY(-1px);
+}
+
+body[data-theme="neon-glass"] .community-chat-compose-preview,
+body[data-theme="neon-glass"] .community-chat-image-preview {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.32) !important;
+  border-left: 3px solid var(--ng-ice-cyan) !important;
+  border-radius: 10px;
+}
+
+body[data-theme="neon-glass"] .community-chat-compose-preview button,
+body[data-theme="neon-glass"] .community-chat-image-preview-cancel {
+  background: rgba(255, 255, 255, 0.20);
+  color: #FFFFFF;
+}
+
+body[data-theme="neon-glass"] .community-chat-emoji-picker {
+  background: var(--ng-glass-floating) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.46) !important;
+  border-radius: 16px;
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: 0 14px 34px rgba(6, 10, 42, 0.48);
+}
+
+body[data-theme="neon-glass"] .community-chat-emoji-picker button:hover {
+  background: rgba(255, 255, 255, 0.20);
+}
+
+body[data-theme="neon-glass"] #communityChatEmojiBtn,
+body[data-theme="neon-glass"] .community-chat-image-btn {
+  background: var(--ng-glass-pill) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.38) !important;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.44);
+}
+
+body[data-theme="neon-glass"] #communityChatEmojiBtn:hover,
+body[data-theme="neon-glass"] .community-chat-image-btn:hover {
+  background: rgba(255, 255, 255, 0.28) !important;
+}
+
+body[data-theme="neon-glass"] #communityChatSendBtn {
+  background: var(--ng-cta-glass) !important;
+  color: #FFFFFF !important;
+  border: 1px solid var(--ng-rim-bright) !important;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.56),
+    0 4px 16px rgba(124, 96, 255, 0.38);
+}
+
+body[data-theme="neon-glass"] #communityChatSendBtn:hover:not(:disabled) {
+  background: var(--ng-cta-glass-hover) !important;
+}
+
+body[data-theme="neon-glass"] .community-chat-footer,
+body[data-theme="neon-glass"] #communityChatStatus {
+  color: var(--ng-text-soft);
+}
+
+body[data-theme="neon-glass"] #communityChatCounter {
+  font-family: var(--ng-ui-font);
+  font-weight: 800;
+  color: #FFFFFF;
+}
+
+/* =========================================================
+   9. PHASE 4B — CRYSTAL SONG TILES (CHUẨN MÀN HÌNH PHẢI SOUNDWAVE),
+      SCRIPT SETTINGS & BLACKLIST
+   ========================================================= */
+
+body[data-theme="neon-glass"] .btn-reset {
+  background: var(--ng-glass-pill) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.38) !important;
+  border-radius: 11px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+body[data-theme="neon-glass"] .btn-reset:hover {
+  background: var(--ng-cta-glass) !important;
+  border-color: var(--ng-rim-bright) !important;
+}
+
+/* Giữ khung .song-list trong suốt hoàn toàn để từng thẻ .song-item nổi lên như thẻ kính Blinding Lights / Peaches */
+body[data-theme="neon-glass"] .song-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 3px 4px;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(206, 186, 255, 0.65) transparent;
+}
+
+body[data-theme="neon-glass"] .song-item {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.20) 0%,
+    rgba(192, 210, 255, 0.10) 54%,
+    rgba(158, 128, 255, 0.13) 100%
+  ) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.34) !important;
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    0 6px 18px rgba(8, 12, 48, 0.20);
+  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease;
+}
+
+body[data-theme="neon-glass"] .song-item:hover {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.28) 0%,
+    rgba(202, 218, 255, 0.16) 54%,
+    rgba(174, 140, 255, 0.20) 100%
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.62) !important;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 8px 22px rgba(10, 14, 54, 0.28);
+}
+
+body[data-theme="neon-glass"] .song-item.is-playing {
+  background: linear-gradient(
+    135deg,
+    rgba(182, 124, 255, 0.52) 0%,
+    rgba(112, 142, 255, 0.40) 100%
+  ) !important;
+  border: 1px solid rgba(255, 255, 255, 0.78) !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.60),
+    0 0 22px rgba(164, 124, 255, 0.38) !important;
+}
+
+body[data-theme="neon-glass"] .song-index {
+  font-family: var(--ng-display);
+  font-weight: 800;
+  color: var(--ng-ice-cyan) !important;
+  text-shadow: 0 0 10px rgba(140, 232, 255, 0.45);
+}
+
+body[data-theme="neon-glass"] .song-title {
+  color: #FFFFFF !important;
+  font-weight: 700;
+}
+
+body[data-theme="neon-glass"] .song-sender {
+  color: var(--ng-text-soft) !important;
+}
+
+body[data-theme="neon-glass"] .song-sender-label {
+  color: var(--ng-periwinkle) !important;
+  font-weight: 700;
+}
+
+body[data-theme="neon-glass"] .song-thumb {
+  border: 1px solid rgba(255, 255, 255, 0.44);
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(8, 12, 48, 0.26);
+}
+
+body[data-theme="neon-glass"] .song-thumb-play {
+  background: rgba(255, 255, 255, 0.88);
+  color: #262372;
+  box-shadow: 0 0 14px rgba(255, 255, 255, 0.55);
+}
+
+/* Nút hành động tròn kính mờ bên phải thẻ bài hát (giống nút tròn bên phải thẻ Trending Now ở ảnh mẫu) */
+body[data-theme="neon-glass"] .song-action-btn {
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.40);
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+body[data-theme="neon-glass"] .song-action-btn.btn-add-playlist {
+  color: #FF8EC6 !important;
+}
+
+body[data-theme="neon-glass"] .song-action-btn.btn-add-playlist.saved {
+  background: rgba(120, 224, 255, 0.28);
+  border-color: rgba(255, 255, 255, 0.65);
+  color: #A4F9FF !important;
+  opacity: 0.96;
+}
+
+body[data-theme="neon-glass"] .song-action-btn.song-delete {
+  color: #FFFFFF !important;
+}
+
+body[data-theme="neon-glass"] .song-action-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.30);
+  border-color: #FFFFFF;
+}
+
+body[data-theme="neon-glass"] .song-action-btn.song-delete:hover:not(:disabled) {
+  background: rgba(255, 96, 146, 0.48);
+  border-color: #FFD1E1;
+}
+
+/* Cài đặt kịch bản */
+body[data-theme="neon-glass"] .script-settings-bar,
+body[data-theme="neon-glass"] .script-settings-details {
+  background: var(--ng-glass-surface) !important;
+  color: #FFFFFF !important;
+  border: 1px solid var(--ng-rim) !important;
+  border-radius: 17px;
+  backdrop-filter: blur(var(--ng-blur)) saturate(175%);
+  -webkit-backdrop-filter: blur(var(--ng-blur)) saturate(175%);
+  box-shadow:
+    var(--ng-specular-top),
+    var(--ng-specular-bottom),
+    0 10px 26px rgba(8, 12, 48, 0.26);
+}
+
+body[data-theme="neon-glass"] .script-settings-summary,
+body[data-theme="neon-glass"] .script-settings-summary * {
+  font-family: var(--ng-display);
+}
+
+body[data-theme="neon-glass"] .script-settings-summary {
+  font-size: 15.5px;
+  font-weight: 800;
+  color: #FFFFFF !important;
+}
+
+body[data-theme="neon-glass"] .script-settings-edit {
+  background: var(--ng-glass-pill) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.38) !important;
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+body[data-theme="neon-glass"] .script-settings-edit:hover {
+  background: var(--ng-cta-glass) !important;
+  border-color: var(--ng-rim-bright) !important;
+}
+
+body[data-theme="neon-glass"] .script-settings-toggle {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.36);
+  color: var(--ng-text-soft);
+}
+
+body[data-theme="neon-glass"] .script-settings-toggle .script-toggle-knob {
+  top: 50%;
+  transform: translateY(-50%);
+  background: #FFFFFF;
+}
+
+body[data-theme="neon-glass"] .script-settings-toggle.active,
+body[data-theme="neon-glass"] .script-settings-toggle[aria-pressed="true"] {
+  background: linear-gradient(90deg, rgba(176, 118, 255, 0.82) 0%, rgba(102, 188, 255, 0.80) 100%);
+  border-color: rgba(255, 255, 255, 0.68);
+  color: #FFFFFF;
+}
+
+body[data-theme="neon-glass"] .script-settings-toggle.active .script-toggle-knob {
+  transform: translate(36px, -50%);
+  background: #FFFFFF;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.85);
+}
+
+body[data-theme="neon-glass"] .script-settings-field label,
+body[data-theme="neon-glass"] .script-settings-unit {
+  color: var(--ng-text-soft) !important;
+  font-weight: 700;
+}
+
+body[data-theme="neon-glass"] .script-settings-confirm {
+  font-family: var(--ng-display);
+  font-weight: 800;
+  background: var(--ng-cta-glass) !important;
+  color: #FFFFFF !important;
+  border: 1px solid var(--ng-rim-bright) !important;
+  border-radius: 11px;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.55);
+}
+
+body[data-theme="neon-glass"] .script-settings-reset {
+  font-family: var(--ng-display);
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.36) !important;
+  border-radius: 11px;
+}
+
+/* Blacklist */
+body[data-theme="neon-glass"] .blacklist-bar,
+body[data-theme="neon-glass"] .blacklist-details {
+  background: var(--ng-glass-surface) !important;
+  color: #FFFFFF !important;
+  border: 1px solid var(--ng-rim) !important;
+  border-radius: 17px;
+  backdrop-filter: blur(var(--ng-blur)) saturate(175%);
+  -webkit-backdrop-filter: blur(var(--ng-blur)) saturate(175%);
+  box-shadow:
+    var(--ng-specular-top),
+    var(--ng-specular-bottom),
+    0 10px 26px rgba(8, 12, 48, 0.26);
+}
+
+body[data-theme="neon-glass"] .blacklist-summary,
+body[data-theme="neon-glass"] .blacklist-summary *,
+body[data-theme="neon-glass"] .blacklist-detail-title,
+body[data-theme="neon-glass"] .blacklist-detail-title * {
+  font-family: var(--ng-display);
+}
+
+body[data-theme="neon-glass"] .blacklist-summary,
+body[data-theme="neon-glass"] .blacklist-detail-title {
+  color: #FFFFFF !important;
+  font-weight: 800;
+}
+
+body[data-theme="neon-glass"] #blacklistCount {
+  font-family: var(--ng-ui-font);
+  font-size: 14px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 102, 164, 0.46);
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.58);
+}
+
+body[data-theme="neon-glass"] .blacklist-details-toggle {
+  background: var(--ng-glass-pill) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.38) !important;
+  border-radius: 10px;
+}
+
+body[data-theme="neon-glass"] .blacklist-details-toggle:hover {
+  background: var(--ng-cta-glass) !important;
+  border-color: var(--ng-rim-bright) !important;
+}
+
+body[data-theme="neon-glass"] .blacklist-list {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(206, 186, 255, 0.65) transparent;
+}
+
+body[data-theme="neon-glass"] .blacklist-item {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border: 1px solid rgba(255, 255, 255, 0.30) !important;
+  border-left: 3.5px solid #FF85B8 !important;
+  border-radius: 13px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+body[data-theme="neon-glass"] .blacklist-user-reason {
+  color: var(--ng-ice-cyan) !important;
+}
+
+body[data-theme="neon-glass"] .blacklist-title {
+  color: #FFFFFF !important;
+}
+
+body[data-theme="neon-glass"] .blacklist-empty {
+  color: var(--ng-text-soft) !important;
+}
+
+body[data-theme="neon-glass"] .btn-unblock-song {
+  background: var(--ng-cta-glass) !important;
+  color: #FFFFFF !important;
+  border: 1px solid var(--ng-rim-bright) !important;
+  border-radius: 9px;
+}
+
+/* =========================================================
+   10. PHASE 5 — CRYSTAL POPUPS (THEME & MY PLAYLIST),
+       SCROLLBARS, FALLBACK & MOBILE POLISH
+   ========================================================= */
+
+body[data-theme="neon-glass"] .gems-theme-overlay,
+body[data-theme="neon-glass"] .playlist-picker {
+  background: rgba(12, 16, 56, 0.56) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+body[data-theme="neon-glass"] .gems-theme-dialog,
+body[data-theme="neon-glass"] .playlist-picker-card {
+  background: var(--ng-glass-floating) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.46) !important;
+  border-radius: 24px;
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.55),
+    0 24px 56px rgba(6, 10, 42, 0.58),
+    0 0 32px rgba(138, 114, 255, 0.24) !important;
+}
+
+body[data-theme="neon-glass"] .gems-theme-dialog h2,
+body[data-theme="neon-glass"] .playlist-picker-title {
+  font-family: var(--ng-display);
+  font-size: 19px;
+  font-weight: 800;
+  color: #FFFFFF !important;
+  text-shadow: 0 2px 10px rgba(20, 28, 96, 0.42);
+}
+
+body[data-theme="neon-glass"] .gems-theme-options,
+body[data-theme="neon-glass"] .playlist-picker-list {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(206, 186, 255, 0.65) transparent;
+}
+
+body[data-theme="neon-glass"] .gems-theme-option {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  border-radius: 14px;
+  color: #FFFFFF !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34);
+  transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+body[data-theme="neon-glass"] .gems-theme-option:hover {
+  background: rgba(255, 255, 255, 0.22) !important;
+  border-color: rgba(255, 255, 255, 0.56) !important;
+}
+
+body[data-theme="neon-glass"] .gems-theme-option[aria-pressed="true"] {
+  background: linear-gradient(
+    135deg,
+    rgba(178, 122, 255, 0.48) 0%,
+    rgba(104, 152, 255, 0.38) 100%
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.80) !important;
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.56),
+    0 0 18px rgba(154, 120, 255, 0.34);
+}
+
+body[data-theme="neon-glass"] .gems-theme-option-copy strong {
+  color: #FFFFFF !important;
+}
+
+body[data-theme="neon-glass"] .gems-theme-option-copy small {
+  color: var(--ng-text-soft) !important;
+}
+
+body[data-theme="neon-glass"] .gems-theme-option-state {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.38);
+}
+
+body[data-theme="neon-glass"] .gems-theme-option[aria-pressed="true"] .gems-theme-option-state {
+  background: rgba(255, 255, 255, 0.28) !important;
+  border-color: rgba(255, 255, 255, 0.72);
+}
+
+/* Giữ không có đường border thừa phía trên 3 nút Lưu, Hoàn tác, Đóng */
+body[data-theme="neon-glass"] .gems-theme-dialog-actions {
+  border-top: 0 !important;
+}
+
+body[data-theme="neon-glass"] #gemsThemeSave,
+body[data-theme="neon-glass"] .playlist-picker-create button {
+  font-family: var(--ng-display);
+  font-weight: 800;
+  background: var(--ng-cta-glass) !important;
+  color: #FFFFFF !important;
+  border: 1px solid var(--ng-rim-bright) !important;
+  border-radius: 12px;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.56),
+    0 6px 18px rgba(120, 92, 255, 0.36);
+}
+
+body[data-theme="neon-glass"] #gemsThemeSave:hover:not(:disabled),
+body[data-theme="neon-glass"] .playlist-picker-create button:hover:not(:disabled) {
+  background: var(--ng-cta-glass-hover) !important;
+}
+
+body[data-theme="neon-glass"] #gemsThemeSave:disabled,
+body[data-theme="neon-glass"] #gemsThemeRollback:disabled {
+  background: rgba(255, 255, 255, 0.10) !important;
+  color: rgba(226, 234, 255, 0.48) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+  box-shadow: none;
+}
+
+body[data-theme="neon-glass"] #gemsThemeRollback,
+body[data-theme="neon-glass"] #gemsThemeClose,
+body[data-theme="neon-glass"] .playlist-picker-cancel {
+  font-family: var(--ng-display);
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.18) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.42) !important;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+body[data-theme="neon-glass"] #gemsThemeRollback:hover:not(:disabled),
+body[data-theme="neon-glass"] #gemsThemeClose:hover:not(:disabled),
+body[data-theme="neon-glass"] .playlist-picker-cancel:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.28) !important;
+}
+
+body[data-theme="neon-glass"] .gems-theme-status {
+  color: var(--ng-text-soft) !important;
+}
+
+body[data-theme="neon-glass"] .playlist-picker-option {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(255, 255, 255, 0.34) !important;
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38);
+}
+
+body[data-theme="neon-glass"] .playlist-picker-option:hover {
+  background: var(--ng-cta-glass) !important;
+  border-color: var(--ng-rim-bright) !important;
+}
+
+body[data-theme="neon-glass"] .playlist-picker-empty {
+  color: var(--ng-text-soft) !important;
+}
+
+/* Thanh cuộn WebKit mảnh ánh pha lê băng - tím */
+body[data-theme="neon-glass"] #communityChatMessages::-webkit-scrollbar,
+body[data-theme="neon-glass"] .song-list::-webkit-scrollbar,
+body[data-theme="neon-glass"] #playlistScanPanel::-webkit-scrollbar,
+body[data-theme="neon-glass"] #playlistVideoList::-webkit-scrollbar,
+body[data-theme="neon-glass"] .blacklist-list::-webkit-scrollbar,
+body[data-theme="neon-glass"] .gems-theme-options::-webkit-scrollbar,
+body[data-theme="neon-glass"] .playlist-picker-list::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+body[data-theme="neon-glass"] #communityChatMessages::-webkit-scrollbar-track,
+body[data-theme="neon-glass"] .song-list::-webkit-scrollbar-track,
+body[data-theme="neon-glass"] #playlistScanPanel::-webkit-scrollbar-track,
+body[data-theme="neon-glass"] #playlistVideoList::-webkit-scrollbar-track,
+body[data-theme="neon-glass"] .blacklist-list::-webkit-scrollbar-track,
+body[data-theme="neon-glass"] .gems-theme-options::-webkit-scrollbar-track,
+body[data-theme="neon-glass"] .playlist-picker-list::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 999px;
+}
+
+body[data-theme="neon-glass"] #communityChatMessages::-webkit-scrollbar-thumb,
+body[data-theme="neon-glass"] .song-list::-webkit-scrollbar-thumb,
+body[data-theme="neon-glass"] #playlistScanPanel::-webkit-scrollbar-thumb,
+body[data-theme="neon-glass"] #playlistVideoList::-webkit-scrollbar-thumb,
+body[data-theme="neon-glass"] .blacklist-list::-webkit-scrollbar-thumb,
+body[data-theme="neon-glass"] .gems-theme-options::-webkit-scrollbar-thumb,
+body[data-theme="neon-glass"] .playlist-picker-list::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(214, 168, 255, 0.78), rgba(140, 212, 255, 0.78));
+  border-radius: 999px;
+}
+
+body[data-theme="neon-glass"] button:focus-visible,
+body[data-theme="neon-glass"] input:focus-visible,
+body[data-theme="neon-glass"] textarea:focus-visible,
+body[data-theme="neon-glass"] a:focus-visible {
+  outline: 2px solid #FFFFFF;
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  body[data-theme="neon-glass"] .header,
+  body[data-theme="neon-glass"] .app-navbar-bar,
+  body[data-theme="neon-glass"] .card,
+  body[data-theme="neon-glass"] .online-bar,
+  body[data-theme="neon-glass"] .online-details,
+  body[data-theme="neon-glass"] #communityChatCard,
+  body[data-theme="neon-glass"] #playerCard,
+  body[data-theme="neon-glass"] .script-settings-bar,
+  body[data-theme="neon-glass"] .script-settings-details,
+  body[data-theme="neon-glass"] .blacklist-bar,
+  body[data-theme="neon-glass"] .blacklist-details,
+  body[data-theme="neon-glass"] #playlistScanPanel {
+    backdrop-filter: blur(15px) saturate(165%);
+    -webkit-backdrop-filter: blur(15px) saturate(165%);
+  }
+
+  body[data-theme="neon-glass"] .header h1 {
+    font-size: 20.5px;
+  }
+
+  body[data-theme="neon-glass"] #playerCard .card-title,
+  body[data-theme="neon-glass"] #playerCard #playerTitleText {
+    font-size: 16.5px;
+  }
+
+  body[data-theme="neon-glass"] #playerCard #volumeSlider {
+    min-width: 55px;
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  body[data-theme="neon-glass"] .header,
+  body[data-theme="neon-glass"] .app-navbar-bar,
+  body[data-theme="neon-glass"] .card,
+  body[data-theme="neon-glass"] .online-bar,
+  body[data-theme="neon-glass"] .online-details,
+  body[data-theme="neon-glass"] #communityChatCard,
+  body[data-theme="neon-glass"] #playerCard,
+  body[data-theme="neon-glass"] .script-settings-bar,
+  body[data-theme="neon-glass"] .script-settings-details,
+  body[data-theme="neon-glass"] .blacklist-bar,
+  body[data-theme="neon-glass"] .blacklist-details,
+  body[data-theme="neon-glass"] #playlistScanPanel {
+    background: rgba(34, 42, 112, 0.88) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-theme="neon-glass"] button,
+  body[data-theme="neon-glass"] .header,
+  body[data-theme="neon-glass"] .song-item,
+  body[data-theme="neon-glass"] .gems-theme-option {
+    transition: none !important;
   }
 }

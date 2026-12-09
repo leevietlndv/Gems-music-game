@@ -2808,10 +2808,11 @@ async function sendCommunityChatMessage() {
         volumeSlider.style.background = `
           linear-gradient(
             to right,
-            #8B5CF6 0%,
-            #00E5FF ${value}%,
-            #302744 ${value}%,
-            #302744 100%
+            #E28EFF 0%,
+            #9896FF ${Math.max(0, value * 0.6)}%,
+            #7CCBFF ${value}%,
+            rgba(255, 255, 255, 0.24) ${value}%,
+            rgba(255, 255, 255, 0.24) 100%
           )
         `;
       } else if (activeTheme === 'sport_arena') {
@@ -3887,6 +3888,67 @@ async function sendCommunityChatMessage() {
       { bg: '#B02338', text: '#FFF7E8' }
     ];
 
+    // Múi kính pha lê bán trong suốt (cho ánh sao & quầng sáng Sapphire-Violet xuyên qua mặt vòng quay!)
+    const NEON_GLASS_WHEEL_COLORS = [
+      { bg: 'rgba(154, 112, 255, 0.44)', text: '#FFFFFF' },
+      { bg: 'rgba(102, 158, 255, 0.36)', text: '#FFFFFF' },
+      { bg: 'rgba(255, 255, 255, 0.20)', text: '#FFFFFF' },
+      { bg: 'rgba(212, 118, 255, 0.40)', text: '#FFFFFF' },
+      { bg: 'rgba(88, 204, 255, 0.34)', text: '#FFFFFF' },
+      { bg: 'rgba(116, 112, 255, 0.46)', text: '#FFFFFF' }
+    ];
+
+    function drawNeonGlassCrystalHub(outerRadius = 24) {
+      ctx.save();
+      ctx.translate(150, 150);
+
+      // Quầng sáng tím-lam mềm lan tỏa quanh viên ngọc tâm (giống nút tròn Pause ở ảnh mẫu SoundWave)
+      const bloom = ctx.createRadialGradient(0, 0, outerRadius * 0.2, 0, 0, outerRadius * 1.45);
+      bloom.addColorStop(0, 'rgba(186, 148, 255, 0.55)');
+      bloom.addColorStop(1, 'rgba(120, 150, 255, 0)');
+      ctx.beginPath();
+      ctx.arc(0, 0, outerRadius * 1.45, 0, Math.PI * 2);
+      ctx.fillStyle = bloom;
+      ctx.fill();
+
+      // Khối cầu pha lê Lavender - Periwinkle ở chính tâm
+      const orbGrad = ctx.createRadialGradient(
+        -outerRadius * 0.28,
+        -outerRadius * 0.32,
+        outerRadius * 0.1,
+        0,
+        0,
+        outerRadius
+      );
+      orbGrad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+      orbGrad.addColorStop(0.38, 'rgba(198, 168, 255, 0.88)');
+      orbGrad.addColorStop(0.78, 'rgba(132, 118, 255, 0.86)');
+      orbGrad.addColorStop(1, 'rgba(98, 156, 255, 0.90)');
+
+      ctx.beginPath();
+      ctx.arc(0, 0, outerRadius, 0, Math.PI * 2);
+      ctx.fillStyle = orbGrad;
+      ctx.fill();
+      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.stroke();
+
+      // Vòng phản quang pha lê bên trong
+      ctx.beginPath();
+      ctx.arc(0, 0, outerRadius * 0.62, 0, Math.PI * 2);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.stroke();
+
+      // Điểm sáng trắng ngọc ở tâm
+      ctx.beginPath();
+      ctx.arc(0, 0, outerRadius * 0.22, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+
+      ctx.restore();
+    }
+
     function drawVictorianBrassHub(outerRadius = 24) {
       ctx.save();
       ctx.translate(150, 150);
@@ -4240,6 +4302,7 @@ async function sendCommunityChatMessage() {
       const sourceSongs = Array.isArray(wheelSongs) ? wheelSongs : songs;
       const numSlices = sourceSongs.length;
       const activeTheme = document.body.dataset.theme;
+      const isNeonGlass = activeTheme === 'neon-glass';
       const isSportArena = activeTheme === 'sport_arena';
       const isRetroCassette = activeTheme === 'retro_cassette';
       const isTetVietnam = activeTheme === 'tet_vietnam';
@@ -4247,6 +4310,89 @@ async function sendCommunityChatMessage() {
       ctx.clearRect(0, 0, 300, 300);
 
       if (numSlices === 0) {
+        if (isNeonGlass) {
+          // Mặt Đĩa Pha Lê Trong Suốt SoundWave (khúc xạ nền Sapphire - Periwinkle qua backdrop-filter)
+          const glassGrad = ctx.createRadialGradient(115, 105, 12, 150, 150, 140);
+          glassGrad.addColorStop(0, 'rgba(255, 255, 255, 0.26)');
+          glassGrad.addColorStop(0.45, 'rgba(176, 196, 255, 0.14)');
+          glassGrad.addColorStop(0.82, 'rgba(154, 118, 255, 0.20)');
+          glassGrad.addColorStop(1, 'rgba(116, 178, 255, 0.24)');
+
+          ctx.beginPath();
+          ctx.arc(150, 150, 140, 0, 2 * Math.PI);
+          ctx.fillStyle = glassGrad;
+          ctx.fill();
+
+          // Ánh phản quang vát chéo như mặt kính lăng kính pha lê
+          ctx.save();
+          ctx.translate(150, 150);
+          for (const sheenAngle of [-0.75, Math.PI - 0.75]) {
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, 138, sheenAngle - 0.24, sheenAngle + 0.24);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
+            ctx.fill();
+          }
+
+          // Vòng sóng âm SoundWave tròn tinh tế quanh tâm cầu pha lê
+          const bars = 48;
+          for (let b = 0; b < bars; b++) {
+            const a = (Math.PI * 2 * b) / bars;
+            const waveLen = 7 + Math.abs(Math.sin(b * 0.55)) * 13;
+            const r1 = 76;
+            const r2 = r1 + waveLen;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+            ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+            ctx.strokeStyle = b % 2 === 0
+              ? 'rgba(232, 172, 255, 0.55)'
+              : 'rgba(146, 216, 255, 0.52)';
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          // Các đường viền mảnh bắt sáng trắng - băng đồng tâm
+          [52, 116, 132].forEach((r, idx) => {
+            ctx.beginPath();
+            ctx.arc(150, 150, r, 0, 2 * Math.PI);
+            ctx.strokeStyle = idx === 2 ? 'rgba(255, 255, 255, 0.36)' : 'rgba(255, 255, 255, 0.20)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          });
+
+          ctx.beginPath();
+          ctx.arc(150, 150, 139, 0, 2 * Math.PI);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
+          ctx.stroke();
+
+          drawNeonGlassCrystalHub(28);
+
+          // Viên nang kính mờ hiển thị lời nhắc bên dưới tâm pha lê
+          ctx.save();
+          ctx.beginPath();
+          if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(58, 194, 184, 26, 13);
+          } else {
+            ctx.rect(58, 194, 184, 26);
+          }
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+          ctx.fill();
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
+          ctx.stroke();
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '800 11.5px "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('THÊM BÀI HÁT ĐỂ QUAY', 150, 211);
+          ctx.restore();
+          return;
+        }
+
         if (isVictorian) {
           // Mặt Đồng Hồ Quả Quýt & Hộp Nhạc Đồng Thau Victorian đêm Giáng Sinh
           const dialGrad = ctx.createRadialGradient(150, 150, 14, 150, 150, 140);
@@ -4477,30 +4623,48 @@ async function sendCommunityChatMessage() {
         ctx.moveTo(150, 150);
         ctx.arc(150, 150, 140, start, end);
         ctx.closePath();
-        ctx.fillStyle = isSportArena
-          ? SPORT_ARENA_WHEEL_COLORS[i % SPORT_ARENA_WHEEL_COLORS.length].bg
-          : isRetroCassette
-            ? RETRO_CASSETTE_WHEEL_COLORS[i % RETRO_CASSETTE_WHEEL_COLORS.length].bg
-            : isTetVietnam
-              ? TET_VIETNAM_WHEEL_COLORS[i % TET_VIETNAM_WHEEL_COLORS.length].bg
-              : isVictorian
-                ? VICTORIAN_CHRISTMAS_WHEEL_COLORS[i % VICTORIAN_CHRISTMAS_WHEEL_COLORS.length].bg
-                : colors[i % colors.length];
+        ctx.fillStyle = isNeonGlass
+          ? NEON_GLASS_WHEEL_COLORS[i % NEON_GLASS_WHEEL_COLORS.length].bg
+          : isSportArena
+            ? SPORT_ARENA_WHEEL_COLORS[i % SPORT_ARENA_WHEEL_COLORS.length].bg
+            : isRetroCassette
+              ? RETRO_CASSETTE_WHEEL_COLORS[i % RETRO_CASSETTE_WHEEL_COLORS.length].bg
+              : isTetVietnam
+                ? TET_VIETNAM_WHEEL_COLORS[i % TET_VIETNAM_WHEEL_COLORS.length].bg
+                : isVictorian
+                  ? VICTORIAN_CHRISTMAS_WHEEL_COLORS[i % VICTORIAN_CHRISTMAS_WHEEL_COLORS.length].bg
+                  : colors[i % colors.length];
         ctx.fill();
-        ctx.strokeStyle = isSportArena
-          ? '#0D0F12'
-          : isRetroCassette
-            ? '#121616'
-            : isTetVietnam
-              ? '#E8B84B'
-              : isVictorian
-                ? '#DFB15B'
-                : '#1c2333';
-        ctx.lineWidth = isSportArena ? 2.5 : (isTetVietnam || isVictorian) ? 1.8 : 2;
+        ctx.strokeStyle = isNeonGlass
+          ? 'rgba(255, 255, 255, 0.48)'
+          : isSportArena
+            ? '#0D0F12'
+            : isRetroCassette
+              ? '#121616'
+              : isTetVietnam
+                ? '#E8B84B'
+                : isVictorian
+                  ? '#DFB15B'
+                  : '#1c2333';
+        ctx.lineWidth = isNeonGlass ? 1.4 : isSportArena ? 2.5 : (isTetVietnam || isVictorian) ? 1.8 : 2;
         ctx.stroke();
       }
 
-      if (isSportArena) {
+      if (isNeonGlass) {
+        // Vòng khúc xạ ánh sáng pha lê đồng tâm bên dưới chữ
+        [56, 96, 128].forEach((r) => {
+          ctx.beginPath();
+          ctx.arc(150, 150, r, 0, 2 * Math.PI);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.20)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        });
+        ctx.beginPath();
+        ctx.arc(150, 150, 139, 0, 2 * Math.PI);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+      } else if (isSportArena) {
         // Viền ngoài đậm & tâm đồng hồ thể thao
         ctx.beginPath();
         ctx.arc(150, 150, 140, 0, 2 * Math.PI);
@@ -4547,15 +4711,17 @@ async function sendCommunityChatMessage() {
         ctx.translate(150, 150);
         ctx.rotate(start + sliceAngle / 2);
         ctx.textAlign = 'right';
-        ctx.fillStyle = isSportArena
-          ? SPORT_ARENA_WHEEL_COLORS[i % SPORT_ARENA_WHEEL_COLORS.length].text
-          : isRetroCassette
-            ? RETRO_CASSETTE_WHEEL_COLORS[i % RETRO_CASSETTE_WHEEL_COLORS.length].text
-            : isTetVietnam
-              ? TET_VIETNAM_WHEEL_COLORS[i % TET_VIETNAM_WHEEL_COLORS.length].text
-              : isVictorian
-                ? VICTORIAN_CHRISTMAS_WHEEL_COLORS[i % VICTORIAN_CHRISTMAS_WHEEL_COLORS.length].text
-                : '#ffffff';
+        ctx.fillStyle = isNeonGlass
+          ? NEON_GLASS_WHEEL_COLORS[i % NEON_GLASS_WHEEL_COLORS.length].text
+          : isSportArena
+            ? SPORT_ARENA_WHEEL_COLORS[i % SPORT_ARENA_WHEEL_COLORS.length].text
+            : isRetroCassette
+              ? RETRO_CASSETTE_WHEEL_COLORS[i % RETRO_CASSETTE_WHEEL_COLORS.length].text
+              : isTetVietnam
+                ? TET_VIETNAM_WHEEL_COLORS[i % TET_VIETNAM_WHEEL_COLORS.length].text
+                : isVictorian
+                  ? VICTORIAN_CHRISTMAS_WHEEL_COLORS[i % VICTORIAN_CHRISTMAS_WHEEL_COLORS.length].text
+                  : '#ffffff';
 
         let label = sourceSongs[i].user || `Bài ${i + 1}`;
         if (label.length > 16) label = label.substring(0, 14) + '...';
@@ -4563,12 +4729,20 @@ async function sendCommunityChatMessage() {
         const fontSize = 12;
         ctx.font = isRetroCassette
           ? `700 ${fontSize}px "Chakra Petch", Arial, sans-serif`
-          : `bold ${fontSize}px Arial`;
+          : isNeonGlass
+            ? `800 ${fontSize}px "Be Vietnam Pro", Arial, sans-serif`
+            : `bold ${fontSize}px Arial`;
+        if (isNeonGlass) {
+          ctx.shadowColor = 'rgba(18, 24, 78, 0.55)';
+          ctx.shadowBlur = 4;
+        }
         ctx.fillText(label, 134, fontSize / 3);
         ctx.restore();
       }
 
-      if (isSportArena) {
+      if (isNeonGlass) {
+        drawNeonGlassCrystalHub(23);
+      } else if (isSportArena) {
         ctx.beginPath();
         ctx.arc(150, 150, 14, 0, 2 * Math.PI);
         ctx.fillStyle = '#0D0F12';

@@ -673,6 +673,12 @@ body[data-theme="retro_cassette"] #playerCard #playerTitleText {
   color: var(--rc-ink) !important;
 }
 
+body[data-theme="retro_cassette"] #playerCard .winner-sender-row {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 body[data-theme="retro_cassette"] #playerCard .player-label,
 body[data-theme="retro_cassette"] #playerCard .winner-sender-row,
 body[data-theme="retro_cassette"] #playerCard .winner-sender-label,
@@ -681,18 +687,12 @@ body[data-theme="retro_cassette"] #playerCard .action-label {
   font-weight: 700;
 }
 
-/* Huy hiệu LCD tên người gửi bài đang phát */
+/* Tên người gửi & người play gọn trên 1 hàng, nhấn màu Cam Cassette sắc nét */
 body[data-theme="retro_cassette"] #playerCard #winnerUser,
 body[data-theme="retro_cassette"] #playerCard .action-user {
-  display: inline-block;
-  padding: 1px 9px;
-  border-radius: 999px;
-  background: var(--rc-bay);
-  color: var(--rc-cyan) !important;
-  border: 1.5px solid #2E3433;
+  color: #D84E12 !important;
   font-family: var(--rc-display);
   font-weight: 700;
-  text-shadow: 0 0 6px rgba(57, 243, 187, 0.3);
 }
 
 /* Đèn báo trạng thái âm thanh dạng pill LED trên mặt máy */

@@ -25,11 +25,11 @@
   var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
 
   var STAR_PALETTE = [
-    { r: 255, g: 255, b: 255 }, // Trắng ánh sao
-    { r: 245, g: 241, b: 255 }, // Trắng tím nhạt
-    { r: 156, g: 246, b: 255 }, // Cyan thiên hà
-    { r: 218, g: 196, b: 255 }, // Tím lavender
-    { r: 255, g: 206, b: 246 }  // Hồng tinh vân nhẹ
+    { r: 255, g: 255, b: 255 }, // Trắng pha lê
+    { r: 224, g: 236, b: 255 }, // Xanh băng sáng
+    { r: 162, g: 228, b: 255 }, // Sky Cyan trong trẻo
+    { r: 214, g: 196, b: 255 }, // Tím Periwinkle
+    { r: 250, g: 204, b: 255 }  // Hồng Lavender ánh sương
   ];
 
   function applyHeaderButtonState() {
@@ -71,31 +71,31 @@
     nctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     nctx.clearRect(0, 0, width, height);
 
-    // Dải ngân hà chéo mềm mại (tím - cyan - hồng tinh vân) xuyên qua cả vùng trung tâm dưới các tấm kính
+    // Dải sáng Aurora Sapphire - Periwinkle - Lavender xuyên qua phía sau các tấm kính mờ
     nctx.save();
-    nctx.translate(width * 0.5, height * 0.45);
-    nctx.rotate(-0.42);
-    var bandRadius = Math.max(width, height) * 0.76;
-    var bandGrad = nctx.createRadialGradient(0, 0, 8, 0, 0, bandRadius);
-    bandGrad.addColorStop(0, 'rgba(139, 92, 246, 0.22)');
-    bandGrad.addColorStop(0.35, 'rgba(0, 229, 255, 0.11)');
-    bandGrad.addColorStop(0.70, 'rgba(255, 79, 216, 0.06)');
+    nctx.translate(width * 0.5, height * 0.42);
+    nctx.rotate(-0.38);
+    var bandRadius = Math.max(width, height) * 0.82;
+    var bandGrad = nctx.createRadialGradient(0, 0, 10, 0, 0, bandRadius);
+    bandGrad.addColorStop(0, 'rgba(130, 158, 255, 0.30)');
+    bandGrad.addColorStop(0.36, 'rgba(168, 120, 255, 0.20)');
+    bandGrad.addColorStop(0.68, 'rgba(110, 220, 255, 0.12)');
     bandGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    nctx.scale(1.55, 0.44);
+    nctx.scale(1.55, 0.48);
     nctx.fillStyle = bandGrad;
     nctx.beginPath();
     nctx.arc(0, 0, bandRadius, 0, Math.PI * 2);
     nctx.fill();
     nctx.restore();
 
-    // Các đám mây tinh vân sâu ở các góc và xen kẽ sau lưng cột thẻ kính trung tâm
+    // Các quầng sáng xanh băng & tím hồng đặt ngay sau lưng cột thẻ kính để tạo hiệu ứng khúc xạ SoundWave
     var clouds = [
-      { x: width * 0.16, y: height * 0.22, r: Math.max(width, height) * 0.36, color: 'rgba(139, 92, 246, 0.14)' },
-      { x: width * 0.84, y: height * 0.28, r: Math.max(width, height) * 0.32, color: 'rgba(0, 229, 255, 0.11)' },
-      { x: width * 0.46, y: height * 0.30, r: Math.min(width, 460) * 0.55, color: 'rgba(0, 229, 255, 0.10)' },
-      { x: width * 0.54, y: height * 0.66, r: Math.min(width, 460) * 0.58, color: 'rgba(255, 79, 216, 0.085)' },
-      { x: width * 0.22, y: height * 0.78, r: Math.max(width, height) * 0.30, color: 'rgba(99, 102, 241, 0.10)' },
-      { x: width * 0.80, y: height * 0.76, r: Math.max(width, height) * 0.34, color: 'rgba(255, 79, 216, 0.08)' }
+      { x: width * 0.18, y: height * 0.14, r: Math.max(width, height) * 0.40, color: 'rgba(116, 156, 255, 0.26)' },
+      { x: width * 0.85, y: height * 0.18, r: Math.max(width, height) * 0.36, color: 'rgba(104, 212, 255, 0.22)' },
+      { x: width * 0.48, y: height * 0.28, r: Math.min(width, 520) * 0.62, color: 'rgba(166, 122, 255, 0.22)' },
+      { x: width * 0.52, y: height * 0.60, r: Math.min(width, 520) * 0.64, color: 'rgba(224, 126, 255, 0.16)' },
+      { x: width * 0.20, y: height * 0.78, r: Math.max(width, height) * 0.36, color: 'rgba(98, 134, 255, 0.20)' },
+      { x: width * 0.82, y: height * 0.82, r: Math.max(width, height) * 0.38, color: 'rgba(154, 116, 255, 0.18)' }
     ];
 
     for (var i = 0; i < clouds.length; i++) {
@@ -288,15 +288,15 @@
       var tailY = m.y - m.uy * currentTail;
 
       var grad = ctx.createLinearGradient(m.x, m.y, tailX, tailY);
-      grad.addColorStop(0, 'rgba(255, 255, 255, ' + (0.95 * fade).toFixed(3) + ')');
+      grad.addColorStop(0, 'rgba(255, 255, 255, ' + (0.96 * fade).toFixed(3) + ')');
       if (m.cyanTint) {
-        grad.addColorStop(0.22, 'rgba(0, 229, 255, ' + (0.72 * fade).toFixed(3) + ')');
-        grad.addColorStop(0.62, 'rgba(139, 92, 246, ' + (0.32 * fade).toFixed(3) + ')');
+        grad.addColorStop(0.24, 'rgba(148, 228, 255, ' + (0.78 * fade).toFixed(3) + ')');
+        grad.addColorStop(0.64, 'rgba(150, 128, 255, ' + (0.34 * fade).toFixed(3) + ')');
       } else {
-        grad.addColorStop(0.22, 'rgba(196, 168, 255, ' + (0.76 * fade).toFixed(3) + ')');
-        grad.addColorStop(0.62, 'rgba(0, 229, 255, ' + (0.28 * fade).toFixed(3) + ')');
+        grad.addColorStop(0.24, 'rgba(220, 188, 255, ' + (0.80 * fade).toFixed(3) + ')');
+        grad.addColorStop(0.64, 'rgba(128, 198, 255, ' + (0.32 * fade).toFixed(3) + ')');
       }
-      grad.addColorStop(1, 'rgba(139, 92, 246, 0)');
+      grad.addColorStop(1, 'rgba(130, 150, 255, 0)');
 
       ctx.save();
       ctx.lineCap = 'round';
