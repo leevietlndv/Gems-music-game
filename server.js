@@ -1223,6 +1223,16 @@ function enqueueGameMutation(task) {
 // Server là nguồn sự thật cho trạng thái phát. Không lưu vào PostgreSQL và
 // không broadcast currentTime liên tục; client tự tính vị trí từ startedAt.
 const SPIN_ANIMATION_MS = 4000;
+let spinLockedUntil = 0;
+
+function isServerSpinInProgress(now = Date.now()) {
+  return Number.isFinite(spinLockedUntil) && now < spinLockedUntil;
+}
+
+function clearServerSpinLock() {
+  spinLockedUntil = 0;
+}
+
 let playbackVersion = 0;
 let playbackState = {
   songId: null,
@@ -1331,8 +1341,16 @@ function pausePlayback() {
 }
 
 async function performSpin(initiatorSocketId = null, actionUser = null) {
+  if (isServerSpinInProgress()) {
+    return {
+      success: false,
+      code: 'SPIN_IN_PROGRESS',
+      message: '🎡 Vòng quay đang quay, vui lòng chờ kết quả!'
+    };
+  }
+
   if (lastWinner) {
-  await pool.query(
+    await pool.query(
       'DELETE FROM songs WHERE id = $1',
       [lastWinner.id]
     );
@@ -1344,6 +1362,7 @@ async function performSpin(initiatorSocketId = null, actionUser = null) {
   }
 
   if (songs.length === 0) {
+    clearServerSpinLock();
     stopPlayback();
     broadcastState();
     return { success: false, message: 'Danh sách bài hát đã hết!' };
@@ -1355,20 +1374,26 @@ async function performSpin(initiatorSocketId = null, actionUser = null) {
   const selectedIndex = Math.floor(Math.random() * spinSongs.length);
   const winner = spinSongs[selectedIndex];
   lastWinner = winner;
+  spinLockedUntil = Date.now() + SPIN_ANIMATION_MS;
   syncAutoPlayModeWithSongCount();
   startPlayback(winner.id, 0, SPIN_ANIMATION_MS);
   lastAction = actionUser ? { type: 'spin', user: actionUser } : null;
 
-  io.emit('triggerSpin', {
+  const spinPayload = {
     selectedIndex,
     winner,
     spinSongs,
     initiatorSocketId,
     action: lastAction,
     playback: getPlaybackState()
-  });
+  };
+
+  io.emit('triggerSpin', spinPayload);
   broadcastState();
-  return { success: true, winner };
+  return {
+    success: true,
+    ...spinPayload
+  };
 }
 
   // --- CÁC LỆNH BOT TELEGRAM ---
@@ -1446,14 +1471,18 @@ async function performSpin(initiatorSocketId = null, actionUser = null) {
 
   bot.command('reset', async (ctx) => {
     if (!(await requireBotAdmin(ctx))) return denyNonAdmin(ctx);
-    await pool.query('DELETE FROM songs');
+    await enqueueGameMutation(async () => {
+      await pool.query('DELETE FROM songs');
 
-    songs = [];
-    lastWinner = null;
-    stopPlayback();
+      songs = [];
+      lastWinner = null;
+      clearServerSpinLock();
+      stopPlayback();
+      lastAction = null;
 
-    syncAutoPlayModeWithSongCount();
-    broadcastState();
+      syncAutoPlayModeWithSongCount();
+      broadcastState();
+    });
 
     ctx.reply('🧹 Đã xóa sạch danh sách bài hát!');
   });
@@ -5241,6 +5270,14 @@ app.post('/api/auto-play-mode', async (req, res) => {
 // Chọn và phát bài ngẫu nhiên tiếp theo. Hàm này chỉ được gọi bên trong
 // enqueueGameMutation để mọi thay đổi playback/list được tuần tự hóa.
 async function advanceRandomPlaybackInQueue(expectedSongId, expectedVersion, initiatorSocketId) {
+  if (isServerSpinInProgress()) {
+    return {
+      success: false,
+      stale: true,
+      message: 'Vòng quay đang quay, bỏ qua tín hiệu Auto Play.'
+    };
+  }
+
   if (autoPlayMode === 0) {
     return {
       success: false,
@@ -5392,6 +5429,15 @@ app.post('/api/play-song', async (req, res) => {
     const song = result.rows[0];
 
     const resultData = await enqueueGameMutation(async () => {
+      if (isServerSpinInProgress()) {
+        return {
+          success: false,
+          status: 409,
+          code: 'SPIN_IN_PROGRESS',
+          message: '🎡 Vòng quay đang quay, vui lòng chờ kết quả trước khi chọn bài khác!'
+        };
+      }
+
       // Sau khi chờ queue, bài đang phát có thể đã thay đổi.
       // Kiểm tra lại bản ghi để tránh phát một bài vừa bị xóa.
       const freshSongResult = await pool.query(`
@@ -5536,6 +5582,7 @@ app.post('/api/script-settings/start-session', async (req, res) => {
             await pool.query('DELETE FROM songs');
             songs = [];
             lastWinner = null;
+            clearServerSpinLock();
             stopPlayback();
             lastAction = null;
                     syncAutoPlayModeWithSongCount();
@@ -5650,6 +5697,7 @@ app.post('/api/reset', async (req, res) => {
 
       songs = [];
       lastWinner = null;
+      clearServerSpinLock();
       stopPlayback();
       lastAction = null;
   
@@ -5687,6 +5735,15 @@ app.post('/api/delete-song', async (req, res) => {
 
   try {
     const result = await enqueueGameMutation(async () => {
+      if (isServerSpinInProgress()) {
+        return {
+          success: false,
+          status: 409,
+          code: 'SPIN_IN_PROGRESS',
+          message: '🎡 Vòng quay đang quay, vui lòng chờ kết quả trước khi xóa bài!'
+        };
+      }
+
       const blockResult = await blockSongAndRemove(id, 'manual_delete');
 
       if (!blockResult) {

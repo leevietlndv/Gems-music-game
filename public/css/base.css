@@ -908,18 +908,36 @@
       border-right: 12px solid transparent;
       border-top: 20px solid #ffcc00;
       z-index: 10;
+      pointer-events: none;
       filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
     }
 
     canvas {
+      display: block;
       width: 300px;
       height: 300px;
       border-radius: 50%;
       box-shadow: 0 0 15px rgba(0, 0, 0, 0.5);
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
     }
 
+    .wheel-container.spin-enabled,
     .wheel-container.spin-enabled canvas {
       cursor: pointer;
+    }
+
+    .wheel-container.spin-pending,
+    .wheel-container.spin-pending canvas,
+    .wheel-container.is-spinning,
+    .wheel-container.is-spinning canvas {
+      cursor: wait;
+    }
+
+    .wheel-container.spin-pending canvas {
+      opacity: 0.88;
+      transform: scale(0.985);
+      transition: transform 0.14s ease, opacity 0.14s ease;
     }
 
     .btn-auto-play {

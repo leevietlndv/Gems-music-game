@@ -583,6 +583,25 @@
     let songs = [];
     let blockedSongs = [];
     let isSpinning = false;
+    let spinRequestInFlight = false;
+    let spinRequestSafetyTimer = null;
+    let activeSpinAnimationToken = 0;
+
+    function clearSpinRequestInFlight() {
+      spinRequestInFlight = false;
+      if (spinRequestSafetyTimer) {
+        clearTimeout(spinRequestSafetyTimer);
+        spinRequestSafetyTimer = null;
+      }
+      wheelContainer?.classList.remove('spin-pending');
+    }
+
+    function cancelActiveSpinAnimation() {
+      activeSpinAnimationToken += 1;
+      isSpinning = false;
+      clearSpinRequestInFlight();
+      wheelContainer?.classList.remove('is-spinning');
+    }
     let isAdmin = false;
     let currentAngle = 0;
     let currentPlayingUrl = null;
@@ -2789,6 +2808,12 @@ async function sendCommunityChatMessage() {
       }
       updatePlaybackTimelineUi();
 
+      if (!data.lastWinner && Array.isArray(data.songs) && data.songs.length === 0 && isSpinning) {
+        // Admin đã Reset game trong lúc vòng quay đang xoay → dừng ngay vòng quay cũ.
+        cancelActiveSpinAnimation();
+        drawWheel();
+      }
+
       if (data.lastWinner && !isSpinning && currentPlayingUrl !== data.lastWinner.url) {
         renderPlayer(data.lastWinner, false, data.lastAction || currentAction, incomingPlayback);
       } else if (data.lastWinner && playbackChanged && !isSpinning) {
@@ -3345,6 +3370,10 @@ async function sendCommunityChatMessage() {
 
     function updateUI() {
       renderBlacklist();
+      wheelContainer?.classList.toggle(
+        'spin-enabled',
+        window.isAdmin === true && Array.isArray(songs) && songs.length > 0
+      );
 
       if (formOpenSwitch) {
         formOpenSwitch.checked = isFormOpen === true;
@@ -3489,7 +3518,9 @@ async function sendCommunityChatMessage() {
         }
       }
 
-      drawWheel();
+      if (!isSpinning) {
+        drawWheel();
+      }
     }
 
 
@@ -3540,6 +3571,11 @@ async function sendCommunityChatMessage() {
     async function playSong(songId) {
       if (!window.isAdmin) {
         alert('Bạn không có quyền Admin!');
+        return;
+      }
+
+      if (isSpinning || spinRequestInFlight) {
+        alert('🎡 Vòng quay đang quay, vui lòng chờ kết quả trước khi chọn bài khác!');
         return;
       }
 
@@ -3605,6 +3641,13 @@ async function sendCommunityChatMessage() {
   if (!window.isAdmin) {
     if (tg && tg.showAlert) tg.showAlert('Bạn không có quyền Admin!');
     else alert('Bạn không có quyền Admin!');
+    return;
+  }
+
+  if (isSpinning || spinRequestInFlight) {
+    const busyMsg = '🎡 Vòng quay đang quay, vui lòng chờ kết quả trước khi xóa bài!';
+    if (tg && tg.showAlert) tg.showAlert(busyMsg);
+    else alert(busyMsg);
     return;
   }
 
@@ -6783,7 +6826,10 @@ document.getElementById('playlistPreviewContinue')
 
     function startSpinAnimation(winnerId, winner, shouldPlaySound, action = currentAction, playback = currentPlayback, spinSongs = null) {
       if (isSpinning) return;
+      clearSpinRequestInFlight();
       isSpinning = true;
+      const spinToken = ++activeSpinAnimationToken;
+      wheelContainer?.classList.add('is-spinning');
 
       clearPlayer();
 
@@ -6802,6 +6848,7 @@ document.getElementById('playlistPreviewContinue')
       if (targetIndex < 0 || numSlices === 0) {
         console.warn('⚠️ Không tìm thấy winner trong snapshot vòng quay:', winnerId);
         isSpinning = false;
+        wheelContainer?.classList.remove('is-spinning');
         return;
       }
 
@@ -6816,6 +6863,7 @@ document.getElementById('playlistPreviewContinue')
       const duration = 4000;
 
       function animateSpin(timestamp) {
+        if (spinToken !== activeSpinAnimationToken) return;
         if (!startTime) startTime = timestamp;
         const progress = Math.min((timestamp - startTime) / duration, 1);
         const easeOut = 1 - Math.pow(1 - progress, 3);
@@ -6827,7 +6875,9 @@ document.getElementById('playlistPreviewContinue')
           requestAnimationFrame(animateSpin);
         } else {
           isSpinning = false;
-            currentPlayback = playback || currentPlayback;
+          wheelContainer?.classList.remove('is-spinning');
+          drawWheel();
+          currentPlayback = playback || currentPlayback;
           renderPlayer(winner, shouldPlaySound, action, currentPlayback);
           playerCard.scrollIntoView({ behavior: 'smooth' });
         }
@@ -6887,8 +6937,28 @@ document.getElementById('playlistPreviewContinue')
       }
     });
 
-    canvas.addEventListener('click', async () => {
-      if (!window.isAdmin || isSpinning || songs.length === 0) return;
+    async function handleWheelSpinClick() {
+      if (isSpinning || spinRequestInFlight) return;
+
+      if (!socket.connected || !socketAuthenticated) {
+        if (userData?.id != null) {
+          const waitMsg = '⏳ Đang đồng bộ kết nối máy chủ, vui lòng thử lại sau 1 giây!';
+          if (tg && tg.showAlert) tg.showAlert(waitMsg);
+          else alert(waitMsg);
+        }
+        return;
+      }
+
+      if (!window.isAdmin || songs.length === 0) return;
+
+      resolveTelegramInitData();
+      spinRequestInFlight = true;
+      wheelContainer?.classList.add('spin-pending');
+      // Safety unlock phòng trường hợp gói Socket triggerSpin bị rớt khi chuyển mạng 4G/Wi-Fi.
+      spinRequestSafetyTimer = setTimeout(() => {
+        clearSpinRequestInFlight();
+      }, 6000);
+
       try {
         const res = await fetch('/api/spin', {
           method: 'POST',
@@ -6900,12 +6970,36 @@ document.getElementById('playlistPreviewContinue')
         });
         const data = await res.json();
         if (!data.success) {
-          alert(data.message);
+          clearSpinRequestInFlight();
+          // Nếu chính một Admin khác vừa bấm quay trước đó vài mili-giây và vòng quay
+          // đã bắt đầu xoay trên máy này thì bỏ qua thông báo trùng để không làm phiền.
+          if (data.code === 'SPIN_IN_PROGRESS' && isSpinning) {
+            return;
+          }
+          if (tg && tg.showAlert) tg.showAlert(data.message || 'Không thể quay vòng quay!');
+          else alert(data.message || 'Không thể quay vòng quay!');
+        } else if (!isSpinning && data.winner?.id != null) {
+          // Dự phòng khi HTTP response về trước hoặc gói Socket triggerSpin bị rớt/trễ:
+          // kích hoạt quay ngay từ HTTP response authoritative (nếu Socket đến sau sẽ tự bỏ qua nhờ isSpinning === true).
+          const shouldPlaySound = !data.initiatorSocketId || data.initiatorSocketId === socket.id;
+          currentAction = data.action || currentAction;
+          startSpinAnimation(
+            data.winner.id,
+            data.winner,
+            shouldPlaySound,
+            data.action || null,
+            data.playback || null,
+            Array.isArray(data.spinSongs) ? data.spinSongs : null
+          );
         }
       } catch (e) {
-        alert('Lỗi khi quay!');
+        clearSpinRequestInFlight();
+        if (tg && tg.showAlert) tg.showAlert('Lỗi kết nối khi quay, vui lòng thử lại!');
+        else alert('Lỗi kết nối khi quay, vui lòng thử lại!');
       }
-    });
+    }
+
+    (wheelContainer || canvas).addEventListener('click', handleWheelSpinClick);
 
     formOpenSwitch?.addEventListener('change', () => {
       if (window.isAdmin !== true) {
@@ -6940,6 +7034,7 @@ document.getElementById('playlistPreviewContinue')
     } else {
       // Trạng thái Reset: Xóa danh sách
       if (await gemsConfirm('Xóa tất cả bài hát?')) {
+        cancelActiveSpinAnimation();
         clearPlayer();
         fetch('/api/reset', {
           method: 'POST',
