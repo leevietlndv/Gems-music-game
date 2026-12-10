@@ -1,289 +1,2045 @@
 /* =========================================================
-    GEMS RADIO · THEME SYSTEM PHASE 3A
-    Cyber HUD theme stylesheet — scoped; no app logic changed.
-    Activate with: body[data-theme="cyber"]
-    ========================================================= */
-  /* =========================================================
-        GEMS RADIO · CYBER HUD PHASE 2
-        Presentation-only layer. No DOM, IDs, event handlers or app logic changed.
-        ========================================================= */
+   GEMS RADIO — CYBER HUD (CYBERPUNK 2077 NIGHT CITY REMAKE)
+   All 5 Phases Complete:
+   - Night City Yellow (#FCEE0A) + Breach Red (#FF003C) + Kiroshi Cyan (#00F0FF)
+   - Carbon Tactical Chassis (#0A0A0E / #13151E) + 45° Chamfered Chip Geometry
+   - Barcode / NC-2077 Telemetry Tags & Kiroshi Optics Reticle Wheel
+   - Chakra Petch + Be Vietnam Pro Bold Typography (100% clear Vietnamese)
+   Strictly scoped 100% under body[data-theme="cyber"]
+   ========================================================= */
 
-      
-  body[data-theme="cyber"] {
-        --gems-hud-cyan: #00e5ff;
-        --gems-hud-cyan-soft: rgba(0, 229, 255, .24);
-        --gems-hud-purple: #a855f7;
-        --gems-hud-panel: rgba(13, 24, 43, .96);
-        --gems-hud-line: rgba(0, 229, 255, .52);
-        --gems-hud-text: #d9faff;
-      }
+/* =========================================================
+   1. PHASE 1 — NIGHT CITY 2077 TOKENS & CARBON CIRCUIT BACKDROP
+   ========================================================= */
 
+body[data-theme="cyber"] {
+  color-scheme: dark;
 
-      
-  body[data-theme="cyber"] {
-        background-color: #080f1d;
-        background-image:
-          radial-gradient(ellipse at 50% 0%, rgba(0, 188, 212, .14), transparent 48%),
-          radial-gradient(ellipse at 100% 55%, rgba(124, 58, 237, .09), transparent 42%),
-          linear-gradient(180deg, #0b1424 0%, #080f1d 58%, #0b1220 100%);
-      }
+  /* Bảng màu đặc trưng Cyberpunk 2077 Night City */
+  --cp-yellow: #FCEE0A;
+  --cp-yellow-bright: #FFF55A;
+  --cp-yellow-deep: #D9CA00;
+  --cp-red: #FF003C;
+  --cp-red-bright: #FF2E5F;
+  --cp-red-dark: #4A0416;
+  --cp-cyan: #00F0FF;
+  --cp-cyan-soft: rgba(0, 240, 255, 0.20);
+  --cp-cyan-dark: #072A36;
 
+  /* Giáp Carbon & Khoang Mạch Quân Sự Arasaka / Militech */
+  --cp-void: #08090D;
+  --cp-panel: #11131B;
+  --cp-panel-elevated: #171A25;
+  --cp-panel-hover: #1E2231;
+  --cp-slot: #0B0D13;
+  --cp-border: #2A3042;
+  --cp-border-cyan: rgba(0, 240, 255, 0.52);
+  --cp-border-red: rgba(255, 0, 60, 0.62);
 
-      
-  /* Subtle technical grid stays behind the app and never catches input. */
+  /* Mực in & Chữ HUD tương phản cao */
+  --cp-ink-dark: #0A0A0E;
+  --cp-text: #F2F6FA;
+  --cp-text-soft: #B4C2D4;
+  --cp-text-muted: #7C8CA3;
 
-      
-  body[data-theme="cyber"]::before {
-        content: "";
-        position: fixed;
-        inset: 0;
-        z-index: -1;
-        pointer-events: none;
-        opacity: .16;
-        background-image:
-          linear-gradient(rgba(0, 229, 255, .10) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(0, 229, 255, .10) 1px, transparent 1px);
-        background-size: 28px 28px;
-        mask-image: linear-gradient(to bottom, black, transparent 88%);
-      }
+  /* Hệ Font Cyberpunk dày nét đều, hiển thị rõ dấu tiếng Việt 100% */
+  --cp-display: 'Chakra Petch', 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --cp-ui-font: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --cp-mono: 'Chakra Petch', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
+  /* Góc vát chéo 45° kiểu chip Relic / Cyberdeck (không cắt lẹm nội dung bên trong) */
+  --cp-clip-card: polygon(
+    0 0,
+    calc(100% - 16px) 0,
+    100% 16px,
+    100% 100%,
+    16px 100%,
+    0 calc(100% - 16px)
+  );
+  --cp-clip-bar: polygon(
+    0 0,
+    calc(100% - 11px) 0,
+    100% 11px,
+    100% 100%,
+    11px 100%,
+    0 calc(100% - 11px)
+  );
+  --cp-clip-btn: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 11px),
+    calc(100% - 11px) 100%,
+    0 100%
+  );
+  --cp-clip-tile: polygon(
+    0 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% 100%,
+    0 100%
+  );
 
-      
-  body[data-theme="cyber"] .header {
-        position: relative;
-        padding: 7px 10px 9px;
-        border-bottom: 1px solid rgba(0, 229, 255, .42);
-        background: linear-gradient(90deg, transparent, rgba(0, 229, 255, .055), transparent);
-      }
+  /* Tương thích biến legacy trong theme-guards.css */
+  --gems-hud-cyan: #00F0FF;
+  --gems-hud-line: rgba(252, 238, 10, 0.62);
+  --gems-hud-text: #F2F6FA;
+  --gems-chat-accent: #FCEE0A;
+  --gems-chat-accent-contrast: #0A0A0E;
 
+  /* Nền Đen Carbon Night City + Lưới Vi Mạch & Hào Quang Vàng / Đỏ / Cyan */
+  background-color: #08090D !important;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 240, 255, 0.024) 0px,
+      rgba(0, 240, 255, 0.024) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    linear-gradient(rgba(0, 240, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.045) 1px, transparent 1px),
+    radial-gradient(ellipse 68% 42% at 14% 6%, rgba(252, 238, 10, 0.13) 0%, transparent 65%),
+    radial-gradient(ellipse 62% 45% at 88% 18%, rgba(255, 0, 60, 0.14) 0%, transparent 65%),
+    radial-gradient(ellipse 75% 50% at 50% 92%, rgba(0, 240, 255, 0.11) 0%, transparent 68%),
+    linear-gradient(180deg, #0B0D14 0%, #08090D 52%, #0C0910 100%) !important;
+  background-size: 100% 4px, 32px 32px, 32px 32px, 100% 100%, 100% 100%, 100% 100%, 100% 100% !important;
+  background-attachment: fixed !important;
+  color: var(--cp-text) !important;
+}
 
-      
+/* Dải cảnh báo sọc chéo Hazard NC-2077 chạy mảnh sát mép đỉnh màn hình */
+body[data-theme="cyber"]::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 900;
+  pointer-events: none;
+  opacity: 0.95;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--cp-yellow) 0 10px,
+    #0A0A0E 10px 16px,
+    var(--cp-red) 16px 24px,
+    #0A0A0E 24px 30px
+  );
+  box-shadow: 0 0 12px rgba(252, 238, 10, 0.45);
+}
+
+/* =========================================================
+   2. PHASE 2A — NIGHT CITY BROADCAST HEADER (YELLOW / BLACK / BREACH RED)
+   ========================================================= */
+
+body[data-theme="cyber"] .header {
+  position: relative;
+  padding: 13px 16px 15px;
+  background:
+    linear-gradient(135deg, #FFF338 0%, var(--cp-yellow) 62%, #E8D700 100%);
+  border: 0;
+  border-left: 5px solid var(--cp-red);
+  border-bottom: 3px solid var(--cp-ink-dark);
+  border-radius: 0;
+  clip-path: var(--cp-clip-card);
+  filter:
+    drop-shadow(0 3px 0 var(--cp-red))
+    drop-shadow(0 10px 22px rgba(0, 0, 0, 0.65));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* Ký hiệu Telemetry NC-2077 in góc trái trên nền Vàng Điện */
+body[data-theme="cyber"] .header::before {
+  content: "NC // 2077";
+  position: absolute;
+  top: 5px;
+  left: 10px;
+  width: auto;
+  height: auto;
+  bottom: auto;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--cp-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--cp-ink-dark);
+  opacity: 0.88;
+  pointer-events: none;
+}
+
+/* Tem Barcode quét chip quân sự góc phải Header */
+body[data-theme="cyber"] .header::after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 18px;
+  background: repeating-linear-gradient(
+    90deg,
+    #0A0A0E 0 2px,
+    transparent 2px 4px,
+    #0A0A0E 4px 5px,
+    transparent 5px 7px,
+    #FF003C 7px 10px,
+    transparent 10px 12px
+  );
+  box-shadow: none;
+  opacity: 0.92;
+  pointer-events: none;
+}
+
+body[data-theme="cyber"] .header h1,
+body[data-theme="cyber"] .header h1 * {
+  font-family: var(--cp-display);
+}
+
+body[data-theme="cyber"] .header h1 {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 5px 18px;
+  background: var(--cp-ink-dark);
+  color: var(--cp-yellow);
+  border-left: 3px solid var(--cp-cyan);
+  border-right: 3px solid var(--cp-red);
+  clip-path: polygon(
+    8px 0,
+    100% 0,
+    calc(100% - 8px) 100%,
+    0 100%
+  );
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  text-shadow:
+    1.5px 0 0 rgba(255, 0, 60, 0.65),
+    -1px 0 0 rgba(0, 240, 255, 0.55);
+  line-height: 1.18;
+}
+
+@media (max-width: 390px) {
   body[data-theme="cyber"] .header::before,
-      body[data-theme="cyber"] .header::after {
-        content: "";
-        position: absolute;
-        bottom: -1px;
-        width: 34px;
-        height: 3px;
-        background: var(--gems-hud-cyan);
-        box-shadow: 0 0 9px rgba(0, 229, 255, .7);
-      }
+  body[data-theme="cyber"] .header::after {
+    display: none;
+  }
+}
 
-      
-  body[data-theme="cyber"] .header::before { left: 0; }
+/* =========================================================
+   3. PHASE 2B — CYBERDECK NAVBAR & TACTICAL DROPDOWN MENU
+   ========================================================= */
 
-      
-  body[data-theme="cyber"] .header::after { right: 0; }
+body[data-theme="cyber"] .app-navbar-bar {
+  position: relative;
+  background: linear-gradient(115deg, #131621 0%, #171B28 65%, #12151F 100%) !important;
+  border: 1px solid var(--cp-border-cyan) !important;
+  border-left: 4px solid var(--cp-yellow) !important;
+  border-radius: 0;
+  clip-path: var(--cp-clip-bar);
+  box-shadow:
+    inset 0 1px 0 rgba(0, 240, 255, 0.22),
+    0 8px 20px rgba(0, 0, 0, 0.55) !important;
+}
 
-      
+body[data-theme="cyber"] .app-navbar-bar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 18px;
+  left: auto;
+  width: 44px;
+  height: 2px;
+  background: var(--cp-yellow);
+  box-shadow: 0 0 8px rgba(252, 238, 10, 0.8);
+  pointer-events: none;
+}
+
+/* Công tắc gạt đóng/mở Form kiểu chốt nguồn Cyberdeck vuông vát góc */
+body[data-theme="cyber"] .form-switch-track {
+  background: #090B10;
+  border: 1.5px solid #353D54;
+  border-radius: 4px;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.78);
+}
+
+body[data-theme="cyber"] .form-switch-track::before {
+  width: 18px;
+  height: 18px;
+  left: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: #6D7A94;
+  border: 0;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.65);
+}
+
+body[data-theme="cyber"] .form-switch input:checked + .form-switch-track {
+  background: rgba(0, 240, 255, 0.16);
+  border-color: var(--cp-cyan);
+  box-shadow:
+    inset 0 0 10px rgba(0, 240, 255, 0.28),
+    0 0 10px rgba(0, 240, 255, 0.22);
+}
+
+body[data-theme="cyber"] .form-switch input:checked + .form-switch-track::before {
+  transform: translate(20px, -50%);
+  background: var(--cp-yellow);
+  box-shadow:
+    0 0 10px rgba(252, 238, 10, 0.9),
+    -2px 0 0 var(--cp-red);
+}
+
+/* Đồng hồ phiên kiểu chip đếm số Kiroshi */
+body[data-theme="cyber"] .app-navbar-session-timer {
+  font-family: var(--cp-mono);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 12px;
+  border-radius: 3px;
+  background: #090B10;
+  color: var(--cp-yellow) !important;
+  border: 1px solid var(--cp-yellow);
+  border-left: 3px solid var(--cp-red);
+  text-shadow: 0 0 8px rgba(252, 238, 10, 0.38);
+}
+
+/* Nút Menu ☰ kiểu phím kích hoạt Vàng Điện - Đen Carbon */
+body[data-theme="cyber"] .app-navbar-toggle {
+  background: var(--cp-yellow) !important;
+  color: var(--cp-ink-dark) !important;
+  border: 1px solid var(--cp-yellow-bright) !important;
+  border-radius: 0;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+  font-weight: 900;
+  box-shadow: -2px 2px 0 var(--cp-red);
+  transition: background 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+
+body[data-theme="cyber"] .app-navbar-toggle:hover {
+  background: var(--cp-cyan) !important;
+  color: var(--cp-ink-dark) !important;
+  border-color: #FFFFFF !important;
+}
+
+body[data-theme="cyber"] .app-navbar-toggle:active {
+  transform: translateY(1px);
+}
+
+/* Menu thả xuống kiểu bảng lệnh Netrunner Breach Protocol */
+body[data-theme="cyber"] .app-navbar-dropdown {
+  max-width: calc(100vw - 24px);
+  z-index: 1002;
+  padding: 8px;
+  background: #0E1018 !important;
+  color: var(--cp-text) !important;
+  border: 1.5px solid var(--cp-yellow) !important;
+  border-left: 4px solid var(--cp-red) !important;
+  border-radius: 0;
+  clip-path: var(--cp-clip-card);
+  box-shadow:
+    0 18px 42px rgba(0, 0, 0, 0.85),
+    0 0 18px rgba(252, 238, 10, 0.16) !important;
+}
+
+body[data-theme="cyber"] .app-navbar-item {
+  font-family: var(--cp-ui-font);
+  color: var(--cp-text) !important;
+  font-weight: 700;
+  border-radius: 2px;
+  border-left: 2px solid transparent;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+body[data-theme="cyber"] .app-navbar-item:hover {
+  background: rgba(252, 238, 10, 0.14) !important;
+  color: var(--cp-yellow) !important;
+  border-left-color: var(--cp-yellow);
+}
+
+body[data-theme="cyber"] .app-navbar-divider {
+  height: 1px;
+  background: linear-gradient(90deg, var(--cp-red), rgba(0, 240, 255, 0.4), transparent);
+}
+
+body[data-theme="cyber"] .app-navbar-section-label {
+  font-family: var(--cp-display);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cp-red-bright) !important;
+}
+
+/* =========================================================
+   4. PHASE 2C — CHAMFERED CYBERDECK CARDS (.card), INPUTS & BREACH CTA
+   ========================================================= */
+
+body[data-theme="cyber"] .card {
+  position: relative;
+  isolation: isolate;
+  background:
+    linear-gradient(155deg, rgba(23, 27, 39, 0.97) 0%, rgba(15, 17, 25, 0.98) 100%) !important;
+  color: var(--cp-text) !important;
+  border: 1px solid var(--cp-border) !important;
+  border-top: 2px solid var(--cp-yellow) !important;
+  border-left: 3px solid var(--cp-cyan) !important;
+  border-radius: 0 !important;
+  clip-path: var(--cp-clip-card);
+  box-shadow:
+    inset 0 0 24px rgba(0, 240, 255, 0.04),
+    0 12px 28px rgba(0, 0, 0, 0.62) !important;
+}
+
+/* Chốt cắt mạch góc trên & tem mã lệnh góc dưới của mọi Card */
+body[data-theme="cyber"] .card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 16px;
+  left: auto;
+  width: 36px;
+  height: 3px;
+  background: var(--cp-red);
+  box-shadow: 0 0 10px rgba(255, 0, 60, 0.75);
+  pointer-events: none;
+}
+
+body[data-theme="cyber"] .card::after {
+  content: "SYS.2077 // OK";
+  position: absolute;
+  bottom: 4px;
+  right: 12px;
+  width: auto;
+  height: auto;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--cp-mono);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: rgba(0, 240, 255, 0.42);
+  pointer-events: none;
+}
+
+body[data-theme="cyber"] .card-title,
+body[data-theme="cyber"] .card-title * {
+  font-family: var(--cp-display);
+}
+
+body[data-theme="cyber"] .card-title {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cp-yellow) !important;
+  text-shadow: 0 0 10px rgba(252, 238, 10, 0.22);
+}
+
+body[data-theme="cyber"] #formMascots {
+  padding-bottom: 12px;
+  border-bottom: 1px dashed rgba(0, 240, 255, 0.28);
+}
+
+body[data-theme="cyber"] .form-countdown {
+  font-family: var(--cp-mono);
+  font-size: 14.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 3px 12px;
+  border-radius: 2px;
+  background: #090B10;
+  color: var(--cp-cyan) !important;
+  border: 1px solid var(--cp-cyan);
+  border-left: 3px solid var(--cp-yellow);
+}
+
+/* Ô nhập dữ liệu kiểu Terminal Khe Cắm Shard (Đen Sâu + Viền Cyan/Yellow sắc lẹm) */
+body[data-theme="cyber"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
+body[data-theme="cyber"] textarea,
+body[data-theme="cyber"] select {
+  background: #080A10 !important;
+  color: var(--cp-cyan) !important;
+  border: 1px solid #2D364B !important;
+  border-left: 3px solid var(--cp-cyan) !important;
+  border-radius: 2px;
+  font-family: var(--cp-ui-font);
+  font-weight: 700;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.72);
+  caret-color: var(--cp-yellow);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+}
+
+body[data-theme="cyber"] input::placeholder,
+body[data-theme="cyber"] textarea::placeholder {
+  color: #63738C !important;
+  opacity: 1;
+}
+
+body[data-theme="cyber"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):focus,
+body[data-theme="cyber"] textarea:focus,
+body[data-theme="cyber"] select:focus {
+  outline: none !important;
+  background: #0B0E17 !important;
+  color: #FFFFFF !important;
+  border-color: var(--cp-yellow) !important;
+  border-left-color: var(--cp-red) !important;
+  box-shadow:
+    0 0 0 1px rgba(252, 238, 10, 0.35),
+    0 0 14px rgba(252, 238, 10, 0.18),
+    inset 0 2px 6px rgba(0, 0, 0, 0.75);
+}
+
+/* Nút GỬI BÀI HÁT: Phím Lệnh Vàng Điện Cyberpunk 2077 Vát Góc + Bóng Cắt Đỏ Breach */
+body[data-theme="cyber"] .btn-submit,
+body[data-theme="cyber"] .btn-submit * {
+  font-family: var(--cp-display);
+}
+
+body[data-theme="cyber"] .btn-submit {
+  position: relative;
+  padding: 13px 24px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  background: linear-gradient(90deg, var(--cp-yellow) 0%, #FFE81A 100%) !important;
+  color: var(--cp-ink-dark) !important;
+  border: 0 !important;
+  border-left: 5px solid var(--cp-red) !important;
+  border-radius: 0 !important;
+  clip-path: var(--cp-clip-btn);
+  filter: drop-shadow(0 3px 0 var(--cp-red));
+  box-shadow: inset 0 1px 0 #FFF99E;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease, filter 0.15s ease;
+}
+
+body[data-theme="cyber"] .btn-submit:hover:not(:disabled) {
+  background: var(--cp-cyan) !important;
+  color: var(--cp-ink-dark) !important;
+  border-left-color: var(--cp-yellow) !important;
+  filter:
+    drop-shadow(0 3px 0 var(--cp-red))
+    drop-shadow(0 0 12px rgba(0, 240, 255, 0.48));
+  transform: translateY(-1px);
+}
+
+body[data-theme="cyber"] .btn-submit:active:not(:disabled) {
+  transform: translateY(1.5px);
+  filter: drop-shadow(0 1px 0 var(--cp-red));
+}
+
+body[data-theme="cyber"] .btn-submit:disabled {
+  background: #1B1F2C !important;
+  color: #66738A !important;
+  border-left-color: #3A4258 !important;
+  filter: none;
+  box-shadow: none;
+}
+
+/* =========================================================
+   5. PHASE 2D — ONLINE BAR & NETRUNNER PRESENCE TELEMETRY
+   ========================================================= */
+
+body[data-theme="cyber"] .online-bar {
+  position: relative;
+  background: linear-gradient(115deg, #131621 0%, #171B28 100%) !important;
+  color: var(--cp-text) !important;
+  border: 1px solid var(--cp-border) !important;
+  border-left: 4px solid var(--cp-cyan) !important;
+  border-radius: 0;
+  clip-path: var(--cp-clip-bar);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5) !important;
+}
+
+body[data-theme="cyber"] .online-bar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 16px;
+  left: auto;
+  width: 34px;
+  height: 2px;
+  background: var(--cp-cyan);
+  box-shadow: 0 0 8px rgba(0, 240, 255, 0.75);
+  pointer-events: none;
+}
+
+body[data-theme="cyber"] .online-summary,
+body[data-theme="cyber"] .online-summary * {
+  font-family: var(--cp-display);
+}
+
+body[data-theme="cyber"] .online-summary {
+  color: var(--cp-text) !important;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+body[data-theme="cyber"] #onlineUserCount {
+  font-family: var(--cp-mono);
+  font-size: 14px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  padding: 1px 8px;
+  border-radius: 2px;
+  background: var(--cp-yellow);
+  color: var(--cp-ink-dark) !important;
+  border: 1px solid var(--cp-yellow-bright);
+  box-shadow: 2px 2px 0 var(--cp-red);
+}
+
+body[data-theme="cyber"] .online-details-toggle {
+  background: #0B0D14 !important;
+  color: var(--cp-cyan) !important;
+  border: 1px solid var(--cp-border-cyan) !important;
+  border-radius: 2px;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+body[data-theme="cyber"] .online-details-toggle:hover {
+  background: var(--cp-yellow) !important;
+  color: var(--cp-ink-dark) !important;
+  border-color: var(--cp-yellow) !important;
+}
+
+body[data-theme="cyber"] .online-details {
+  background: #10131C !important;
+  color: var(--cp-text) !important;
+  border: 1px solid var(--cp-border-cyan) !important;
+  border-left: 3px solid var(--cp-yellow) !important;
+  border-radius: 0;
+  clip-path: var(--cp-clip-bar);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.58);
+}
+
+body[data-theme="cyber"] .online-detail-title,
+body[data-theme="cyber"] .online-detail-title * {
+  font-family: var(--cp-display);
+}
+
+body[data-theme="cyber"] .online-detail-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--cp-yellow) !important;
+}
+
+body[data-theme="cyber"] .online-user-chip {
+  background: #090B11 !important;
+  color: var(--cp-cyan) !important;
+  border: 1px solid rgba(0, 240, 255, 0.42);
+  border-left: 2.5px solid var(--cp-yellow);
+  border-radius: 2px;
+  font-weight: 700;
+}
+
+body[data-theme="cyber"] .online-connections,
+body[data-theme="cyber"] .online-empty {
+  color: var(--cp-text-soft) !important;
+}
+
+body[data-theme="cyber"] .online-connections strong {
+  color: var(--cp-yellow) !important;
+}
+
+/* =========================================================
+   6. PHASE 2E — PLAYLIST SCANNER & PREVIEW (BREACH PROTOCOL SYNC)
+   ========================================================= */
+
+body[data-theme="cyber"] #playlistScanPanel {
+  background: linear-gradient(155deg, #151925 0%, #0E1018 100%) !important;
+  border: 1px solid var(--cp-yellow) !important;
+  border-left: 4px solid var(--cp-red) !important;
+  border-radius: 0 !important;
+  clip-path: var(--cp-clip-card);
+  color: var(--cp-text) !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65) !important;
+}
+
+body[data-theme="cyber"] #playlistResultPanel {
+  background: #0A0C12 !important;
+  border: 1px solid var(--cp-border-cyan) !important;
+  border-left: 3px solid var(--cp-yellow) !important;
+  border-radius: 2px !important;
+  color: var(--cp-text) !important;
+  box-shadow: none !important;
+}
+
+body[data-theme="cyber"] #playlistScanStatus,
+body[data-theme="cyber"] #playlistSelectedCount {
+  color: var(--cp-cyan);
+  font-family: var(--cp-display);
+  font-weight: 700;
+}
+
+body[data-theme="cyber"] #playlistScanPanel input[type="checkbox"] {
+  accent-color: #FCEE0A;
+  cursor: pointer;
+}
+
+body[data-theme="cyber"] #playlistVideoList > div {
+  background: #0B0D14 !important;
+  border: 1px solid #262D3F !important;
+  border-left: 3px solid var(--cp-cyan) !important;
+  border-radius: 2px !important;
+  color: var(--cp-text) !important;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+body[data-theme="cyber"] #playlistVideoList > div:hover {
+  background: #141826 !important;
+  border-color: var(--cp-yellow) !important;
+  border-left-color: var(--cp-red) !important;
+}
+
+body[data-theme="cyber"] #playlistProgressBar {
+  background: linear-gradient(90deg, var(--cp-red) 0%, var(--cp-yellow) 65%, var(--cp-cyan) 100%) !important;
+  border-radius: 0 !important;
+}
+
+body[data-theme="cyber"] #playlistPreviewContinue {
+  font-family: var(--cp-display);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--cp-yellow) !important;
+  color: var(--cp-ink-dark) !important;
+  border: 0 !important;
+  border-left: 4px solid var(--cp-red) !important;
+  border-radius: 0 !important;
+  clip-path: var(--cp-clip-btn);
+  box-shadow: none !important;
+}
+
+body[data-theme="cyber"] #playlistPreviewCancel,
+body[data-theme="cyber"] #playlistResultClose {
+  font-family: var(--cp-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  background: #141824 !important;
+  color: var(--cp-cyan) !important;
+  border: 1px solid var(--cp-border-cyan) !important;
+  border-radius: 2px !important;
+  box-shadow: none !important;
+}
+
+/* =========================================================
+   7. PHASE 3 — NIGHT CITY RADIO DECK (#playerCard) & KIROSHI WHEEL
+   ========================================================= */
+
+body[data-theme="cyber"] #playerCard {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: linear-gradient(155deg, #171B28 0%, #0E1018 100%) !important;
+  border: 1.5px solid var(--cp-yellow) !important;
+  border-top: 3px solid var(--cp-yellow) !important;
+  border-left: 4px solid var(--cp-red) !important;
+  border-radius: 0 !important;
+  clip-path: var(--cp-clip-card);
+  box-shadow:
+    inset 0 0 26px rgba(255, 0, 60, 0.06),
+    0 16px 36px rgba(0, 0, 0, 0.72),
+    0 0 18px rgba(252, 238, 10, 0.12) !important;
+}
+
+/* Không đặt nền đặc lên #playerTitle để bảo toàn hiệu ứng mask-image mờ 2 biên khi chữ chạy marquee */
+body[data-theme="cyber"] #playerCard .card-title,
+body[data-theme="cyber"] #playerCard #playerTitleText {
+  font-family: var(--cp-display);
+  font-size: 18.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--cp-yellow) !important;
+  text-shadow: 0 0 12px rgba(252, 238, 10, 0.28);
+}
+
+/* Khóa dòng Người gửi & Play bởi / Quay bởi nằm gọn trên đúng 1 hàng duy nhất */
+body[data-theme="cyber"] #playerCard .winner-sender-row {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body[data-theme="cyber"] #playerCard .player-label,
+body[data-theme="cyber"] #playerCard .winner-sender-row,
+body[data-theme="cyber"] #playerCard .winner-sender-label,
+body[data-theme="cyber"] #playerCard .action-label {
+  color: var(--cp-text-soft) !important;
+  font-weight: 600;
+}
+
+body[data-theme="cyber"] #playerCard #winnerUser {
+  color: var(--cp-cyan) !important;
+  font-weight: 800;
+  text-shadow: 0 0 8px rgba(0, 240, 255, 0.32);
+}
+
+body[data-theme="cyber"] #playerCard .action-user {
+  color: var(--cp-yellow) !important;
+  font-weight: 800;
+}
+
+body[data-theme="cyber"] #playerCard .audio-notice {
+  font-family: var(--cp-display);
+  padding: 4px 11px;
+  border-radius: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+body[data-theme="cyber"] #playerCard .audio-notice.unmuted {
+  background: rgba(0, 240, 255, 0.14) !important;
+  color: var(--cp-cyan) !important;
+  border: 1px solid var(--cp-cyan);
+  border-left: 3px solid var(--cp-yellow);
+}
+
+body[data-theme="cyber"] #playerCard .audio-notice.muted {
+  background: rgba(255, 0, 60, 0.16) !important;
+  color: #FF8AA3 !important;
+  border: 1px solid var(--cp-red);
+  border-left: 3px solid var(--cp-red);
+}
+
+/* Khung màn hình YouTube kiểu Monitor Kiroshi viền Cyan - Vàng */
+body[data-theme="cyber"] #playerCard .player-wrapper {
+  border: 1.5px solid var(--cp-cyan);
+  border-radius: 3px;
+  background: #05060A;
+  box-shadow:
+    0 0 0 1px rgba(252, 238, 10, 0.25),
+    0 10px 24px rgba(0, 0, 0, 0.68);
+}
+
+/* Khoang điều khiển Timeline & Audio kiểu bảng điều khiển xe Quadra / Cyberdeck */
+body[data-theme="cyber"] #playerCard .playback-timeline {
+  margin-top: 12px;
+  padding: 10px 14px 13px;
+  background: #0A0C12 !important;
+  border: 1px solid #252C3E !important;
+  border-left: 3px solid var(--cp-yellow) !important;
+  border-radius: 2px;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.65);
+}
+
+body[data-theme="cyber"] #playerCard .audio-controls {
+  margin-top: 10px;
+  padding: 10px clamp(7px, 2vw, 13px);
+  background: #0A0C12 !important;
+  border: 1px solid #252C3E !important;
+  border-left: 3px solid var(--cp-cyan) !important;
+  border-radius: 2px;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.65);
+}
+
+body[data-theme="cyber"] #playerCard #playbackCurrentTime,
+body[data-theme="cyber"] #playerCard #playbackDuration {
+  font-family: var(--cp-mono);
+  font-size: 14.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+body[data-theme="cyber"] #playerCard #playbackCurrentTime {
+  color: var(--cp-cyan) !important;
+  text-shadow: 0 0 8px rgba(0, 240, 255, 0.35);
+}
+
+body[data-theme="cyber"] #playerCard #playbackDuration {
+  color: var(--cp-text-soft) !important;
+}
+
+/* Nút Play/Pause trung tâm Vàng Điện vát góc kỹ thuật */
+body[data-theme="cyber"] #playerCard .btn-playback-control {
+  background: var(--cp-yellow) !important;
+  color: var(--cp-ink-dark) !important;
+  border: 0 !important;
+  border-left: 3px solid var(--cp-red) !important;
+  border-radius: 2px !important;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+  box-shadow: 0 0 14px rgba(252, 238, 10, 0.32);
+}
+
+body[data-theme="cyber"] #playerCard .btn-playback-control:hover:not(:disabled) {
+  background: var(--cp-cyan) !important;
+  color: var(--cp-ink-dark) !important;
+}
+
+/* Thanh trượt Timeline Đỏ Breach -> Vàng Điện trên rãnh Carbon */
+body[data-theme="cyber"] #playerCard #playbackTimeline {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent !important;
+  touch-action: pan-y;
+}
+
+body[data-theme="cyber"] #playerCard #playbackTimeline::-webkit-slider-runnable-track {
+  height: 6px;
+  border: 1px solid #2A3145;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    #FF003C 0%,
+    #FCEE0A var(--neon-timeline-progress, 0%),
+    #1A1D29 var(--neon-timeline-progress, 0%),
+    #1A1D29 100%
+  );
+}
+
+body[data-theme="cyber"] #playerCard #playbackTimeline::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 18px;
+  margin-top: -7px;
+  border-radius: 2px;
+  background: var(--cp-cyan);
+  border: 2px solid #0A0A0E;
+  box-shadow:
+    0 0 0 1px var(--cp-cyan),
+    0 0 10px rgba(0, 240, 255, 0.85);
+}
+
+body[data-theme="cyber"] #playerCard #playbackTimeline::-moz-range-track {
+  height: 6px;
+  border: 1px solid #2A3145;
+  border-radius: 2px;
+  background: #1A1D29;
+}
+
+body[data-theme="cyber"] #playerCard #playbackTimeline::-moz-range-progress {
+  height: 6px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #FF003C, #FCEE0A);
+}
+
+body[data-theme="cyber"] #playerCard #playbackTimeline::-moz-range-thumb {
+  width: 12px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--cp-cyan);
+  border: 2px solid #0A0A0E;
+  box-shadow: 0 0 10px rgba(0, 240, 255, 0.85);
+}
+
+body[data-theme="cyber"] #playerCard #playbackTimeline:disabled {
+  opacity: 0.92;
+  cursor: default;
+}
+
+/* Các phím điều khiển phụ kiểu nút vuông Cyberdeck */
+body[data-theme="cyber"] #playerCard .btn-playback-sync,
+body[data-theme="cyber"] #playerCard .btn-audio-toggle,
+body[data-theme="cyber"] #playerCard .btn-auto-play {
+  background: #141824 !important;
+  color: var(--cp-cyan) !important;
+  border: 1px solid var(--cp-border-cyan) !important;
+  border-radius: 3px;
+}
+
+body[data-theme="cyber"] #playerCard .btn-audio-toggle.enabled {
+  background: var(--cp-yellow) !important;
+  color: var(--cp-ink-dark) !important;
+  border-color: var(--cp-yellow) !important;
+  box-shadow: 2px 2px 0 var(--cp-red);
+}
+
+body[data-theme="cyber"] #playerCard .btn-playback-sync:hover:not(:disabled),
+body[data-theme="cyber"] #playerCard .btn-audio-toggle:hover:not(:disabled) {
+  background: var(--cp-cyan) !important;
+  color: var(--cp-ink-dark) !important;
+  border-color: #FFFFFF !important;
+}
+
+/* Thanh trượt Âm lượng Đỏ Breach -> Vàng Điện */
+body[data-theme="cyber"] #playerCard #volumeSlider {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  height: 6px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid #2A3145;
+  border-radius: 2px;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+body[data-theme="cyber"] #playerCard #volumeSlider::-webkit-slider-runnable-track {
+  height: 6px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+}
+
+body[data-theme="cyber"] #playerCard #volumeSlider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 13px;
+  height: 17px;
+  margin-top: -6.5px;
+  border-radius: 2px;
+  background: var(--cp-yellow);
+  border: 2px solid #0A0A0E;
+  box-shadow:
+    0 0 0 1px var(--cp-yellow),
+    0 0 8px rgba(252, 238, 10, 0.8);
+}
+
+body[data-theme="cyber"] #playerCard #volumeSlider::-moz-range-track {
+  height: 6px;
+  border: 0;
+  border-radius: 2px;
+  background: #1A1D29;
+}
+
+body[data-theme="cyber"] #playerCard #volumeSlider::-moz-range-progress {
+  height: 6px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #FF003C, #FCEE0A);
+}
+
+body[data-theme="cyber"] #playerCard #volumeSlider::-moz-range-thumb {
+  width: 12px;
+  height: 15px;
+  border-radius: 2px;
+  background: var(--cp-yellow);
+  border: 2px solid #0A0A0E;
+}
+
+body[data-theme="cyber"] #playerCard .am-luong {
+  background: #080A10 !important;
+  border: 1px solid var(--cp-yellow) !important;
+  border-radius: 2px;
+}
+
+body[data-theme="cyber"] #playerCard #volumeValue {
+  font-family: var(--cp-mono);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--cp-yellow) !important;
+}
+
+/* Vòng Quay Thấu Kính Kiroshi Optics & Vành Ngắm Quang Học ngoài */
+body[data-theme="cyber"] .wheel-container {
+  position: relative;
+  isolation: isolate;
+  margin: 18px auto 28px auto;
+}
+
+body[data-theme="cyber"] .wheel-container::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  z-index: -1;
+  border: 1.5px solid rgba(0, 240, 255, 0.62);
+  border-radius: 50%;
+  box-shadow:
+    0 0 18px rgba(0, 240, 255, 0.22),
+    inset 0 0 14px rgba(255, 0, 60, 0.16);
+  pointer-events: none;
+}
+
+body[data-theme="cyber"] .wheel-container::after {
+  content: "";
+  position: absolute;
+  inset: -16px;
+  z-index: -2;
+  border: 1.5px dashed rgba(252, 238, 10, 0.58);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+body[data-theme="cyber"] .wheel-container canvas {
+  position: relative;
+  z-index: 1;
+  box-shadow:
+    0 0 0 4px #0A0A0E,
+    0 0 0 5.5px rgba(255, 0, 60, 0.72),
+    0 16px 36px rgba(0, 0, 0, 0.78),
+    0 0 24px rgba(252, 238, 10, 0.18);
+}
+
+/* Mũi kim chỉ kiểu Đầu Ngắm Laser Đỏ Breach viền Vàng Điện */
+body[data-theme="cyber"] .wheel-container .pointer {
+  top: -15px;
+  z-index: 3;
+  border-left-width: 13px;
+  border-right-width: 13px;
+  border-top: 23px solid var(--cp-red);
+  filter:
+    drop-shadow(0 -2px 0 var(--cp-yellow))
+    drop-shadow(0 2px 0 #0A0A0E)
+    drop-shadow(0 0 10px rgba(255, 0, 60, 0.85));
+}
+
+/* =========================================================
+   8. PHASE 4A — NIGHT CITY NET-LINK COMMUNITY CHAT
+   ========================================================= */
+
+body[data-theme="cyber"] #communityChatCard {
+  background: linear-gradient(155deg, #161A26 0%, #0E1018 100%) !important;
+  border: 1px solid var(--cp-border) !important;
+  border-top: 2px solid var(--cp-yellow) !important;
+  border-left: 3px solid var(--cp-cyan) !important;
+  border-radius: 0 !important;
+  clip-path: var(--cp-clip-card);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65) !important;
+}
+
+body[data-theme="cyber"] .community-chat-title,
+body[data-theme="cyber"] .community-chat-title * {
+  font-family: var(--cp-display);
+}
+
+body[data-theme="cyber"] .community-chat-title {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cp-yellow) !important;
+}
+
+body[data-theme="cyber"] .community-chat-retention {
+  color: var(--cp-text-muted);
+}
+
+body[data-theme="cyber"] .community-chat-bg-manage-btn {
+  font-family: var(--cp-display);
+  background: #0B0D14;
+  color: var(--cp-cyan);
+  border: 1px solid var(--cp-border-cyan);
+  border-left: 3px solid var(--cp-yellow);
+  border-radius: 2px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+body[data-theme="cyber"] .community-chat-bg-manage-btn:hover {
+  background: var(--cp-yellow);
+  color: var(--cp-ink-dark);
+  border-color: var(--cp-yellow);
+}
+
+/* Màn hình Terminal Chat có lưới vi mạch mờ (tự nhường hoàn toàn khi user bật ảnh nền riêng) */
+body[data-theme="cyber"] #communityChatMessages {
+  scrollbar-width: thin;
+  scrollbar-color: var(--cp-yellow) #090B10;
+}
+
+body[data-theme="cyber"] #communityChatMessages:not(.has-custom-background) {
+  background-color: #080A10 !important;
+  background-image:
+    linear-gradient(rgba(0, 240, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.035) 1px, transparent 1px) !important;
+  background-size: 22px 22px !important;
+  border: 1px solid #242B3D !important;
+  border-left: 2px solid rgba(0, 240, 255, 0.45) !important;
+  border-radius: 3px;
+  box-shadow: inset 0 3px 12px rgba(0, 0, 0, 0.72);
+}
+
+body[data-theme="cyber"] #communityChatMessages.has-custom-background {
+  border: 1.5px solid var(--cp-yellow) !important;
+  border-radius: 3px;
+}
+
+body[data-theme="cyber"] .community-chat-empty {
+  color: var(--cp-text-soft);
+}
+
+body[data-theme="cyber"] .community-chat-load-more {
+  font-family: var(--cp-display);
+  background: #121622;
+  color: var(--cp-yellow);
+  border: 1px solid var(--cp-yellow);
+  border-radius: 2px;
+  font-weight: 700;
+}
+
+body[data-theme="cyber"] .community-chat-load-more:hover:not(:disabled) {
+  background: var(--cp-yellow);
+  color: var(--cp-ink-dark);
+}
+
+/* Bong bóng tin nhắn kiểu Holocall Night City (rõ chữ tuyệt đối kể cả trên ảnh nền sáng) */
+body[data-theme="cyber"] .community-chat-message {
+  --community-chat-bubble-bg: rgba(14, 18, 28, 0.94);
+  background: rgba(14, 18, 28, 0.93) !important;
+  color: var(--cp-text) !important;
+  border: 1px solid rgba(0, 240, 255, 0.40) !important;
+  border-left: 3px solid var(--cp-cyan) !important;
+  border-radius: 3px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.52);
+}
+
+body[data-theme="cyber"] .community-chat-message.is-own {
+  --community-chat-bubble-bg: rgba(24, 22, 12, 0.95);
+  background: linear-gradient(135deg, rgba(34, 30, 10, 0.95) 0%, rgba(20, 22, 30, 0.95) 100%) !important;
+  color: #FFFFFF !important;
+  border: 1px solid rgba(252, 238, 10, 0.68) !important;
+  border-left: 3.5px solid var(--cp-yellow) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.56);
+}
+
+body[data-theme="cyber"] .community-chat-message.is-emphasized {
+  background: linear-gradient(135deg, rgba(68, 8, 24, 0.96) 0%, rgba(26, 12, 22, 0.96) 100%) !important;
+  border: 1.5px solid var(--cp-red) !important;
+  border-left: 4px solid var(--cp-yellow) !important;
+  box-shadow: 0 0 18px rgba(255, 0, 60, 0.35);
+}
+
+body[data-theme="cyber"] .community-chat-sender {
+  color: var(--cp-cyan);
+  font-weight: 800;
+}
+
+body[data-theme="cyber"] .community-chat-message.is-own .community-chat-sender {
+  color: var(--cp-yellow);
+}
+
+body[data-theme="cyber"] .community-chat-time,
+body[data-theme="cyber"] .community-chat-edited-label {
+  color: var(--cp-text-muted);
+}
+
+body[data-theme="cyber"] .community-chat-read-icon {
+  color: var(--cp-cyan);
+}
+
+body[data-theme="cyber"] .community-chat-sender-avatar {
+  border: 1.5px solid var(--cp-yellow);
+  box-shadow: 0 0 8px rgba(252, 238, 10, 0.25);
+}
+
+body[data-theme="cyber"] .community-chat-reply-quote {
+  background: rgba(6, 8, 14, 0.72);
+  border-left: 3px solid var(--cp-yellow);
+  color: var(--cp-text-soft);
+  border-radius: 2px;
+}
+
+body[data-theme="cyber"] .community-chat-message-image {
+  max-height: 110px;
+  width: auto;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 240, 255, 0.45);
+}
+
+@media (max-width: 600px) {
+  body[data-theme="cyber"] .community-chat-message-image {
+    max-height: 96px;
+  }
+}
+
+body[data-theme="cyber"] .community-chat-message-actions {
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+body[data-theme="cyber"] .community-chat-action-btn {
+  color: var(--cp-text-soft);
+  border-radius: 2px;
+}
+
+body[data-theme="cyber"] .community-chat-action-btn:hover,
+body[data-theme="cyber"] .community-chat-action-btn:focus-visible {
+  background: rgba(252, 238, 10, 0.16);
+  color: var(--cp-yellow);
+}
+
+body[data-theme="cyber"] .community-chat-reaction-picker {
+  background: #0F121B !important;
+  color: var(--cp-text) !important;
+  border: 1.5px solid var(--cp-yellow) !important;
+  border-radius: 4px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.8);
+}
+
+body[data-theme="cyber"] .community-chat-reaction-choice:hover,
+body[data-theme="cyber"] .community-chat-reaction-expand:hover {
+  background: rgba(252, 238, 10, 0.18);
+}
+
+body[data-theme="cyber"] .community-chat-reaction-result {
+  padding: 1px 7px;
+  border-radius: 3px;
+  background: #090B11;
+  color: var(--cp-text);
+  border: 1px solid rgba(0, 240, 255, 0.38);
+}
+
+body[data-theme="cyber"] .community-chat-reaction-result.is-selected {
+  background: rgba(252, 238, 10, 0.20);
+  color: var(--cp-yellow);
+  border-color: var(--cp-yellow);
+}
+
+body[data-theme="cyber"] .community-chat-reaction-avatar {
+  border-color: var(--cp-yellow);
+}
+
+/* Thư viện hình nền Community Chat chuẩn Cyberdeck */
+body[data-theme="cyber"] .community-chat-bg-manager {
+  background: #0C0F17 !important;
+  color: var(--cp-text) !important;
+  border: 1px solid var(--cp-yellow) !important;
+  border-left: 3px solid var(--cp-red) !important;
+  border-radius: 3px;
+}
+
+body[data-theme="cyber"] .community-chat-bg-manager-head button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #161A27;
+  color: var(--cp-yellow);
+  border: 1px solid var(--cp-yellow);
+  border-radius: 2px;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+body[data-theme="cyber"] .community-chat-bg-manager-head button:hover {
+  background: var(--cp-red);
+  color: #FFFFFF;
+  border-color: var(--cp-red);
+}
+
+body[data-theme="cyber"] .community-chat-bg-upload-label,
+body[data-theme="cyber"] #communityChatBackgroundPreviewUploadBtn {
+  font-family: var(--cp-display);
+  background: var(--cp-yellow);
+  color: var(--cp-ink-dark);
+  border: 0;
+  border-left: 3px solid var(--cp-red);
+  border-radius: 2px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+body[data-theme="cyber"] #communityChatBackgroundPreviewCancelBtn {
+  background: #161A27;
+  color: var(--cp-cyan);
+  border: 1px solid var(--cp-border-cyan);
+  border-radius: 2px;
+}
+
+body[data-theme="cyber"] .community-chat-bg-item {
+  background: #121622;
+  border: 1px solid #293145;
+  border-radius: 3px;
+}
+
+body[data-theme="cyber"] .community-chat-bg-item.active {
+  outline: 2px solid var(--cp-yellow);
+  border-color: var(--cp-yellow);
+}
+
+body[data-theme="cyber"] .community-chat-bg-item button:not(.delete) {
+  font-family: var(--cp-display);
+  background: var(--cp-yellow) !important;
+  color: var(--cp-ink-dark) !important;
+  border: 0 !important;
+  border-radius: 2px;
+  font-weight: 800;
+}
+
+body[data-theme="cyber"] .community-chat-bg-item button:not(.delete):disabled {
+  background: rgba(0, 240, 255, 0.18) !important;
+  color: var(--cp-cyan) !important;
+  border: 1px solid var(--cp-cyan) !important;
+}
+
+body[data-theme="cyber"] .community-chat-bg-item button.delete {
+  background: #181C2A !important;
+  color: var(--cp-text-soft) !important;
+  border: 1px solid #323B52 !important;
+  border-radius: 2px;
+}
+
+body[data-theme="cyber"] .community-chat-bg-item button.delete:hover:not(:disabled) {
+  background: var(--cp-red) !important;
+  color: #FFFFFF !important;
+  border-color: var(--cp-red) !important;
+}
+
+body[data-theme="cyber"] .community-chat-bg-reset-btn {
+  font-family: var(--cp-display);
+  background: #151926 !important;
+  color: var(--cp-cyan) !important;
+  border: 1px solid var(--cp-border-cyan) !important;
+  border-radius: 2px;
+  font-weight: 700;
+  text-transform: uppercase;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+body[data-theme="cyber"] .community-chat-bg-reset-btn:hover:not(:disabled) {
+  background: var(--cp-yellow) !important;
+  color: var(--cp-ink-dark) !important;
+  border-color: var(--cp-yellow) !important;
+  transform: translateY(-1px);
+}
+
+body[data-theme="cyber"] .community-chat-compose-preview,
+body[data-theme="cyber"] .community-chat-image-preview {
+  background: #0D1018 !important;
+  color: var(--cp-text) !important;
+  border: 1px solid var(--cp-border-cyan) !important;
+  border-left: 3px solid var(--cp-yellow) !important;
+  border-radius: 2px;
+}
+
+body[data-theme="cyber"] .community-chat-compose-preview button,
+body[data-theme="cyber"] .community-chat-image-preview-cancel {
+  background: #1A1F2E;
+  color: var(--cp-yellow);
+}
+
+body[data-theme="cyber"] .community-chat-emoji-picker {
+  background: #0E111A !important;
+  color: var(--cp-text) !important;
+  border: 1.5px solid var(--cp-yellow) !important;
+  border-left: 3px solid var(--cp-red) !important;
+  border-radius: 3px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.82);
+}
+
+body[data-theme="cyber"] .community-chat-emoji-picker button:hover {
+  background: rgba(252, 238, 10, 0.18);
+}
+
+body[data-theme="cyber"] #communityChatEmojiBtn,
+body[data-theme="cyber"] .community-chat-image-btn {
+  background: #141824 !important;
+  color: var(--cp-cyan) !important;
+  border: 1px solid var(--cp-border-cyan) !important;
+  border-radius: 3px;
+}
+
+body[data-theme="cyber"] #communityChatEmojiBtn:hover,
+body[data-theme="cyber"] .community-chat-image-btn:hover {
+  background: #1D2334 !important;
+  border-color: var(--cp-yellow) !important;
+  color: var(--cp-yellow) !important;
+}
+
+body[data-theme="cyber"] #communityChatSendBtn {
+  background: var(--cp-yellow) !important;
+  color: var(--cp-ink-dark) !important;
+  border: 0 !important;
+  border-left: 3px solid var(--cp-red) !important;
+  border-radius: 0 !important;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+  box-shadow: 0 0 12px rgba(252, 238, 10, 0.25);
+}
+
+body[data-theme="cyber"] #communityChatSendBtn:hover:not(:disabled) {
+  background: var(--cp-cyan) !important;
+  color: var(--cp-ink-dark) !important;
+}
+
+body[data-theme="cyber"] .community-chat-footer,
+body[data-theme="cyber"] #communityChatStatus {
+  color: var(--cp-text-muted);
+}
+
+body[data-theme="cyber"] #communityChatCounter {
+  font-family: var(--cp-mono);
+  font-weight: 700;
+  color: var(--cp-yellow);
+}
+
+/* =========================================================
+   9. PHASE 4B — DATA-SHARD SONG TILES, SCRIPT SETTINGS & BLACKLIST
+   ========================================================= */
+
+body[data-theme="cyber"] .btn-reset {
+  background: #141824 !important;
+  color: var(--cp-yellow) !important;
+  border: 1px solid var(--cp-yellow) !important;
+  border-radius: 2px;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%);
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+body[data-theme="cyber"] .btn-reset:hover {
+  background: var(--cp-red) !important;
+  color: #FFFFFF !important;
+  border-color: var(--cp-red) !important;
+}
+
+/* Khung .song-list tách từng bài thành một thẻ Shard độc lập vát góc phải trên */
+body[data-theme="cyber"] .song-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 2px 3px 6px;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  scrollbar-width: thin;
+  scrollbar-color: var(--cp-yellow) #090B10;
+}
+
+body[data-theme="cyber"] .song-item {
+  background: linear-gradient(135deg, #0D1018 0%, #131723 100%) !important;
+  color: var(--cp-text) !important;
+  border: 1px solid #262D40 !important;
+  border-left: 3.5px solid var(--cp-cyan) !important;
+  border-radius: 0;
+  clip-path: var(--cp-clip-tile);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+
+body[data-theme="cyber"] .song-item:hover {
+  background: linear-gradient(135deg, #141927 0%, #1B2032 100%) !important;
+  border-color: rgba(252, 238, 10, 0.65) !important;
+  border-left-color: var(--cp-yellow) !important;
+}
+
+body[data-theme="cyber"] .song-item.is-playing {
+  background: linear-gradient(135deg, #271E06 0%, #17151C 100%) !important;
+  border: 1px solid var(--cp-yellow) !important;
+  border-left: 4px solid var(--cp-red) !important;
+  box-shadow:
+    inset 0 0 16px rgba(252, 238, 10, 0.12),
+    0 0 16px rgba(252, 238, 10, 0.18) !important;
+}
+
+body[data-theme="cyber"] .song-index {
+  font-family: var(--cp-mono);
+  font-weight: 800;
+  color: var(--cp-yellow) !important;
+}
+
+body[data-theme="cyber"] .song-title {
+  color: #FFFFFF !important;
+  font-weight: 700;
+}
+
+body[data-theme="cyber"] .song-sender {
+  color: var(--cp-text-soft) !important;
+}
+
+body[data-theme="cyber"] .song-sender-label {
+  color: var(--cp-cyan) !important;
+  font-weight: 700;
+}
+
+body[data-theme="cyber"] .song-thumb {
+  border: 1px solid rgba(0, 240, 255, 0.48);
+  border-radius: 2px;
+}
+
+body[data-theme="cyber"] .song-thumb-play {
+  background: var(--cp-yellow);
+  color: var(--cp-ink-dark);
+  border-radius: 2px;
+  font-weight: 900;
+  box-shadow: 2px 2px 0 var(--cp-red);
+}
+
+/* Nút hành động góc phải mỗi thẻ Shard */
+body[data-theme="cyber"] .song-action-btn {
+  border-radius: 3px;
+  background: #141824;
+  border: 1px solid #2D364D;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+body[data-theme="cyber"] .song-action-btn.btn-add-playlist {
+  color: var(--cp-red-bright) !important;
+}
+
+body[data-theme="cyber"] .song-action-btn.btn-add-playlist.saved {
+  background: rgba(0, 240, 255, 0.16);
+  border-color: var(--cp-cyan);
+  color: var(--cp-cyan) !important;
+  opacity: 0.96;
+}
+
+body[data-theme="cyber"] .song-action-btn.song-delete {
+  color: var(--cp-text-soft) !important;
+}
+
+body[data-theme="cyber"] .song-action-btn:hover:not(:disabled) {
+  background: var(--cp-yellow);
+  border-color: var(--cp-yellow);
+  color: var(--cp-ink-dark) !important;
+}
+
+body[data-theme="cyber"] .song-action-btn.song-delete:hover:not(:disabled) {
+  background: var(--cp-red);
+  border-color: var(--cp-red);
+  color: #FFFFFF !important;
+}
+
+/* Cài đặt kịch bản (Script Settings) */
+body[data-theme="cyber"] .script-settings-bar,
+body[data-theme="cyber"] .script-settings-details {
+  position: relative;
+  background: linear-gradient(155deg, #151925 0%, #0E1018 100%) !important;
+  color: var(--cp-text) !important;
+  border: 1px solid var(--cp-border) !important;
+  border-left: 4px solid var(--cp-yellow) !important;
+  border-radius: 0;
+  clip-path: var(--cp-clip-bar);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.58) !important;
+}
+
+body[data-theme="cyber"] .script-settings-bar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 16px;
+  left: auto;
+  width: 38px;
+  height: 2px;
+  background: var(--cp-yellow);
+  box-shadow: 0 0 8px rgba(252, 238, 10, 0.8);
+  pointer-events: none;
+}
+
+body[data-theme="cyber"] .script-settings-summary,
+body[data-theme="cyber"] .script-settings-summary * {
+  font-family: var(--cp-display);
+}
+
+body[data-theme="cyber"] .script-settings-summary {
+  font-size: 15.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cp-yellow) !important;
+}
+
+body[data-theme="cyber"] .script-settings-edit {
+  background: #0B0D14 !important;
+  color: var(--cp-cyan) !important;
+  border: 1px solid var(--cp-border-cyan) !important;
+  border-radius: 2px;
+}
+
+body[data-theme="cyber"] .script-settings-edit:hover {
+  background: var(--cp-yellow) !important;
+  color: var(--cp-ink-dark) !important;
+  border-color: var(--cp-yellow) !important;
+}
+
+body[data-theme="cyber"] .script-settings-toggle {
+  background: #090B10;
+  border: 1.5px solid #353D54;
+  border-radius: 4px;
+  color: var(--cp-text-muted);
+}
+
+body[data-theme="cyber"] .script-settings-toggle .script-toggle-knob {
+  top: 50%;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: #73819C;
+}
+
+body[data-theme="cyber"] .script-settings-toggle.active,
+body[data-theme="cyber"] .script-settings-toggle[aria-pressed="true"] {
+  background: rgba(0, 240, 255, 0.16);
+  border-color: var(--cp-cyan);
+  color: var(--cp-cyan);
+}
+
+body[data-theme="cyber"] .script-settings-toggle.active .script-toggle-knob {
+  transform: translate(36px, -50%);
+  background: var(--cp-yellow);
+  box-shadow: 0 0 8px rgba(252, 238, 10, 0.85);
+}
+
+body[data-theme="cyber"] .script-settings-field label,
+body[data-theme="cyber"] .script-settings-unit {
+  color: var(--cp-text-soft) !important;
+  font-weight: 700;
+}
+
+body[data-theme="cyber"] .script-settings-confirm {
+  font-family: var(--cp-display);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: var(--cp-yellow) !important;
+  color: var(--cp-ink-dark) !important;
+  border: 0 !important;
+  border-left: 4px solid var(--cp-red) !important;
+  border-radius: 0;
+  clip-path: var(--cp-clip-btn);
+}
+
+body[data-theme="cyber"] .script-settings-reset {
+  font-family: var(--cp-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  background: #141824 !important;
+  color: var(--cp-cyan) !important;
+  border: 1px solid var(--cp-border-cyan) !important;
+  border-radius: 2px;
+}
+
+/* Blacklist — Cổng Chặn Blackwall / ICE Breach Red */
+body[data-theme="cyber"] .blacklist-bar,
+body[data-theme="cyber"] .blacklist-details {
+  background: linear-gradient(135deg, #1B1018 0%, #10121B 100%) !important;
+  color: var(--cp-text) !important;
+  border: 1px solid var(--cp-border-red) !important;
+  border-left: 4px solid var(--cp-red) !important;
+  border-radius: 0;
+  clip-path: var(--cp-clip-bar);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.58) !important;
+}
+
+body[data-theme="cyber"] .blacklist-summary,
+body[data-theme="cyber"] .blacklist-summary *,
+body[data-theme="cyber"] .blacklist-detail-title,
+body[data-theme="cyber"] .blacklist-detail-title * {
+  font-family: var(--cp-display);
+}
+
+body[data-theme="cyber"] .blacklist-summary,
+body[data-theme="cyber"] .blacklist-detail-title {
+  color: #FFFFFF !important;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+body[data-theme="cyber"] #blacklistCount {
+  font-family: var(--cp-mono);
+  font-size: 14px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  padding: 1px 8px;
+  border-radius: 2px;
+  background: var(--cp-red);
+  color: #FFFFFF !important;
+  border: 1px solid #FF6B8E;
+}
+
+body[data-theme="cyber"] .blacklist-details-toggle {
+  background: #120B12 !important;
+  color: #FF6B8E !important;
+  border: 1px solid var(--cp-border-red) !important;
+  border-radius: 2px;
+}
+
+body[data-theme="cyber"] .blacklist-details-toggle:hover {
+  background: var(--cp-red) !important;
+  color: #FFFFFF !important;
+}
+
+body[data-theme="cyber"] .blacklist-list {
+  scrollbar-width: thin;
+  scrollbar-color: var(--cp-red) #090B10;
+}
+
+body[data-theme="cyber"] .blacklist-item {
+  background: #0C0E16 !important;
+  border: 1px solid rgba(255, 0, 60, 0.35) !important;
+  border-left: 3.5px solid var(--cp-red) !important;
+  border-radius: 2px;
+}
+
+body[data-theme="cyber"] .blacklist-user-reason {
+  color: var(--cp-yellow) !important;
+}
+
+body[data-theme="cyber"] .blacklist-title {
+  color: #FFFFFF !important;
+}
+
+body[data-theme="cyber"] .blacklist-empty {
+  color: var(--cp-text-muted) !important;
+}
+
+body[data-theme="cyber"] .btn-unblock-song {
+  background: #141824 !important;
+  color: var(--cp-cyan) !important;
+  border: 1px solid var(--cp-cyan) !important;
+  border-radius: 2px;
+}
+
+body[data-theme="cyber"] .btn-unblock-song:hover {
+  background: var(--cp-yellow) !important;
+  color: var(--cp-ink-dark) !important;
+  border-color: var(--cp-yellow) !important;
+}
+
+/* =========================================================
+   10. PHASE 5 — CYBERDECK MODALS (THEME & MY PLAYLIST),
+       SCROLLBARS & MOBILE POLISH
+   ========================================================= */
+
+body[data-theme="cyber"] .gems-theme-overlay,
+body[data-theme="cyber"] .playlist-picker {
+  background: rgba(5, 6, 10, 0.78) !important;
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+body[data-theme="cyber"] .gems-theme-dialog,
+body[data-theme="cyber"] .playlist-picker-card {
+  background: linear-gradient(160deg, #151925 0%, #0C0E15 100%) !important;
+  color: var(--cp-text) !important;
+  border: 1.5px solid var(--cp-yellow) !important;
+  border-left: 4px solid var(--cp-red) !important;
+  border-radius: 0 !important;
+  clip-path: var(--cp-clip-card);
+  box-shadow:
+    0 24px 56px rgba(0, 0, 0, 0.88),
+    0 0 24px rgba(252, 238, 10, 0.14) !important;
+}
+
+body[data-theme="cyber"] .gems-theme-dialog h2,
+body[data-theme="cyber"] .playlist-picker-title {
+  font-family: var(--cp-display);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cp-yellow) !important;
+}
+
+body[data-theme="cyber"] .gems-theme-options,
+body[data-theme="cyber"] .playlist-picker-list {
+  scrollbar-width: thin;
+  scrollbar-color: var(--cp-yellow) #090B10;
+}
+
+body[data-theme="cyber"] .gems-theme-option {
+  background: #0D1018 !important;
+  border: 1px solid #262E42 !important;
+  border-left: 3px solid var(--cp-cyan) !important;
+  border-radius: 0;
+  clip-path: var(--cp-clip-tile);
+  color: var(--cp-text) !important;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+body[data-theme="cyber"] .gems-theme-option:hover {
+  background: #161B29 !important;
+  border-color: var(--cp-yellow) !important;
+  border-left-color: var(--cp-yellow) !important;
+}
+
+body[data-theme="cyber"] .gems-theme-option[aria-pressed="true"] {
+  background: linear-gradient(135deg, rgba(252, 238, 10, 0.18) 0%, rgba(16, 20, 30, 0.96) 100%) !important;
+  border-color: var(--cp-yellow) !important;
+  border-left: 4px solid var(--cp-red) !important;
+  box-shadow: inset 0 0 14px rgba(252, 238, 10, 0.12);
+}
+
+body[data-theme="cyber"] .gems-theme-option-copy strong {
+  font-family: var(--cp-display);
+  letter-spacing: 0.03em;
+  color: #FFFFFF !important;
+}
+
+body[data-theme="cyber"] .gems-theme-option[aria-pressed="true"] .gems-theme-option-copy strong {
+  color: var(--cp-yellow) !important;
+}
+
+body[data-theme="cyber"] .gems-theme-option-copy small {
+  color: var(--cp-text-soft) !important;
+}
+
+body[data-theme="cyber"] .gems-theme-option-state {
+  font-family: var(--cp-mono);
+  background: #080A10 !important;
+  color: var(--cp-cyan) !important;
+  border: 1px solid rgba(0, 240, 255, 0.42);
+  border-radius: 2px;
+}
+
+body[data-theme="cyber"] .gems-theme-option[aria-pressed="true"] .gems-theme-option-state {
+  background: var(--cp-yellow) !important;
+  color: var(--cp-ink-dark) !important;
+  border-color: var(--cp-yellow);
+  font-weight: 800;
+}
+
+body[data-theme="cyber"] .gems-theme-dialog-actions {
+  border-top: 0 !important;
+}
+
+body[data-theme="cyber"] #gemsThemeSave,
+body[data-theme="cyber"] .playlist-picker-create button {
+  font-family: var(--cp-display);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: var(--cp-yellow) !important;
+  color: var(--cp-ink-dark) !important;
+  border: 0 !important;
+  border-left: 4px solid var(--cp-red) !important;
+  border-radius: 0;
+  clip-path: var(--cp-clip-btn);
+}
+
+body[data-theme="cyber"] #gemsThemeSave:hover:not(:disabled),
+body[data-theme="cyber"] .playlist-picker-create button:hover:not(:disabled) {
+  background: var(--cp-cyan) !important;
+  color: var(--cp-ink-dark) !important;
+}
+
+body[data-theme="cyber"] #gemsThemeSave:disabled,
+body[data-theme="cyber"] #gemsThemeRollback:disabled {
+  background: #171B27 !important;
+  color: #5C6880 !important;
+  border-color: #283044 !important;
+}
+
+body[data-theme="cyber"] #gemsThemeRollback,
+body[data-theme="cyber"] #gemsThemeClose,
+body[data-theme="cyber"] .playlist-picker-cancel {
+  font-family: var(--cp-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  background: #141824 !important;
+  color: var(--cp-cyan) !important;
+  border: 1px solid var(--cp-border-cyan) !important;
+  border-radius: 2px;
+}
+
+body[data-theme="cyber"] #gemsThemeRollback:hover:not(:disabled),
+body[data-theme="cyber"] #gemsThemeClose:hover:not(:disabled),
+body[data-theme="cyber"] .playlist-picker-cancel:hover:not(:disabled) {
+  background: #1E2538 !important;
+  color: var(--cp-yellow) !important;
+  border-color: var(--cp-yellow) !important;
+}
+
+body[data-theme="cyber"] .gems-theme-status {
+  color: var(--cp-text-soft) !important;
+}
+
+body[data-theme="cyber"] .playlist-picker-option {
+  background: #0D1018 !important;
+  color: var(--cp-text) !important;
+  border: 1px solid #283044 !important;
+  border-left: 3px solid var(--cp-cyan) !important;
+  border-radius: 2px;
+}
+
+body[data-theme="cyber"] .playlist-picker-option:hover {
+  background: rgba(252, 238, 10, 0.16) !important;
+  color: var(--cp-yellow) !important;
+  border-color: var(--cp-yellow) !important;
+}
+
+body[data-theme="cyber"] .playlist-picker-empty {
+  color: var(--cp-text-soft) !important;
+}
+
+/* Thanh cuộn WebKit mảnh Vàng Điện - Đỏ Breach */
+body[data-theme="cyber"] #communityChatMessages::-webkit-scrollbar,
+body[data-theme="cyber"] .song-list::-webkit-scrollbar,
+body[data-theme="cyber"] #playlistScanPanel::-webkit-scrollbar,
+body[data-theme="cyber"] #playlistVideoList::-webkit-scrollbar,
+body[data-theme="cyber"] .blacklist-list::-webkit-scrollbar,
+body[data-theme="cyber"] .gems-theme-options::-webkit-scrollbar,
+body[data-theme="cyber"] .playlist-picker-list::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+body[data-theme="cyber"] #communityChatMessages::-webkit-scrollbar-track,
+body[data-theme="cyber"] .song-list::-webkit-scrollbar-track,
+body[data-theme="cyber"] #playlistScanPanel::-webkit-scrollbar-track,
+body[data-theme="cyber"] #playlistVideoList::-webkit-scrollbar-track,
+body[data-theme="cyber"] .blacklist-list::-webkit-scrollbar-track,
+body[data-theme="cyber"] .gems-theme-options::-webkit-scrollbar-track,
+body[data-theme="cyber"] .playlist-picker-list::-webkit-scrollbar-track {
+  background: #090B10;
+}
+
+body[data-theme="cyber"] #communityChatMessages::-webkit-scrollbar-thumb,
+body[data-theme="cyber"] .song-list::-webkit-scrollbar-thumb,
+body[data-theme="cyber"] #playlistScanPanel::-webkit-scrollbar-thumb,
+body[data-theme="cyber"] #playlistVideoList::-webkit-scrollbar-thumb,
+body[data-theme="cyber"] .blacklist-list::-webkit-scrollbar-thumb,
+body[data-theme="cyber"] .gems-theme-options::-webkit-scrollbar-thumb,
+body[data-theme="cyber"] .playlist-picker-list::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--cp-yellow), var(--cp-red));
+  border-radius: 1px;
+}
+
+body[data-theme="cyber"] button:focus-visible,
+body[data-theme="cyber"] input:focus-visible,
+body[data-theme="cyber"] textarea:focus-visible,
+body[data-theme="cyber"] a:focus-visible {
+  outline: 2px solid var(--cp-cyan);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
   body[data-theme="cyber"] .header h1 {
-        color: var(--gems-hud-text);
-        text-shadow: 0 0 12px rgba(0, 229, 255, .32);
-        letter-spacing: .035em;
-      }
+    font-size: 19.5px;
+    padding: 5px 14px;
+  }
 
+  body[data-theme="cyber"] #playerCard .card-title,
+  body[data-theme="cyber"] #playerCard #playerTitleText {
+    font-size: 16.5px;
+  }
 
-      
-  body[data-theme="cyber"] .app-navbar-bar,
-      body[data-theme="cyber"] .online-bar,
-      body[data-theme="cyber"] .script-settings-bar {
-        position: relative;
-        background: linear-gradient(115deg, #17263a, #20243c 72%, #17263a);
-        border: 1px solid var(--gems-hud-line);
-        border-radius: 9px;
-        box-shadow: inset 0 0 16px rgba(0, 229, 255, .045), 0 0 10px rgba(0, 229, 255, .075);
-      }
+  body[data-theme="cyber"] #playerCard #volumeSlider {
+    min-width: 55px;
+  }
+}
 
-
-      
-  body[data-theme="cyber"] .app-navbar-bar::before,
-      body[data-theme="cyber"] .online-bar::before,
-      body[data-theme="cyber"] .script-settings-bar::before {
-        content: "";
-        position: absolute;
-        top: -1px;
-        left: 14px;
-        width: 42px;
-        height: 2px;
-        background: var(--gems-hud-cyan);
-        box-shadow: 0 0 8px rgba(0, 229, 255, .75);
-        pointer-events: none;
-      }
-
-
-      
-  body[data-theme="cyber"] .app-navbar-toggle {
-        border: 1px solid rgba(0, 229, 255, .48);
-        background: #101d30;
-        color: #baf8ff;
-      }
-
-      
-  body[data-theme="cyber"] .app-navbar-dropdown {
-        border: 1px solid rgba(0, 229, 255, .5);
-        background: #111d30;
-        box-shadow: 0 12px 30px rgba(0, 0, 0, .48), 0 0 14px rgba(0, 229, 255, .12);
-      }
-
-
-      
-  body[data-theme="cyber"] .card {
-        position: relative;
-        border: 1px solid rgba(0, 229, 255, .42);
-        border-radius: 9px;
-        background: linear-gradient(145deg, rgba(24, 39, 60, .98), rgba(18, 29, 48, .98));
-        box-shadow: inset 0 0 18px rgba(0, 229, 255, .035), 0 5px 18px rgba(0, 0, 0, .28);
-        clip-path: none;
-      }
-
-      
-  body[data-theme="cyber"] .card::before,
-      body[data-theme="cyber"] .card::after {
-        content: "";
-        position: absolute;
-        width: 18px;
-        height: 3px;
-        background: var(--gems-hud-cyan);
-        box-shadow: 0 0 8px rgba(0, 229, 255, .65);
-        pointer-events: none;
-      }
-
-      
-  body[data-theme="cyber"] .card::before { top: -1px; left: 12px; }
-
-      
-  body[data-theme="cyber"] .card::after { bottom: -1px; right: 12px; }
-
-
-      
-  body[data-theme="cyber"] .card-title {
-        color: #83edff;
-        text-shadow: 0 0 8px rgba(0, 229, 255, .16);
-      }
-
-
-      
-  /* Player's inline legacy border is intentionally overridden only visually. */
-
-      
-  body[data-theme="cyber"] #playerCard {
-        border: 1px solid rgba(0, 229, 255, .72) !important;
-        background: linear-gradient(145deg, #17283e, #111c30) !important;
-        box-shadow: inset 0 0 20px rgba(0, 229, 255, .055), 0 0 15px rgba(0, 229, 255, .10) !important;
-      }
-
-      
-  body[data-theme="cyber"] #playerCard .player-label,
-      body[data-theme="cyber"] #playerCard .card-title strong { color: #a8f5ff; }
-
-
-      
-  body[data-theme="cyber"] .online-details,
-      body[data-theme="cyber"] .blacklist-details {
-        border: 1px solid rgba(0, 229, 255, .38);
-        border-radius: 9px;
-        background: linear-gradient(145deg, #15243a, #111b2d);
-        box-shadow: inset 0 0 14px rgba(0, 229, 255, .035);
-      }
-
-      
-  body[data-theme="cyber"] .online-detail-title { color: #7deeff; }
-
-      
-  body[data-theme="cyber"] .blacklist-details { border-color: rgba(255, 77, 109, .42); }
-
-
-      
-  body[data-theme="cyber"] .wheel-container {
-        isolation: isolate;
-      }
-
-      
+@media (max-width: 380px) {
   body[data-theme="cyber"] .wheel-container::before {
-        content: "";
-        position: absolute;
-        inset: -9px;
-        z-index: -1;
-        border: 1px solid rgba(0, 229, 255, .58);
-        border-radius: 50%;
-        box-shadow: 0 0 10px rgba(0, 229, 255, .22), inset 0 0 10px rgba(0, 229, 255, .10);
-        pointer-events: none;
-      }
+    inset: -7px;
+  }
 
-      
   body[data-theme="cyber"] .wheel-container::after {
-        content: "";
-        position: absolute;
-        inset: -14px;
-        z-index: -2;
-        border: 1px dashed rgba(168, 85, 247, .42);
-        border-radius: 50%;
-        pointer-events: none;
-      }
-
-      
-  body[data-theme="cyber"] .wheel-container canvas {
-        box-shadow: 0 0 17px rgba(0, 229, 255, .22), 0 0 32px rgba(0, 0, 0, .48);
-      }
-
-
-      
-  body[data-theme="cyber"] .script-settings-bar {
-        border-color: rgba(168, 85, 247, .58);
-        box-shadow: inset 0 0 14px rgba(168, 85, 247, .055), 0 0 10px rgba(168, 85, 247, .08);
-      }
-
-      
-  body[data-theme="cyber"] .script-settings-bar::before {
-        background: var(--gems-hud-purple);
-        box-shadow: 0 0 8px rgba(168, 85, 247, .75);
-      }
-
-
-      
-  body[data-theme="cyber"] .blacklist-bar {
-        border: 1px solid rgba(255, 77, 109, .52);
-        background: linear-gradient(110deg, #282137, #20243a);
-        box-shadow: inset 0 0 12px rgba(255, 77, 109, .045);
-      }
-
-
-      
-  /* Keep original control dimensions and interaction states; only add focus cues. */
-
-      
-  body[data-theme="cyber"] button:focus-visible,
-      body[data-theme="cyber"] input:focus-visible,
-      body[data-theme="cyber"] a:focus-visible {
-        outline: 2px solid rgba(0, 229, 255, .85);
-        outline-offset: 2px;
-      }
-
-
-      
-  @media (prefers-reduced-motion: no-preference) {
-
-        
-  body[data-theme="cyber"] .app-navbar-bar,
-      body[data-theme="cyber"] .online-bar,
-      body[data-theme="cyber"] .card,
-      body[data-theme="cyber"] .script-settings-bar,
-      body[data-theme="cyber"] .blacklist-bar {
-          transition: border-color .18s ease, box-shadow .18s ease;
-        }
-
-      
+    inset: -12px;
   }
+}
 
-
-      
-  @media (max-width: 380px) {
-
-        
-  body[data-theme="cyber"] .wheel-container::before { inset: -7px; }
-
-        
-  body[data-theme="cyber"] .wheel-container::after { inset: -11px; }
-
-      
+@media (prefers-reduced-motion: reduce) {
+  body[data-theme="cyber"] button,
+  body[data-theme="cyber"] .song-item,
+  body[data-theme="cyber"] .gems-theme-option {
+    transition: none !important;
   }
+}

@@ -2829,7 +2829,17 @@ async function sendCommunityChatMessage() {
       const value = Math.max(0, Math.min(100, Number(globalVolume) || 0));
       const activeTheme = document.body.dataset.theme;
 
-      if (activeTheme === 'neon-glass') {
+      if (activeTheme === 'cyber') {
+        volumeSlider.style.background = `
+          linear-gradient(
+            to right,
+            #FF003C 0%,
+            #FCEE0A ${value}%,
+            #1A1D29 ${value}%,
+            #1A1D29 100%
+          )
+        `;
+      } else if (activeTheme === 'neon-glass') {
         volumeSlider.style.background = `
           linear-gradient(
             to right,
@@ -4341,10 +4351,132 @@ async function sendCommunityChatMessage() {
       ctx.restore();
     }
 
+    const CYBER_2077_WHEEL_COLORS = [
+      { bg: '#FCEE0A', text: '#0A0A0E' },
+      { bg: '#0E1017', text: '#00F0FF' },
+      { bg: '#FF003C', text: '#FFFFFF' },
+      { bg: '#151924', text: '#FCEE0A' },
+      { bg: '#052A36', text: '#00F0FF' },
+      { bg: '#260812', text: '#FFFFFF' }
+    ];
+
+    function drawCyber2077KiroshiTrack(rotation = 0, showIdleGrid = false) {
+      ctx.save();
+      ctx.translate(150, 150);
+      ctx.rotate(rotation);
+
+      // Vòng chia độ Kiroshi Optics 48 vạch (mỗi 6 vạch là chốt Vàng Điện / Đỏ Breach)
+      for (let t = 0; t < 48; t++) {
+        const a = (Math.PI * 2 * t) / 48;
+        const isMajor = t % 6 === 0;
+        const isMid = t % 3 === 0;
+        const rOuter = 135;
+        const rInner = isMajor ? 123 : isMid ? 127 : 130;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * rInner, Math.sin(a) * rInner);
+        ctx.lineTo(Math.cos(a) * rOuter, Math.sin(a) * rOuter);
+        ctx.strokeStyle = isMajor
+          ? (t % 12 === 0 ? '#FCEE0A' : '#FF003C')
+          : 'rgba(0, 240, 255, 0.45)';
+        ctx.lineWidth = isMajor ? 2.2 : 1;
+        ctx.stroke();
+      }
+
+      // 4 cung ngắm quang học Kiroshi đứt đoạn (segmented reticle arcs)
+      for (let q = 0; q < 4; q++) {
+        const startA = q * (Math.PI / 2) + 0.18;
+        const endA = (q + 1) * (Math.PI / 2) - 0.18;
+        ctx.beginPath();
+        ctx.arc(0, 0, 118, startA, endA);
+        ctx.strokeStyle = q % 2 === 0
+          ? 'rgba(0, 240, 255, 0.48)'
+          : 'rgba(252, 238, 10, 0.48)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+
+      if (showIdleGrid) {
+        // Vòng mạch Relic & đường chữ thập hồng tâm khi chưa có bài hát
+        [52, 84].forEach((r, idx) => {
+          ctx.beginPath();
+          ctx.arc(0, 0, r, 0, Math.PI * 2);
+          ctx.strokeStyle = idx === 0
+            ? 'rgba(255, 0, 60, 0.42)'
+            : 'rgba(0, 240, 255, 0.24)';
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+        });
+
+        for (let c = 0; c < 4; c++) {
+          const ca = (c * Math.PI) / 2;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ca) * 34, Math.sin(ca) * 34);
+          ctx.lineTo(Math.cos(ca) * 112, Math.sin(ca) * 112);
+          ctx.strokeStyle = 'rgba(0, 240, 255, 0.22)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+
+      ctx.restore();
+    }
+
+    function drawCyber2077KiroshiHub(outerRadius = 25) {
+      ctx.save();
+      ctx.translate(150, 150);
+
+      // Quầng sáng đỏ-cyan lõi Relic
+      const glow = ctx.createRadialGradient(0, 0, outerRadius * 0.2, 0, 0, outerRadius * 1.45);
+      glow.addColorStop(0, 'rgba(0, 240, 255, 0.42)');
+      glow.addColorStop(0.65, 'rgba(255, 0, 60, 0.22)');
+      glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.beginPath();
+      ctx.arc(0, 0, outerRadius * 1.45, 0, Math.PI * 2);
+      ctx.fillStyle = glow;
+      ctx.fill();
+
+      // Khung bát giác kim loại Arasaka / Militech ở tâm
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const ang = (Math.PI * 2 * k) / 8 + Math.PI / 8;
+        const px = Math.cos(ang) * outerRadius;
+        const py = Math.sin(ang) * outerRadius;
+        if (k === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#0A0B10';
+      ctx.fill();
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = '#FCEE0A';
+      ctx.stroke();
+
+      // Vòng tròng mắt Kiroshi Cyan phát sáng
+      ctx.beginPath();
+      ctx.arc(0, 0, outerRadius * 0.62, 0, Math.PI * 2);
+      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = '#00F0FF';
+      ctx.stroke();
+
+      // Lõi laser Đỏ Breach ở chính tâm
+      ctx.beginPath();
+      ctx.arc(0, 0, outerRadius * 0.30, 0, Math.PI * 2);
+      ctx.fillStyle = '#FF003C';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, outerRadius * 0.12, 0, Math.PI * 2);
+      ctx.fillStyle = '#FCEE0A';
+      ctx.fill();
+
+      ctx.restore();
+    }
+
     function drawWheel(wheelSongs = songs) {
       const sourceSongs = Array.isArray(wheelSongs) ? wheelSongs : songs;
       const numSlices = sourceSongs.length;
       const activeTheme = document.body.dataset.theme;
+      const isCyber = activeTheme === 'cyber';
       const isNeonGlass = activeTheme === 'neon-glass';
       const isSportArena = activeTheme === 'sport_arena';
       const isRetroCassette = activeTheme === 'retro_cassette';
@@ -4353,6 +4485,73 @@ async function sendCommunityChatMessage() {
       ctx.clearRect(0, 0, 300, 300);
 
       if (numSlices === 0) {
+        if (isCyber) {
+          // Mặt Thấu Kính Quang Học Kiroshi & Lõi Relic Night City 2077
+          const cyberGrad = ctx.createRadialGradient(150, 150, 14, 150, 150, 140);
+          cyberGrad.addColorStop(0, '#1B111A');
+          cyberGrad.addColorStop(0.48, '#0F131D');
+          cyberGrad.addColorStop(0.85, '#0A0C12');
+          cyberGrad.addColorStop(1, '#07080C');
+
+          ctx.beginPath();
+          ctx.arc(150, 150, 140, 0, 2 * Math.PI);
+          ctx.fillStyle = cyberGrad;
+          ctx.fill();
+
+          // Quét tia sáng chéo kiểu màn hình HUD Kiroshi
+          ctx.save();
+          ctx.translate(150, 150);
+          for (const sheenAngle of [-0.72, Math.PI - 0.72]) {
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, 138, sheenAngle - 0.20, sheenAngle + 0.20);
+            ctx.closePath();
+            ctx.fillStyle = 'rgba(0, 240, 255, 0.06)';
+            ctx.fill();
+          }
+          ctx.restore();
+
+          drawCyber2077KiroshiTrack(0, true);
+
+          // Vành giáp Vàng Điện ngoài cùng + viền trong Đỏ Breach
+          ctx.beginPath();
+          ctx.arc(150, 150, 139, 0, 2 * Math.PI);
+          ctx.lineWidth = 3.2;
+          ctx.strokeStyle = '#FCEE0A';
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(150, 150, 135.5, 0, 2 * Math.PI);
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = '#FF003C';
+          ctx.stroke();
+
+          drawCyber2077KiroshiHub(27);
+
+          // Tem HUD vát góc chéo 45° kiểu chip Night City bên dưới tâm Kiroshi
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(64, 193);
+          ctx.lineTo(242, 193);
+          ctx.lineTo(242, 212);
+          ctx.lineTo(234, 220);
+          ctx.lineTo(58, 220);
+          ctx.lineTo(58, 199);
+          ctx.closePath();
+          ctx.fillStyle = '#FCEE0A';
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = '#0A0A0E';
+          ctx.stroke();
+
+          ctx.fillStyle = '#0A0A0E';
+          ctx.font = '700 11.5px "Chakra Petch", "Be Vietnam Pro", Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('THÊM BÀI HÁT ĐỂ QUAY', 150, 210.5);
+          ctx.restore();
+          return;
+        }
+
         if (isNeonGlass) {
           // Mặt Đĩa Pha Lê Trong Suốt SoundWave (khúc xạ nền Sapphire - Periwinkle qua backdrop-filter)
           const glassGrad = ctx.createRadialGradient(115, 105, 12, 150, 150, 140);
@@ -4666,34 +4865,45 @@ async function sendCommunityChatMessage() {
         ctx.moveTo(150, 150);
         ctx.arc(150, 150, 140, start, end);
         ctx.closePath();
-        ctx.fillStyle = isNeonGlass
-          ? NEON_GLASS_WHEEL_COLORS[i % NEON_GLASS_WHEEL_COLORS.length].bg
-          : isSportArena
-            ? SPORT_ARENA_WHEEL_COLORS[i % SPORT_ARENA_WHEEL_COLORS.length].bg
-            : isRetroCassette
-              ? RETRO_CASSETTE_WHEEL_COLORS[i % RETRO_CASSETTE_WHEEL_COLORS.length].bg
-              : isTetVietnam
-                ? TET_VIETNAM_WHEEL_COLORS[i % TET_VIETNAM_WHEEL_COLORS.length].bg
-                : isVictorian
-                  ? VICTORIAN_CHRISTMAS_WHEEL_COLORS[i % VICTORIAN_CHRISTMAS_WHEEL_COLORS.length].bg
-                  : colors[i % colors.length];
+        ctx.fillStyle = isCyber
+          ? CYBER_2077_WHEEL_COLORS[i % CYBER_2077_WHEEL_COLORS.length].bg
+          : isNeonGlass
+            ? NEON_GLASS_WHEEL_COLORS[i % NEON_GLASS_WHEEL_COLORS.length].bg
+            : isSportArena
+              ? SPORT_ARENA_WHEEL_COLORS[i % SPORT_ARENA_WHEEL_COLORS.length].bg
+              : isRetroCassette
+                ? RETRO_CASSETTE_WHEEL_COLORS[i % RETRO_CASSETTE_WHEEL_COLORS.length].bg
+                : isTetVietnam
+                  ? TET_VIETNAM_WHEEL_COLORS[i % TET_VIETNAM_WHEEL_COLORS.length].bg
+                  : isVictorian
+                    ? VICTORIAN_CHRISTMAS_WHEEL_COLORS[i % VICTORIAN_CHRISTMAS_WHEEL_COLORS.length].bg
+                    : colors[i % colors.length];
         ctx.fill();
-        ctx.strokeStyle = isNeonGlass
-          ? 'rgba(255, 255, 255, 0.48)'
-          : isSportArena
-            ? '#0D0F12'
-            : isRetroCassette
-              ? '#121616'
-              : isTetVietnam
-                ? '#E8B84B'
-                : isVictorian
-                  ? '#DFB15B'
-                  : '#1c2333';
-        ctx.lineWidth = isNeonGlass ? 1.4 : isSportArena ? 2.5 : (isTetVietnam || isVictorian) ? 1.8 : 2;
+        ctx.strokeStyle = isCyber
+          ? '#0A0A0E'
+          : isNeonGlass
+            ? 'rgba(255, 255, 255, 0.48)'
+            : isSportArena
+              ? '#0D0F12'
+              : isRetroCassette
+                ? '#121616'
+                : isTetVietnam
+                  ? '#E8B84B'
+                  : isVictorian
+                    ? '#DFB15B'
+                    : '#1c2333';
+        ctx.lineWidth = isCyber ? 2.2 : isNeonGlass ? 1.4 : isSportArena ? 2.5 : (isTetVietnam || isVictorian) ? 1.8 : 2;
         ctx.stroke();
       }
 
-      if (isNeonGlass) {
+      if (isCyber) {
+        drawCyber2077KiroshiTrack(currentAngle, false);
+        ctx.beginPath();
+        ctx.arc(150, 150, 139, 0, 2 * Math.PI);
+        ctx.strokeStyle = '#FCEE0A';
+        ctx.lineWidth = 3.4;
+        ctx.stroke();
+      } else if (isNeonGlass) {
         // Vòng khúc xạ ánh sáng pha lê đồng tâm bên dưới chữ
         [56, 96, 128].forEach((r) => {
           ctx.beginPath();
@@ -4754,24 +4964,26 @@ async function sendCommunityChatMessage() {
         ctx.translate(150, 150);
         ctx.rotate(start + sliceAngle / 2);
         ctx.textAlign = 'right';
-        ctx.fillStyle = isNeonGlass
-          ? NEON_GLASS_WHEEL_COLORS[i % NEON_GLASS_WHEEL_COLORS.length].text
-          : isSportArena
-            ? SPORT_ARENA_WHEEL_COLORS[i % SPORT_ARENA_WHEEL_COLORS.length].text
-            : isRetroCassette
-              ? RETRO_CASSETTE_WHEEL_COLORS[i % RETRO_CASSETTE_WHEEL_COLORS.length].text
-              : isTetVietnam
-                ? TET_VIETNAM_WHEEL_COLORS[i % TET_VIETNAM_WHEEL_COLORS.length].text
-                : isVictorian
-                  ? VICTORIAN_CHRISTMAS_WHEEL_COLORS[i % VICTORIAN_CHRISTMAS_WHEEL_COLORS.length].text
-                  : '#ffffff';
+        ctx.fillStyle = isCyber
+          ? CYBER_2077_WHEEL_COLORS[i % CYBER_2077_WHEEL_COLORS.length].text
+          : isNeonGlass
+            ? NEON_GLASS_WHEEL_COLORS[i % NEON_GLASS_WHEEL_COLORS.length].text
+            : isSportArena
+              ? SPORT_ARENA_WHEEL_COLORS[i % SPORT_ARENA_WHEEL_COLORS.length].text
+              : isRetroCassette
+                ? RETRO_CASSETTE_WHEEL_COLORS[i % RETRO_CASSETTE_WHEEL_COLORS.length].text
+                : isTetVietnam
+                  ? TET_VIETNAM_WHEEL_COLORS[i % TET_VIETNAM_WHEEL_COLORS.length].text
+                  : isVictorian
+                    ? VICTORIAN_CHRISTMAS_WHEEL_COLORS[i % VICTORIAN_CHRISTMAS_WHEEL_COLORS.length].text
+                    : '#ffffff';
 
         let label = sourceSongs[i].user || `Bài ${i + 1}`;
         if (label.length > 16) label = label.substring(0, 14) + '...';
 
         const fontSize = 12;
-        ctx.font = isRetroCassette
-          ? `700 ${fontSize}px "Chakra Petch", Arial, sans-serif`
+        ctx.font = (isRetroCassette || isCyber)
+          ? `700 ${fontSize}px "Chakra Petch", "Be Vietnam Pro", Arial, sans-serif`
           : isNeonGlass
             ? `800 ${fontSize}px "Be Vietnam Pro", Arial, sans-serif`
             : `bold ${fontSize}px Arial`;
@@ -4779,11 +4991,13 @@ async function sendCommunityChatMessage() {
           ctx.shadowColor = 'rgba(18, 24, 78, 0.55)';
           ctx.shadowBlur = 4;
         }
-        ctx.fillText(label, 134, fontSize / 3);
+        ctx.fillText(label, isCyber ? 121 : 134, fontSize / 3);
         ctx.restore();
       }
 
-      if (isNeonGlass) {
+      if (isCyber) {
+        drawCyber2077KiroshiHub(24);
+      } else if (isNeonGlass) {
         drawNeonGlassCrystalHub(23);
       } else if (isSportArena) {
         ctx.beginPath();
