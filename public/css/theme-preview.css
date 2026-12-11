@@ -30,10 +30,12 @@
       font-weight: 800; letter-spacing: .035em; text-align: center; white-space: nowrap;
     }
     .gems-theme-option[aria-pressed="true"] .gems-theme-option-state { background: rgba(53,201,232,.16); color: #8deaff; }
-    .gems-theme-dialog-actions { display: flex; gap: 9px; margin-top: 17px; }
+    .gems-theme-dialog-actions { display: flex; align-items: stretch; gap: 9px; margin-top: 17px; }
     .gems-theme-dialog-actions button {
-      flex: 1; min-width: 0; min-height: 40px; border: 1px solid #64758b; border-radius: 9px;
-      background: #33445b; color: #fff; font-weight: 600; cursor: pointer;
+      flex: 1 1 0; width: auto; min-width: 0; min-height: 40px; padding: 8px 6px;
+      border: 1px solid #64758b; border-radius: 9px;
+      background: #33445b; color: #fff; font-size: 14px; font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
     }
     .gems-theme-dialog-actions button:disabled { opacity: .42; cursor: not-allowed; }
     .gems-theme-dialog-actions #gemsThemeSave { background: #176b45; border-color: #31845e; }

@@ -9,8 +9,9 @@
       tg.expand();
     }
 
-    // Dùng Telegram WebApp showConfirm để tránh lỗi WebView2 trên Telegram Desktop
-    // bị mất focus bàn phím sau khi đóng hộp thoại window.confirm() gốc của trình duyệt.
+    // Dùng Telegram WebApp showConfirm & showAlert để tránh lỗi WebView2 trên Telegram Desktop
+    // bị mất focus bàn phím (đơ không gõ được chữ vào input) sau khi đóng hộp thoại
+    // window.alert() / window.confirm() gốc của trình duyệt.
     function gemsConfirm(message) {
       return new Promise((resolve) => {
         if (tg && typeof tg.showConfirm === 'function') {
@@ -20,6 +21,20 @@
           } catch (_) {}
         }
         resolve(window.confirm(String(message)));
+      });
+    }
+
+    function gemsAlert(message) {
+      return new Promise((resolve) => {
+        const text = String(message ?? '');
+        if (tg && typeof tg.showAlert === 'function') {
+          try {
+            tg.showAlert(text, () => resolve());
+            return;
+          } catch (_) {}
+        }
+        window.alert(text);
+        resolve();
       });
     }
 
@@ -314,7 +329,7 @@
       const formValue = formRaw === '' ? null : Number(formRaw);
       if ((sessionValue !== null && (!Number.isFinite(sessionValue) || sessionValue < 1)) ||
           (formValue !== null && (!Number.isFinite(formValue) || formValue < 1))) {
-        alert('Vui lòng nhập thời gian từ 1 phút trở lên, hoặc để trống nếu không giới hạn thời gian.');
+        await gemsAlert('Vui lòng nhập thời gian từ 1 phút trở lên, hoặc để trống nếu không giới hạn thời gian.');
         return;
       }
 
@@ -331,7 +346,7 @@
         });
         const data = await response.json();
         if (!data.success) {
-          alert(data.message || 'Không thể bắt đầu phiên phát nhạc.');
+          await gemsAlert(data.message || 'Không thể bắt đầu phiên phát nhạc.');
           return;
         }
 
@@ -344,7 +359,7 @@
         if (scriptEditMorph) scriptEditMorph.morphTo(Pencil, 'snappy');
       } catch (error) {
         console.error('❌ Lỗi bắt đầu phiên phát nhạc:', error);
-        alert('Lỗi kết nối đến server!');
+        await gemsAlert('Lỗi kết nối đến server!');
       } finally {
         scriptSettingsConfirm.disabled = false;
       }
@@ -364,7 +379,7 @@
         });
         const data = await response.json();
         if (!data.success) {
-          alert(data.message || 'Không thể hủy kịch bản.');
+          await gemsAlert(data.message || 'Không thể hủy kịch bản.');
           updateScriptSettingsCancelUI();
           return;
         }
@@ -373,7 +388,7 @@
         setFormCountdownState(data.form);
       } catch (error) {
         console.error('❌ Lỗi hủy kịch bản:', error);
-        alert('Lỗi kết nối đến server!');
+        await gemsAlert('Lỗi kết nối đến server!');
         updateScriptSettingsCancelUI();
       }
     });
@@ -396,7 +411,7 @@
       const telegramId = telegramUser?.id;
 
       if (telegramId === null || telegramId === undefined || telegramId === '') {
-        alert('⚠️ Không lấy được Telegram ID. Vui lòng mở ứng dụng từ Telegram Mini App.');
+        await gemsAlert('⚠️ Không lấy được Telegram ID. Vui lòng mở ứng dụng từ Telegram Mini App.');
         return;
       }
 
@@ -429,9 +444,9 @@
       }
 
       if (copied) {
-        alert(`✅ Đã copy Telegram ID: ${text}`);
+        await gemsAlert(`✅ Đã copy Telegram ID: ${text}`);
       } else {
-        alert(`⚠️ Không thể tự copy. Telegram ID của bạn là: ${text}`);
+        await gemsAlert(`⚠️ Không thể tự copy. Telegram ID của bạn là: ${text}`);
       }
     }
 
@@ -3181,12 +3196,12 @@ async function sendCommunityChatMessage() {
 
     async function unblockSong(blockedSongId) {
       if (!window.isAdmin) {
-        alert('Bạn không có quyền Admin!');
+        await gemsAlert('Bạn không có quyền Admin!');
         return;
       }
 
       if (!blockedSongId) {
-        alert('Không xác định được bài hát cần gỡ chặn!');
+        await gemsAlert('Không xác định được bài hát cần gỡ chặn!');
         return;
       }
 
@@ -3195,7 +3210,7 @@ async function sendCommunityChatMessage() {
       );
 
       if (!blockedSong) {
-        alert('Không tìm thấy bài hát trong blacklist!');
+        await gemsAlert('Không tìm thấy bài hát trong blacklist!');
         return;
       }
 
@@ -3226,7 +3241,7 @@ async function sendCommunityChatMessage() {
         });
 
         if (!data.success) {
-          alert(data.message || 'Không thể gỡ chặn bài hát!');
+          await gemsAlert(data.message || 'Không thể gỡ chặn bài hát!');
           return;
         }
 
@@ -3237,7 +3252,7 @@ async function sendCommunityChatMessage() {
         console.log('🔓 Đã gỡ chặn thành công:', data.song || blockedSong);
       } catch (error) {
         console.error('❌ Lỗi gỡ chặn bài hát:', error);
-        alert('Lỗi kết nối đến server!');
+        await gemsAlert('Lỗi kết nối đến server!');
       }
     }
 
@@ -3580,17 +3595,17 @@ async function sendCommunityChatMessage() {
 
     async function playSong(songId) {
       if (!window.isAdmin) {
-        alert('Bạn không có quyền Admin!');
+        await gemsAlert('Bạn không có quyền Admin!');
         return;
       }
 
       if (isSpinning || spinRequestInFlight) {
-        alert('🎡 Vòng quay đang quay, vui lòng chờ kết quả trước khi chọn bài khác!');
+        await gemsAlert('🎡 Vòng quay đang quay, vui lòng chờ kết quả trước khi chọn bài khác!');
         return;
       }
 
       if (!songId) {
-        alert('Không xác định được bài hát cần phát!');
+        await gemsAlert('Không xác định được bài hát cần phát!');
         return;
       }
 
@@ -3599,7 +3614,7 @@ async function sendCommunityChatMessage() {
       );
 
       if (!song) {
-        alert('Không tìm thấy bài hát!');
+        await gemsAlert('Không tìm thấy bài hát!');
         return;
       }
 
@@ -3628,7 +3643,7 @@ async function sendCommunityChatMessage() {
             pendingLocalPlayback = null;
             clearPlayer();
           }
-          alert(data.message || 'Không thể phát bài hát!');
+          await gemsAlert(data.message || 'Không thể phát bài hát!');
           return;
         }
 
@@ -3644,66 +3659,48 @@ async function sendCommunityChatMessage() {
           pendingLocalPlayback = null;
           clearPlayer();
         }
-        alert('Lỗi kết nối đến server!');
+        await gemsAlert('Lỗi kết nối đến server!');
       }
     }
     async function deleteSong(songId) {
-  if (!window.isAdmin) {
-    if (tg && tg.showAlert) tg.showAlert('Bạn không có quyền Admin!');
-    else alert('Bạn không có quyền Admin!');
-    return;
-  }
-
-  if (isSpinning || spinRequestInFlight) {
-    const busyMsg = '🎡 Vòng quay đang quay, vui lòng chờ kết quả trước khi xóa bài!';
-    if (tg && tg.showAlert) tg.showAlert(busyMsg);
-    else alert(busyMsg);
-    return;
-  }
-
-  if (!songId) return;
-
-  const song = songs.find(s => String(s.id) === String(songId));
-  if (!song) return;
-
-  const message = `Bạn có chắc muốn xóa bài hát này?\n\n${song.user}\n${song.title || song.url}`;
-
-  // Tách logic gọi API xóa ra một hàm riêng để dùng chung
-  const processDelete = async () => {
-    try {
-      const res = await fetch('/api/delete-song', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: songId,
-          initData: telegramInitData
-        })
-      });
-
-      const data = await res.json();
-
-      if (!data.success) {
-        if (tg && tg.showAlert) tg.showAlert(data.message || 'Không thể xóa bài hát!');
-        else alert(data.message || 'Không thể xóa bài hát!');
+      if (!window.isAdmin) {
+        await gemsAlert('Bạn không có quyền Admin!');
+        return;
       }
-    } catch (error) {
-      console.error('❌ Lỗi xóa bài hát:', error);
-      if (tg && tg.showAlert) tg.showAlert('Lỗi kết nối đến server!');
-      else alert('Lỗi kết nối đến server!');
-    }
-  };
 
-  // Sử dụng Telegram API nếu có, fallback về trình duyệt thường nếu mở ngoài Telegram
-  if (tg && typeof tg.showConfirm === 'function') {
-    tg.showConfirm(message, (confirmed) => {
-      if (confirmed) processDelete();
-    });
-  } else {
-    if (confirm(message)) {
-      processDelete();
+      if (isSpinning || spinRequestInFlight) {
+        await gemsAlert('🎡 Vòng quay đang quay, vui lòng chờ kết quả trước khi xóa bài!');
+        return;
+      }
+
+      if (!songId) return;
+
+      const song = songs.find(s => String(s.id) === String(songId));
+      if (!song) return;
+
+      const message = `Bạn có chắc muốn xóa bài hát này?\n\n${song.user}\n${song.title || song.url}`;
+      if (!(await gemsConfirm(message))) return;
+
+      try {
+        const res = await fetch('/api/delete-song', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: songId,
+            initData: telegramInitData
+          })
+        });
+
+        const data = await res.json();
+
+        if (!data.success) {
+          await gemsAlert(data.message || 'Không thể xóa bài hát!');
+        }
+      } catch (error) {
+        console.error('❌ Lỗi xóa bài hát:', error);
+        await gemsAlert('Lỗi kết nối đến server!');
+      }
     }
-  }
-}
 
     const myPlaylistPicker = document.getElementById('myPlaylistPicker');
     const myPlaylistPickerList = document.getElementById('myPlaylistPickerList');
@@ -3738,7 +3735,7 @@ async function sendCommunityChatMessage() {
     async function addSongToMyPlaylist(songId, button) {
       const song = songs.find(s => String(s.id) === String(songId));
       if (!song) {
-        alert('Không tìm thấy bài hát!');
+        await gemsAlert('Không tìm thấy bài hát!');
         return;
       }
 
@@ -3758,7 +3755,7 @@ async function sendCommunityChatMessage() {
         }
 
         if (!listRes.ok || !listData.success) {
-          alert(listData.message || 'Không thể tải danh sách My Playlist.');
+          await gemsAlert(listData.message || 'Không thể tải danh sách My Playlist.');
           button.disabled = false;
           return;
         }
@@ -3770,7 +3767,7 @@ async function sendCommunityChatMessage() {
         button.disabled = false;
       } catch (error) {
         console.error('❌ Lỗi thêm vào My Playlist:', error);
-        alert('Lỗi kết nối đến My Playlist!');
+        await gemsAlert('Lỗi kết nối đến My Playlist!');
         button.disabled = false;
       }
     }
@@ -3780,12 +3777,13 @@ async function sendCommunityChatMessage() {
       const name = myPlaylistNewName?.value.trim() || '';
       if (!song) return;
       if (!name) {
-        alert('Vui lòng nhập tên playlist mới.');
+        await gemsAlert('Vui lòng nhập tên playlist mới.');
         myPlaylistNewName?.focus();
         return;
       }
       if (name.length > 100) {
-        alert('Tên playlist không được vượt quá 100 ký tự.');
+        await gemsAlert('Tên playlist không được vượt quá 100 ký tự.');
+        myPlaylistNewName?.focus();
         return;
       }
 
@@ -3809,7 +3807,7 @@ async function sendCommunityChatMessage() {
         await saveSongToSelectedPlaylist(createData.playlist, song);
         closeMyPlaylistPicker();
       } catch (e) {
-        alert(e.message || 'Không thể tạo playlist mới.');
+        await gemsAlert(e.message || 'Không thể tạo playlist mới.');
       } finally {
         myPlaylistCreateBtn.disabled = false;
         myPlaylistCreateBtn.textContent = oldText;
@@ -3838,7 +3836,7 @@ async function sendCommunityChatMessage() {
         throw new Error(data.message || 'Không thể thêm bài hát vào playlist.');
       }
 
-      alert(`❤️ Đã thêm vào playlist “${playlist.name}”.`);
+      await gemsAlert(`❤️ Đã thêm vào playlist “${playlist.name}”.`);
       
       // Đánh dấu bài hát đã lưu thành công bằng Video ID
       if (videoId) {
@@ -3868,7 +3866,7 @@ async function sendCommunityChatMessage() {
         await saveSongToSelectedPlaylist({ id: playlistId, name: nameText }, song);
         closeMyPlaylistPicker();
       } catch (e) {
-        alert(e.message || 'Không thể thêm bài hát vào playlist.');
+        await gemsAlert(e.message || 'Không thể thêm bài hát vào playlist.');
         option.disabled = false;
       }
     });
@@ -5667,7 +5665,7 @@ document.getElementById('playlistPreviewContinue')
     );
 
     if (selectedItems.length === 0) {
-      alert('Bạn chưa chọn bài hát nào.');
+      await gemsAlert('Bạn chưa chọn bài hát nào.');
       return;
     }
 
@@ -5690,12 +5688,12 @@ document.getElementById('playlistPreviewContinue')
     const pendingItems = window.__gemsPlaylistPhase3Pending || [];
 
     if (pendingItems.length === 0) {
-      alert('Danh sách này đã được xử lý hoàn tất.');
+      await gemsAlert('Danh sách này đã được xử lý hoàn tất.');
       return;
     }
 
     if (!telegramInitData) {
-      alert(
+      await gemsAlert(
         'Chưa nhận được dữ liệu xác thực Telegram. ' +
         'Vui lòng tải lại Mini App.'
       );
@@ -7102,11 +7100,14 @@ document.getElementById('playlistPreviewContinue')
 
     btnSubmit.addEventListener('click', async () => {
       const url = songUrlInput.value.trim();
-      if (!url) return alert('Vui lòng nhập link!');
+      if (!url) {
+        await gemsAlert('Vui lòng nhập link!');
+        songUrlInput?.focus();
+        return;
+      }
 
       btnSubmit.disabled = true;
       try {
-        
         const cleanUrl = url.trim();
 
         // Phase 1: Nếu là Playlist, đọc danh sách Video ID trước.
@@ -7122,15 +7123,16 @@ document.getElementById('playlistPreviewContinue')
             // Xóa link Playlist khỏi form sau khi tải Preview.
             songUrlInput.value = '';
           } else {
-            alert('Không thể đọc Playlist. Vui lòng kiểm tra lại đường link.');
+            await gemsAlert('Không thể đọc Playlist. Vui lòng kiểm tra lại đường link.');
+            songUrlInput?.focus();
           }
 
           return;
         }
 
         if (!isYouTubeUrl(cleanUrl)) {
-
-          alert('❌ Vui lòng nhập link YouTube hợp lệ!');
+          await gemsAlert('❌ Vui lòng nhập link YouTube hợp lệ!');
+          songUrlInput?.focus();
           return;
         }
         const res = await fetch('/api/submit', {
@@ -7142,10 +7144,15 @@ document.getElementById('playlistPreviewContinue')
           })
         });
         const data = await res.json();
-        if (data.success) songUrlInput.value = '';
-        else alert(data.message);
+        if (data.success) {
+          songUrlInput.value = '';
+        } else {
+          await gemsAlert(data.message);
+          songUrlInput?.focus();
+        }
       } catch (e) {
-        alert('Lỗi kết nối!');
+        await gemsAlert('Lỗi kết nối!');
+        songUrlInput?.focus();
       } finally {
         btnSubmit.disabled = !isFormOpen;
       }
@@ -7156,9 +7163,7 @@ document.getElementById('playlistPreviewContinue')
 
       if (!socket.connected || !socketAuthenticated) {
         if (userData?.id != null) {
-          const waitMsg = '⏳ Đang đồng bộ kết nối máy chủ, vui lòng thử lại sau 1 giây!';
-          if (tg && tg.showAlert) tg.showAlert(waitMsg);
-          else alert(waitMsg);
+          await gemsAlert('⏳ Đang đồng bộ kết nối máy chủ, vui lòng thử lại sau 1 giây!');
         }
         return;
       }
@@ -7190,8 +7195,7 @@ document.getElementById('playlistPreviewContinue')
           if (data.code === 'SPIN_IN_PROGRESS' && isSpinning) {
             return;
           }
-          if (tg && tg.showAlert) tg.showAlert(data.message || 'Không thể quay vòng quay!');
-          else alert(data.message || 'Không thể quay vòng quay!');
+          await gemsAlert(data.message || 'Không thể quay vòng quay!');
         } else if (!isSpinning && data.winner?.id != null) {
           // Dự phòng khi HTTP response về trước hoặc gói Socket triggerSpin bị rớt/trễ:
           // kích hoạt quay ngay từ HTTP response authoritative (nếu Socket đến sau sẽ tự bỏ qua nhờ isSpinning === true).
@@ -7208,8 +7212,7 @@ document.getElementById('playlistPreviewContinue')
         }
       } catch (e) {
         clearSpinRequestInFlight();
-        if (tg && tg.showAlert) tg.showAlert('Lỗi kết nối khi quay, vui lòng thử lại!');
-        else alert('Lỗi kết nối khi quay, vui lòng thử lại!');
+        await gemsAlert('Lỗi kết nối khi quay, vui lòng thử lại!');
       }
     }
 
