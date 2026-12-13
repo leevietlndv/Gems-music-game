@@ -2672,3 +2672,670 @@ body[data-theme="tet_vietnam"] .tet-spring-lantern-right { right: 7px; animation
 @media (prefers-reduced-motion: reduce) {
   body[data-theme="tet_vietnam"] .tet-spring-lantern { animation: none !important; }
 }
+
+/* ==================== BẦU CUA ĐẠI CHIẾN (COMMUNITY CHAT GAME TAB) ==================== */
+.community-chat-game-toggle-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--gems-chat-panel-border, rgba(128, 128, 128, 0.34));
+  border-radius: 7px;
+  padding: 5px 9px;
+  background: var(--gems-chat-bubble-other, rgba(128, 128, 128, 0.14));
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+}
+.community-chat-game-toggle-btn:hover {
+  transform: translateY(-1px);
+}
+.community-chat-game-toggle-btn.is-active {
+  background: var(--bc-accent, #ff6b2c);
+  border-color: var(--bc-accent-border, rgba(255, 255, 255, 0.4));
+  color: var(--bc-accent-ink, #ffffff);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+}
+.bc-toggle-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ff3b30;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 16px;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+.bc-toggle-badge[hidden] {
+  display: none !important;
+}
+
+.community-game-panel {
+  --bc-surface: var(--gems-chat-panel-bg, rgba(0, 0, 0, 0.16));
+  --bc-card-bg: rgba(255, 255, 255, 0.08);
+  --bc-border: var(--gems-chat-panel-border, rgba(128, 128, 128, 0.28));
+  --bc-accent: #ff6b2c;
+  --bc-accent-ink: #ffffff;
+  --bc-accent-soft: rgba(255, 107, 44, 0.18);
+  --bc-win: #22c55e;
+  --bc-muted: rgba(255, 255, 255, 0.72);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--bc-surface);
+  border: 1px solid var(--bc-border);
+  font-size: 12px;
+}
+.community-game-panel[hidden],
+.community-game-panel [hidden] {
+  display: none !important;
+}
+
+.bc-top-bar,
+.bc-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bc-wallet-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--bc-card-bg);
+  border: 1px solid var(--bc-border);
+  font-weight: 800;
+}
+.bc-balance-value {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+.bc-coin-unit {
+  font-size: 10px;
+  opacity: 0.8;
+}
+.bc-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bc-mini-btn,
+.bc-primary-btn,
+.bc-start-btn,
+.bc-leave-btn,
+.bc-clear-btn,
+.bc-chip-btn,
+.bc-loan-preset {
+  font: inherit;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 1px solid var(--bc-border);
+  background: var(--bc-card-bg);
+  color: inherit;
+  font-weight: 700;
+  transition: transform 0.12s ease, opacity 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+}
+.bc-mini-btn {
+  padding: 5px 9px;
+  font-size: 11px;
+}
+.bc-mini-btn:disabled,
+.bc-primary-btn:disabled,
+.bc-start-btn:disabled,
+.bc-leave-btn:disabled,
+.bc-clear-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+.bc-relief-btn {
+  background: rgba(34, 197, 94, 0.22);
+  border-color: rgba(34, 197, 94, 0.55);
+}
+
+.bc-round-pill,
+.bc-phase-pill,
+.bc-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--bc-card-bg);
+  border: 1px solid var(--bc-border);
+}
+.bc-timer-pill {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  background: var(--bc-accent-soft);
+  border-color: var(--bc-accent);
+}
+
+.bc-toast-box,
+.bc-incoming-loan-box {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  line-height: 1.38;
+  border: 1px solid var(--bc-border);
+  background: var(--bc-card-bg);
+}
+.bc-toast-box.is-error {
+  background: rgba(239, 68, 68, 0.2);
+  border-color: rgba(239, 68, 68, 0.58);
+}
+.bc-toast-box.is-success {
+  background: rgba(34, 197, 94, 0.2);
+  border-color: rgba(34, 197, 94, 0.58);
+}
+.bc-incoming-loan-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--bc-accent-soft);
+  border-color: var(--bc-accent);
+}
+.bc-incoming-loan-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.bc-dice-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 8px;
+  border-radius: 10px;
+  background: var(--bc-card-bg);
+  border: 1px solid var(--bc-border);
+}
+.bc-dice-cup {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 44px;
+  border-radius: 16px 16px 10px 10px;
+  background: var(--bc-accent-soft);
+  border: 1.5px solid var(--bc-accent);
+  font-size: 21px;
+}
+.bc-dice-stage[data-phase="shaking"] .bc-dice-cup {
+  animation: bcCupShake 0.34s ease-in-out infinite;
+  will-change: transform;
+}
+@keyframes bcCupShake {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  25% { transform: translate3d(-5px, -2px, 0) rotate(-8deg); }
+  50% { transform: translate3d(5px, 2px, 0) rotate(8deg); }
+  75% { transform: translate3d(-4px, 1px, 0) rotate(-5deg); }
+}
+.bc-dice-results {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.bc-die-slot {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 800;
+  background: var(--bc-surface);
+  border: 1.5px solid var(--bc-border);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+.bc-dice-stage[data-phase="reveal"] .bc-die-slot {
+  border-color: var(--bc-win);
+  transform: scale(1.04);
+}
+.bc-round-outcome {
+  font-size: 11px;
+  text-align: center;
+  opacity: 0.9;
+  line-height: 1.35;
+}
+
+.bc-bet-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.bc-mascot-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 9px 5px 7px;
+  border-radius: 10px;
+  border: 1.5px solid var(--bc-border);
+  background: var(--bc-card-bg);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+.bc-mascot-card:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--bc-accent);
+}
+.bc-mascot-card:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+.bc-mascot-card.has-mybet {
+  border-color: var(--bc-accent);
+  background: var(--bc-accent-soft);
+}
+.bc-mascot-card.is-winner {
+  border-color: var(--bc-win);
+  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.28);
+}
+.bc-mascot-emoji {
+  font-size: 22px;
+  line-height: 1.1;
+}
+.bc-mascot-name {
+  font-size: 11.5px;
+  font-weight: 800;
+}
+.bc-mascot-pool {
+  font-size: 10px;
+  opacity: 0.78;
+  font-variant-numeric: tabular-nums;
+}
+.bc-mascot-mybet {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--bc-accent);
+  color: var(--bc-accent-ink);
+  font-size: 9.5px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.bc-chip-tray {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bc-chip-btn {
+  flex: 1 1 0;
+  padding: 6px 4px;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.bc-chip-btn.is-selected {
+  background: var(--bc-accent);
+  color: var(--bc-accent-ink);
+  border-color: var(--bc-accent);
+}
+.bc-clear-btn {
+  padding: 6px 10px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.bc-match-controls {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.bc-primary-btn,
+.bc-start-btn,
+.bc-leave-btn {
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.bc-primary-btn {
+  flex: 1 1 auto;
+  background: var(--bc-accent);
+  color: var(--bc-accent-ink);
+  border-color: transparent;
+}
+.bc-start-btn {
+  flex: 1 1 auto;
+  background: #22c55e;
+  color: #ffffff;
+  border-color: transparent;
+}
+.bc-leave-btn {
+  padding: 8px 11px;
+}
+
+.bc-podium-box {
+  padding: 9px;
+  border-radius: 9px;
+  background: var(--bc-accent-soft);
+  border: 1px solid var(--bc-accent);
+}
+.bc-podium-title {
+  font-size: 12px;
+  font-weight: 900;
+  margin-bottom: 5px;
+}
+.bc-podium-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bc-podium-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.bc-history-section,
+.bc-players-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.bc-players-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.bc-section-label,
+.bc-players-count {
+  font-size: 11px;
+  font-weight: 800;
+  opacity: 0.86;
+}
+.bc-history-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.bc-history-pill {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--bc-card-bg);
+  border: 1px solid var(--bc-border);
+  font-size: 11px;
+  white-space: nowrap;
+}
+.bc-muted {
+  font-size: 11px;
+  opacity: 0.65;
+}
+.bc-players-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+.bc-player-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  background: var(--bc-card-bg);
+  border: 1px solid var(--bc-border);
+  min-width: 0;
+}
+.bc-player-row.is-me {
+  border-color: var(--bc-accent);
+}
+.bc-player-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  object-fit: cover;
+  flex: 0 0 auto;
+  background: rgba(128, 128, 128, 0.25);
+}
+.bc-player-info {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.bc-player-name {
+  font-size: 11px;
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bc-player-sub {
+  font-size: 10px;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Loan Modal */
+.bc-loan-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 99990;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(6, 10, 22, 0.72);
+  backdrop-filter: blur(5px);
+}
+.bc-loan-modal-card {
+  width: 100%;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #171c2b;
+  color: #f4f6fb;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.48);
+}
+.bc-loan-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bc-loan-modal-title {
+  font-size: 13.5px;
+  font-weight: 900;
+}
+.bc-loan-close-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  cursor: pointer;
+}
+.bc-loan-field-label {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.86;
+}
+.bc-loan-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font: inherit;
+  font-size: 12.5px;
+}
+.bc-loan-input option {
+  background: #171c2b;
+  color: #ffffff;
+}
+.bc-loan-quick-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.bc-loan-preset {
+  padding: 7px 9px;
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+.bc-loan-amt-input {
+  flex: 1 1 auto;
+}
+.bc-loan-error {
+  font-size: 11px;
+  color: #fca5a5;
+  font-weight: 700;
+}
+.bc-loan-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+.bc-loan-modal-actions .bc-mini-btn {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.22);
+  padding: 8px 12px;
+}
+.bc-loan-modal-actions .bc-primary-btn {
+  flex: 0 0 auto;
+  background: #ff6b2c;
+  color: #ffffff;
+}
+
+/* Light/Specialty Theme Harmony Across All 8 Themes */
+body[data-theme="default"] .community-game-panel {
+  --bc-card-bg: rgba(255, 255, 255, 0.72);
+  --bc-accent: #6c5ce7;
+}
+body[data-theme="cyber"] .community-game-panel {
+  --bc-surface: rgba(8, 12, 22, 0.84);
+  --bc-card-bg: rgba(16, 23, 39, 0.9);
+  --bc-border: rgba(0, 240, 255, 0.34);
+  --bc-accent: #fcee09;
+  --bc-accent-ink: #080b12;
+  --bc-accent-soft: rgba(252, 238, 9, 0.14);
+}
+body[data-theme="neon-glass"] .community-game-panel {
+  --bc-surface: rgba(18, 25, 62, 0.42);
+  --bc-card-bg: rgba(255, 255, 255, 0.08);
+  --bc-border: rgba(167, 196, 255, 0.28);
+  --bc-accent: #7c6bff;
+  --bc-accent-soft: rgba(124, 107, 255, 0.22);
+}
+body[data-theme="sport_arena"] .community-game-panel {
+  --bc-surface: #f4f5f9;
+  --bc-card-bg: #ffffff;
+  --bc-border: #18181f;
+  --bc-accent: #ff4d1a;
+  --bc-accent-ink: #ffffff;
+  --bc-accent-soft: rgba(255, 77, 26, 0.12);
+  color: #16161c;
+}
+body[data-theme="sport_arena"] .community-chat-game-toggle-btn {
+  background: #ffffff;
+  border: 2px solid #18181f;
+  color: #18181f;
+}
+body[data-theme="sport_arena"] .community-chat-game-toggle-btn.is-active {
+  background: #ff4d1a;
+  color: #ffffff;
+}
+body[data-theme="retro_cassette"] .community-game-panel {
+  --bc-surface: #f4eedf;
+  --bc-card-bg: #fbf7ee;
+  --bc-border: #2a241d;
+  --bc-accent: #ea580c;
+  --bc-accent-ink: #ffffff;
+  --bc-accent-soft: rgba(234, 88, 12, 0.13);
+  color: #241e18;
+}
+body[data-theme="retro_cassette"] .community-chat-game-toggle-btn {
+  background: #efe5cf;
+  border: 1.5px solid #2a241d;
+  color: #241e18;
+}
+body[data-theme="retro_cassette"] .community-chat-game-toggle-btn.is-active {
+  background: #ea580c;
+  color: #ffffff;
+}
+body[data-theme="tet_vietnam"] .community-game-panel {
+  --bc-surface: rgba(74, 14, 14, 0.82);
+  --bc-card-bg: rgba(112, 22, 22, 0.72);
+  --bc-border: rgba(246, 201, 69, 0.45);
+  --bc-accent: #f6c945;
+  --bc-accent-ink: #4a0e0e;
+  --bc-accent-soft: rgba(246, 201, 69, 0.18);
+  color: #fff6db;
+}
+body[data-theme="christmas_victorian"] .community-game-panel {
+  --bc-surface: rgba(22, 16, 19, 0.85);
+  --bc-card-bg: rgba(42, 27, 29, 0.76);
+  --bc-border: rgba(212, 168, 83, 0.42);
+  --bc-accent: #d4a853;
+  --bc-accent-ink: #1e1312;
+  --bc-accent-soft: rgba(212, 168, 83, 0.18);
+  color: #f6ead7;
+}
+body[data-theme="christmas"] .community-game-panel {
+  --bc-surface: rgba(255, 250, 240, 0.9);
+  --bc-card-bg: #ffffff;
+  --bc-border: rgba(180, 48, 48, 0.28);
+  --bc-accent: #c62828;
+  --bc-accent-ink: #ffffff;
+  --bc-accent-soft: rgba(198, 40, 40, 0.12);
+  color: #2c1e1e;
+}
+@media (max-width: 600px) {
+  .bc-players-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .community-chat-game-toggle-btn {
+    padding: 5px 7px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bc-dice-stage[data-phase="shaking"] .bc-dice-cup {
+    animation: none !important;
+  }
+}

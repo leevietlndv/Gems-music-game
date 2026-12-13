@@ -123,6 +123,14 @@
     const userData = getTelegramUserData();
     const socket = io({ autoConnect: false });
 
+    window.GemsGameBridge = {
+      getSocket: () => socket,
+      getTelegramId: () => (userData?.id ? String(userData.id) : null),
+      isAdmin: () => window.isAdmin === true,
+      isAuthenticated: () => socketAuthenticated === true,
+    };
+    window.dispatchEvent(new CustomEvent('gems-game-bridge-ready'));
+
     // Phase 3D: chuyển sự kiện Theme từ Socket.IO hiện có sang Theme controller.
     // Không tạo socket mới; server chỉ gửi sự kiện trong room của Telegram ID đã xác thực.
     socket.on('userThemeUpdated', (payload = {}) => {
@@ -2581,6 +2589,7 @@ async function sendCommunityChatMessage() {
     socket.on('communityChatMessage', (message) => {
       // Sự kiện chỉ được server phát cho socket đã xác thực trong phòng chung.
       upsertCommunityChatMessage(message, true);
+      window.dispatchEvent(new CustomEvent('gems-game-chat-message', { detail: message }));
     });
     socket.on('communityChatMessageEdited', (updated) => {
       if (!updated || updated.id == null) return;
@@ -2746,6 +2755,9 @@ async function sendCommunityChatMessage() {
         communityChatBackgroundManager.hidden = true;
       }
       if (socketAuthenticated) loadCommunityChatBackgroundLibrary();
+      window.dispatchEvent(new CustomEvent('gems-game-auth-updated', {
+        detail: { authenticated: socketAuthenticated, isAdmin: window.isAdmin }
+      }));
       updateNavbarAdminUI();
       updateScriptSettingsAdminUI();
       updatePlaybackTimelineAccess();

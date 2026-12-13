@@ -455,6 +455,18 @@ async function initDatabase() {
     ON CONFLICT (telegram_id) DO NOTHING
   `);
 
+  // Community Game — Bầu Cua Đại Chiến: ví Xu bền vững theo tài khoản Telegram.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS game_wallets (
+      telegram_id TEXT PRIMARY KEY,
+      balance BIGINT NOT NULL DEFAULT 2000 CHECK (balance >= 0),
+      total_won BIGINT NOT NULL DEFAULT 0,
+      matches_won INTEGER NOT NULL DEFAULT 0,
+      last_relief_at TIMESTAMPTZ,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
   console.log('🗄️ PostgreSQL: Database ready');
 }
 
@@ -3520,6 +3532,987 @@ const reactionsResult = await client.query(`
 
 // ==================== END COMMUNITY CHAT REACTION API ====================
 
+// ==================== COMMUNITY GAME: BẦU CUA ĐẠI CHIẾN (15 NGƯỜI / 10 VÁN) ====================
+const BAUCUA_MAX_PLAYERS = 15;
+const BAUCUA_TOTAL_ROUNDS = 10;
+const BAUCUA_BET_DURATION_MS = 15000;
+const BAUCUA_SHAKE_DURATION_MS = 3500;
+const BAUCUA_REVEAL_DURATION_MS = 4500;
+const BAUCUA_PODIUM_DURATION_MS = 8000;
+const BAUCUA_INITIAL_BALANCE = 2000;
+const BAUCUA_RELIEF_AMOUNT = 300;
+const BAUCUA_RELIEF_COOLDOWN_MS = 15 * 60 * 1000;
+const BAUCUA_LOAN_MIN_AMOUNT = 10;
+const BAUCUA_LOAN_MAX_AMOUNT = 500;
+const BAUCUA_LOAN_TTL_MS = 90 * 1000;
+const BAUCUA_MASCOTS = ['nai', 'bau', 'ga', 'ca', 'cua', 'tom'];
+const BAUCUA_MASCOT_LABELS = {
+  nai: '🦌 Nai',
+  bau: '🎃 Bầu',
+  ga: '🐓 Gà',
+  ca: '🐟 Cá',
+  cua: '🦀 Cua',
+  tom: '🦐 Tôm'
+};
+const BAUCUA_ALLOWED_CHIPS = new Set([50, 100, 200, 500]);
+
+let bauCuaMutationQueue = Promise.resolve();
+function enqueueBauCuaMutation(task) {
+  const run = bauCuaMutationQueue.then(task, task);
+  bauCuaMutationQueue = run.catch(() => {});
+  return run;
+}
+
+function createEmptyMascotBets() {
+  return { nai: 0, bau: 0, ga: 0, ca: 0, cua: 0, tom: 0 };
+}
+
+const bauCuaRoom = {
+  phase: 'lobby', // lobby | betting | shaking | reveal | podium
+  round: 0,
+  totalRounds: BAUCUA_TOTAL_ROUNDS,
+  maxPlayers: BAUCUA_MAX_PLAYERS,
+  hostTelegramId: null,
+  players: new Map(),
+  dice: [],
+  history: [],
+  podium: [],
+  phaseEndsAt: null,
+  phaseTimer: null,
+  phaseToken: 0
+};
+
+const pendingCoinLoans = new Map(); // loanId -> { id, fromTelegramId, fromName, toTelegramId, toName, amount, note, createdAt, expiresAt, timer }
+
+function clearBauCuaPhaseTimer() {
+  if (bauCuaRoom.phaseTimer) {
+    clearTimeout(bauCuaRoom.phaseTimer);
+    bauCuaRoom.phaseTimer = null;
+  }
+  bauCuaRoom.phaseEndsAt = null;
+  bauCuaRoom.phaseToken += 1;
+}
+
+function scheduleBauCuaNextPhase(delayMs, callback) {
+  clearBauCuaPhaseTimer();
+  const token = bauCuaRoom.phaseToken;
+  const safeDelay = Math.max(200, Number(delayMs) || 0);
+  bauCuaRoom.phaseEndsAt = Date.now() + safeDelay;
+  bauCuaRoom.phaseTimer = setTimeout(() => {
+    bauCuaRoom.phaseTimer = null;
+    enqueueBauCuaMutation(async () => {
+      if (token !== bauCuaRoom.phaseToken) return;
+      await callback();
+    }).catch(error => {
+      console.error('❌ Bầu Cua phase transition error:', error);
+    });
+  }, safeDelay);
+}
+
+async function ensureGameWallet(telegramId, client = pool) {
+  const id = String(telegramId || '').trim();
+  if (!id) throw new Error('Thiếu Telegram ID');
+
+  await client.query(`
+    INSERT INTO game_wallets (telegram_id, balance)
+    VALUES ($1, $2)
+    ON CONFLICT (telegram_id) DO NOTHING
+  `, [id, BAUCUA_INITIAL_BALANCE]);
+
+  const res = await client.query(`
+    SELECT
+      telegram_id AS "telegramId",
+      balance,
+      total_won AS "totalWon",
+      matches_won AS "matchesWon",
+      last_relief_at AS "lastReliefAt"
+    FROM game_wallets
+    WHERE telegram_id = $1
+    LIMIT 1
+  `, [id]);
+
+  const row = res.rows[0] || {};
+  return {
+    telegramId: id,
+    balance: Math.max(0, Number(row.balance) || 0),
+    totalWon: Number(row.totalWon) || 0,
+    matchesWon: Number(row.matchesWon) || 0,
+    lastReliefAt: row.lastReliefAt ? new Date(row.lastReliefAt).getTime() : null
+  };
+}
+
+async function fetchTelegramUserProfiles(telegramIds) {
+  const ids = Array.from(new Set(telegramIds.map(id => String(id)).filter(Boolean)));
+  const profiles = new Map();
+  if (ids.length === 0) return profiles;
+
+  const cloudinaryConfig = getCloudinaryConfig();
+  const res = await pool.query(`
+    SELECT
+      u.telegram_id AS "telegramId",
+      u.username,
+      u.first_name AS "firstName",
+      u.last_name AS "lastName",
+      u.avatar_key AS "avatarKey",
+      COALESCE(w.balance, $2) AS balance,
+      COALESCE(w.matches_won, 0) AS "matchesWon"
+    FROM users u
+    LEFT JOIN game_wallets w ON w.telegram_id = u.telegram_id
+    WHERE u.telegram_id = ANY($1::text[])
+  `, [ids, BAUCUA_INITIAL_BALANCE]);
+
+  for (const row of res.rows) {
+    const id = String(row.telegramId);
+    const onlineEntry = onlineUsers.get(id);
+    const fullName = [row.firstName, row.lastName].filter(Boolean).join(' ').trim();
+    const displayName = onlineEntry?.name || fullName || (row.username ? `@${row.username}` : 'Người chơi');
+    const avatarUrl = row.avatarKey && cloudinaryConfig.cloudName
+      ? `https://res.cloudinary.com/${cloudinaryConfig.cloudName}/image/upload/${row.avatarKey}`
+      : null;
+
+    profiles.set(id, {
+      telegramId: id,
+      name: displayName,
+      avatarUrl,
+      balance: Math.max(0, Number(row.balance) || 0),
+      matchesWon: Number(row.matchesWon) || 0
+    });
+  }
+
+  for (const id of ids) {
+    if (!profiles.has(id)) {
+      const onlineEntry = onlineUsers.get(id);
+      profiles.set(id, {
+        telegramId: id,
+        name: onlineEntry?.name || 'Người chơi',
+        avatarUrl: null,
+        balance: BAUCUA_INITIAL_BALANCE,
+        matchesWon: 0
+      });
+    }
+  }
+
+  return profiles;
+}
+
+function getPlayerBetTotal(player) {
+  if (!player?.bets) return 0;
+  return BAUCUA_MASCOTS.reduce((sum, key) => sum + (Number(player.bets[key]) || 0), 0);
+}
+
+function getPoolTotals() {
+  const totals = createEmptyMascotBets();
+  for (const player of bauCuaRoom.players.values()) {
+    for (const mascot of BAUCUA_MASCOTS) {
+      totals[mascot] += Number(player.bets?.[mascot]) || 0;
+    }
+  }
+  return totals;
+}
+
+function buildBauCuaPublicRoomPayload(profilesMap) {
+  const playersList = Array.from(bauCuaRoom.players.values())
+    .sort((a, b) => a.joinedAt - b.joinedAt)
+    .map((p, index) => {
+      const profile = profilesMap.get(p.telegramId);
+      const balance = profile ? profile.balance : p.balance;
+      p.balance = balance;
+      if (profile?.name) p.name = profile.name;
+      if (profile?.avatarUrl !== undefined) p.avatarUrl = profile.avatarUrl;
+      return {
+        slot: index + 1,
+        telegramId: p.telegramId,
+        name: p.name,
+        avatarUrl: p.avatarUrl || null,
+        balance,
+        netProfit: Number(p.netProfit) || 0,
+        lastRoundNet: Number(p.lastRoundNet) || 0,
+        lastRoundPayout: Number(p.lastRoundPayout) || 0,
+        isHost: p.telegramId === bauCuaRoom.hostTelegramId,
+        bets: { ...p.bets },
+        betTotal: getPlayerBetTotal(p)
+      };
+    });
+
+  return {
+    phase: bauCuaRoom.phase,
+    round: bauCuaRoom.round,
+    totalRounds: bauCuaRoom.totalRounds,
+    maxPlayers: bauCuaRoom.maxPlayers,
+    hostTelegramId: bauCuaRoom.hostTelegramId,
+    players: playersList,
+    poolTotals: getPoolTotals(),
+    dice: bauCuaRoom.phase === 'shaking' ? [] : [...bauCuaRoom.dice],
+    history: [...bauCuaRoom.history],
+    podium: [...bauCuaRoom.podium],
+    phaseEndsAt: bauCuaRoom.phaseEndsAt,
+    serverNow: Date.now()
+  };
+}
+
+function formatCoinVi(value) {
+  return Number(value || 0).toLocaleString('vi-VN');
+}
+
+async function postSystemCommunityChatAnnouncement(text) {
+  const cleanText = String(text ?? '').trim();
+  if (!cleanText) return null;
+
+  const result = await pool.query(`
+    INSERT INTO community_chat_messages (
+      telegram_id,
+      sender_name,
+      message,
+      expires_at
+    )
+    VALUES (
+      $1,
+      $2,
+      $3,
+      CURRENT_TIMESTAMP + ($4 * INTERVAL '1 hour')
+    )
+    RETURNING
+      id,
+      telegram_id AS "telegramId",
+      sender_name AS "senderName",
+      message,
+      created_at AS "createdAt",
+      expires_at AS "expiresAt",
+      edited_at AS "editedAt",
+      is_emphasized AS "isEmphasized"
+  `, [
+    'system:baucua',
+    '🎲 Bầu Cua GEMS',
+    cleanText,
+    COMMUNITY_CHAT_RETENTION_HOURS
+  ]);
+
+  const saved = result.rows[0];
+  const { telegramId: _sysId, ...publicMessage } = saved;
+  const payload = {
+    ...publicMessage,
+    avatarUrl: null,
+    reactions: [],
+    replyTo: null,
+    hasBeenRead: false,
+    isOwn: false
+  };
+
+  io.to(COMMUNITY_CHAT_ROOM).emit('communityChatMessage', payload);
+  return payload;
+}
+
+async function broadcastBauCuaRoomState() {
+  const candidateIds = new Set([
+    ...bauCuaRoom.players.keys(),
+    ...onlineUsers.keys()
+  ]);
+  const profilesMap = await fetchTelegramUserProfiles(Array.from(candidateIds));
+  const roomPayload = buildBauCuaPublicRoomPayload(profilesMap);
+  const candidatesList = Array.from(profilesMap.values())
+    .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+
+  io.to(COMMUNITY_CHAT_ROOM).emit('baucua:state', {
+    room: roomPayload,
+    onlineDirectory: candidatesList
+  });
+
+  // Đẩy số dư ví mới nhất cho từng thành viên đang tham gia trong phòng.
+  for (const player of bauCuaRoom.players.values()) {
+    const profile = profilesMap.get(player.telegramId);
+    if (profile) {
+      io.to(`myplaylist:${player.telegramId}`).emit('baucua:wallet', {
+        telegramId: player.telegramId,
+        balance: profile.balance,
+        matchesWon: profile.matchesWon
+      });
+    }
+  }
+}
+
+async function emitBauCuaPersonalSnapshot(socket) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+
+  const wallet = await ensureGameWallet(telegramId);
+  const candidateIds = new Set([
+    telegramId,
+    ...bauCuaRoom.players.keys(),
+    ...onlineUsers.keys()
+  ]);
+  const profilesMap = await fetchTelegramUserProfiles(Array.from(candidateIds));
+  const roomPayload = buildBauCuaPublicRoomPayload(profilesMap);
+  const candidatesList = Array.from(profilesMap.values())
+    .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+
+  const incomingLoans = [];
+  let outgoingLoan = null;
+  for (const loan of pendingCoinLoans.values()) {
+    if (loan.toTelegramId === telegramId) {
+      incomingLoans.push({
+        id: loan.id,
+        fromTelegramId: loan.fromTelegramId,
+        fromName: loan.fromName,
+        amount: loan.amount,
+        note: loan.note,
+        expiresAt: loan.expiresAt
+      });
+    } else if (loan.fromTelegramId === telegramId) {
+      outgoingLoan = {
+        id: loan.id,
+        toTelegramId: loan.toTelegramId,
+        toName: loan.toName,
+        amount: loan.amount,
+        note: loan.note,
+        expiresAt: loan.expiresAt
+      };
+    }
+  }
+
+  socket.emit('baucua:state', {
+    room: roomPayload,
+    onlineDirectory: candidatesList
+  });
+  socket.emit('baucua:wallet', {
+    telegramId,
+    balance: wallet.balance,
+    matchesWon: wallet.matchesWon,
+    lastReliefAt: wallet.lastReliefAt
+  });
+  socket.emit('baucua:loansSnapshot', {
+    incomingLoans,
+    outgoingLoan
+  });
+}
+
+async function handleBauCuaGetStateSocket(socket) {
+  await emitBauCuaPersonalSnapshot(socket);
+}
+
+async function beginBauCuaBettingRound(nextRound) {
+  bauCuaRoom.phase = 'betting';
+  bauCuaRoom.round = nextRound;
+  bauCuaRoom.dice = [];
+  if (nextRound === 1) {
+    bauCuaRoom.history = [];
+    bauCuaRoom.podium = [];
+    for (const p of bauCuaRoom.players.values()) {
+      p.netProfit = 0;
+    }
+  }
+  for (const p of bauCuaRoom.players.values()) {
+    p.bets = createEmptyMascotBets();
+    p.lastRoundNet = 0;
+    p.lastRoundPayout = 0;
+  }
+
+  scheduleBauCuaNextPhase(BAUCUA_BET_DURATION_MS, runBauCuaShakePhase);
+  await broadcastBauCuaRoomState();
+}
+
+async function runBauCuaShakePhase() {
+  if (bauCuaRoom.players.size === 0) {
+    clearBauCuaPhaseTimer();
+    bauCuaRoom.phase = 'lobby';
+    bauCuaRoom.round = 0;
+    bauCuaRoom.hostTelegramId = null;
+    await broadcastBauCuaRoomState();
+    return;
+  }
+
+  bauCuaRoom.phase = 'shaking';
+  // Sinh trước kết quả mật mã học nhưng CHƯA phát ra ngoài cho tới pha reveal.
+  bauCuaRoom.dice = [
+    BAUCUA_MASCOTS[crypto.randomInt(0, BAUCUA_MASCOTS.length)],
+    BAUCUA_MASCOTS[crypto.randomInt(0, BAUCUA_MASCOTS.length)],
+    BAUCUA_MASCOTS[crypto.randomInt(0, BAUCUA_MASCOTS.length)]
+  ];
+
+  scheduleBauCuaNextPhase(BAUCUA_SHAKE_DURATION_MS, runBauCuaRevealPhase);
+  await broadcastBauCuaRoomState();
+}
+
+async function runBauCuaRevealPhase() {
+  const dice = bauCuaRoom.dice.length === 3
+    ? bauCuaRoom.dice
+    : [
+      BAUCUA_MASCOTS[crypto.randomInt(0, BAUCUA_MASCOTS.length)],
+      BAUCUA_MASCOTS[crypto.randomInt(0, BAUCUA_MASCOTS.length)],
+      BAUCUA_MASCOTS[crypto.randomInt(0, BAUCUA_MASCOTS.length)]
+    ];
+  bauCuaRoom.dice = dice;
+  bauCuaRoom.phase = 'reveal';
+
+  const counts = createEmptyMascotBets();
+  for (const face of dice) {
+    counts[face] = (counts[face] || 0) + 1;
+  }
+
+  const payouts = [];
+  for (const player of bauCuaRoom.players.values()) {
+    const stakeTotal = getPlayerBetTotal(player);
+    let payout = 0;
+    for (const mascot of BAUCUA_MASCOTS) {
+      const stake = Number(player.bets?.[mascot]) || 0;
+      if (stake > 0 && counts[mascot] > 0) {
+        payout += stake * (1 + counts[mascot]);
+      }
+    }
+    const net = payout - stakeTotal;
+    player.lastRoundNet = net;
+    player.lastRoundPayout = payout;
+    player.netProfit = (Number(player.netProfit) || 0) + net;
+    if (payout > 0 || net > 0) {
+      payouts.push({
+        telegramId: player.telegramId,
+        payout,
+        wonDelta: Math.max(0, net)
+      });
+    }
+  }
+
+  if (payouts.length > 0) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      for (const item of payouts) {
+        await ensureGameWallet(item.telegramId, client);
+        await client.query(`
+          UPDATE game_wallets
+          SET
+            balance = balance + $2,
+            total_won = total_won + $3,
+            updated_at = CURRENT_TIMESTAMP
+          WHERE telegram_id = $1
+        `, [item.telegramId, item.payout, item.wonDelta]);
+      }
+      await client.query('COMMIT');
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  bauCuaRoom.history.unshift({
+    round: bauCuaRoom.round,
+    dice: [...dice]
+  });
+  if (bauCuaRoom.history.length > 5) {
+    bauCuaRoom.history.length = 5;
+  }
+
+  if (bauCuaRoom.round >= BAUCUA_TOTAL_ROUNDS) {
+    scheduleBauCuaNextPhase(BAUCUA_REVEAL_DURATION_MS, runBauCuaPodiumPhase);
+  } else {
+    const nextRound = bauCuaRoom.round + 1;
+    scheduleBauCuaNextPhase(BAUCUA_REVEAL_DURATION_MS, () => beginBauCuaBettingRound(nextRound));
+  }
+
+  await broadcastBauCuaRoomState();
+}
+
+async function runBauCuaPodiumPhase() {
+  bauCuaRoom.phase = 'podium';
+
+  const profilesMap = await fetchTelegramUserProfiles(Array.from(bauCuaRoom.players.keys()));
+  const ranked = Array.from(bauCuaRoom.players.values())
+    .map((p) => {
+      const profile = profilesMap.get(p.telegramId);
+      const balance = profile ? profile.balance : p.balance;
+      return {
+        telegramId: p.telegramId,
+        name: profile?.name || p.name || 'Người chơi',
+        avatarUrl: profile?.avatarUrl || p.avatarUrl || null,
+        netProfit: Number(p.netProfit) || 0,
+        balance
+      };
+    })
+    .sort((a, b) => {
+      if (b.netProfit !== a.netProfit) return b.netProfit - a.netProfit;
+      return b.balance - a.balance;
+    });
+
+  bauCuaRoom.podium = ranked;
+
+  const champion = ranked[0] || null;
+  if (champion) {
+    try {
+      await ensureGameWallet(champion.telegramId);
+      await pool.query(`
+        UPDATE game_wallets
+        SET matches_won = matches_won + 1, updated_at = CURRENT_TIMESTAMP
+        WHERE telegram_id = $1
+      `, [champion.telegramId]);
+    } catch (err) {
+      console.error('❌ Lỗi cập nhật matches_won Bầu Cua:', err);
+    }
+
+    const runnerUp = ranked[1] || null;
+    const formatNet = (n) => (n >= 0 ? `+${formatCoinVi(n)}` : formatCoinVi(n));
+    let announcement = `🏆 Khép lại ${BAUCUA_TOTAL_ROUNDS} ván Bầu Cua Đại Chiến! Quán quân: ${champion.name} (${formatNet(champion.netProfit)} Xu)`;
+    if (runnerUp) {
+      announcement += ` · Á quân: ${runnerUp.name} (${formatNet(runnerUp.netProfit)} Xu)`;
+    }
+    announcement += '. Chúc mừng! 🎉';
+
+    postSystemCommunityChatAnnouncement(announcement).catch(err => {
+      console.error('❌ Lỗi đăng thông báo Quán quân vào Chat:', err);
+    });
+  }
+
+  scheduleBauCuaNextPhase(BAUCUA_PODIUM_DURATION_MS, resetBauCuaToLobby);
+  await broadcastBauCuaRoomState();
+}
+
+async function resetBauCuaToLobby() {
+  clearBauCuaPhaseTimer();
+  bauCuaRoom.phase = 'lobby';
+  bauCuaRoom.round = 0;
+  bauCuaRoom.dice = [];
+  for (const p of bauCuaRoom.players.values()) {
+    p.bets = createEmptyMascotBets();
+    p.netProfit = 0;
+    p.lastRoundNet = 0;
+    p.lastRoundPayout = 0;
+  }
+  await broadcastBauCuaRoomState();
+}
+
+async function handleBauCuaJoin(socket) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+
+  const wallet = await ensureGameWallet(telegramId);
+  if (bauCuaRoom.players.has(telegramId)) {
+    await emitBauCuaPersonalSnapshot(socket);
+    return;
+  }
+
+  if (bauCuaRoom.players.size >= BAUCUA_MAX_PLAYERS) {
+    socket.emit('baucua:error', {
+      message: `Sảnh đã đủ tối đa ${BAUCUA_MAX_PLAYERS} người chơi!`
+    });
+    return;
+  }
+
+  const profiles = await fetchTelegramUserProfiles([telegramId]);
+  const profile = profiles.get(telegramId);
+
+  bauCuaRoom.players.set(telegramId, {
+    telegramId,
+    name: profile?.name || 'Người chơi',
+    avatarUrl: profile?.avatarUrl || null,
+    joinedAt: Date.now(),
+    balance: wallet.balance,
+    netProfit: 0,
+    lastRoundNet: 0,
+    lastRoundPayout: 0,
+    bets: createEmptyMascotBets()
+  });
+
+  if (!bauCuaRoom.hostTelegramId || !bauCuaRoom.players.has(bauCuaRoom.hostTelegramId)) {
+    bauCuaRoom.hostTelegramId = telegramId;
+  }
+
+  await broadcastBauCuaRoomState();
+}
+
+async function handleBauCuaLeave(socket) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+
+  const player = bauCuaRoom.players.get(telegramId);
+  if (!player) return;
+
+  if (bauCuaRoom.phase === 'shaking') {
+    socket.emit('baucua:error', {
+      message: '🎲 Đĩa đang lắc, vui lòng chờ mở bát xong vài giây nhé!'
+    });
+    return;
+  }
+
+  const refund = bauCuaRoom.phase === 'betting' ? getPlayerBetTotal(player) : 0;
+  if (refund > 0) {
+    await pool.query(`
+      UPDATE game_wallets
+      SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1
+    `, [telegramId, refund]);
+  }
+
+  bauCuaRoom.players.delete(telegramId);
+
+  if (bauCuaRoom.players.size === 0) {
+    bauCuaRoom.hostTelegramId = null;
+    clearBauCuaPhaseTimer();
+    bauCuaRoom.phase = 'lobby';
+    bauCuaRoom.round = 0;
+    bauCuaRoom.dice = [];
+    bauCuaRoom.history = [];
+    bauCuaRoom.podium = [];
+  } else if (bauCuaRoom.hostTelegramId === telegramId) {
+    const remaining = Array.from(bauCuaRoom.players.values()).sort((a, b) => a.joinedAt - b.joinedAt);
+    bauCuaRoom.hostTelegramId = remaining[0]?.telegramId || null;
+  }
+
+  await broadcastBauCuaRoomState();
+}
+
+async function handleBauCuaStartMatch(socket) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+
+  const isRoomHost = bauCuaRoom.hostTelegramId === telegramId;
+  const isAdminUser = socket.isAdmin === true;
+
+  if (!isRoomHost && !isAdminUser) {
+    socket.emit('baucua:error', {
+      message: 'Chỉ Chủ sảnh hoặc Admin mới có quyền bắt đầu trận!'
+    });
+    return;
+  }
+
+  if (bauCuaRoom.phase !== 'lobby' && bauCuaRoom.phase !== 'podium') {
+    socket.emit('baucua:error', {
+      message: 'Trận đấu đang diễn ra rồi!'
+    });
+    return;
+  }
+
+  if (bauCuaRoom.players.size === 0) {
+    await handleBauCuaJoin(socket);
+  }
+
+  await beginBauCuaBettingRound(1);
+}
+
+async function handleBauCuaPlaceBet(socket, payload = {}) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+
+  if (bauCuaRoom.phase !== 'betting') {
+    socket.emit('baucua:error', { message: 'Hiện không trong thời gian đặt cược!' });
+    return;
+  }
+
+  const player = bauCuaRoom.players.get(telegramId);
+  if (!player) {
+    socket.emit('baucua:error', { message: 'Hãy bấm Tham gia sảnh trước khi đặt cược!' });
+    return;
+  }
+
+  const mascot = String(payload.mascot || '').trim();
+  const amount = Number.parseInt(payload.amount, 10);
+  if (!BAUCUA_MASCOTS.includes(mascot) || !BAUCUA_ALLOWED_CHIPS.has(amount)) {
+    socket.emit('baucua:error', { message: 'Lựa chọn linh vật hoặc mức cược không hợp lệ.' });
+    return;
+  }
+
+  await ensureGameWallet(telegramId);
+  const debitResult = await pool.query(`
+    UPDATE game_wallets
+    SET balance = balance - $2, updated_at = CURRENT_TIMESTAMP
+    WHERE telegram_id = $1 AND balance >= $2
+    RETURNING balance
+  `, [telegramId, amount]);
+
+  if (debitResult.rowCount === 0) {
+    socket.emit('baucua:error', {
+      message: 'Không đủ Xu! Bạn có thể bấm 🤝 Vay Xu bạn bè hoặc nhận trợ cấp khi về 0 Xu.'
+    });
+    return;
+  }
+
+  player.balance = Number(debitResult.rows[0].balance) || 0;
+  player.bets[mascot] = (Number(player.bets[mascot]) || 0) + amount;
+
+  await broadcastBauCuaRoomState();
+}
+
+async function handleBauCuaClearBets(socket) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+
+  if (bauCuaRoom.phase !== 'betting') {
+    socket.emit('baucua:error', { message: 'Chỉ được hoàn cược khi đang mở đặt cược!' });
+    return;
+  }
+
+  const player = bauCuaRoom.players.get(telegramId);
+  if (!player) return;
+
+  const refund = getPlayerBetTotal(player);
+  if (refund <= 0) return;
+
+  const creditResult = await pool.query(`
+    UPDATE game_wallets
+    SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP
+    WHERE telegram_id = $1
+    RETURNING balance
+  `, [telegramId, refund]);
+
+  player.bets = createEmptyMascotBets();
+  player.balance = Number(creditResult.rows[0]?.balance) || player.balance;
+
+  await broadcastBauCuaRoomState();
+}
+
+async function handleBauCuaClaimRelief(socket) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+
+  const player = bauCuaRoom.players.get(telegramId);
+  const pendingBet = player ? getPlayerBetTotal(player) : 0;
+  const wallet = await ensureGameWallet(telegramId);
+
+  if (wallet.balance > 0 || pendingBet > 0) {
+    socket.emit('baucua:error', {
+      message: 'Chỉ được nhận trợ cấp 300 Xu khi ví đã về 0 Xu và không còn cược trên bàn!'
+    });
+    return;
+  }
+
+  if (wallet.lastReliefAt != null) {
+    const elapsed = Date.now() - wallet.lastReliefAt;
+    if (elapsed < BAUCUA_RELIEF_COOLDOWN_MS) {
+      const waitMin = Math.ceil((BAUCUA_RELIEF_COOLDOWN_MS - elapsed) / 60000);
+      socket.emit('baucua:error', {
+        message: `Bạn vừa nhận trợ cấp gần đây. Vui lòng đợi ${waitMin} phút hoặc thử 🤝 Vay Xu bạn bè!`
+      });
+      return;
+    }
+  }
+
+  const res = await pool.query(`
+    UPDATE game_wallets
+    SET
+      balance = balance + $2,
+      last_relief_at = CURRENT_TIMESTAMP,
+      updated_at = CURRENT_TIMESTAMP
+    WHERE telegram_id = $1 AND balance = 0
+    RETURNING balance, last_relief_at AS "lastReliefAt"
+  `, [telegramId, BAUCUA_RELIEF_AMOUNT]);
+
+  if (res.rowCount > 0) {
+    if (player) player.balance = Number(res.rows[0].balance) || BAUCUA_RELIEF_AMOUNT;
+    socket.emit('baucua:toast', {
+      type: 'success',
+      message: `🎁 Đã nhận trợ cấp miễn phí +${BAUCUA_RELIEF_AMOUNT} Xu!`
+    });
+    await broadcastBauCuaRoomState();
+  }
+}
+
+async function handleBauCuaLoanRequest(socket, payload = {}) {
+  const fromTelegramId = String(socket.telegramId || '');
+  const toTelegramId = String(payload.targetTelegramId || '').trim();
+  const amount = Number.parseInt(payload.amount, 10);
+  const noteRaw = String(payload.note ?? '').trim().replace(/\s+/g, ' ');
+  const note = Array.from(noteRaw).slice(0, 80).join('');
+
+  if (!fromTelegramId || !toTelegramId || fromTelegramId === toTelegramId) {
+    socket.emit('baucua:error', { message: 'Vui lòng chọn người cho vay hợp lệ!' });
+    return;
+  }
+
+  if (!Number.isInteger(amount) || amount < BAUCUA_LOAN_MIN_AMOUNT || amount > BAUCUA_LOAN_MAX_AMOUNT) {
+    socket.emit('baucua:error', {
+      message: `Số Xu mỗi lần vay phải từ ${BAUCUA_LOAN_MIN_AMOUNT} đến tối đa ${BAUCUA_LOAN_MAX_AMOUNT} Xu.`
+    });
+    return;
+  }
+
+  for (const existing of pendingCoinLoans.values()) {
+    if (existing.fromTelegramId === fromTelegramId) {
+      socket.emit('baucua:error', {
+        message: `Bạn đang có 1 yêu cầu vay chờ ${existing.toName} phản hồi.`
+      });
+      return;
+    }
+  }
+
+  const targetOnline = onlineUsers.has(toTelegramId) || bauCuaRoom.players.has(toTelegramId);
+  if (!targetOnline) {
+    socket.emit('baucua:error', { message: 'Người chơi này hiện không còn online trong phòng.' });
+    return;
+  }
+
+  const lenderWallet = await ensureGameWallet(toTelegramId);
+  if (lenderWallet.balance < amount) {
+    socket.emit('baucua:error', {
+      message: `Người này hiện chỉ còn ${formatCoinVi(lenderWallet.balance)} Xu, không đủ để cho vay ${formatCoinVi(amount)} Xu.`
+    });
+    return;
+  }
+
+  const profiles = await fetchTelegramUserProfiles([fromTelegramId, toTelegramId]);
+  const fromName = profiles.get(fromTelegramId)?.name || 'Thành viên';
+  const toName = profiles.get(toTelegramId)?.name || 'Thành viên';
+
+  const loanId = crypto.randomBytes(6).toString('hex');
+  const now = Date.now();
+  const expiresAt = now + BAUCUA_LOAN_TTL_MS;
+
+  const timer = setTimeout(() => {
+    enqueueBauCuaMutation(async () => {
+      const current = pendingCoinLoans.get(loanId);
+      if (!current) return;
+      pendingCoinLoans.delete(loanId);
+      io.to(`myplaylist:${current.fromTelegramId}`).emit('baucua:loanResolved', {
+        id: loanId,
+        status: 'expired',
+        message: `⏱ Yêu cầu vay ${formatCoinVi(current.amount)} Xu từ ${current.toName} đã hết hạn.`
+      });
+      io.to(`myplaylist:${current.toTelegramId}`).emit('baucua:loanResolved', {
+        id: loanId,
+        status: 'expired'
+      });
+    }).catch(() => {});
+  }, BAUCUA_LOAN_TTL_MS);
+
+  const loan = {
+    id: loanId,
+    fromTelegramId,
+    fromName,
+    toTelegramId,
+    toName,
+    amount,
+    note,
+    createdAt: now,
+    expiresAt,
+    timer
+  };
+  pendingCoinLoans.set(loanId, loan);
+
+  io.to(`myplaylist:${toTelegramId}`).emit('baucua:loanIncoming', {
+    id: loan.id,
+    fromTelegramId: loan.fromTelegramId,
+    fromName: loan.fromName,
+    amount: loan.amount,
+    note: loan.note,
+    expiresAt: loan.expiresAt
+  });
+
+  io.to(`myplaylist:${fromTelegramId}`).emit('baucua:toast', {
+    type: 'info',
+    message: `📨 Đã gửi lời hỏi vay ${formatCoinVi(amount)} Xu tới ${toName}.`
+  });
+}
+
+async function handleBauCuaLoanRespond(socket, payload = {}) {
+  const responderId = String(socket.telegramId || '');
+  const loanId = String(payload.loanId || '').trim();
+  const accept = payload.accept === true;
+
+  const loan = pendingCoinLoans.get(loanId);
+  if (!loan) {
+    socket.emit('baucua:error', { message: 'Yêu cầu vay Xu này đã hết hạn hoặc đã được xử lý.' });
+    return;
+  }
+
+  if (loan.toTelegramId !== responderId) {
+    socket.emit('baucua:error', { message: 'Bạn không phải người nhận yêu cầu vay Xu này.' });
+    return;
+  }
+
+  clearTimeout(loan.timer);
+  pendingCoinLoans.delete(loanId);
+
+  if (!accept) {
+    io.to(`myplaylist:${loan.fromTelegramId}`).emit('baucua:loanResolved', {
+      id: loan.id,
+      status: 'rejected',
+      message: `❌ ${loan.toName} đã từ chối yêu cầu vay ${formatCoinVi(loan.amount)} Xu.`
+    });
+    io.to(`myplaylist:${loan.toTelegramId}`).emit('baucua:loanResolved', {
+      id: loan.id,
+      status: 'rejected',
+      message: `Đã từ chối yêu cầu vay Xu từ ${loan.fromName}.`
+    });
+    return;
+  }
+
+  const client = await pool.connect();
+  let lenderNewBalance = 0;
+  let borrowerNewBalance = 0;
+
+  try {
+    await client.query('BEGIN');
+    // Khóa 2 hàng ví theo thứ tự telegram_id tăng dần để chống deadlock tuyệt đối.
+    const orderedIds = [loan.toTelegramId, loan.fromTelegramId].sort();
+    for (const id of orderedIds) {
+      await ensureGameWallet(id, client);
+    }
+    await client.query(`
+      SELECT telegram_id
+      FROM game_wallets
+      WHERE telegram_id = ANY($1::text[])
+      ORDER BY telegram_id ASC
+      FOR UPDATE
+    `, [orderedIds]);
+
+    const debit = await client.query(`
+      UPDATE game_wallets
+      SET balance = balance - $2, updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1 AND balance >= $2
+      RETURNING balance
+    `, [loan.toTelegramId, loan.amount]);
+
+    if (debit.rowCount === 0) {
+      await client.query('ROLLBACK');
+      const errorMsg = `Ví bạn không đủ ${formatCoinVi(loan.amount)} Xu để cho ${loan.fromName} vay.`;
+      io.to(`myplaylist:${loan.toTelegramId}`).emit('baucua:loanResolved', {
+        id: loan.id,
+        status: 'failed',
+        message: errorMsg
+      });
+      io.to(`myplaylist:${loan.fromTelegramId}`).emit('baucua:loanResolved', {
+        id: loan.id,
+        status: 'failed',
+        message: `⚠️ ${loan.toName} hiện không đủ Xu để cho vay.`
+      });
+      return;
+    }
+
+    const credit = await client.query(`
+      UPDATE game_wallets
+      SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1
+      RETURNING balance
+    `, [loan.fromTelegramId, loan.amount]);
+
+    lenderNewBalance = Number(debit.rows[0].balance) || 0;
+    borrowerNewBalance = Number(credit.rows[0].balance) || 0;
+
+    await client.query('COMMIT');
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  const lenderPlayer = bauCuaRoom.players.get(loan.toTelegramId);
+  if (lenderPlayer) lenderPlayer.balance = lenderNewBalance;
+  const borrowerPlayer = bauCuaRoom.players.get(loan.fromTelegramId);
+  if (borrowerPlayer) borrowerPlayer.balance = borrowerNewBalance;
+
+  io.to(`myplaylist:${loan.toTelegramId}`).emit('baucua:loanResolved', {
+    id: loan.id,
+    status: 'accepted',
+    message: `🤝 Bạn đã chuyển ${formatCoinVi(loan.amount)} Xu cho ${loan.fromName}.`
+  });
+  io.to(`myplaylist:${loan.fromTelegramId}`).emit('baucua:loanResolved', {
+    id: loan.id,
+    status: 'accepted',
+    message: `💰 ${loan.toName} đã cho bạn vay +${formatCoinVi(loan.amount)} Xu!`
+  });
+
+  await broadcastBauCuaRoomState();
+}
+
 // ==================== THEME SYSTEM PHASE 3C ====================
 // Telegram ID luôn được lấy từ initData đã xác minh, không nhận ID từ client.
 // Theme mặc định là Neon Glass nếu người dùng chưa lưu lựa chọn riêng trong DB.
@@ -6054,6 +7047,9 @@ io.on('connection', (socket) => {
 
     // Gửi state hiện tại cho socket vừa xác thực.
     sendInitialState(socket);
+    emitBauCuaPersonalSnapshot(socket).catch(error => {
+      console.warn('⚠️ Không thể đồng bộ Bầu Cua ban đầu:', error.message);
+    });
 
   });
 
@@ -6225,6 +7221,80 @@ io.on('connection', (socket) => {
     socket.emit('onlineDetails', {
       users: getOnlineDetails(),
       summary: getOnlineSummary()
+    });
+  });
+
+  // ==================== COMMUNITY GAME: BẦU CUA ĐẠI CHIẾN (15 NGƯỜI / 10 VÁN) ====================
+  socket.on('baucua:getState', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    handleBauCuaGetStateSocket(socket).catch(error => {
+      console.error('❌ Bầu Cua getState error:', error);
+    });
+  });
+
+  socket.on('baucua:join', () => {
+    if (socket.authenticated !== true || !socket.telegramId) {
+      return socket.emit('baucua:error', { message: 'Vui lòng mở trong Telegram để tham gia game.' });
+    }
+    enqueueBauCuaMutation(() => handleBauCuaJoin(socket)).catch(error => {
+      console.error('❌ Bầu Cua join error:', error);
+      socket.emit('baucua:error', { message: 'Không thể tham gia sảnh game.' });
+    });
+  });
+
+  socket.on('baucua:leave', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueBauCuaMutation(() => handleBauCuaLeave(socket)).catch(error => {
+      console.error('❌ Bầu Cua leave error:', error);
+      socket.emit('baucua:error', { message: 'Không thể rời sảnh lúc này.' });
+    });
+  });
+
+  socket.on('baucua:startMatch', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueBauCuaMutation(() => handleBauCuaStartMatch(socket)).catch(error => {
+      console.error('❌ Bầu Cua startMatch error:', error);
+      socket.emit('baucua:error', { message: 'Không thể bắt đầu trận đấu.' });
+    });
+  });
+
+  socket.on('baucua:placeBet', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueBauCuaMutation(() => handleBauCuaPlaceBet(socket, payload)).catch(error => {
+      console.error('❌ Bầu Cua placeBet error:', error);
+      socket.emit('baucua:error', { message: 'Không thể đặt cược lúc này.' });
+    });
+  });
+
+  socket.on('baucua:clearBets', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueBauCuaMutation(() => handleBauCuaClearBets(socket)).catch(error => {
+      console.error('❌ Bầu Cua clearBets error:', error);
+      socket.emit('baucua:error', { message: 'Không thể hoàn cược lúc này.' });
+    });
+  });
+
+  socket.on('baucua:claimRelief', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueBauCuaMutation(() => handleBauCuaClaimRelief(socket)).catch(error => {
+      console.error('❌ Bầu Cua claimRelief error:', error);
+      socket.emit('baucua:error', { message: 'Không thể nhận trợ cấp lúc này.' });
+    });
+  });
+
+  socket.on('baucua:loanRequest', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueBauCuaMutation(() => handleBauCuaLoanRequest(socket, payload)).catch(error => {
+      console.error('❌ Bầu Cua loanRequest error:', error);
+      socket.emit('baucua:error', { message: 'Không thể gửi yêu cầu vay Xu.' });
+    });
+  });
+
+  socket.on('baucua:loanRespond', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueBauCuaMutation(() => handleBauCuaLoanRespond(socket, payload)).catch(error => {
+      console.error('❌ Bầu Cua loanRespond error:', error);
+      socket.emit('baucua:error', { message: 'Không thể xử lý phiếu vay Xu.' });
     });
   });
 

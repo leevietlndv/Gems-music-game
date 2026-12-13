@@ -533,9 +533,14 @@
 
   <section id="communityChatCard" class="card community-chat-card" aria-label="Community Chat">
     <div class="community-chat-heading">
-      <div class="community-chat-title">💬 Community Chat</div>
+      <div id="communityChatTitleLabel" class="community-chat-title">💬 Community Chat</div>
       <div class="community-chat-heading-actions">
         <div class="community-chat-retention"></div>
+        <button id="communityChatGameToggleBtn" class="community-chat-game-toggle-btn" type="button" aria-pressed="false" title="Chuyển sang Bầu Cua Đại Chiến">
+          <span class="bc-toggle-icon" aria-hidden="true">🎲</span>
+          <span class="bc-toggle-label">Game</span>
+          <span id="communityChatGameBadge" class="bc-toggle-badge" hidden></span>
+        </button>
         <button id="communityChatBackgroundManageBtn" class="community-chat-bg-manage-btn" type="button" hidden aria-expanded="false"> <span aria-hidden="true">▧</span> Hình nền</button>
       </div>
     </div>
@@ -603,6 +608,139 @@
       <div class="community-chat-footer">
         <span id="communityChatStatus" class="community-chat-status" aria-live="polite">Đang xác thực Telegram...</span>
         <span id="communityChatCounter" class="community-chat-counter">0/100</span>
+      </div>
+    </div>
+
+    <div id="communityGamePanel" class="community-game-panel" hidden aria-label="Bầu Cua Đại Chiến">
+      <div class="bc-top-bar">
+        <div class="bc-wallet-pill" title="Số dư Xu hiện tại của bạn">
+          <span class="bc-coin-icon" aria-hidden="true">🪙</span>
+          <span id="bcBalanceValue" class="bc-balance-value">--</span>
+          <span class="bc-coin-unit">Xu</span>
+        </div>
+        <div class="bc-top-actions">
+          <button id="bcLoanOpenBtn" class="bc-mini-btn bc-loan-btn" type="button" disabled title="Xin vay Xu từ người đang online">🤝 Vay Xu</button>
+          <button id="bcReliefBtn" class="bc-mini-btn bc-relief-btn" type="button" hidden title="Nhận 300 Xu cứu trợ khi hết tiền">🎁 Cứu trợ +300</button>
+        </div>
+      </div>
+
+      <div class="bc-status-bar">
+        <span id="bcRoundLabel" class="bc-round-pill">Sảnh chờ · 0/15</span>
+        <span id="bcPhaseLabel" class="bc-phase-pill">Sẵn sàng</span>
+        <span id="bcTimerLabel" class="bc-timer-pill" hidden>00s</span>
+      </div>
+
+      <div id="bcToastBox" class="bc-toast-box" hidden role="status" aria-live="polite"></div>
+      <div id="bcIncomingLoanBox" class="bc-incoming-loan-box" hidden role="alert"></div>
+
+      <div id="bcDiceStage" class="bc-dice-stage" data-phase="lobby">
+        <div id="bcDiceCup" class="bc-dice-cup" aria-hidden="true">
+          <div class="bc-cup-lid"></div>
+          <div class="bc-cup-rim">🎲</div>
+        </div>
+        <div id="bcDiceResults" class="bc-dice-results" aria-live="polite">
+          <div class="bc-die-slot">?</div>
+          <div class="bc-die-slot">?</div>
+          <div class="bc-die-slot">?</div>
+        </div>
+        <div id="bcRoundOutcome" class="bc-round-outcome">Bấm Tham gia để vào bàn tối đa 15 người (10 ván/trận).</div>
+      </div>
+
+      <div id="bcBetGrid" class="bc-bet-grid" role="group" aria-label="Bảng đặt cược Bầu Cua">
+        <button type="button" class="bc-mascot-card" data-mascot="nai">
+          <span class="bc-mascot-emoji" aria-hidden="true">🦌</span>
+          <span class="bc-mascot-name">Nai</span>
+          <span class="bc-mascot-pool" data-pool="nai">Tổng: 0</span>
+          <span class="bc-mascot-mybet" data-mybet="nai" hidden>0</span>
+        </button>
+        <button type="button" class="bc-mascot-card" data-mascot="bau">
+          <span class="bc-mascot-emoji" aria-hidden="true">🎃</span>
+          <span class="bc-mascot-name">Bầu</span>
+          <span class="bc-mascot-pool" data-pool="bau">Tổng: 0</span>
+          <span class="bc-mascot-mybet" data-mybet="bau" hidden>0</span>
+        </button>
+        <button type="button" class="bc-mascot-card" data-mascot="ga">
+          <span class="bc-mascot-emoji" aria-hidden="true">🐓</span>
+          <span class="bc-mascot-name">Gà</span>
+          <span class="bc-mascot-pool" data-pool="ga">Tổng: 0</span>
+          <span class="bc-mascot-mybet" data-mybet="ga" hidden>0</span>
+        </button>
+        <button type="button" class="bc-mascot-card" data-mascot="ca">
+          <span class="bc-mascot-emoji" aria-hidden="true">🐟</span>
+          <span class="bc-mascot-name">Cá</span>
+          <span class="bc-mascot-pool" data-pool="ca">Tổng: 0</span>
+          <span class="bc-mascot-mybet" data-mybet="ca" hidden>0</span>
+        </button>
+        <button type="button" class="bc-mascot-card" data-mascot="cua">
+          <span class="bc-mascot-emoji" aria-hidden="true">🦀</span>
+          <span class="bc-mascot-name">Cua</span>
+          <span class="bc-mascot-pool" data-pool="cua">Tổng: 0</span>
+          <span class="bc-mascot-mybet" data-mybet="cua" hidden>0</span>
+        </button>
+        <button type="button" class="bc-mascot-card" data-mascot="tom">
+          <span class="bc-mascot-emoji" aria-hidden="true">🦐</span>
+          <span class="bc-mascot-name">Tôm</span>
+          <span class="bc-mascot-pool" data-pool="tom">Tổng: 0</span>
+          <span class="bc-mascot-mybet" data-mybet="tom" hidden>0</span>
+        </button>
+      </div>
+
+      <div id="bcChipTray" class="bc-chip-tray" role="group" aria-label="Chọn mệnh giá chip">
+        <button type="button" class="bc-chip-btn is-selected" data-chip="50">50</button>
+        <button type="button" class="bc-chip-btn" data-chip="100">100</button>
+        <button type="button" class="bc-chip-btn" data-chip="200">200</button>
+        <button type="button" class="bc-chip-btn" data-chip="500">500</button>
+        <button type="button" id="bcClearBetsBtn" class="bc-clear-btn" disabled title="Hoàn lại toàn bộ Xu đã đặt trong ván này">Hoàn cược</button>
+      </div>
+
+      <div class="bc-match-controls">
+        <button type="button" id="bcJoinBtn" class="bc-primary-btn">✋ Tham gia</button>
+        <button type="button" id="bcStartBtn" class="bc-start-btn" hidden>🎲 Bắt đầu (10 ván)</button>
+        <button type="button" id="bcLeaveBtn" class="bc-leave-btn" hidden>🚪 Rời bàn</button>
+      </div>
+
+      <div id="bcPodiumBox" class="bc-podium-box" hidden></div>
+
+      <div class="bc-history-section">
+        <span class="bc-section-label">Lịch sử gần nhất:</span>
+        <div id="bcHistoryRow" class="bc-history-row"><span class="bc-muted">Chưa có ván nào</span></div>
+      </div>
+
+      <div class="bc-players-section">
+        <div class="bc-players-header">
+          <span class="bc-section-label">Người chơi trong bàn</span>
+          <span id="bcPlayersCount" class="bc-players-count">0/15</span>
+        </div>
+        <div id="bcPlayersList" class="bc-players-list"></div>
+      </div>
+
+      <div id="bcLoanModal" class="bc-loan-modal" hidden role="dialog" aria-modal="true" aria-labelledby="bcLoanModalTitle">
+        <div class="bc-loan-modal-card">
+          <div class="bc-loan-modal-head">
+            <span id="bcLoanModalTitle" class="bc-loan-modal-title">🤝 Xin vay Xu (tối đa 500 Xu)</span>
+            <button type="button" id="bcLoanCloseBtn" class="bc-loan-close-btn" aria-label="Đóng">✕</button>
+          </div>
+          <label class="bc-loan-field-label" for="bcLoanTargetSelect">Chọn người cho vay (đang online):</label>
+          <select id="bcLoanTargetSelect" class="bc-loan-input"></select>
+
+          <label class="bc-loan-field-label" for="bcLoanAmountInput">Số Xu muốn vay (10 – 500 Xu):</label>
+          <div class="bc-loan-quick-row">
+            <button type="button" class="bc-loan-preset" data-loan-amt="100">+100</button>
+            <button type="button" class="bc-loan-preset" data-loan-amt="250">+250</button>
+            <button type="button" class="bc-loan-preset" data-loan-amt="500">+500</button>
+            <input id="bcLoanAmountInput" class="bc-loan-input bc-loan-amt-input" type="number" min="10" max="500" step="10" value="100" />
+          </div>
+
+          <label class="bc-loan-field-label" for="bcLoanNoteInput">Lời nhắn (tuỳ chọn, tối đa 80 ký tự):</label>
+          <input id="bcLoanNoteInput" class="bc-loan-input" type="text" maxlength="80" placeholder="Ví dụ: Cho tui gỡ ván cuối nha!" />
+
+          <div id="bcLoanErrorBox" class="bc-loan-error" hidden></div>
+
+          <div class="bc-loan-modal-actions">
+            <button type="button" id="bcLoanCancelBtn" class="bc-mini-btn">Huỷ</button>
+            <button type="button" id="bcLoanSubmitBtn" class="bc-primary-btn">Gửi lời vay</button>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -841,6 +979,7 @@
   <script defer src="/js/effects/christmas-snowfall.js"></script>
   <script defer src="/js/effects/tet-spring.js"></script>
   <script defer src="/js/theme-preview.js"></script>
+  <script defer src="/js/community-game.js"></script>
   <!-- Logic chính của GEMS Radio -->
   <script type="module" src="/js/app.js"></script>
 </body>
