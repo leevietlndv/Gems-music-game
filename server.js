@@ -3534,8 +3534,9 @@ const reactionsResult = await client.query(`
 
 // ==================== COMMUNITY GAME: BẦU CUA ĐẠI CHIẾN (15 NGƯỜI / 10 VÁN) ====================
 const BAUCUA_MAX_PLAYERS = 15;
+const BAUCUA_MIN_PLAYERS_TO_START = 3;
 const BAUCUA_TOTAL_ROUNDS = 10;
-const BAUCUA_BET_DURATION_MS = 15000;
+const BAUCUA_BET_DURATION_MS = 45000;
 const BAUCUA_SHAKE_DURATION_MS = 3500;
 const BAUCUA_REVEAL_DURATION_MS = 4500;
 const BAUCUA_PODIUM_DURATION_MS = 8000;
@@ -3729,6 +3730,7 @@ function buildBauCuaPublicRoomPayload(profilesMap) {
         lastRoundNet: Number(p.lastRoundNet) || 0,
         lastRoundPayout: Number(p.lastRoundPayout) || 0,
         isHost: p.telegramId === bauCuaRoom.hostTelegramId,
+        ready: Boolean(p.ready),
         bets: { ...p.bets },
         betTotal: getPlayerBetTotal(p)
       };
@@ -3739,6 +3741,7 @@ function buildBauCuaPublicRoomPayload(profilesMap) {
     round: bauCuaRoom.round,
     totalRounds: bauCuaRoom.totalRounds,
     maxPlayers: bauCuaRoom.maxPlayers,
+    minPlayersToStart: BAUCUA_MIN_PLAYERS_TO_START,
     hostTelegramId: bauCuaRoom.hostTelegramId,
     players: playersList,
     poolTotals: getPoolTotals(),
@@ -3904,10 +3907,21 @@ async function beginBauCuaBettingRound(nextRound) {
     p.bets = createEmptyMascotBets();
     p.lastRoundNet = 0;
     p.lastRoundPayout = 0;
+    p.ready = false;
   }
 
   scheduleBauCuaNextPhase(BAUCUA_BET_DURATION_MS, runBauCuaShakePhase);
   await broadcastBauCuaRoomState();
+}
+
+async function maybeStartBauCuaEarlyShake() {
+  if (bauCuaRoom.phase !== 'betting' || bauCuaRoom.players.size === 0) return false;
+  for (const p of bauCuaRoom.players.values()) {
+    if (!p.ready) return false;
+  }
+  clearBauCuaPhaseTimer();
+  await runBauCuaShakePhase();
+  return true;
 }
 
 async function runBauCuaShakePhase() {
@@ -4109,6 +4123,7 @@ async function handleBauCuaJoin(socket) {
     netProfit: 0,
     lastRoundNet: 0,
     lastRoundPayout: 0,
+    ready: false,
     bets: createEmptyMascotBets()
   });
 
@@ -4157,6 +4172,7 @@ async function handleBauCuaLeave(socket) {
     bauCuaRoom.hostTelegramId = remaining[0]?.telegramId || null;
   }
 
+  if (await maybeStartBauCuaEarlyShake()) return;
   await broadcastBauCuaRoomState();
 }
 
@@ -4164,12 +4180,11 @@ async function handleBauCuaStartMatch(socket) {
   const telegramId = String(socket.telegramId || '');
   if (!telegramId) return;
 
-  const isRoomHost = bauCuaRoom.hostTelegramId === telegramId;
-  const isAdminUser = socket.isAdmin === true;
+  const isAdminOrOwner = socket.isAdmin === true || socket.adminRole === 'owner';
 
-  if (!isRoomHost && !isAdminUser) {
+  if (!isAdminOrOwner) {
     socket.emit('baucua:error', {
-      message: 'Chỉ Chủ sảnh hoặc Admin mới có quyền bắt đầu trận!'
+      message: 'Chỉ Admin hoặc Owner mới có quyền bấm Bắt đầu trận!'
     });
     return;
   }
@@ -4181,8 +4196,11 @@ async function handleBauCuaStartMatch(socket) {
     return;
   }
 
-  if (bauCuaRoom.players.size === 0) {
-    await handleBauCuaJoin(socket);
+  if (bauCuaRoom.players.size < BAUCUA_MIN_PLAYERS_TO_START) {
+    socket.emit('baucua:error', {
+      message: `Cần ít nhất ${BAUCUA_MIN_PLAYERS_TO_START} người bấm Tham gia mới có thể bắt đầu trận!`
+    });
+    return;
   }
 
   await beginBauCuaBettingRound(1);
@@ -4227,6 +4245,7 @@ async function handleBauCuaPlaceBet(socket, payload = {}) {
 
   player.balance = Number(debitResult.rows[0].balance) || 0;
   player.bets[mascot] = (Number(player.bets[mascot]) || 0) + amount;
+  player.ready = false;
 
   await broadcastBauCuaRoomState();
 }
@@ -4244,18 +4263,41 @@ async function handleBauCuaClearBets(socket) {
   if (!player) return;
 
   const refund = getPlayerBetTotal(player);
-  if (refund <= 0) return;
+  if (refund <= 0 && !player.ready) return;
 
-  const creditResult = await pool.query(`
-    UPDATE game_wallets
-    SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP
-    WHERE telegram_id = $1
-    RETURNING balance
-  `, [telegramId, refund]);
+  if (refund > 0) {
+    const creditResult = await pool.query(`
+      UPDATE game_wallets
+      SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1
+      RETURNING balance
+    `, [telegramId, refund]);
+    player.balance = Number(creditResult.rows[0]?.balance) || player.balance;
+  }
 
   player.bets = createEmptyMascotBets();
-  player.balance = Number(creditResult.rows[0]?.balance) || player.balance;
+  player.ready = false;
 
+  await broadcastBauCuaRoomState();
+}
+
+async function handleBauCuaToggleReady(socket) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+
+  if (bauCuaRoom.phase !== 'betting') {
+    socket.emit('baucua:error', { message: 'Chỉ xác nhận xong trong pha đặt cược!' });
+    return;
+  }
+
+  const player = bauCuaRoom.players.get(telegramId);
+  if (!player) {
+    socket.emit('baucua:error', { message: 'Hãy bấm Tham gia sảnh trước!' });
+    return;
+  }
+
+  player.ready = !player.ready;
+  if (await maybeStartBauCuaEarlyShake()) return;
   await broadcastBauCuaRoomState();
 }
 
@@ -7271,6 +7313,14 @@ io.on('connection', (socket) => {
     enqueueBauCuaMutation(() => handleBauCuaClearBets(socket)).catch(error => {
       console.error('❌ Bầu Cua clearBets error:', error);
       socket.emit('baucua:error', { message: 'Không thể hoàn cược lúc này.' });
+    });
+  });
+
+  socket.on('baucua:toggleReady', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueBauCuaMutation(() => handleBauCuaToggleReady(socket)).catch(error => {
+      console.error('❌ Bầu Cua toggleReady error:', error);
+      socket.emit('baucua:error', { message: 'Không thể xác nhận trạng thái lúc này.' });
     });
   });
 

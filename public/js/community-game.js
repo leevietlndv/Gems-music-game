@@ -27,6 +27,8 @@
     titleLabel: document.getElementById('communityChatTitleLabel'),
     toggleBtn: document.getElementById('communityChatGameToggleBtn'),
     toggleBadge: document.getElementById('communityChatGameBadge'),
+    gameBanner: document.getElementById('communityChatGameBanner'),
+    gameBannerText: document.getElementById('communityChatGameBannerText'),
     messagesBox: document.getElementById('communityChatMessages'),
     composeBox: document.querySelector('#communityChatCard .community-chat-compose'),
     bgManager: document.getElementById('communityChatBackgroundManager'),
@@ -38,6 +40,7 @@
     reliefBtn: document.getElementById('bcReliefBtn'),
     roundLabel: document.getElementById('bcRoundLabel'),
     phaseLabel: document.getElementById('bcPhaseLabel'),
+    readySummary: document.getElementById('bcReadySummary'),
     timerLabel: document.getElementById('bcTimerLabel'),
     toastBox: document.getElementById('bcToastBox'),
     incomingLoanBox: document.getElementById('bcIncomingLoanBox'),
@@ -47,6 +50,7 @@
     betGrid: document.getElementById('bcBetGrid'),
     chipTray: document.getElementById('bcChipTray'),
     clearBetsBtn: document.getElementById('bcClearBetsBtn'),
+    readyBtn: document.getElementById('bcReadyBtn'),
     joinBtn: document.getElementById('bcJoinBtn'),
     startBtn: document.getElementById('bcStartBtn'),
     leaveBtn: document.getElementById('bcLeaveBtn'),
@@ -151,7 +155,37 @@
     }
 
     el.panel.hidden = !inGame;
+    renderChatGameBanner();
     updateToggleBadge();
+  }
+
+  function renderChatGameBanner() {
+    if (!el.gameBanner || !el.gameBannerText) return;
+    if (state.mode === 'game' || !state.room) {
+      el.gameBanner.hidden = true;
+      return;
+    }
+    const room = state.room;
+    const players = Array.isArray(room.players) ? room.players : [];
+    const maxPlayers = Number(room.maxPlayers || 15);
+    const minStart = Number(room.minPlayersToStart || 3);
+    const totalRounds = Number(room.totalRounds || 10);
+
+    if (room.phase === 'betting' || room.phase === 'shaking' || room.phase === 'reveal') {
+      el.gameBannerText.textContent =
+        `🎲 Bầu Cua đang chơi (Ván ${room.round}/${totalRounds} · ${players.length}/${maxPlayers} người)`;
+      el.gameBanner.hidden = false;
+    } else if (room.phase === 'lobby' && players.length > 0) {
+      el.gameBannerText.textContent =
+        `🎲 Sảnh Bầu Cua đang mở (${players.length}/${maxPlayers} · cần ${minStart} người)`;
+      el.gameBanner.hidden = false;
+    } else if (room.phase === 'podium' && players.length > 0) {
+      el.gameBannerText.textContent =
+        `🏆 Bầu Cua vừa khép lại ${totalRounds} ván (${players.length} người)`;
+      el.gameBanner.hidden = false;
+    } else {
+      el.gameBanner.hidden = true;
+    }
   }
 
   function updateToggleBadge() {
@@ -190,11 +224,15 @@
     const endsAt = Number(state.room?.phaseEndsAt || 0);
     if (!endsAt) {
       el.timerLabel.hidden = true;
+      el.timerLabel.classList.remove('is-warning', 'is-urgent');
       return;
     }
     const serverNow = Date.now() + state.serverOffsetMs;
     const sec = Math.max(0, Math.ceil((endsAt - serverNow) / 1000));
-    el.timerLabel.textContent = `${sec}s`;
+    const isBetting = state.room?.phase === 'betting';
+    el.timerLabel.textContent = `⏱ ${sec}s`;
+    el.timerLabel.classList.toggle('is-warning', isBetting && sec <= 15 && sec > 9);
+    el.timerLabel.classList.toggle('is-urgent', isBetting && sec <= 9);
     el.timerLabel.hidden = false;
   }
 
@@ -252,8 +290,11 @@
     }
 
     if (!el.roundOutcome) return;
+    const players = Array.isArray(room?.players) ? room.players : [];
+    const minStart = Number(room?.minPlayersToStart || 3);
     if (phase === 'lobby') {
-      el.roundOutcome.textContent = 'Bấm Tham gia để vào bàn tối đa 15 người (10 ván/trận).';
+      el.roundOutcome.textContent =
+        `Đang có ${players.length}/15 người (cần tối thiểu ${minStart} người). Bất kỳ ai cũng bấm Tham gia được; Admin/Owner bấm Bắt đầu.`;
     } else if (phase === 'betting') {
       el.roundOutcome.textContent = myPlayer
         ? `Chọn chip bên dưới rồi chạm linh vật để đặt (đang chọn: ${state.selectedChip} Xu).`
@@ -370,8 +411,9 @@
           `<img class="bc-player-avatar" src="${escapeHtml(safeAvatarUrl(p.avatarUrl))}" alt="" loading="lazy" />` +
           `<div class="bc-player-info">` +
           `<div class="bc-player-name">${escapeHtml(p.name)}${hostTag}</div>` +
-          `<div class="bc-player-sub">🪙 ${formatNumber(p.balance)} · ${sign}${formatNumber(net)}</div>` +
+          `<div class="bc-player-sub">💰 ${formatNumber(p.balance)} · ${sign}${formatNumber(net)}</div>` +
           `</div>` +
+          (room?.phase === 'betting' && p.ready ? '<span class="bc-player-ready-pill">✅ Xong</span>' : '') +
           `</div>`
         );
       })
@@ -424,17 +466,34 @@
       el.phaseLabel.textContent = PHASE_LABELS[room.phase] || 'Đang chơi';
     }
 
+    const readyCount = players.filter((p) => p.ready).length;
+    if (el.readySummary) {
+      const showReady = room.phase === 'betting' && players.length > 0;
+      el.readySummary.hidden = !showReady;
+      el.readySummary.textContent = `✓ Xong: ${readyCount}/${players.length}`;
+      el.readySummary.classList.toggle('all-ready', showReady && readyCount === players.length);
+    }
+
     if (el.clearBetsBtn) {
       el.clearBetsBtn.disabled = !(isAuth && room.phase === 'betting' && myPlayer && Number(myPlayer.betTotal || 0) > 0);
+    }
+    if (el.readyBtn) {
+      const canReady = Boolean(isAuth && room.phase === 'betting' && myPlayer);
+      const isReady = Boolean(myPlayer?.ready);
+      el.readyBtn.disabled = !canReady;
+      el.readyBtn.classList.toggle('is-confirmed', canReady && isReady);
+      el.readyBtn.textContent = isReady ? `✓ Đã xong (${readyCount}/${players.length})` : '✓ Đã xong';
+      el.readyBtn.title = isReady
+        ? 'Bạn đã xác nhận xong (bấm lại để bỏ xác nhận)'
+        : 'Xác nhận đã đặt xong — cả bàn xong sẽ lắc ngay';
     }
 
     const isSeated = Boolean(myPlayer);
     const isFull = players.length >= (room.maxPlayers || 15);
-    const canStart =
-      isAuth &&
-      (room.phase === 'lobby' || room.phase === 'podium') &&
-      players.length >= 1 &&
-      (Boolean(myPlayer?.isHost) || b?.isAdmin?.() === true);
+    const minStart = Number(room.minPlayersToStart || 3);
+    const isAdminOrOwner = b?.isAdmin?.() === true || b?.isOwner?.() === true;
+    const showStartBtn = isAuth && isAdminOrOwner && (room.phase === 'lobby' || room.phase === 'podium');
+    const enoughPlayers = players.length >= minStart;
 
     if (el.joinBtn) {
       el.joinBtn.hidden = isSeated;
@@ -446,9 +505,16 @@
       el.leaveBtn.disabled = !isAuth || room.phase === 'shaking';
     }
     if (el.startBtn) {
-      el.startBtn.hidden = !canStart;
-      el.startBtn.textContent = room.phase === 'podium' ? '🔄 Chơi trận mới (10 ván)' : '🎲 Bắt đầu (10 ván)';
+      el.startBtn.hidden = !showStartBtn;
+      el.startBtn.disabled = !enoughPlayers;
+      if (!enoughPlayers) {
+        el.startBtn.textContent = `🎲 Cần đủ ${minStart} người (${players.length}/${minStart})`;
+      } else {
+        el.startBtn.textContent = room.phase === 'podium' ? '🔄 Chơi trận mới (10 ván)' : '🎲 Bắt đầu (10 ván)';
+      }
     }
+
+    renderChatGameBanner();
 
     renderIncomingLoans();
     renderDiceAndOutcome(room, myPlayer);
@@ -561,6 +627,9 @@
     el.toggleBtn.addEventListener('click', () => {
       setMode(state.mode === 'chat' ? 'game' : 'chat');
     });
+    el.gameBanner?.addEventListener('click', () => {
+      setMode('game');
+    });
 
     el.chipTray?.addEventListener('click', (evt) => {
       const chipBtn = evt.target.closest('.bc-chip-btn');
@@ -591,6 +660,9 @@
 
     el.clearBetsBtn?.addEventListener('click', () => {
       bridge()?.getSocket?.()?.emit('baucua:clearBets');
+    });
+    el.readyBtn?.addEventListener('click', () => {
+      bridge()?.getSocket?.()?.emit('baucua:toggleReady');
     });
     el.joinBtn?.addEventListener('click', () => {
       bridge()?.getSocket?.()?.emit('baucua:join');

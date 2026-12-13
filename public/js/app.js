@@ -127,6 +127,7 @@
       getSocket: () => socket,
       getTelegramId: () => (userData?.id ? String(userData.id) : null),
       isAdmin: () => window.isAdmin === true,
+      isOwner: () => window.isOwner === true,
       isAuthenticated: () => socketAuthenticated === true,
     };
     window.dispatchEvent(new CustomEvent('gems-game-bridge-ready'));
