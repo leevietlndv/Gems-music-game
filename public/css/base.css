@@ -1405,6 +1405,21 @@
       display: inline-block;
       margin-top: 4px;
       font-weight: 600;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .audio-notice.is-actionable {
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .audio-notice.is-actionable:hover {
+      filter: brightness(1.1);
+    }
+
+    .audio-notice.is-actionable:active {
+      transform: scale(0.98);
     }
 
     .audio-notice.unmuted {

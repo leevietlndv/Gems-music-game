@@ -650,12 +650,61 @@
     let pendingLocalPlayback = null;
     let autoplayBlockedNoticeShown = false;
 
+    // ==================== MOBILE AUTOPLAY UNLOCK ====================
+    // Nhận diện WebView/trình duyệt di động (Android & iOS/iPadOS) để áp dụng:
+    // 1. Muted Autoplay Fallback khi phiên mới chưa có cú chạm âm thanh (video vẫn tự chạy đúng giây).
+    // 2. Prime mở khóa YouTube ngay tại cú chạm Vòng quay 4 giây hoặc nút Bật tiếng 1-chạm.
+    const isMobilePlaybackEnv =
+      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ||
+      ['ios', 'android', 'android_x'].includes(String(tg?.platform || '').toLowerCase());
+    let mobileSessionAudioUnlocked = !isMobilePlaybackEnv;
+    let mobileMutedFallbackActive = false;
+
+    function grantYouTubeIframeAllowPolicy(playerInstance = youtubeApiPlayer) {
+      try {
+        const iframe = playerInstance?.getIframe?.() || document.querySelector('#ytPlayer, .player-wrapper iframe');
+        if (iframe && iframe.tagName === 'IFRAME') {
+          iframe.setAttribute(
+            'allow',
+            'autoplay; encrypted-media; fullscreen; picture-in-picture; web-share'
+          );
+        }
+      } catch (err) {
+        console.warn('⚠️ Không thể gán thuộc tính allow cho iframe YouTube:', err);
+      }
+    }
+
+    // Gọi trực tiếp bên trong sự kiện click/tap của người dùng để "mở khóa" (prime)
+    // media element bên trong YouTube Player trước khi await fetch hoặc chờ 4 giây vòng quay.
+    function primeYouTubeAudioFromUserGesture({ keepPausedAfterUnlock = false } = {}) {
+      mobileSessionAudioUnlocked = true;
+      mobileMutedFallbackActive = false;
+      autoplayBlockedNoticeShown = false;
+
+      if (!youtubeApiPlayer || !youtubePlayerReady) return;
+      grantYouTubeIframeAllowPolicy();
+
+      try {
+        if (savedAudioPreference !== false && globalVolume > 0) {
+          youtubeApiPlayer.setVolume(globalVolume);
+          youtubeApiPlayer.unMute();
+        }
+        youtubeApiPlayer.playVideo();
+        if (keepPausedAfterUnlock) {
+          youtubeApiPlayer.pauseVideo();
+        }
+      } catch (err) {
+        console.warn('⚠️ Không thể prime YouTube từ user gesture:', err);
+      }
+    }
+
     let youtubeApiPlayer = null;
     let youtubeApiReady = false;
     let youtubeApiReadyCallbacks = [];
 
     function flushYouTubeApiCallbacks() {
-      youtubeApiReady = true;
+      grantYouTubeIframeAllowPolicy(youtubeApiPlayer);
       console.log('🎬 YouTube IFrame API đã sẵn sàng');
 
       const callbacks = youtubeApiReadyCallbacks.splice(0);
@@ -2969,35 +3018,22 @@ async function sendCommunityChatMessage() {
       playbackTimelineSongId = currentSongId;
       startPlaybackTimelineTicker();
 
+      // Client nhận từ xa (hoặc Auto Play ngẫu nhiên chuyển bài kế tiếp):
+      // renderPlayer() đã bao gồm loadSongIntoPlayer() nên không gọi loadVideoById lần 2.
       if (matchesPendingLocal && youtubeApiPlayer && youtubePlayerReady) {
         winnerUser.textContent = song.user || 'Người dùng';
         playerTitleText.textContent = song.title || '-';
         renderWinnerAction(currentAction);
         playerCard.style.display = 'block';
-          updateAudioNotice(getEffectiveSound(true) && globalVolume > 0);
+        updateAudioNotice(getEffectiveSound(true) && globalVolume > 0 && !mobileMutedFallbackActive);
         updateAudioControls();
 
         syncPlayerToPlayback(incomingPlayback, { allowSeek: true });
         pendingLocalPlayback = null;
       } else {
-        // Client nhận từ xa (PC khi điện thoại bấm play)
         renderPlayer(song, shouldPlaySound, data.action || currentAction, incomingPlayback || currentPlayback);
         if (isLocalInitiator) {
           pendingLocalPlayback = null;
-        }
-
-        // Đảm bảo YouTube trên PC kích hoạt phát ngay nếu player đã sẵn sàng
-        if (youtubeApiPlayer && youtubePlayerReady) {
-          try {
-            const pos = incomingPlayback ? getPlaybackTargetPosition(incomingPlayback) : 0;
-            const videoId = extractYouTubeId(song.url);
-            if (videoId) {
-              youtubeApiPlayer.loadVideoById(videoId, Math.max(0, pos));
-              youtubeApiPlayer.playVideo();
-            }
-          } catch (err) {
-            console.warn('⚠️ Lỗi kích hoạt phát từ xa:', err);
-          }
         }
       }
     });
@@ -3618,8 +3654,10 @@ async function sendCommunityChatMessage() {
         return;
       }
 
-      // QUAN TRỌNG PHASE 6A.1:
+      // QUAN TRỌNG PHASE 6A.1 + MOBILE UNLOCK:
       // phải gọi trước await/fetch để giữ user gesture trên Android/iOS.
+      mobileSessionAudioUnlocked = true;
+      mobileMutedFallbackActive = false;
       const localStarted = beginLocalPlaybackFromUserGesture(song);
 
       try {
@@ -5945,7 +5983,7 @@ document.getElementById('playlistPreviewContinue')
       youtubeApiReady = true;
       youtubeApiPlayer = new YT.Player('ytPlayer', {
         playerVars: {
-          autoplay: 0,
+          autoplay: 1,
           controls: 1,
           rel: 0,
           playsinline: 1,
@@ -5955,6 +5993,7 @@ document.getElementById('playlistPreviewContinue')
         events: {
           onReady: (event) => {
             youtubePlayerReady = true;
+            grantYouTubeIframeAllowPolicy(event?.target || youtubeApiPlayer);
             console.log('🎬 YouTube Player đã sẵn sàng');
             // Phase Volume Sync Fix: Player mới luôn nhận global volume mới nhất.
             pendingServerVolumeState = null;
@@ -5975,11 +6014,28 @@ document.getElementById('playlistPreviewContinue')
           onAutoplayBlocked: () => {
             iosAutoPlayDiagnostic.record('youtube_autoplay_blocked');
             iosAutoPlayDiagnostic.blocked = true;
-            console.warn('⚠️ YouTube chặn autoplay/playback tự động trên thiết bị này.');
+            console.warn('⚠️ YouTube chặn autoplay có tiếng — tự chuyển sang Muted Autoplay để video vẫn chạy đồng bộ.');
+
+            // Fallback thông minh: nếu trình duyệt di động chặn phát có tiếng,
+            // lập tức mute() và gọi playVideo() để hình + timeline vẫn tự động chạy!
+            if (currentPlayback?.status !== 'paused' && youtubeApiPlayer && youtubePlayerReady) {
+              const desiredSound = savedAudioPreference !== false && globalVolume > 0;
+              if (desiredSound && !mobileMutedFallbackActive) {
+                mobileMutedFallbackActive = true;
+                try {
+                  youtubeApiPlayer.mute();
+                  youtubeApiPlayer.playVideo();
+                } catch (_) {}
+                updateAudioControls();
+                updateAudioNotice(false);
+                return;
+              }
+            }
+
             if (!autoplayBlockedNoticeShown) {
               autoplayBlockedNoticeShown = true;
-              audioNotice.textContent = '▶️ Thiết bị yêu cầu bạn bấm Play YouTube một lần để cho phép phát nhạc.';
-              audioNotice.className = 'audio-notice muted';
+              audioNotice.textContent = '▶️ Chạm vào đây hoặc nút Play để bắt đầu phát nhạc trên thiết bị này';
+              audioNotice.className = 'audio-notice muted is-actionable';
             }
           },
           onError: (event) => {
@@ -6063,9 +6119,9 @@ document.getElementById('playlistPreviewContinue')
         // Mute là trạng thái riêng của từng thiết bị. Chỉ khi global volume
         // bằng 0 thì player bắt buộc không có tiếng. Khi user đã chọn Bật
         // nhạc, global volume mới được áp dụng nhưng không làm mất preference.
-        if (savedAudioPreference === false || globalVolume === 0) {
+        if (savedAudioPreference === false || globalVolume === 0 || mobileMutedFallbackActive) {
           youtubeApiPlayer.mute();
-        } else if (savedAudioPreference === true) {
+        } else if (savedAudioPreference === true && mobileSessionAudioUnlocked) {
           youtubeApiPlayer.unMute();
         }
       } catch (error) {
@@ -6142,7 +6198,7 @@ document.getElementById('playlistPreviewContinue')
     }
 
       function updateAudioControls() {
-        const muted = savedAudioPreference === false || globalVolume === 0;
+        const muted = savedAudioPreference === false || globalVolume === 0 || mobileMutedFallbackActive;
         
         // Morphicons: Xác định icon đích dựa trên trạng thái
         const targetIcon = muted ? VolumeX : (globalVolume < 50 ? Volume1 : Volume2);
@@ -6214,9 +6270,25 @@ document.getElementById('playlistPreviewContinue')
 
     btnPlaybackSync?.addEventListener('click', requestManualPlaybackSync);
 
+    function unlockAndEnableAudioFromGesture() {
+      if (globalVolume === 0) {
+        audioNotice.textContent = '🔇 Âm lượng chung đang ở 0% — chỉ Admin có thể tăng';
+        audioNotice.className = 'audio-notice muted';
+        updateAudioControls();
+        return;
+      }
+
+      mobileSessionAudioUnlocked = true;
+      mobileMutedFallbackActive = false;
+      autoplayBlockedNoticeShown = false;
+      saveAudioPreference(true);
+      applyAudioSettings(currentPlayback?.status !== 'paused');
+      updateAudioNotice(true);
+    }
+
     btnAudioToggle.addEventListener('click', () => {
       const globallyMuted = globalVolume === 0;
-      const locallyMuted = savedAudioPreference === false;
+      const locallyMuted = savedAudioPreference === false || mobileMutedFallbackActive || autoplayBlockedNoticeShown;
 
       if (globallyMuted) {
         audioNotice.textContent = '🔇 Âm lượng chung đang ở 0% — chỉ Admin có thể tăng';
@@ -6226,15 +6298,20 @@ document.getElementById('playlistPreviewContinue')
       }
 
       if (locallyMuted) {
-        saveAudioPreference(true);
-        applyAudioSettings(true);
-        audioNotice.textContent = '🔊 Âm thanh: Đang Bật';
-        audioNotice.className = 'audio-notice unmuted';
+        unlockAndEnableAudioFromGesture();
       } else {
+        mobileMutedFallbackActive = false;
         saveAudioPreference(false);
         applyAudioSettings(false);
-        audioNotice.textContent = '🔇 Âm thanh: Đã Tắt';
-        audioNotice.className = 'audio-notice muted';
+        updateAudioNotice(false);
+      }
+    });
+
+    // Cho phép chạm trực tiếp vào nhãn thông báo âm thanh để bật tiếng 1-chạm trên di động.
+    audioNotice?.addEventListener('click', () => {
+      if (globalVolume === 0) return;
+      if (savedAudioPreference === false || mobileMutedFallbackActive || autoplayBlockedNoticeShown || savedAudioPreference === null) {
+        unlockAndEnableAudioFromGesture();
       }
     });
 
@@ -6356,14 +6433,19 @@ document.getElementById('playlistPreviewContinue')
     }
 
     function updateAudioNotice(effectiveSound) {
-      if (effectiveSound) {
+      if (!audioNotice) return;
+      if (effectiveSound && !mobileMutedFallbackActive) {
         audioNotice.textContent = '🔊 Âm thanh: Đang Bật';
         audioNotice.className = 'audio-notice unmuted';
+      } else if (mobileMutedFallbackActive) {
+        audioNotice.textContent = '🔇 Đang tự phát (Tắt tiếng) — Chạm vào đây để bật âm thanh';
+        audioNotice.className = 'audio-notice muted is-actionable';
+      } else if (savedAudioPreference === false) {
+        audioNotice.textContent = '🔇 Âm thanh: Đã Tắt (Chạm để bật)';
+        audioNotice.className = 'audio-notice muted is-actionable';
       } else {
-        audioNotice.textContent = savedAudioPreference === false
-          ? '🔇 Âm thanh: Đã Tắt'
-          : '🔇 Âm thanh: Tắt (Bấm 🔇 để nghe)';
-        audioNotice.className = 'audio-notice muted';
+        audioNotice.textContent = '🔇 Âm thanh: Tắt — Chạm vào đây hoặc nút 🔇 để nghe';
+        audioNotice.className = 'audio-notice muted is-actionable';
       }
     }
 
@@ -6764,47 +6846,57 @@ document.getElementById('playlistPreviewContinue')
       }
 
       autoplayBlockedNoticeShown = false;
+      grantYouTubeIframeAllowPolicy();
 
-      const effectiveSound = getEffectiveSound(shouldPlaySound);
+      const desiredSound = getEffectiveSound(shouldPlaySound) && globalVolume > 0;
+      // Trên điện thoại khi mới mở Mini App (chưa có user gesture mở khóa âm thanh),
+      // tự động bắt đầu ở chế độ Mute trước để WebView cho phép video tự chạy 100% đúng timeline
+      // thay vì chặn đứng khung YouTube. Khi người dùng chạm 1 lần vào thanh thông báo / nút loa / vòng quay,
+      // mobileSessionAudioUnlocked = true và toàn bộ chuỗi Auto Play kế tiếp sẽ tự phát có tiếng!
+      const startMutedForMobilePolicy = isMobilePlaybackEnv && !mobileSessionAudioUnlocked && desiredSound;
+      mobileMutedFallbackActive = startMutedForMobilePolicy;
+      const effectiveSound = desiredSound && !startMutedForMobilePolicy;
       const targetPosition = getPlaybackTargetPosition(playback);
 
-      const hasAuthoritativePlayback =
-        playback &&
-        playback.songId != null &&
-        String(playback.songId) === String(song.id);
+      // 1. Đặt trạng thái Mute/Unmute TRƯỚC khi loadVideoById để WebView di động
+      // xét duyệt Muted Autoplay ngay tại thời điểm nạp stream mới.
+      if (effectiveSound) {
+        try {
+          youtubeApiPlayer.setVolume(globalVolume);
+          youtubeApiPlayer.unMute();
+        } catch (e) {}
+      } else {
+        try {
+          youtubeApiPlayer.mute();
+        } catch (e) {}
+      }
 
-      // Nếu Spin đang trong 4 giây animation, không dùng loadVideoById vì
-      // YouTube có thể tự bắt đầu phát ngay. Cue trước, rồi mới play đúng
-      // startedAt. Với playback đã bắt đầu, load thẳng tại vị trí hiện tại.
-      // 1. Nạp video theo vị trí hiện tại (giống bản index_3.html)
+      // 2. Nạp video theo vị trí hiện tại
       const targetPos = Math.max(0, targetPosition || 0);
       youtubeApiPlayer.loadVideoById(videoId, targetPos);
 
-      // 2. Đồng bộ Volume & Mute/Unmute
+      // 3. Đồng bộ lại Volume sau khi load
       applyGlobalVolumeToPlayer(true);
-
-      if (effectiveSound && globalVolume > 0) {
+      if (effectiveSound) {
         try { youtubeApiPlayer.unMute(); } catch (e) {}
       } else {
         try { youtubeApiPlayer.mute(); } catch (e) {}
       }
 
-      // 3. Xử lý phát video:
-      // Chỉ khi video đang PAUSED rõ ràng thì mới dừng lại, còn lại phát tự do như bản cũ
+      // 4. Xử lý phát video
       if (playback?.status === 'paused') {
         try {
           youtubeApiPlayer.pauseVideo();
         } catch (e) {}
       } else {
-        // Tự động play ngay: PC đã kích hoạt 1 lần sẽ nhận lệnh và tự phát xuyên suốt
         try {
           youtubeApiPlayer.playVideo();
         } catch (error) {
           console.warn('⚠️ Không thể tự phát YouTube:', error);
         }
-      } 
+      }
 
-      updateAudioNotice(effectiveSound && globalVolume > 0);
+      updateAudioNotice(effectiveSound);
       updateAudioControls();
       refreshPlaybackDuration();
       updatePlaybackTimelineUi();
@@ -6958,7 +7050,22 @@ document.getElementById('playlistPreviewContinue')
         currentPlayback &&
         currentPlayback.status === 'playing'
       ) {
+        const wasBlockedNotice = autoplayBlockedNoticeShown;
         autoplayBlockedNoticeShown = false;
+        // Nếu người dùng vừa bấm trực tiếp vào nút Play của YouTube trên iOS/Android,
+        // ghi nhận phiên âm thanh đã mở khóa cho các bài Auto Play kế tiếp.
+        try {
+          if (typeof youtubeApiPlayer?.isMuted === 'function' && !youtubeApiPlayer.isMuted()) {
+            mobileSessionAudioUnlocked = true;
+            if (mobileMutedFallbackActive || wasBlockedNotice) {
+              mobileMutedFallbackActive = false;
+              updateAudioControls();
+              updateAudioNotice(true);
+            }
+          } else if (wasBlockedNotice) {
+            updateAudioNotice(!mobileMutedFallbackActive && getEffectiveSound(false) && globalVolume > 0);
+          }
+        } catch (_) {}
         updatePlaybackTimelineUi();
       }
 
@@ -7169,6 +7276,10 @@ document.getElementById('playlistPreviewContinue')
       }
 
       if (!window.isAdmin || songs.length === 0) return;
+
+      // MOBILE AUTOPLAY UNLOCK: Mở khóa (prime) instance YouTube Player ngay tại tích tắc
+      // ngón tay Admin chạm vào vòng quay, trước khi gọi await fetch('/api/spin') và trước 4 giây quay!
+      primeYouTubeAudioFromUserGesture({ keepPausedAfterUnlock: true });
 
       resolveTelegramInitData();
       spinRequestInFlight = true;

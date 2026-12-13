@@ -1560,6 +1560,16 @@ app.use(helmet({
   crossOriginEmbedderPolicy: false // cần cho YouTube iframe embed
 }));
 
+// Mobile Autoplay Unlock: cấp rõ Permissions-Policy để Android WebView / Chrome
+// truyền quyền autoplay & encrypted-media từ trang Mini App vào cross-origin iframe YouTube.
+app.use((req, res, next) => {
+  res.setHeader(
+    'Permissions-Policy',
+    'autoplay=(self "https://www.youtube.com" "https://www.youtube-nocookie.com"), encrypted-media=(self "https://www.youtube.com" "https://www.youtube-nocookie.com"), picture-in-picture=(self "https://www.youtube.com" "https://www.youtube-nocookie.com")'
+  );
+  next();
+});
+
 // Chống spam API: 60 request/phút cho mỗi IP.
 const apiLimiter = rateLimit({
   windowMs: 60 * 1000,
