@@ -467,6 +467,26 @@ async function initDatabase() {
     )
   `);
 
+  // Sổ nợ Xu P2P (Ai nợ? / Nợ ai?)
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS game_coin_debts (
+      lender_telegram_id TEXT NOT NULL,
+      borrower_telegram_id TEXT NOT NULL,
+      amount BIGINT NOT NULL DEFAULT 0 CHECK (amount >= 0),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (lender_telegram_id, borrower_telegram_id)
+    )
+  `);
+
+  // Trạng thái cấu hình game toàn cục (Owner bật/tắt game)
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS game_global_state (
+      key TEXT PRIMARY KEY,
+      value_json JSONB NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
   console.log('🗄️ PostgreSQL: Database ready');
 }
 
@@ -3587,7 +3607,25 @@ const bauCuaRoom = {
 };
 
 const pendingCoinLoans = new Map(); // loanId -> { id, fromTelegramId, fromName, toTelegramId, toName, amount, note, createdAt, expiresAt, timer }
+const pendingDebtCollects = new Map(); // collectId -> { id, lenderTelegramId, lenderName, borrowerTelegramId, borrowerName, amount, note, createdAt, expiresAt, timer }
 let activeTreasureChest = null; // { id, totalCoins, maxRecipients, creatorTelegramId, creatorName, createdAt, claimedUsers: Map<telegramId, share> }
+let bauCuaGameEnabled = true;
+
+async function loadBauCuaGlobalState() {
+  try {
+    const res = await pool.query(`
+      SELECT value_json AS "valueJson"
+      FROM game_global_state
+      WHERE key = 'baucua_enabled'
+      LIMIT 1
+    `);
+    if (res.rows[0]?.valueJson && typeof res.rows[0].valueJson.enabled === 'boolean') {
+      bauCuaGameEnabled = res.rows[0].valueJson.enabled;
+    }
+  } catch (err) {
+    console.error('❌ Lỗi tải trạng thái game Bầu Cua:', err);
+  }
+}
 
 function clearBauCuaPhaseTimer() {
   if (bauCuaRoom.phaseTimer) {
@@ -3890,8 +3928,13 @@ async function emitBauCuaPersonalSnapshot(socket) {
     incomingLoans,
     outgoingLoan
   });
+  socket.emit('baucua:gameEnabledChanged', {
+    enabled: bauCuaGameEnabled
+  });
+  socket.emit('baucua:debtsSnapshot', await buildDebtsSnapshotForUser(telegramId));
 
   if (
+    bauCuaGameEnabled &&
     activeTreasureChest &&
     activeTreasureChest.claimedUsers.size < activeTreasureChest.maxRecipients &&
     !activeTreasureChest.claimedUsers.has(telegramId)
@@ -3935,14 +3978,7 @@ async function evaluateBauCuaReadyAndTimer() {
     if (p.ready) readyCount += 1;
   }
 
-  // 1. Nếu tất cả người chơi trên bàn đã bấm Đã xong -> lắc mở kết quả ngay
-  if (readyCount === bauCuaRoom.players.size) {
-    clearBauCuaPhaseTimer();
-    await runBauCuaShakePhase();
-    return true;
-  }
-
-  // 2. Nếu đạt mốc 3 người bấm Đã xong (và chưa rút ngắn trong ván này):
+  // 1. Khi đạt mốc 3 người bấm Đã xong (và chưa rút ngắn trong ván này):
   // Chỉ rút ngắn còn 15s nếu thời gian còn lại > 15s; nếu <= 15s thì vô hiệu hóa rút ngắn.
   if (readyCount >= BAUCUA_READY_SHORTEN_THRESHOLD && !bauCuaRoom.timerShortenedThisRound) {
     bauCuaRoom.timerShortenedThisRound = true;
@@ -3953,7 +3989,15 @@ async function evaluateBauCuaReadyAndTimer() {
         type: 'info',
         message: '⚡ Đã có 3 người bấm Đã xong — rút ngắn thời gian đếm ngược còn 15s!'
       });
+      return false;
     }
+  }
+
+  // 2. Nếu từ 4 người trở lên và TẤT CẢ đều bấm Đã xong -> lắc mở kết quả ngay
+  if (bauCuaRoom.players.size > BAUCUA_READY_SHORTEN_THRESHOLD && readyCount === bauCuaRoom.players.size) {
+    clearBauCuaPhaseTimer();
+    await runBauCuaShakePhase();
+    return true;
   }
 
   return false;
@@ -4134,6 +4178,11 @@ async function handleBauCuaJoin(socket) {
   const telegramId = String(socket.telegramId || '');
   if (!telegramId) return;
 
+  if (!bauCuaGameEnabled) {
+    socket.emit('baucua:error', { message: '🔒 Game Bầu Cua hiện đang tạm khóa bởi Owner.' });
+    return;
+  }
+
   const wallet = await ensureGameWallet(telegramId);
   if (bauCuaRoom.players.has(telegramId)) {
     await emitBauCuaPersonalSnapshot(socket);
@@ -4216,6 +4265,11 @@ async function handleBauCuaStartMatch(socket) {
   const telegramId = String(socket.telegramId || '');
   if (!telegramId) return;
 
+  if (!bauCuaGameEnabled) {
+    socket.emit('baucua:error', { message: '🔒 Game Bầu Cua hiện đang tạm khóa bởi Owner.' });
+    return;
+  }
+
   const isAdminOrOwner = socket.isAdmin === true || socket.adminRole === 'owner';
 
   if (!isAdminOrOwner) {
@@ -4245,6 +4299,11 @@ async function handleBauCuaStartMatch(socket) {
 async function handleBauCuaPlaceBet(socket, payload = {}) {
   const telegramId = String(socket.telegramId || '');
   if (!telegramId) return;
+
+  if (!bauCuaGameEnabled) {
+    socket.emit('baucua:error', { message: '🔒 Game Bầu Cua đã tạm khóa!' });
+    return;
+  }
 
   if (bauCuaRoom.phase !== 'betting') {
     socket.emit('baucua:error', { message: 'Hiện không trong thời gian đặt cược!' });
@@ -4780,6 +4839,15 @@ async function handleBauCuaLoanRespond(socket, payload = {}) {
     lenderNewBalance = Number(debit.rows[0].balance) || 0;
     borrowerNewBalance = Number(credit.rows[0].balance) || 0;
 
+    await client.query(`
+      INSERT INTO game_coin_debts (lender_telegram_id, borrower_telegram_id, amount, updated_at)
+      VALUES ($1, $2, $3)
+      ON CONFLICT (lender_telegram_id, borrower_telegram_id)
+      DO UPDATE SET
+        amount = game_coin_debts.amount + EXCLUDED.amount,
+        updated_at = CURRENT_TIMESTAMP
+    `, [loan.toTelegramId, loan.fromTelegramId, loan.amount]);
+
     await client.query('COMMIT');
   } catch (error) {
     try { await client.query('ROLLBACK'); } catch (_) {}
@@ -4804,7 +4872,426 @@ async function handleBauCuaLoanRespond(socket, payload = {}) {
     message: `💰 ${loan.toName} đã cho bạn vay +${formatCoinVi(loan.amount)} Xu!`
   });
 
+  await emitDebtsSnapshotToUser(loan.toTelegramId);
+  await emitDebtsSnapshotToUser(loan.fromTelegramId);
   await broadcastBauCuaRoomState();
+}
+
+async function buildDebtsSnapshotForUser(telegramId) {
+  const id = String(telegramId || '').trim();
+  if (!id) return { owedToMe: [], iOwe: [], incomingCollects: [] };
+
+  const res = await pool.query(`
+    SELECT
+      lender_telegram_id AS "lenderId",
+      borrower_telegram_id AS "borrowerId",
+      amount
+    FROM game_coin_debts
+    WHERE amount > 0 AND (lender_telegram_id = $1 OR borrower_telegram_id = $1)
+    ORDER BY amount DESC, updated_at DESC
+  `);
+
+  const relatedIds = [];
+  for (const row of res.rows) {
+    relatedIds.push(row.lenderId, row.borrowerId);
+  }
+  const profilesMap = await fetchTelegramUserProfiles(relatedIds);
+
+  const owedToMe = [];
+  const iOwe = [];
+  for (const row of res.rows) {
+    const amount = Math.max(0, Number(row.amount) || 0);
+    if (amount <= 0) continue;
+    if (String(row.lenderId) === id) {
+      const p = profilesMap.get(String(row.borrowerId));
+      owedToMe.push({
+        telegramId: String(row.borrowerId),
+        name: p?.name || 'Người chơi',
+        avatarUrl: p?.avatarUrl || null,
+        amount
+      });
+    } else if (String(row.borrowerId) === id) {
+      const p = profilesMap.get(String(row.lenderId));
+      iOwe.push({
+        telegramId: String(row.lenderId),
+        name: p?.name || 'Người chơi',
+        avatarUrl: p?.avatarUrl || null,
+        amount
+      });
+    }
+  }
+
+  const incomingCollects = [];
+  for (const req of pendingDebtCollects.values()) {
+    if (req.borrowerTelegramId === id) {
+      incomingCollects.push({
+        id: req.id,
+        lenderTelegramId: req.lenderTelegramId,
+        lenderName: req.lenderName,
+        amount: req.amount,
+        note: req.note,
+        expiresAt: req.expiresAt
+      });
+    }
+  }
+
+  return { owedToMe, iOwe, incomingCollects };
+}
+
+async function emitDebtsSnapshotToUser(telegramId) {
+  const id = String(telegramId || '').trim();
+  if (!id) return;
+  const snapshot = await buildDebtsSnapshotForUser(id);
+  io.to(`myplaylist:${id}`).emit('baucua:debtsSnapshot', snapshot);
+}
+
+async function handleBauCuaGetDebts(socket) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+  socket.emit('baucua:debtsSnapshot', await buildDebtsSnapshotForUser(telegramId));
+}
+
+async function settleDebtRepayment({ borrowerId, lenderId, requestedAmount }) {
+  const client = await pool.connect();
+  let borrowerBalance = 0;
+  let lenderBalance = 0;
+  let actualPaid = 0;
+  let remainingDebt = 0;
+
+  try {
+    await client.query('BEGIN');
+    const orderedIds = [borrowerId, lenderId].sort();
+    for (const id of orderedIds) {
+      await ensureGameWallet(id, client);
+    }
+    await client.query(`
+      SELECT telegram_id
+      FROM game_wallets
+      WHERE telegram_id = ANY($1::text[])
+      ORDER BY telegram_id ASC
+      FOR UPDATE
+    `, [orderedIds]);
+
+    const debtRes = await client.query(`
+      SELECT amount
+      FROM game_coin_debts
+      WHERE lender_telegram_id = $1 AND borrower_telegram_id = $2
+      FOR UPDATE
+    `, [lenderId, borrowerId]);
+
+    const currentDebt = Math.max(0, Number(debtRes.rows[0]?.amount) || 0);
+    if (currentDebt <= 0) {
+      await client.query('ROLLBACK');
+      return { ok: false, message: 'Khoản nợ này đã được thanh toán xong trước đó.' };
+    }
+
+    actualPaid = Math.min(currentDebt, Math.max(1, Math.floor(Number(requestedAmount) || 0)));
+
+    const debit = await client.query(`
+      UPDATE game_wallets
+      SET balance = balance - $2, updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1 AND balance >= $2
+      RETURNING balance
+    `, [borrowerId, actualPaid]);
+
+    if (debit.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return { ok: false, message: `Ví không đủ ${formatCoinVi(actualPaid)} Xu để trả nợ!` };
+    }
+
+    const credit = await client.query(`
+      UPDATE game_wallets
+      SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1
+      RETURNING balance
+    `, [lenderId, actualPaid]);
+
+    remainingDebt = Math.max(0, currentDebt - actualPaid);
+    if (remainingDebt <= 0) {
+      await client.query(`
+        DELETE FROM game_coin_debts
+        WHERE lender_telegram_id = $1 AND borrower_telegram_id = $2
+      `, [lenderId, borrowerId]);
+    } else {
+      await client.query(`
+        UPDATE game_coin_debts
+        SET amount = $3, updated_at = CURRENT_TIMESTAMP
+        WHERE lender_telegram_id = $1 AND borrower_telegram_id = $2
+      `, [lenderId, borrowerId, remainingDebt]);
+    }
+
+    borrowerBalance = Math.max(0, Number(debit.rows[0].balance) || 0);
+    lenderBalance = Math.max(0, Number(credit.rows[0].balance) || 0);
+
+    await client.query('COMMIT');
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  const borrowerPlayer = bauCuaRoom.players.get(borrowerId);
+  if (borrowerPlayer) borrowerPlayer.balance = borrowerBalance;
+  const lenderPlayer = bauCuaRoom.players.get(lenderId);
+  if (lenderPlayer) lenderPlayer.balance = lenderBalance;
+
+  io.to(`myplaylist:${borrowerId}`).emit('baucua:wallet', {
+    telegramId: borrowerId,
+    balance: borrowerBalance
+  });
+  io.to(`myplaylist:${lenderId}`).emit('baucua:wallet', {
+    telegramId: lenderId,
+    balance: lenderBalance
+  });
+
+  await emitDebtsSnapshotToUser(borrowerId);
+  await emitDebtsSnapshotToUser(lenderId);
+  if (borrowerPlayer || lenderPlayer) {
+    await broadcastBauCuaRoomState();
+  }
+
+  return { ok: true, actualPaid, remainingDebt };
+}
+
+async function handleBauCuaDebtCollectRequest(socket, payload = {}) {
+  const lenderTelegramId = String(socket.telegramId || '');
+  if (!lenderTelegramId) return;
+
+  const borrowerTelegramId = String(payload.borrowerTelegramId || '').trim();
+  const amount = Math.floor(Number(payload.amount || 0));
+  const note = String(payload.note || '').trim().slice(0, 80);
+
+  if (!borrowerTelegramId || borrowerTelegramId === lenderTelegramId) {
+    socket.emit('baucua:error', { message: 'Người bị đòi nợ không hợp lệ.' });
+    return;
+  }
+  if (!Number.isInteger(amount) || amount < 1) {
+    socket.emit('baucua:error', { message: 'Số Xu muốn đòi phải từ 1 Xu trở lên.' });
+    return;
+  }
+
+  const debtRes = await pool.query(`
+    SELECT amount
+    FROM game_coin_debts
+    WHERE lender_telegram_id = $1 AND borrower_telegram_id = $2
+    LIMIT 1
+  `, [lenderTelegramId, borrowerTelegramId]);
+  const currentDebt = Math.max(0, Number(debtRes.rows[0]?.amount) || 0);
+  if (currentDebt <= 0) {
+    socket.emit('baucua:error', { message: 'Người này hiện không còn nợ bạn.' });
+    return;
+  }
+  if (amount > currentDebt) {
+    socket.emit('baucua:error', { message: `Người này chỉ đang nợ bạn ${formatCoinVi(currentDebt)} Xu.` });
+    return;
+  }
+
+  for (const existing of pendingDebtCollects.values()) {
+    if (existing.lenderTelegramId === lenderTelegramId && existing.borrowerTelegramId === borrowerTelegramId) {
+      socket.emit('baucua:error', { message: 'Bạn vừa gửi lời nhắc đòi nợ tới người này rồi, vui lòng đợi phản hồi.' });
+      return;
+    }
+  }
+
+  const profiles = await fetchTelegramUserProfiles([lenderTelegramId, borrowerTelegramId]);
+  const lenderName = profiles.get(lenderTelegramId)?.name || 'Chủ nợ';
+  const borrowerName = profiles.get(borrowerTelegramId)?.name || 'Người chơi';
+
+  const collectId = crypto.randomUUID();
+  const expiresAt = Date.now() + BAUCUA_LOAN_TTL_MS;
+  const timer = setTimeout(() => {
+    const req = pendingDebtCollects.get(collectId);
+    if (!req) return;
+    pendingDebtCollects.delete(collectId);
+    emitDebtsSnapshotToUser(req.borrowerTelegramId).catch(() => {});
+  }, BAUCUA_LOAN_TTL_MS);
+
+  const reqObj = {
+    id: collectId,
+    lenderTelegramId,
+    lenderName,
+    borrowerTelegramId,
+    borrowerName,
+    amount,
+    note,
+    createdAt: Date.now(),
+    expiresAt,
+    timer
+  };
+  pendingDebtCollects.set(collectId, reqObj);
+
+  await emitDebtsSnapshotToUser(borrowerTelegramId);
+  io.to(`myplaylist:${borrowerTelegramId}`).emit('baucua:toast', {
+    type: 'info',
+    message: `📒 ${lenderName} nhắc trả ${formatCoinVi(amount)} Xu tiền nợ!`
+  });
+  socket.emit('baucua:toast', {
+    type: 'success',
+    message: `📨 Đã gửi lời nhắc đòi ${formatCoinVi(amount)} Xu tới ${borrowerName}.`
+  });
+}
+
+async function handleBauCuaDebtCollectRespond(socket, payload = {}) {
+  const borrowerId = String(socket.telegramId || '');
+  const collectId = String(payload.collectId || '').trim();
+  const accept = payload.accept === true;
+
+  const req = pendingDebtCollects.get(collectId);
+  if (!req) {
+    socket.emit('baucua:error', { message: 'Phiếu đòi nợ đã hết hạn hoặc đã xử lý.' });
+    return;
+  }
+  if (req.borrowerTelegramId !== borrowerId) {
+    socket.emit('baucua:error', { message: 'Bạn không phải người nhận phiếu đòi nợ này.' });
+    return;
+  }
+
+  clearTimeout(req.timer);
+  pendingDebtCollects.delete(collectId);
+
+  if (!accept) {
+    await emitDebtsSnapshotToUser(borrowerId);
+    io.to(`myplaylist:${req.lenderTelegramId}`).emit('baucua:toast', {
+      type: 'info',
+      message: `⏳ ${req.borrowerName} tạm thời chưa trả khoản ${formatCoinVi(req.amount)} Xu.`
+    });
+    socket.emit('baucua:toast', { type: 'info', message: 'Đã từ chối trả ngay lúc này.' });
+    return;
+  }
+
+  const res = await settleDebtRepayment({
+    borrowerId: req.borrowerTelegramId,
+    lenderId: req.lenderTelegramId,
+    requestedAmount: req.amount
+  });
+
+  if (!res.ok) {
+    await emitDebtsSnapshotToUser(borrowerId);
+    socket.emit('baucua:error', { message: res.message });
+    return;
+  }
+
+  io.to(`myplaylist:${req.lenderTelegramId}`).emit('baucua:toast', {
+    type: 'success',
+    message: `💰 ${req.borrowerName} vừa trả bạn +${formatCoinVi(res.actualPaid)} Xu!`
+  });
+  socket.emit('baucua:toast', {
+    type: 'success',
+    message: `✅ Đã trả ${formatCoinVi(res.actualPaid)} Xu cho ${req.lenderName}!`
+  });
+}
+
+async function handleBauCuaDebtRepay(socket, payload = {}) {
+  const borrowerId = String(socket.telegramId || '');
+  const lenderId = String(payload.lenderTelegramId || '').trim();
+  const amount = Math.floor(Number(payload.amount || 0));
+
+  if (!borrowerId || !lenderId || lenderId === borrowerId) {
+    socket.emit('baucua:error', { message: 'Chủ nợ không hợp lệ.' });
+    return;
+  }
+  if (!Number.isInteger(amount) || amount < 1) {
+    socket.emit('baucua:error', { message: 'Số Xu muốn trả phải từ 1 Xu trở lên.' });
+    return;
+  }
+
+  const profiles = await fetchTelegramUserProfiles([borrowerId, lenderId]);
+  const borrowerName = profiles.get(borrowerId)?.name || 'Người chơi';
+  const lenderName = profiles.get(lenderId)?.name || 'Chủ nợ';
+
+  const res = await settleDebtRepayment({
+    borrowerId,
+    lenderId,
+    requestedAmount: amount
+  });
+
+  if (!res.ok) {
+    socket.emit('baucua:error', { message: res.message });
+    return;
+  }
+
+  io.to(`myplaylist:${lenderId}`).emit('baucua:toast', {
+    type: 'success',
+    message: `💰 ${borrowerName} vừa chủ động trả nợ +${formatCoinVi(res.actualPaid)} Xu!`
+  });
+  socket.emit('baucua:toast', {
+    type: 'success',
+    message: res.remainingDebt === 0
+      ? `🎉 Đã trả sạch ${formatCoinVi(res.actualPaid)} Xu cho ${lenderName}!`
+      : `✅ Đã trả ${formatCoinVi(res.actualPaid)} Xu cho ${lenderName} (còn nợ ${formatCoinVi(res.remainingDebt)} Xu).`
+  });
+}
+
+async function handleBauCuaSetEnabled(socket, payload = {}) {
+  if (socket.adminRole !== 'owner') {
+    socket.emit('baucua:error', { message: 'Chỉ Owner mới có quyền bật hoặc tắt Game!' });
+    return;
+  }
+
+  const nextEnabled = payload.enabled === true;
+  bauCuaGameEnabled = nextEnabled;
+
+  await pool.query(`
+    INSERT INTO game_global_state (key, value_json, updated_at)
+    VALUES ('baucua_enabled', $1::jsonb, CURRENT_TIMESTAMP)
+    ON CONFLICT (key)
+    DO UPDATE SET value_json = EXCLUDED.value_json, updated_at = CURRENT_TIMESTAMP
+  `, [JSON.stringify({ enabled: nextEnabled })]);
+
+  if (!nextEnabled) {
+    clearBauCuaPhaseTimer();
+    const refundedUsers = [];
+
+    if (bauCuaRoom.phase === 'betting') {
+      for (const player of bauCuaRoom.players.values()) {
+        const refund = getPlayerBetTotal(player);
+        if (refund > 0) {
+          const creditRes = await pool.query(`
+            UPDATE game_wallets
+            SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP
+            WHERE telegram_id = $1
+            RETURNING balance, matches_won AS "matchesWon"
+          `, [player.telegramId, refund]);
+          refundedUsers.push({
+            telegramId: player.telegramId,
+            refund,
+            balance: Math.max(0, Number(creditRes.rows[0]?.balance) || player.balance),
+            matchesWon: Number(creditRes.rows[0]?.matchesWon) || 0
+          });
+        }
+      }
+    }
+
+    bauCuaRoom.players.clear();
+    bauCuaRoom.hostTelegramId = null;
+    bauCuaRoom.phase = 'lobby';
+    bauCuaRoom.round = 0;
+    bauCuaRoom.dice = [];
+    bauCuaRoom.history = [];
+    bauCuaRoom.podium = [];
+    bauCuaRoom.timerShortenedThisRound = false;
+
+    for (const loan of pendingCoinLoans.values()) {
+      clearTimeout(loan.timer);
+    }
+    pendingCoinLoans.clear();
+
+    for (const item of refundedUsers) {
+      io.to(`myplaylist:${item.telegramId}`).emit('baucua:wallet', {
+        telegramId: item.telegramId,
+        balance: item.balance,
+        matchesWon: item.matchesWon
+      });
+    }
+
+    await broadcastBauCuaRoomState();
+  }
+
+  io.to(COMMUNITY_CHAT_ROOM).emit('baucua:gameEnabledChanged', {
+    enabled: nextEnabled,
+    stoppedByOwner: !nextEnabled
+  });
 }
 
 // ==================== THEME SYSTEM PHASE 3C ====================
@@ -7624,6 +8111,46 @@ io.on('connection', (socket) => {
     });
   });
 
+  socket.on('baucua:getDebts', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    handleBauCuaGetDebts(socket).catch(error => {
+      console.error('❌ Bầu Cua getDebts error:', error);
+      socket.emit('baucua:error', { message: 'Không thể tải sổ nợ lúc này.' });
+    });
+  });
+
+  socket.on('baucua:debtCollectRequest', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueBauCuaMutation(() => handleBauCuaDebtCollectRequest(socket, payload)).catch(error => {
+      console.error('❌ Bầu Cua debtCollectRequest error:', error);
+      socket.emit('baucua:error', { message: 'Không thể gửi lời đòi nợ lúc này.' });
+    });
+  });
+
+  socket.on('baucua:debtCollectRespond', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueBauCuaMutation(() => handleBauCuaDebtCollectRespond(socket, payload)).catch(error => {
+      console.error('❌ Bầu Cua debtCollectRespond error:', error);
+      socket.emit('baucua:error', { message: 'Không thể xử lý phiếu đòi nợ.' });
+    });
+  });
+
+  socket.on('baucua:debtRepay', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueBauCuaMutation(() => handleBauCuaDebtRepay(socket, payload)).catch(error => {
+      console.error('❌ Bầu Cua debtRepay error:', error);
+      socket.emit('baucua:error', { message: 'Không thể trả nợ lúc này.' });
+    });
+  });
+
+  socket.on('baucua:setEnabled', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueBauCuaMutation(() => handleBauCuaSetEnabled(socket, payload)).catch(error => {
+      console.error('❌ Bầu Cua setEnabled error:', error);
+      socket.emit('baucua:error', { message: 'Không thể thay đổi trạng thái Game lúc này.' });
+    });
+  });
+
   socket.on('disconnect', (reason) => {
     console.log(`🔌 Socket disconnected: ${socket.id} | ${reason}`);
 
@@ -7644,6 +8171,7 @@ const PORT = process.env.PORT || 3000;
 async function startServer() {
   try {
     await initDatabase();
+    await loadBauCuaGlobalState();
     await cleanupExpiredCommunityChatMessages();
     const communityChatCleanupTimer = setInterval(() => {
       cleanupExpiredCommunityChatMessages().catch(error => {

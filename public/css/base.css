@@ -2680,27 +2680,24 @@ body[data-theme="tet_vietnam"] .tet-spring-lantern-right { right: 7px; animation
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  border: 1px solid var(--gems-chat-panel-border, rgba(128, 128, 128, 0.34));
-  border-radius: 7px;
-  padding: 5px 9px;
-  background: var(--gems-chat-bubble-other, rgba(128, 128, 128, 0.14));
-  color: inherit;
-  font: inherit;
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1.2;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+  width: auto;
+  box-shadow: 0 0 0 1px rgba(255, 107, 44, 0.42);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, background-color 0.16s ease, opacity 0.16s ease;
 }
-.community-chat-game-toggle-btn:hover {
+.community-chat-game-toggle-btn:hover:not(:disabled) {
   transform: translateY(-1px);
 }
+.community-chat-game-toggle-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
 .community-chat-game-toggle-btn.is-active {
-  background: var(--bc-accent, #ff6b2c);
-  border-color: var(--bc-accent-border, rgba(255, 255, 255, 0.4));
-  color: var(--bc-accent-ink, #ffffff);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+  background: var(--bc-accent, #ff6b2c) !important;
+  border-color: var(--bc-accent, #ff6b2c) !important;
+  color: var(--bc-accent-ink, #ffffff) !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.24);
 }
 .bc-toggle-badge {
   position: absolute;
@@ -3423,11 +3420,21 @@ body[data-theme="christmas"] .bc-timer-hero.is-urgent {
   color: #fca5a5;
   font-weight: 700;
 }
+.bc-loan-modal-card button {
+  width: auto;
+}
 .bc-loan-modal-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   margin-top: 4px;
+  width: 100%;
+}
+.bc-loan-modal-actions button {
+  width: auto !important;
+  flex: 1 1 0;
+  min-width: 0;
 }
 .bc-loan-modal-actions .bc-mini-btn {
   background: rgba(255, 255, 255, 0.12);
@@ -3436,9 +3443,9 @@ body[data-theme="christmas"] .bc-timer-hero.is-urgent {
   padding: 8px 12px;
 }
 .bc-loan-modal-actions .bc-primary-btn {
-  flex: 0 0 auto;
   background: #ff6b2c;
   color: #ffffff;
+  padding: 8px 12px;
 }
 
 /* Light/Specialty Theme Harmony Across All 8 Themes */
@@ -3750,4 +3757,99 @@ body[data-theme="christmas"] .community-game-panel {
 .bc-treasure-result-card .bc-primary-btn {
   width: 100%;
   padding: 10px 14px;
+}
+
+/* Sổ nợ (Ai nợ? / Nợ ai?) & Quản lý Game (Owner) */
+.bc-debt-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.bc-debt-badge {
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 15px;
+  text-align: center;
+}
+.bc-debt-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.bc-debt-tab {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.bc-debt-tab.is-active {
+  background: #ff6b2c;
+  border-color: #ff6b2c;
+  color: #ffffff;
+}
+.bc-debt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.bc-debt-row-btn {
+  padding: 6px 10px !important;
+  border-radius: 8px;
+  border: 0;
+  background: #ff6b2c;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bc-debt-action-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 107, 44, 0.55);
+}
+.bc-debt-action-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #fde047;
+}
+.bc-gm-status {
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 800;
+  background: rgba(34, 197, 94, 0.18);
+  border: 1px solid rgba(34, 197, 94, 0.55);
+  color: #bbf7d0;
+}
+.bc-gm-status.is-disabled {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.55);
+  color: #fecaca;
+}
+.bc-gm-desc {
+  font-size: 12px;
+  line-height: 1.45;
+  opacity: 0.88;
 }

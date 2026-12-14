@@ -301,6 +301,7 @@
       <div class="app-navbar-section-label admin-only">Admin</div>
       <button class="app-navbar-item owner-only" type="button" role="menuitem" id="bcTreasureCreateNavBtn">🎁 Tạo Rương Báu</button>
       <a class="app-navbar-item admin-only" href="/admin.html" role="menuitem">👑 Quản lý Admin</a>
+      <button class="app-navbar-item owner-only" type="button" role="menuitem" id="bcGameManageNavBtn">🎮 Quản lý Game</button>
       <a class="app-navbar-item admin-only" href="/myplaylist-admin.html" role="menuitem">🎧 Quản lý My Playlist</a>
       <button class="app-navbar-item admin-only" type="button" role="menuitem" data-nav-target="scriptSettings">⚙️ Cài đặt kịch bản</button>
     </div>
@@ -538,7 +539,7 @@
       <div id="communityChatTitleLabel" class="community-chat-title">💬 Community</div>
       <div class="community-chat-heading-actions">
         <div class="community-chat-retention"></div>
-        <button id="communityChatGameToggleBtn" class="community-chat-game-toggle-btn" type="button" aria-pressed="false" title="Chuyển sang Bầu Cua Đại Chiến">
+        <button id="communityChatGameToggleBtn" class="community-chat-bg-manage-btn community-chat-game-toggle-btn" type="button" aria-pressed="false" title="Chuyển sang Bầu Cua Đại Chiến">
           <span class="bc-toggle-icon" aria-hidden="true">🎲</span>
           <span class="bc-toggle-label">Game</span>
           <span id="communityChatGameBadge" class="bc-toggle-badge" hidden></span>
@@ -626,6 +627,10 @@
           <span class="bc-coin-unit">Xu</span>
         </div>
         <div class="bc-top-actions">
+          <button id="bcDebtBookBtn" class="bc-mini-btn bc-debt-btn" type="button" disabled title="Xem danh sách Ai nợ? và Nợ ai?">
+            <span>📒 Sổ nợ</span>
+            <span id="bcDebtBadge" class="bc-debt-badge" hidden></span>
+          </button>
           <button id="bcLoanOpenBtn" class="bc-mini-btn bc-loan-btn" type="button" disabled title="Xin vay Xu từ người đang online">🤝 Vay Xu</button>
           <button id="bcReliefBtn" class="bc-mini-btn bc-relief-btn" type="button" hidden title="Nhận 300 Xu cứu trợ khi hết tiền">🎁 Cứu trợ +300</button>
         </div>
@@ -1050,6 +1055,56 @@
       <div id="bcTreasureResultTitle" class="bc-treasure-result-title">Chúc mừng bạn!</div>
       <div id="bcTreasureResultBody" class="bc-treasure-result-body">Bạn đã nhận được 200 Xu!</div>
       <button type="button" id="bcTreasureResultOkBtn" class="bc-primary-btn">Tuyệt vời!</button>
+    </div>
+  </div>
+
+  <!-- Sổ nợ (Ai nợ? / Nợ ai?) -->
+  <div id="bcDebtModal" class="bc-global-modal" hidden role="dialog" aria-modal="true" aria-labelledby="bcDebtModalTitle">
+    <div class="bc-global-modal-card bc-debt-card">
+      <div class="bc-loan-modal-head">
+        <span id="bcDebtModalTitle" class="bc-loan-modal-title">📒 Sổ Nợ Xu</span>
+        <button type="button" id="bcDebtCloseBtn" class="bc-loan-close-btn" aria-label="Đóng">✕</button>
+      </div>
+      <div class="bc-debt-tabs" role="tablist">
+        <button type="button" id="bcDebtTabOwedBtn" class="bc-debt-tab is-active" role="tab" aria-selected="true">Ai nợ? (<span id="bcDebtOwedCount">0</span>)</button>
+        <button type="button" id="bcDebtTabIOweBtn" class="bc-debt-tab" role="tab" aria-selected="false">Nợ ai? (<span id="bcDebtIOweCount">0</span>)</button>
+      </div>
+      <div id="bcDebtList" class="bc-lb-list"></div>
+      <div id="bcDebtActionBox" class="bc-debt-action-box" hidden>
+        <div id="bcDebtActionTargetTitle" class="bc-debt-action-title"></div>
+        <label class="bc-loan-field-label" for="bcDebtActionAmountInput" id="bcDebtActionAmountLabel">Số Xu:</label>
+        <div class="bc-loan-quick-row">
+          <button type="button" class="bc-loan-preset" data-debt-preset="100">+100</button>
+          <button type="button" class="bc-loan-preset" data-debt-preset="250">+250</button>
+          <button type="button" class="bc-loan-preset" id="bcDebtActionAllBtn">Tất cả</button>
+          <input id="bcDebtActionAmountInput" class="bc-loan-input bc-loan-amt-input" type="number" min="1" step="10" value="100" />
+        </div>
+        <div id="bcDebtActionNoteWrap">
+          <label class="bc-loan-field-label" for="bcDebtActionNoteInput">Lời nhắn (tuỳ chọn, tối đa 80 ký tự):</label>
+          <input id="bcDebtActionNoteInput" class="bc-loan-input" type="text" maxlength="80" placeholder="Ví dụ: Trả mình bớt nhé!" />
+        </div>
+        <div id="bcDebtActionError" class="bc-loan-error" hidden></div>
+        <div class="bc-loan-modal-actions">
+          <button type="button" id="bcDebtActionCancelBtn" class="bc-mini-btn">Đóng</button>
+          <button type="button" id="bcDebtActionSubmitBtn" class="bc-primary-btn">Xác nhận</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Owner: Quản lý Bật/Tắt Game -->
+  <div id="bcGameManageModal" class="bc-global-modal" hidden role="dialog" aria-modal="true" aria-labelledby="bcGameManageTitle">
+    <div class="bc-global-modal-card">
+      <div class="bc-loan-modal-head">
+        <span id="bcGameManageTitle" class="bc-loan-modal-title">🎮 Quản lý Game (Owner)</span>
+        <button type="button" id="bcGameManageCloseBtn" class="bc-loan-close-btn" aria-label="Đóng">✕</button>
+      </div>
+      <div id="bcGameManageStatus" class="bc-gm-status">Trạng thái: Đang BẬT</div>
+      <div class="bc-gm-desc">Khi tắt Game, nút <strong>Game</strong> sẽ bị vô hiệu hóa, ván đang chơi dừng ngay lập tức và toàn bộ tiền đang cược được hoàn trả tự động về ví người chơi.</div>
+      <div class="bc-loan-modal-actions">
+        <button type="button" id="bcGameManageCancelBtn" class="bc-mini-btn">Đóng</button>
+        <button type="button" id="bcGameManageToggleBtn" class="bc-primary-btn">🔒 Tắt Game ngay</button>
+      </div>
     </div>
   </div>
 

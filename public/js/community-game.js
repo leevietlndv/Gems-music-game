@@ -88,12 +88,38 @@
     treasureResultModal: document.getElementById('bcTreasureResultModal'),
     treasureResultBody: document.getElementById('bcTreasureResultBody'),
     treasureResultOkBtn: document.getElementById('bcTreasureResultOkBtn'),
+    debtBookBtn: document.getElementById('bcDebtBookBtn'),
+    debtBadge: document.getElementById('bcDebtBadge'),
+    debtModal: document.getElementById('bcDebtModal'),
+    debtCloseBtn: document.getElementById('bcDebtCloseBtn'),
+    debtTabOwedBtn: document.getElementById('bcDebtTabOwedBtn'),
+    debtTabIOweBtn: document.getElementById('bcDebtTabIOweBtn'),
+    debtOwedCount: document.getElementById('bcDebtOwedCount'),
+    debtIOweCount: document.getElementById('bcDebtIOweCount'),
+    debtList: document.getElementById('bcDebtList'),
+    debtActionBox: document.getElementById('bcDebtActionBox'),
+    debtActionTargetTitle: document.getElementById('bcDebtActionTargetTitle'),
+    debtActionAmountLabel: document.getElementById('bcDebtActionAmountLabel'),
+    debtActionAllBtn: document.getElementById('bcDebtActionAllBtn'),
+    debtActionAmountInput: document.getElementById('bcDebtActionAmountInput'),
+    debtActionNoteWrap: document.getElementById('bcDebtActionNoteWrap'),
+    debtActionNoteInput: document.getElementById('bcDebtActionNoteInput'),
+    debtActionError: document.getElementById('bcDebtActionError'),
+    debtActionCancelBtn: document.getElementById('bcDebtActionCancelBtn'),
+    debtActionSubmitBtn: document.getElementById('bcDebtActionSubmitBtn'),
+    gameManageNavBtn: document.getElementById('bcGameManageNavBtn'),
+    gameManageModal: document.getElementById('bcGameManageModal'),
+    gameManageCloseBtn: document.getElementById('bcGameManageCloseBtn'),
+    gameManageStatus: document.getElementById('bcGameManageStatus'),
+    gameManageCancelBtn: document.getElementById('bcGameManageCancelBtn'),
+    gameManageToggleBtn: document.getElementById('bcGameManageToggleBtn'),
   };
 
   if (!el.card || !el.toggleBtn || !el.panel) return;
 
   const state = {
     mode: 'chat', // 'chat' | 'game'
+    gameEnabled: true,
     selectedChip: 50,
     unreadChat: 0,
     gameAlertCount: 0,
@@ -103,6 +129,9 @@
     wallet: { telegramId: null, balance: 2000, matchesWon: 0 },
     incomingLoans: [],
     outgoingLoan: null,
+    debts: { owedToMe: [], iOwe: [], incomingCollects: [] },
+    debtTab: 'owed', // 'owed' | 'iowe'
+    debtTarget: null,
     boundSocket: null,
     toastTimer: null,
     countdownTimer: null,
@@ -151,14 +180,19 @@
   }
 
   function updateToggleUI() {
-    const inGame = state.mode === 'game';
+    const inGame = state.mode === 'game' && state.gameEnabled;
+    el.toggleBtn.disabled = !state.gameEnabled;
     el.toggleBtn.classList.toggle('is-active', inGame);
     el.toggleBtn.setAttribute('aria-pressed', inGame ? 'true' : 'false');
     const iconEl = el.toggleBtn.querySelector('.bc-toggle-icon');
     const labelEl = el.toggleBtn.querySelector('.bc-toggle-label');
-    if (iconEl) iconEl.textContent = inGame ? '💬' : '🎲';
+    if (iconEl) iconEl.textContent = !state.gameEnabled ? '🔒' : inGame ? '💬' : '🎲';
     if (labelEl) labelEl.textContent = inGame ? 'Chat' : 'Game';
-    el.toggleBtn.title = inGame ? 'Quay lại Community Chat' : 'Chuyển sang Bầu Cua Đại Chiến';
+    el.toggleBtn.title = !state.gameEnabled
+      ? 'Game hiện đang tạm khóa bởi Owner'
+      : inGame
+        ? 'Quay lại Community Chat'
+        : 'Chuyển sang Bầu Cua Đại Chiến';
 
     if (el.titleLabel) {
       el.titleLabel.textContent = inGame ? '🎲 Bầu Cua Đại Chiến' : '💬 Community';
@@ -183,7 +217,7 @@
 
   function renderChatGameBanner() {
     if (!el.gameBanner || !el.gameBannerText) return;
-    if (state.mode === 'game' || !state.room) {
+    if (!state.gameEnabled || state.mode === 'game' || !state.room) {
       el.gameBanner.hidden = true;
       return;
     }
@@ -212,10 +246,15 @@
 
   function updateToggleBadge() {
     if (!el.toggleBadge) return;
+    if (!state.gameEnabled) {
+      el.toggleBadge.hidden = true;
+      return;
+    }
+    const collectCount = Array.isArray(state.debts?.incomingCollects) ? state.debts.incomingCollects.length : 0;
     const count =
       state.mode === 'game'
         ? state.unreadChat
-        : Math.max(state.incomingLoans.length, state.gameAlertCount);
+        : Math.max(state.incomingLoans.length + collectCount, state.gameAlertCount);
 
     if (count > 0) {
       el.toggleBadge.textContent = count > 9 ? '9+' : String(count);
@@ -273,22 +312,39 @@
   function renderIncomingLoans() {
     if (!el.incomingLoanBox) return;
     const loan = state.incomingLoans[0];
-    if (!loan) {
-      el.incomingLoanBox.hidden = true;
-      el.incomingLoanBox.innerHTML = '';
+    if (loan) {
+      const noteLine = loan.note
+        ? `<div><em>"${escapeHtml(loan.note)}"</em></div>`
+        : '';
+      el.incomingLoanBox.innerHTML =
+        `<div>🤝 <strong>${escapeHtml(loan.fromName || 'Người chơi')}</strong> muốn vay <strong>${formatNumber(loan.amount)} Xu</strong></div>` +
+        noteLine +
+        `<div class="bc-incoming-loan-actions">` +
+        `<button type="button" class="bc-mini-btn" data-loan-action="reject" data-loan-id="${escapeHtml(loan.id)}">Từ chối</button>` +
+        `<button type="button" class="bc-primary-btn" data-loan-action="accept" data-loan-id="${escapeHtml(loan.id)}">Cho vay +${formatNumber(loan.amount)}</button>` +
+        `</div>`;
+      el.incomingLoanBox.hidden = false;
       return;
     }
-    const noteLine = loan.note
-      ? `<div><em>"${escapeHtml(loan.note)}"</em></div>`
-      : '';
-    el.incomingLoanBox.innerHTML =
-      `<div>🤝 <strong>${escapeHtml(loan.fromName || 'Người chơi')}</strong> muốn vay <strong>${formatNumber(loan.amount)} Xu</strong></div>` +
-      noteLine +
-      `<div class="bc-incoming-loan-actions">` +
-      `<button type="button" class="bc-mini-btn" data-loan-action="reject" data-loan-id="${escapeHtml(loan.id)}">Từ chối</button>` +
-      `<button type="button" class="bc-primary-btn" data-loan-action="accept" data-loan-id="${escapeHtml(loan.id)}">Cho vay +${formatNumber(loan.amount)}</button>` +
-      `</div>`;
-    el.incomingLoanBox.hidden = false;
+
+    const collect = Array.isArray(state.debts?.incomingCollects) ? state.debts.incomingCollects[0] : null;
+    if (collect) {
+      const noteLine = collect.note
+        ? `<div><em>"${escapeHtml(collect.note)}"</em></div>`
+        : '';
+      el.incomingLoanBox.innerHTML =
+        `<div>📒 <strong>${escapeHtml(collect.lenderName || 'Chủ nợ')}</strong> nhắc bạn trả <strong>${formatNumber(collect.amount)} Xu</strong> tiền nợ</div>` +
+        noteLine +
+        `<div class="bc-incoming-loan-actions">` +
+        `<button type="button" class="bc-mini-btn" data-collect-action="reject" data-collect-id="${escapeHtml(collect.id)}">Từ chối</button>` +
+        `<button type="button" class="bc-primary-btn" data-collect-action="accept" data-collect-id="${escapeHtml(collect.id)}">Trả ngay +${formatNumber(collect.amount)}</button>` +
+        `</div>`;
+      el.incomingLoanBox.hidden = false;
+      return;
+    }
+
+    el.incomingLoanBox.hidden = true;
+    el.incomingLoanBox.innerHTML = '';
   }
 
   function renderDiceAndOutcome(room, myPlayer) {
@@ -465,6 +521,19 @@
 
     if (el.balanceValue) {
       el.balanceValue.textContent = isAuth ? formatNumber(myBalance) : '--';
+    }
+    if (el.debtBookBtn) {
+      el.debtBookBtn.disabled = !isAuth;
+    }
+    if (el.debtBadge) {
+      const collectCount = Array.isArray(state.debts?.incomingCollects) ? state.debts.incomingCollects.length : 0;
+      const totalBadge = collectCount + (Array.isArray(state.debts?.iOwe) ? state.debts.iOwe.length : 0);
+      if (totalBadge > 0) {
+        el.debtBadge.textContent = totalBadge > 9 ? '9+' : String(totalBadge);
+        el.debtBadge.hidden = false;
+      } else {
+        el.debtBadge.hidden = true;
+      }
     }
     if (el.loanOpenBtn) {
       const otherOnlineCount = state.onlineDirectory.filter((u) => u.telegramId !== myTelegramId).length;
@@ -688,6 +757,132 @@
     if (el.treasureResultModal) el.treasureResultModal.hidden = true;
   }
 
+  function renderDebtModal() {
+    const owedToMe = Array.isArray(state.debts?.owedToMe) ? state.debts.owedToMe : [];
+    const iOwe = Array.isArray(state.debts?.iOwe) ? state.debts.iOwe : [];
+
+    if (el.debtOwedCount) el.debtOwedCount.textContent = String(owedToMe.length);
+    if (el.debtIOweCount) el.debtIOweCount.textContent = String(iOwe.length);
+
+    if (el.debtTabOwedBtn) {
+      const active = state.debtTab === 'owed';
+      el.debtTabOwedBtn.classList.toggle('is-active', active);
+      el.debtTabOwedBtn.setAttribute('aria-selected', active ? 'true' : 'false');
+    }
+    if (el.debtTabIOweBtn) {
+      const active = state.debtTab === 'iowe';
+      el.debtTabIOweBtn.classList.toggle('is-active', active);
+      el.debtTabIOweBtn.setAttribute('aria-selected', active ? 'true' : 'false');
+    }
+
+    if (!el.debtList) return;
+    const list = state.debtTab === 'owed' ? owedToMe : iOwe;
+    if (!list.length) {
+      el.debtList.innerHTML =
+        state.debtTab === 'owed'
+          ? '<div class="bc-muted">Chưa có ai đang nợ Xu bạn.</div>'
+          : '<div class="bc-muted">Bạn không nợ Xu ai cả!</div>';
+      if (el.debtActionBox) el.debtActionBox.hidden = true;
+      state.debtTarget = null;
+      return;
+    }
+
+    const actionLabel = state.debtTab === 'owed' ? 'Đòi nợ' : 'Trả nợ';
+    el.debtList.innerHTML = list
+      .map(
+        (item) =>
+          `<div class="bc-debt-row">` +
+          `<img class="bc-lb-avatar" src="${escapeHtml(safeAvatarUrl(item.avatarUrl))}" alt="" loading="lazy" />` +
+          `<div class="bc-lb-meta">` +
+          `<div class="bc-lb-name">${escapeHtml(item.name)}</div>` +
+          `<div class="bc-lb-wins">💰 Đang nợ: <strong>${formatNumber(item.amount)} Xu</strong></div>` +
+          `</div>` +
+          `<button type="button" class="bc-debt-row-btn" data-debt-pick="${escapeHtml(item.telegramId)}">${actionLabel}</button>` +
+          `</div>`
+      )
+      .join('');
+
+    if (state.debtTarget && !list.some((x) => x.telegramId === state.debtTarget.telegramId)) {
+      state.debtTarget = null;
+      if (el.debtActionBox) el.debtActionBox.hidden = true;
+    }
+  }
+
+  function openDebtActionFor(targetId) {
+    const list = state.debtTab === 'owed' ? (state.debts?.owedToMe || []) : (state.debts?.iOwe || []);
+    const target = list.find((item) => item.telegramId === targetId);
+    if (!target || !el.debtActionBox) return;
+    state.debtTarget = { ...target, mode: state.debtTab };
+
+    if (el.debtActionTargetTitle) {
+      el.debtActionTargetTitle.textContent =
+        state.debtTab === 'owed'
+          ? `📨 Đòi nợ ${target.name} (đang nợ ${formatNumber(target.amount)} Xu)`
+          : `💸 Trả nợ cho ${target.name} (đang nợ ${formatNumber(target.amount)} Xu)`;
+    }
+    if (el.debtActionAmountLabel) {
+      el.debtActionAmountLabel.textContent =
+        state.debtTab === 'owed'
+          ? `Số Xu muốn đòi (1 – ${formatNumber(target.amount)} Xu):`
+          : `Số Xu muốn trả (1 – ${formatNumber(target.amount)} Xu):`;
+    }
+    if (el.debtActionAmountInput) {
+      el.debtActionAmountInput.max = String(target.amount);
+      el.debtActionAmountInput.value = String(Math.min(100, target.amount));
+    }
+    if (el.debtActionNoteWrap) {
+      el.debtActionNoteWrap.hidden = state.debtTab !== 'owed';
+    }
+    if (el.debtActionNoteInput) {
+      el.debtActionNoteInput.value = '';
+    }
+    if (el.debtActionSubmitBtn) {
+      el.debtActionSubmitBtn.textContent = state.debtTab === 'owed' ? 'Gửi lời đòi nợ' : 'Trả nợ ngay';
+    }
+    if (el.debtActionError) {
+      el.debtActionError.hidden = true;
+      el.debtActionError.textContent = '';
+    }
+    el.debtActionBox.hidden = false;
+  }
+
+  function openDebtModal() {
+    if (!el.debtModal) return;
+    state.debtTarget = null;
+    if (el.debtActionBox) el.debtActionBox.hidden = true;
+    renderDebtModal();
+    el.debtModal.hidden = false;
+    bridge()?.getSocket?.()?.emit('baucua:getDebts');
+  }
+
+  function closeDebtModal() {
+    if (el.debtModal) el.debtModal.hidden = true;
+    state.debtTarget = null;
+  }
+
+  function renderGameManageModal() {
+    if (el.gameManageStatus) {
+      el.gameManageStatus.textContent = state.gameEnabled
+        ? 'Trạng thái: Đang BẬT (Người dùng chơi bình thường)'
+        : 'Trạng thái: Đang TẮT (Nút Game bị vô hiệu hóa)';
+      el.gameManageStatus.classList.toggle('is-disabled', !state.gameEnabled);
+    }
+    if (el.gameManageToggleBtn) {
+      el.gameManageToggleBtn.textContent = state.gameEnabled ? '🔒 Tắt Game & Hoàn cược' : '✅ Bật lại Game';
+    }
+  }
+
+  function openGameManageModal() {
+    if (!el.gameManageModal) return;
+    bridge()?.closeNavbar?.();
+    renderGameManageModal();
+    el.gameManageModal.hidden = false;
+  }
+
+  function closeGameManageModal() {
+    if (el.gameManageModal) el.gameManageModal.hidden = true;
+  }
+
   function bindSocketEvents() {
     const sock = bridge()?.getSocket?.();
     if (!sock || state.boundSocket === sock) return;
@@ -789,6 +984,35 @@
       }
     });
 
+    sock.on('baucua:debtsSnapshot', (snapshot) => {
+      state.debts = {
+        owedToMe: Array.isArray(snapshot?.owedToMe) ? snapshot.owedToMe : [],
+        iOwe: Array.isArray(snapshot?.iOwe) ? snapshot.iOwe : [],
+        incomingCollects: Array.isArray(snapshot?.incomingCollects) ? snapshot.incomingCollects : [],
+      };
+      if (el.debtModal && !el.debtModal.hidden) {
+        renderDebtModal();
+      }
+      renderAll();
+    });
+
+    sock.on('baucua:gameEnabledChanged', (payload) => {
+      state.gameEnabled = payload?.enabled !== false;
+      if (!state.gameEnabled) {
+        if (state.mode === 'game') {
+          state.mode = 'chat';
+        }
+        closeLoanModal();
+        closeDebtModal();
+        if (payload?.stoppedByOwner) {
+          showToast('🔒 Owner đã tạm tắt Game. Toàn bộ tiền cược đã được hoàn trả!', 'info');
+        }
+      }
+      renderGameManageModal();
+      updateToggleUI();
+      renderAll();
+    });
+
     if (sock.connected && bridge()?.isAuthenticated?.()) {
       sock.emit('baucua:getState');
     }
@@ -796,6 +1020,7 @@
 
   function wireUIEvents() {
     el.toggleBtn.addEventListener('click', () => {
+      if (!state.gameEnabled) return;
       setMode(state.mode === 'chat' ? 'game' : 'chat');
     });
     el.gameBanner?.addEventListener('click', () => {
@@ -849,15 +1074,28 @@
     });
 
     el.incomingLoanBox?.addEventListener('click', (evt) => {
-      const btn = evt.target.closest('[data-loan-action]');
-      if (!btn) return;
-      const action = btn.getAttribute('data-loan-action');
-      const loanId = btn.getAttribute('data-loan-id');
-      if (!loanId) return;
-      bridge()?.getSocket?.()?.emit('baucua:loanRespond', {
-        loanId,
-        accept: action === 'accept',
-      });
+      const loanBtn = evt.target.closest('[data-loan-action]');
+      if (loanBtn) {
+        const action = loanBtn.getAttribute('data-loan-action');
+        const loanId = loanBtn.getAttribute('data-loan-id');
+        if (!loanId) return;
+        bridge()?.getSocket?.()?.emit('baucua:loanRespond', {
+          loanId,
+          accept: action === 'accept',
+        });
+        return;
+      }
+
+      const collectBtn = evt.target.closest('[data-collect-action]');
+      if (collectBtn) {
+        const action = collectBtn.getAttribute('data-collect-action');
+        const collectId = collectBtn.getAttribute('data-collect-id');
+        if (!collectId) return;
+        bridge()?.getSocket?.()?.emit('baucua:debtCollectRespond', {
+          collectId,
+          accept: action === 'accept',
+        });
+      }
     });
 
     el.loanOpenBtn?.addEventListener('click', openLoanModal);
@@ -902,7 +1140,88 @@
         if (el.leaderboardModal && !el.leaderboardModal.hidden) closeLeaderboardModal();
         if (el.treasureCreateModal && !el.treasureCreateModal.hidden) closeTreasureCreateModal();
         if (el.treasureResultModal && !el.treasureResultModal.hidden) closeTreasureResultModal();
+        if (el.debtModal && !el.debtModal.hidden) closeDebtModal();
+        if (el.gameManageModal && !el.gameManageModal.hidden) closeGameManageModal();
       }
+    });
+
+    el.debtBookBtn?.addEventListener('click', openDebtModal);
+    el.debtCloseBtn?.addEventListener('click', closeDebtModal);
+    el.debtModal?.addEventListener('click', (evt) => {
+      if (evt.target === el.debtModal) closeDebtModal();
+    });
+    el.debtTabOwedBtn?.addEventListener('click', () => {
+      state.debtTab = 'owed';
+      state.debtTarget = null;
+      if (el.debtActionBox) el.debtActionBox.hidden = true;
+      renderDebtModal();
+    });
+    el.debtTabIOweBtn?.addEventListener('click', () => {
+      state.debtTab = 'iowe';
+      state.debtTarget = null;
+      if (el.debtActionBox) el.debtActionBox.hidden = true;
+      renderDebtModal();
+    });
+    el.debtList?.addEventListener('click', (evt) => {
+      const btn = evt.target.closest('[data-debt-pick]');
+      if (!btn) return;
+      const targetId = btn.getAttribute('data-debt-pick');
+      if (targetId) openDebtActionFor(targetId);
+    });
+    el.debtModal?.querySelectorAll('[data-debt-preset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!el.debtActionAmountInput || !state.debtTarget) return;
+        const val = Number(btn.getAttribute('data-debt-preset') || 100);
+        el.debtActionAmountInput.value = String(Math.min(state.debtTarget.amount, val));
+      });
+    });
+    el.debtActionAllBtn?.addEventListener('click', () => {
+      if (el.debtActionAmountInput && state.debtTarget) {
+        el.debtActionAmountInput.value = String(state.debtTarget.amount);
+      }
+    });
+    el.debtActionCancelBtn?.addEventListener('click', () => {
+      state.debtTarget = null;
+      if (el.debtActionBox) el.debtActionBox.hidden = true;
+    });
+    el.debtActionSubmitBtn?.addEventListener('click', () => {
+      if (!state.debtTarget) return;
+      const amount = Math.floor(Number(el.debtActionAmountInput?.value || 0));
+      if (!Number.isFinite(amount) || amount < 1 || amount > state.debtTarget.amount) {
+        if (el.debtActionError) {
+          el.debtActionError.textContent = `Số Xu phải từ 1 đến ${formatNumber(state.debtTarget.amount)} Xu.`;
+          el.debtActionError.hidden = false;
+        }
+        return;
+      }
+      const sock = bridge()?.getSocket?.();
+      if (!sock) return;
+      if (state.debtTarget.mode === 'owed') {
+        const note = String(el.debtActionNoteInput?.value || '').trim().slice(0, 80);
+        sock.emit('baucua:debtCollectRequest', {
+          borrowerTelegramId: state.debtTarget.telegramId,
+          amount,
+          note,
+        });
+      } else {
+        sock.emit('baucua:debtRepay', {
+          lenderTelegramId: state.debtTarget.telegramId,
+          amount,
+        });
+      }
+      state.debtTarget = null;
+      if (el.debtActionBox) el.debtActionBox.hidden = true;
+    });
+
+    el.gameManageNavBtn?.addEventListener('click', openGameManageModal);
+    el.gameManageCloseBtn?.addEventListener('click', closeGameManageModal);
+    el.gameManageCancelBtn?.addEventListener('click', closeGameManageModal);
+    el.gameManageModal?.addEventListener('click', (evt) => {
+      if (evt.target === el.gameManageModal) closeGameManageModal();
+    });
+    el.gameManageToggleBtn?.addEventListener('click', () => {
+      bridge()?.getSocket?.()?.emit('baucua:setEnabled', { enabled: !state.gameEnabled });
+      closeGameManageModal();
     });
 
     el.leaderboardNavBtn?.addEventListener('click', openLeaderboardModal);
