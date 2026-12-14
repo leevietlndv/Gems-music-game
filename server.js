@@ -3537,6 +3537,8 @@ const BAUCUA_MAX_PLAYERS = 15;
 const BAUCUA_MIN_PLAYERS_TO_START = 3;
 const BAUCUA_TOTAL_ROUNDS = 10;
 const BAUCUA_BET_DURATION_MS = 45000;
+const BAUCUA_READY_SHORTEN_THRESHOLD = 3;
+const BAUCUA_SHORTENED_BET_DURATION_MS = 15000;
 const BAUCUA_SHAKE_DURATION_MS = 3500;
 const BAUCUA_REVEAL_DURATION_MS = 4500;
 const BAUCUA_PODIUM_DURATION_MS = 8000;
@@ -3580,10 +3582,12 @@ const bauCuaRoom = {
   podium: [],
   phaseEndsAt: null,
   phaseTimer: null,
-  phaseToken: 0
+  phaseToken: 0,
+  timerShortenedThisRound: false
 };
 
 const pendingCoinLoans = new Map(); // loanId -> { id, fromTelegramId, fromName, toTelegramId, toName, amount, note, createdAt, expiresAt, timer }
+let activeTreasureChest = null; // { id, totalCoins, maxRecipients, creatorTelegramId, creatorName, createdAt, claimedUsers: Map<telegramId, share> }
 
 function clearBauCuaPhaseTimer() {
   if (bauCuaRoom.phaseTimer) {
@@ -3886,6 +3890,14 @@ async function emitBauCuaPersonalSnapshot(socket) {
     incomingLoans,
     outgoingLoan
   });
+
+  if (
+    activeTreasureChest &&
+    activeTreasureChest.claimedUsers.size < activeTreasureChest.maxRecipients &&
+    !activeTreasureChest.claimedUsers.has(telegramId)
+  ) {
+    socket.emit('treasure:spawn', buildPublicTreasurePayload(activeTreasureChest));
+  }
 }
 
 async function handleBauCuaGetStateSocket(socket) {
@@ -3896,6 +3908,7 @@ async function beginBauCuaBettingRound(nextRound) {
   bauCuaRoom.phase = 'betting';
   bauCuaRoom.round = nextRound;
   bauCuaRoom.dice = [];
+  bauCuaRoom.timerShortenedThisRound = false;
   if (nextRound === 1) {
     bauCuaRoom.history = [];
     bauCuaRoom.podium = [];
@@ -3914,14 +3927,36 @@ async function beginBauCuaBettingRound(nextRound) {
   await broadcastBauCuaRoomState();
 }
 
-async function maybeStartBauCuaEarlyShake() {
+async function evaluateBauCuaReadyAndTimer() {
   if (bauCuaRoom.phase !== 'betting' || bauCuaRoom.players.size === 0) return false;
+
+  let readyCount = 0;
   for (const p of bauCuaRoom.players.values()) {
-    if (!p.ready) return false;
+    if (p.ready) readyCount += 1;
   }
-  clearBauCuaPhaseTimer();
-  await runBauCuaShakePhase();
-  return true;
+
+  // 1. Nếu tất cả người chơi trên bàn đã bấm Đã xong -> lắc mở kết quả ngay
+  if (readyCount === bauCuaRoom.players.size) {
+    clearBauCuaPhaseTimer();
+    await runBauCuaShakePhase();
+    return true;
+  }
+
+  // 2. Nếu đạt mốc 3 người bấm Đã xong (và chưa rút ngắn trong ván này):
+  // Chỉ rút ngắn còn 15s nếu thời gian còn lại > 15s; nếu <= 15s thì vô hiệu hóa rút ngắn.
+  if (readyCount >= BAUCUA_READY_SHORTEN_THRESHOLD && !bauCuaRoom.timerShortenedThisRound) {
+    bauCuaRoom.timerShortenedThisRound = true;
+    const remainingMs = Math.max(0, (Number(bauCuaRoom.phaseEndsAt) || 0) - Date.now());
+    if (remainingMs > BAUCUA_SHORTENED_BET_DURATION_MS) {
+      scheduleBauCuaNextPhase(BAUCUA_SHORTENED_BET_DURATION_MS, runBauCuaShakePhase);
+      io.to(COMMUNITY_CHAT_ROOM).emit('baucua:toast', {
+        type: 'info',
+        message: '⚡ Đã có 3 người bấm Đã xong — rút ngắn thời gian đếm ngược còn 15s!'
+      });
+    }
+  }
+
+  return false;
 }
 
 async function runBauCuaShakePhase() {
@@ -4076,7 +4111,8 @@ async function runBauCuaPodiumPhase() {
     });
   }
 
-  scheduleBauCuaNextPhase(BAUCUA_PODIUM_DURATION_MS, resetBauCuaToLobby);
+  clearBauCuaPhaseTimer();
+  bauCuaRoom.phaseEndsAt = null;
   await broadcastBauCuaRoomState();
 }
 
@@ -4172,7 +4208,7 @@ async function handleBauCuaLeave(socket) {
     bauCuaRoom.hostTelegramId = remaining[0]?.telegramId || null;
   }
 
-  if (await maybeStartBauCuaEarlyShake()) return;
+  if (await evaluateBauCuaReadyAndTimer()) return;
   await broadcastBauCuaRoomState();
 }
 
@@ -4297,8 +4333,224 @@ async function handleBauCuaToggleReady(socket) {
   }
 
   player.ready = !player.ready;
-  if (await maybeStartBauCuaEarlyShake()) return;
+  if (await evaluateBauCuaReadyAndTimer()) return;
   await broadcastBauCuaRoomState();
+}
+
+async function handleBauCuaGetLeaderboard(socket) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+
+  await ensureGameWallet(telegramId);
+  const cloudinaryConfig = getCloudinaryConfig();
+  const topRes = await pool.query(`
+    SELECT
+      w.telegram_id AS "telegramId",
+      w.balance,
+      w.matches_won AS "matchesWon",
+      w.total_won AS "totalWon",
+      u.username,
+      u.first_name AS "firstName",
+      u.last_name AS "lastName",
+      u.avatar_key AS "avatarKey"
+    FROM game_wallets w
+    LEFT JOIN users u ON u.telegram_id = w.telegram_id
+    ORDER BY w.balance DESC, w.matches_won DESC, w.total_won DESC, w.telegram_id ASC
+    LIMIT 50
+  `);
+
+  const entries = topRes.rows.map((row, idx) => {
+    const id = String(row.telegramId);
+    const onlineEntry = onlineUsers.get(id);
+    const fullName = [row.firstName, row.lastName].filter(Boolean).join(' ').trim();
+    const name = onlineEntry?.name || fullName || (row.username ? `@${row.username}` : 'Người chơi');
+    const avatarUrl = row.avatarKey && cloudinaryConfig.cloudName
+      ? `https://res.cloudinary.com/${cloudinaryConfig.cloudName}/image/upload/${row.avatarKey}`
+      : null;
+    return {
+      rank: idx + 1,
+      telegramId: id,
+      name,
+      avatarUrl,
+      balance: Math.max(0, Number(row.balance) || 0),
+      matchesWon: Number(row.matchesWon) || 0,
+    };
+  });
+
+  let myRank = entries.find((item) => item.telegramId === telegramId) || null;
+  if (!myRank) {
+    const rankRes = await pool.query(`
+      WITH ranked AS (
+        SELECT
+          telegram_id,
+          balance,
+          matches_won,
+          ROW_NUMBER() OVER (ORDER BY balance DESC, matches_won DESC, total_won DESC, telegram_id ASC) AS rank
+        FROM game_wallets
+      )
+      SELECT telegram_id AS "telegramId", balance, matches_won AS "matchesWon", rank
+      FROM ranked
+      WHERE telegram_id = $1
+      LIMIT 1
+    `, [telegramId]);
+    if (rankRes.rows[0]) {
+      const r = rankRes.rows[0];
+      myRank = {
+        rank: Number(r.rank) || 0,
+        telegramId,
+        name: onlineUsers.get(telegramId)?.name || 'Bạn',
+        avatarUrl: null,
+        balance: Math.max(0, Number(r.balance) || 0),
+        matchesWon: Number(r.matchesWon) || 0,
+      };
+    }
+  }
+
+  socket.emit('baucua:leaderboard', {
+    entries,
+    myRank,
+    generatedAt: Date.now()
+  });
+}
+
+function buildPublicTreasurePayload(chest) {
+  if (!chest) return null;
+  return {
+    id: chest.id,
+    totalCoins: chest.totalCoins,
+    maxRecipients: chest.maxRecipients,
+    claimedCount: chest.claimedUsers.size,
+    creatorName: chest.creatorName,
+    createdAt: chest.createdAt
+  };
+}
+
+async function handleTreasureCreate(socket, payload = {}) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+
+  if (socket.adminRole !== 'owner') {
+    socket.emit('baucua:error', { message: 'Chỉ Owner mới có quyền tạo Rương Báu!' });
+    return;
+  }
+
+  const totalCoins = Number.parseInt(payload.totalCoins, 10);
+  const maxRecipients = Number.parseInt(payload.maxRecipients, 10);
+
+  if (!Number.isInteger(totalCoins) || totalCoins < 10 || totalCoins > 500000) {
+    socket.emit('baucua:error', { message: 'Tổng số Xu phải từ 10 đến 500.000 Xu.' });
+    return;
+  }
+  if (!Number.isInteger(maxRecipients) || maxRecipients < 1 || maxRecipients > 100) {
+    socket.emit('baucua:error', { message: 'Số người nhận phải từ 1 đến 100 người.' });
+    return;
+  }
+  if (totalCoins < maxRecipients) {
+    socket.emit('baucua:error', { message: 'Tổng số Xu phải lớn hơn hoặc bằng số người nhận.' });
+    return;
+  }
+
+  const profiles = await fetchTelegramUserProfiles([telegramId]);
+  const creatorName = profiles.get(telegramId)?.name || 'Owner';
+
+  activeTreasureChest = {
+    id: crypto.randomUUID(),
+    totalCoins,
+    maxRecipients,
+    creatorTelegramId: telegramId,
+    creatorName,
+    createdAt: Date.now(),
+    claimedUsers: new Map()
+  };
+
+  io.to(COMMUNITY_CHAT_ROOM).emit('treasure:spawn', buildPublicTreasurePayload(activeTreasureChest));
+}
+
+async function handleTreasureClaim(socket, payload = {}) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+
+  const chestId = String(payload.chestId || '').trim();
+  const chest = activeTreasureChest;
+  if (!chest || (chestId && chest.id !== chestId)) {
+    socket.emit('treasure:claimResult', {
+      ok: false,
+      chestId,
+      message: 'Rương báu này đã kết thúc hoặc không còn tồn tại!'
+    });
+    return;
+  }
+
+  if (chest.claimedUsers.has(telegramId)) {
+    const prevAmount = chest.claimedUsers.get(telegramId);
+    socket.emit('treasure:claimResult', {
+      ok: false,
+      alreadyClaimed: true,
+      chestId: chest.id,
+      amount: prevAmount,
+      message: `Bạn đã mở rương này rồi (+${formatCoinVi(prevAmount)} Xu)!`
+    });
+    return;
+  }
+
+  if (chest.claimedUsers.size >= chest.maxRecipients) {
+    socket.emit('treasure:claimResult', {
+      ok: false,
+      chestId: chest.id,
+      message: 'Chậm tay mất rồi! Rương báu đã đủ người nhận.'
+    });
+    return;
+  }
+
+  const claimIndex = chest.claimedUsers.size;
+  const baseShare = Math.floor(chest.totalCoins / chest.maxRecipients);
+  const remainder = chest.totalCoins % chest.maxRecipients;
+  const share = baseShare + (claimIndex < remainder ? 1 : 0);
+
+  await ensureGameWallet(telegramId);
+  const creditRes = await pool.query(`
+    UPDATE game_wallets
+    SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP
+    WHERE telegram_id = $1
+    RETURNING balance, matches_won AS "matchesWon"
+  `, [telegramId, share]);
+
+  chest.claimedUsers.set(telegramId, share);
+
+  const newBalance = Math.max(0, Number(creditRes.rows[0]?.balance) || 0);
+  const matchesWon = Number(creditRes.rows[0]?.matchesWon) || 0;
+  const seatedPlayer = bauCuaRoom.players.get(telegramId);
+  if (seatedPlayer) {
+    seatedPlayer.balance = newBalance;
+  }
+
+  io.to(`myplaylist:${telegramId}`).emit('baucua:wallet', {
+    telegramId,
+    balance: newBalance,
+    matchesWon
+  });
+
+  socket.emit('treasure:claimResult', {
+    ok: true,
+    chestId: chest.id,
+    amount: share,
+    totalCoins: chest.totalCoins,
+    maxRecipients: chest.maxRecipients,
+    claimOrder: claimIndex + 1,
+    message: `🎉 Chúc mừng bạn đã nhận được ${formatCoinVi(share)} Xu từ Rương Báu!`
+  });
+
+  if (chest.claimedUsers.size >= chest.maxRecipients) {
+    const closedInfo = buildPublicTreasurePayload(chest);
+    activeTreasureChest = null;
+    io.to(COMMUNITY_CHAT_ROOM).emit('treasure:closed', closedInfo);
+  } else {
+    io.to(COMMUNITY_CHAT_ROOM).emit('treasure:progress', buildPublicTreasurePayload(chest));
+  }
+
+  if (seatedPlayer) {
+    await broadcastBauCuaRoomState();
+  }
 }
 
 async function handleBauCuaClaimRelief(socket) {
@@ -7321,6 +7573,30 @@ io.on('connection', (socket) => {
     enqueueBauCuaMutation(() => handleBauCuaToggleReady(socket)).catch(error => {
       console.error('❌ Bầu Cua toggleReady error:', error);
       socket.emit('baucua:error', { message: 'Không thể xác nhận trạng thái lúc này.' });
+    });
+  });
+
+  socket.on('baucua:getLeaderboard', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    handleBauCuaGetLeaderboard(socket).catch(error => {
+      console.error('❌ Bầu Cua getLeaderboard error:', error);
+      socket.emit('baucua:error', { message: 'Không thể tải bảng xếp hạng lúc này.' });
+    });
+  });
+
+  socket.on('treasure:create', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueBauCuaMutation(() => handleTreasureCreate(socket, payload)).catch(error => {
+      console.error('❌ Treasure create error:', error);
+      socket.emit('baucua:error', { message: 'Không thể tạo Rương Báu lúc này.' });
+    });
+  });
+
+  socket.on('treasure:claim', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueBauCuaMutation(() => handleTreasureClaim(socket, payload)).catch(error => {
+      console.error('❌ Treasure claim error:', error);
+      socket.emit('baucua:error', { message: 'Không thể mở Rương Báu lúc này.' });
     });
   });
 

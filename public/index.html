@@ -291,6 +291,7 @@
     </div>
 
     <div id="appNavbarDropdown" class="app-navbar-dropdown" role="menu">
+      <button class="app-navbar-item" type="button" role="menuitem" id="bcLeaderboardNavBtn">🏆 Bảng Xếp hạng</button>
       <button class="app-navbar-item" type="button" role="menuitem" data-nav-target="songList">📋 Danh sách bài hát</button>
       <a class="app-navbar-item" href="/myplaylist.html" role="menuitem">🎧 My Playlist</a>
       <button class="app-navbar-item" type="button" role="menuitem" data-nav-action="copyTelegramId">🔑 Lấy Telegram ID</button>
@@ -298,6 +299,7 @@
 
       <div class="app-navbar-divider"></div>
       <div class="app-navbar-section-label admin-only">Admin</div>
+      <button class="app-navbar-item owner-only" type="button" role="menuitem" id="bcTreasureCreateNavBtn">🎁 Tạo Rương Báu</button>
       <a class="app-navbar-item admin-only" href="/admin.html" role="menuitem">👑 Quản lý Admin</a>
       <a class="app-navbar-item admin-only" href="/myplaylist-admin.html" role="menuitem">🎧 Quản lý My Playlist</a>
       <button class="app-navbar-item admin-only" type="button" role="menuitem" data-nav-target="scriptSettings">⚙️ Cài đặt kịch bản</button>
@@ -533,7 +535,7 @@
 
   <section id="communityChatCard" class="card community-chat-card" aria-label="Community Chat">
     <div class="community-chat-heading">
-      <div id="communityChatTitleLabel" class="community-chat-title">💬 Community Chat</div>
+      <div id="communityChatTitleLabel" class="community-chat-title">💬 Community</div>
       <div class="community-chat-heading-actions">
         <div class="community-chat-retention"></div>
         <button id="communityChatGameToggleBtn" class="community-chat-game-toggle-btn" type="button" aria-pressed="false" title="Chuyển sang Bầu Cua Đại Chiến">
@@ -987,6 +989,70 @@
   </div>
 
   
+  <!-- Bảng Xếp hạng Xu toàn server -->
+  <div id="bcLeaderboardModal" class="bc-global-modal" hidden role="dialog" aria-modal="true" aria-labelledby="bcLeaderboardTitle">
+    <div class="bc-global-modal-card bc-leaderboard-card">
+      <div class="bc-loan-modal-head">
+        <span id="bcLeaderboardTitle" class="bc-loan-modal-title">🏆 Bảng Xếp hạng Xu</span>
+        <button type="button" id="bcLeaderboardCloseBtn" class="bc-loan-close-btn" aria-label="Đóng">✕</button>
+      </div>
+      <div id="bcLeaderboardMyRank" class="bc-lb-myrank" hidden></div>
+      <div id="bcLeaderboardList" class="bc-lb-list">
+        <div class="bc-muted">Đang tải bảng xếp hạng...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Owner: Tạo Rương Báu bất ngờ -->
+  <div id="bcTreasureCreateModal" class="bc-global-modal" hidden role="dialog" aria-modal="true" aria-labelledby="bcTreasureCreateTitle">
+    <div class="bc-global-modal-card">
+      <div class="bc-loan-modal-head">
+        <span id="bcTreasureCreateTitle" class="bc-loan-modal-title">🎁 Tạo Rương Báu Bất Ngờ</span>
+        <button type="button" id="bcTreasureCreateCloseBtn" class="bc-loan-close-btn" aria-label="Đóng">✕</button>
+      </div>
+      <label class="bc-loan-field-label" for="bcTreasureCoinsInput">Tổng số Xu trong Rương (10 – 500.000 Xu):</label>
+      <div class="bc-loan-quick-row">
+        <button type="button" class="bc-loan-preset" data-treasure-coins="500">500</button>
+        <button type="button" class="bc-loan-preset" data-treasure-coins="1000">1.000</button>
+        <button type="button" class="bc-loan-preset" data-treasure-coins="5000">5.000</button>
+        <input id="bcTreasureCoinsInput" class="bc-loan-input bc-loan-amt-input" type="number" min="10" max="500000" step="10" value="1000" />
+      </div>
+
+      <label class="bc-loan-field-label" for="bcTreasureMaxInput">Số người nhận sớm nhất (1 – 100 người):</label>
+      <input id="bcTreasureMaxInput" class="bc-loan-input" type="number" min="1" max="100" step="1" value="5" />
+
+      <div id="bcTreasurePreviewText" class="bc-treasure-preview">Dự kiến mỗi người nhận ~200 Xu</div>
+      <div id="bcTreasureCreateError" class="bc-loan-error" hidden></div>
+
+      <div class="bc-loan-modal-actions">
+        <button type="button" id="bcTreasureCreateCancelBtn" class="bc-mini-btn">Huỷ</button>
+        <button type="button" id="bcTreasureCreateSubmitBtn" class="bc-primary-btn">🎁 Thả Rương Ngay</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toàn bộ user: Rương Báu bất ngờ xuất hiện giữa màn hình -->
+  <div id="bcTreasureDropOverlay" class="bc-treasure-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="bcTreasureDropTitle">
+    <div class="bc-treasure-drop-card">
+      <button type="button" id="bcTreasureDropCloseBtn" class="bc-treasure-dismiss" aria-label="Ẩn tạm">✕</button>
+      <div class="bc-treasure-chest-icon" aria-hidden="true">🎁</div>
+      <div id="bcTreasureDropTitle" class="bc-treasure-drop-title">RƯƠNG BÁU BẤT NGỜ!</div>
+      <div id="bcTreasureDropInfo" class="bc-treasure-drop-info">Owner vừa thả 1.000 Xu cho 5 người nhanh nhất!</div>
+      <div id="bcTreasureDropSlots" class="bc-treasure-drop-slots">Còn 5/5 lượt mở</div>
+      <button type="button" id="bcTreasureClaimBtn" class="bc-treasure-claim-btn">✨ Mở Rương Nhận Xu!</button>
+    </div>
+  </div>
+
+  <!-- Cửa sổ chúc mừng nhận Xu từ Rương Báu -->
+  <div id="bcTreasureResultModal" class="bc-global-modal" hidden role="dialog" aria-modal="true" aria-labelledby="bcTreasureResultTitle">
+    <div class="bc-global-modal-card bc-treasure-result-card">
+      <div class="bc-treasure-result-icon" aria-hidden="true">🎉</div>
+      <div id="bcTreasureResultTitle" class="bc-treasure-result-title">Chúc mừng bạn!</div>
+      <div id="bcTreasureResultBody" class="bc-treasure-result-body">Bạn đã nhận được 200 Xu!</div>
+      <button type="button" id="bcTreasureResultOkBtn" class="bc-primary-btn">Tuyệt vời!</button>
+    </div>
+  </div>
+
   <!-- Hiệu ứng theo mùa & bộ chọn Theme (chạy trước app.js theo đúng thứ tự gốc) -->
   <script defer src="/js/effects/neon-galaxy.js"></script>
   <script defer src="/js/effects/christmas-snowfall.js"></script>

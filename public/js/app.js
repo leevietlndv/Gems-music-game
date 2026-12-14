@@ -129,6 +129,7 @@
       isAdmin: () => window.isAdmin === true,
       isOwner: () => window.isOwner === true,
       isAuthenticated: () => socketAuthenticated === true,
+      closeNavbar: () => setNavbarOpen(false),
     };
     window.dispatchEvent(new CustomEvent('gems-game-bridge-ready'));
 
@@ -153,6 +154,7 @@
     const appNavbarToggle = document.getElementById('appNavbarToggle');
     const appNavbarDropdown = document.getElementById('appNavbarDropdown');
     const appNavbarAdminItems = appNavbarDropdown?.querySelectorAll('.app-navbar-item.admin-only');
+    const appNavbarOwnerItems = appNavbarDropdown?.querySelectorAll('.app-navbar-item.owner-only');
     const appNavbarAdminSection = appNavbarDropdown?.querySelector('.app-navbar-section-label.admin-only');
 
     function setNavbarOpen(isOpen) {
@@ -170,9 +172,13 @@
 
     function updateNavbarAdminUI() {
       const isAdmin = window.isAdmin === true;
+      const isOwner = window.isOwner === true;
 
       appNavbarAdminItems?.forEach((item) => {
         item.classList.toggle('admin-only', !isAdmin);
+      });
+      appNavbarOwnerItems?.forEach((item) => {
+        item.classList.toggle('owner-only', !isOwner);
       });
 
       appNavbarAdminSection?.classList.toggle('admin-only', !isAdmin);

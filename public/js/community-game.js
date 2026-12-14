@@ -66,6 +66,28 @@
     loanNoteInput: document.getElementById('bcLoanNoteInput'),
     loanErrorBox: document.getElementById('bcLoanErrorBox'),
     loanSubmitBtn: document.getElementById('bcLoanSubmitBtn'),
+    leaderboardNavBtn: document.getElementById('bcLeaderboardNavBtn'),
+    leaderboardModal: document.getElementById('bcLeaderboardModal'),
+    leaderboardCloseBtn: document.getElementById('bcLeaderboardCloseBtn'),
+    leaderboardMyRank: document.getElementById('bcLeaderboardMyRank'),
+    leaderboardList: document.getElementById('bcLeaderboardList'),
+    treasureCreateNavBtn: document.getElementById('bcTreasureCreateNavBtn'),
+    treasureCreateModal: document.getElementById('bcTreasureCreateModal'),
+    treasureCreateCloseBtn: document.getElementById('bcTreasureCreateCloseBtn'),
+    treasureCreateCancelBtn: document.getElementById('bcTreasureCreateCancelBtn'),
+    treasureCoinsInput: document.getElementById('bcTreasureCoinsInput'),
+    treasureMaxInput: document.getElementById('bcTreasureMaxInput'),
+    treasurePreviewText: document.getElementById('bcTreasurePreviewText'),
+    treasureCreateError: document.getElementById('bcTreasureCreateError'),
+    treasureCreateSubmitBtn: document.getElementById('bcTreasureCreateSubmitBtn'),
+    treasureDropOverlay: document.getElementById('bcTreasureDropOverlay'),
+    treasureDropCloseBtn: document.getElementById('bcTreasureDropCloseBtn'),
+    treasureDropInfo: document.getElementById('bcTreasureDropInfo'),
+    treasureDropSlots: document.getElementById('bcTreasureDropSlots'),
+    treasureClaimBtn: document.getElementById('bcTreasureClaimBtn'),
+    treasureResultModal: document.getElementById('bcTreasureResultModal'),
+    treasureResultBody: document.getElementById('bcTreasureResultBody'),
+    treasureResultOkBtn: document.getElementById('bcTreasureResultOkBtn'),
   };
 
   if (!el.card || !el.toggleBtn || !el.panel) return;
@@ -139,7 +161,7 @@
     el.toggleBtn.title = inGame ? 'Quay lại Community Chat' : 'Chuyển sang Bầu Cua Đại Chiến';
 
     if (el.titleLabel) {
-      el.titleLabel.textContent = inGame ? '🎲 Bầu Cua Đại Chiến' : '💬 Community Chat';
+      el.titleLabel.textContent = inGame ? '🎲 Bầu Cua Đại Chiến' : '💬 Community';
     }
 
     if (el.messagesBox) el.messagesBox.hidden = inGame;
@@ -264,7 +286,7 @@
       noteLine +
       `<div class="bc-incoming-loan-actions">` +
       `<button type="button" class="bc-mini-btn" data-loan-action="reject" data-loan-id="${escapeHtml(loan.id)}">Từ chối</button>` +
-      `<button type="button" class="bc-primary-btn" style="flex:0 0 auto;padding:5px 10px;font-size:11px;" data-loan-action="accept" data-loan-id="${escapeHtml(loan.id)}">Cho vay +${formatNumber(loan.amount)}</button>` +
+      `<button type="button" class="bc-primary-btn" data-loan-action="accept" data-loan-id="${escapeHtml(loan.id)}">Cho vay +${formatNumber(loan.amount)}</button>` +
       `</div>`;
     el.incomingLoanBox.hidden = false;
   }
@@ -338,7 +360,9 @@
 
       card.disabled = !canClickBet;
       card.classList.toggle('has-mybet', myVal > 0);
-      card.classList.toggle('is-winner', hits > 0);
+      card.classList.toggle('is-winner', phase === 'reveal' && hits > 0 && myVal === 0);
+      card.classList.toggle('is-my-hit', phase === 'reveal' && hits > 0 && myVal > 0);
+      card.classList.toggle('is-loser', phase === 'reveal' && hits === 0);
 
       const poolEl = card.querySelector(`[data-pool="${mascot}"]`);
       if (poolEl) {
@@ -553,6 +577,117 @@
     if (el.loanModal) el.loanModal.hidden = true;
   }
 
+  function renderLeaderboard(payload) {
+    if (!el.leaderboardList) return;
+    const entries = Array.isArray(payload?.entries) ? payload.entries : [];
+    const myRank = payload?.myRank || null;
+    const myId = bridge()?.getTelegramId?.() || state.wallet?.telegramId;
+
+    if (el.leaderboardMyRank) {
+      if (myRank) {
+        el.leaderboardMyRank.textContent = `Hạng của bạn: #${myRank.rank} · 💰 ${formatNumber(myRank.balance)} Xu (${myRank.matchesWon} trận thắng)`;
+        el.leaderboardMyRank.hidden = false;
+      } else {
+        el.leaderboardMyRank.hidden = true;
+      }
+    }
+
+    if (!entries.length) {
+      el.leaderboardList.innerHTML = '<div class="bc-muted">Chưa có dữ liệu người chơi.</div>';
+      return;
+    }
+
+    const medals = ['🥇', '🥈', '🥉'];
+    el.leaderboardList.innerHTML = entries
+      .map((item) => {
+        const isMe = myId && item.telegramId === myId;
+        const rankLabel = medals[item.rank - 1] || `#${item.rank}`;
+        return (
+          `<div class="bc-lb-row${isMe ? ' is-me' : ''}">` +
+          `<div class="bc-lb-rank">${escapeHtml(rankLabel)}</div>` +
+          `<img class="bc-lb-avatar" src="${escapeHtml(safeAvatarUrl(item.avatarUrl))}" alt="" loading="lazy" />` +
+          `<div class="bc-lb-meta">` +
+          `<div class="bc-lb-name">${escapeHtml(item.name)}</div>` +
+          `<div class="bc-lb-wins">🏆 ${Number(item.matchesWon || 0)} trận thắng</div>` +
+          `</div>` +
+          `<div class="bc-lb-balance">💰 ${formatNumber(item.balance)}</div>` +
+          `</div>`
+        );
+      })
+      .join('');
+  }
+
+  function openLeaderboardModal() {
+    if (!el.leaderboardModal) return;
+    bridge()?.closeNavbar?.();
+    if (el.leaderboardList) {
+      el.leaderboardList.innerHTML = '<div class="bc-muted">Đang tải bảng xếp hạng...</div>';
+    }
+    el.leaderboardModal.hidden = false;
+    const sock = bridge()?.getSocket?.();
+    if (sock?.connected && bridge()?.isAuthenticated?.()) {
+      sock.emit('baucua:getLeaderboard');
+    } else if (el.leaderboardList) {
+      el.leaderboardList.innerHTML = '<div class="bc-muted">Vui lòng mở trong Telegram để xem bảng xếp hạng.</div>';
+    }
+  }
+
+  function closeLeaderboardModal() {
+    if (el.leaderboardModal) el.leaderboardModal.hidden = true;
+  }
+
+  function updateTreasurePreview() {
+    if (!el.treasurePreviewText) return;
+    const coins = Math.max(0, Math.floor(Number(el.treasureCoinsInput?.value || 0)));
+    const maxUsers = Math.max(1, Math.floor(Number(el.treasureMaxInput?.value || 1)));
+    const perUser = Math.floor(coins / maxUsers);
+    el.treasurePreviewText.textContent = `Dự kiến mỗi người nhận ~${formatNumber(perUser)} Xu (${formatNumber(coins)} Xu / ${maxUsers} người)`;
+  }
+
+  function openTreasureCreateModal() {
+    if (!el.treasureCreateModal) return;
+    bridge()?.closeNavbar?.();
+    if (el.treasureCreateError) {
+      el.treasureCreateError.hidden = true;
+      el.treasureCreateError.textContent = '';
+    }
+    updateTreasurePreview();
+    el.treasureCreateModal.hidden = false;
+  }
+
+  function closeTreasureCreateModal() {
+    if (el.treasureCreateModal) el.treasureCreateModal.hidden = true;
+  }
+
+  function renderActiveTreasure(chest) {
+    if (!el.treasureDropOverlay) return;
+    if (!chest) {
+      el.treasureDropOverlay.hidden = true;
+      state.activeTreasure = null;
+      return;
+    }
+    state.activeTreasure = chest;
+    const claimed = Number(chest.claimedCount || 0);
+    const max = Math.max(1, Number(chest.maxRecipients || 1));
+    const remaining = Math.max(0, max - claimed);
+
+    if (el.treasureDropInfo) {
+      el.treasureDropInfo.textContent = `${chest.creatorName || 'Owner'} vừa thả ${formatNumber(chest.totalCoins)} Xu chia đều cho ${max} người nhanh tay nhất!`;
+    }
+    if (el.treasureDropSlots) {
+      el.treasureDropSlots.textContent = `Còn ${remaining}/${max} lượt mở`;
+    }
+    if (el.treasureClaimBtn) {
+      el.treasureClaimBtn.disabled = false;
+      el.treasureClaimBtn.textContent = '✨ Mở Rương Nhận Xu!';
+    }
+    el.treasureDropOverlay.hidden = false;
+  }
+
+  function closeTreasureResultModal() {
+    if (el.treasureResultModal) el.treasureResultModal.hidden = true;
+  }
+
   function bindSocketEvents() {
     const sock = bridge()?.getSocket?.();
     if (!sock || state.boundSocket === sock) return;
@@ -616,6 +751,42 @@
     sock.on('baucua:error', (payload) => {
       if (!payload?.message) return;
       showToast(payload.message, 'error');
+    });
+
+    sock.on('baucua:leaderboard', (payload) => {
+      renderLeaderboard(payload);
+    });
+
+    sock.on('treasure:spawn', (chest) => {
+      renderActiveTreasure(chest);
+    });
+
+    sock.on('treasure:progress', (chest) => {
+      if (!chest || !state.activeTreasure || state.activeTreasure.id !== chest.id) return;
+      state.activeTreasure = chest;
+      if (el.treasureDropSlots) {
+        const remaining = Math.max(0, Number(chest.maxRecipients || 1) - Number(chest.claimedCount || 0));
+        el.treasureDropSlots.textContent = `Còn ${remaining}/${chest.maxRecipients} lượt mở`;
+      }
+    });
+
+    sock.on('treasure:closed', (chest) => {
+      if (state.activeTreasure && (!chest?.id || state.activeTreasure.id === chest.id)) {
+        renderActiveTreasure(null);
+      }
+      if (chest?.totalCoins) {
+        showToast(`🎁 Rương Báu ${formatNumber(chest.totalCoins)} Xu đã có ${chest.maxRecipients} người nhận hết!`, 'info');
+      }
+    });
+
+    sock.on('treasure:claimResult', (res) => {
+      renderActiveTreasure(null);
+      if (res?.ok && el.treasureResultModal && el.treasureResultBody) {
+        el.treasureResultBody.textContent = `Bạn đã nhận được +${formatNumber(res.amount)} Xu (người mở thứ #${res.claimOrder || 1})!`;
+        el.treasureResultModal.hidden = false;
+      } else if (res?.message) {
+        showToast(res.message, res.alreadyClaimed ? 'info' : 'error');
+      }
     });
 
     if (sock.connected && bridge()?.isAuthenticated?.()) {
@@ -726,9 +897,68 @@
     });
 
     document.addEventListener('keydown', (evt) => {
-      if (evt.key === 'Escape' && el.loanModal && !el.loanModal.hidden) {
-        closeLoanModal();
+      if (evt.key === 'Escape') {
+        if (el.loanModal && !el.loanModal.hidden) closeLoanModal();
+        if (el.leaderboardModal && !el.leaderboardModal.hidden) closeLeaderboardModal();
+        if (el.treasureCreateModal && !el.treasureCreateModal.hidden) closeTreasureCreateModal();
+        if (el.treasureResultModal && !el.treasureResultModal.hidden) closeTreasureResultModal();
       }
+    });
+
+    el.leaderboardNavBtn?.addEventListener('click', openLeaderboardModal);
+    el.leaderboardCloseBtn?.addEventListener('click', closeLeaderboardModal);
+    el.leaderboardModal?.addEventListener('click', (evt) => {
+      if (evt.target === el.leaderboardModal) closeLeaderboardModal();
+    });
+
+    el.treasureCreateNavBtn?.addEventListener('click', openTreasureCreateModal);
+    el.treasureCreateCloseBtn?.addEventListener('click', closeTreasureCreateModal);
+    el.treasureCreateCancelBtn?.addEventListener('click', closeTreasureCreateModal);
+    el.treasureCreateModal?.addEventListener('click', (evt) => {
+      if (evt.target === el.treasureCreateModal) closeTreasureCreateModal();
+    });
+    el.treasureCoinsInput?.addEventListener('input', updateTreasurePreview);
+    el.treasureMaxInput?.addEventListener('input', updateTreasurePreview);
+    el.treasureCreateModal?.querySelectorAll('[data-treasure-coins]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (el.treasureCoinsInput) {
+          el.treasureCoinsInput.value = btn.getAttribute('data-treasure-coins') || '1000';
+          updateTreasurePreview();
+        }
+      });
+    });
+    el.treasureCreateSubmitBtn?.addEventListener('click', () => {
+      const totalCoins = Math.floor(Number(el.treasureCoinsInput?.value || 0));
+      const maxRecipients = Math.floor(Number(el.treasureMaxInput?.value || 0));
+      if (!Number.isFinite(totalCoins) || totalCoins < 10 || totalCoins > 500000) {
+        if (el.treasureCreateError) {
+          el.treasureCreateError.textContent = 'Tổng số Xu phải từ 10 đến 500.000 Xu.';
+          el.treasureCreateError.hidden = false;
+        }
+        return;
+      }
+      if (!Number.isFinite(maxRecipients) || maxRecipients < 1 || maxRecipients > 100 || totalCoins < maxRecipients) {
+        if (el.treasureCreateError) {
+          el.treasureCreateError.textContent = 'Số người nhận từ 1–100 và không lớn hơn tổng Xu.';
+          el.treasureCreateError.hidden = false;
+        }
+        return;
+      }
+      bridge()?.getSocket?.()?.emit('treasure:create', { totalCoins, maxRecipients });
+      closeTreasureCreateModal();
+    });
+
+    el.treasureDropCloseBtn?.addEventListener('click', () => renderActiveTreasure(null));
+    el.treasureClaimBtn?.addEventListener('click', () => {
+      const chestId = state.activeTreasure?.id;
+      if (!chestId) return;
+      el.treasureClaimBtn.disabled = true;
+      el.treasureClaimBtn.textContent = 'Đang mở rương...';
+      bridge()?.getSocket?.()?.emit('treasure:claim', { chestId });
+    });
+    el.treasureResultOkBtn?.addEventListener('click', closeTreasureResultModal);
+    el.treasureResultModal?.addEventListener('click', (evt) => {
+      if (evt.target === el.treasureResultModal) closeTreasureResultModal();
     });
 
     document.addEventListener('visibilitychange', syncCountdownLoop);
