@@ -3947,7 +3947,55 @@ async function handleBauCuaGetStateSocket(socket) {
   await emitBauCuaPersonalSnapshot(socket);
 }
 
+async function evictZeroBalanceBauCuaPlayers() {
+  if (bauCuaRoom.players.size === 0) return false;
+  const ids = Array.from(bauCuaRoom.players.keys());
+  const profiles = await fetchTelegramUserProfiles(ids);
+  const evictedIds = [];
+
+  for (const id of ids) {
+    const p = bauCuaRoom.players.get(id);
+    if (!p) continue;
+    const balance = profiles.has(id) ? Number(profiles.get(id).balance || 0) : Number(p.balance || 0);
+    p.balance = balance;
+    const betTotal = bauCuaRoom.phase === 'betting' ? getPlayerBetTotal(p) : 0;
+    if (balance <= 0 && betTotal === 0) {
+      bauCuaRoom.players.delete(id);
+      evictedIds.push(id);
+      io.to(`myplaylist:${id}`).emit('baucua:toast', {
+        type: 'info',
+        message: '💸 Bạn đã hết Xu (0 Xu) nên được đưa ra sảnh chờ để xem. Có Xu trở lại hãy bấm Tham gia nhé!'
+      });
+    }
+  }
+
+  if (evictedIds.length > 0 && bauCuaRoom.hostTelegramId && !bauCuaRoom.players.has(bauCuaRoom.hostTelegramId)) {
+    const remaining = Array.from(bauCuaRoom.players.values()).sort((a, b) => a.joinedAt - b.joinedAt);
+    bauCuaRoom.hostTelegramId = remaining[0]?.telegramId || null;
+  }
+
+  return evictedIds.length > 0;
+}
+
 async function beginBauCuaBettingRound(nextRound) {
+  for (const p of bauCuaRoom.players.values()) {
+    p.bets = createEmptyMascotBets();
+    p.lastRoundNet = 0;
+    p.lastRoundPayout = 0;
+    p.ready = false;
+  }
+
+  await evictZeroBalanceBauCuaPlayers();
+  if (bauCuaRoom.players.size === 0) {
+    clearBauCuaPhaseTimer();
+    bauCuaRoom.phase = 'lobby';
+    bauCuaRoom.round = 0;
+    bauCuaRoom.dice = [];
+    bauCuaRoom.hostTelegramId = null;
+    await broadcastBauCuaRoomState();
+    return;
+  }
+
   bauCuaRoom.phase = 'betting';
   bauCuaRoom.round = nextRound;
   bauCuaRoom.dice = [];
@@ -3958,12 +4006,6 @@ async function beginBauCuaBettingRound(nextRound) {
     for (const p of bauCuaRoom.players.values()) {
       p.netProfit = 0;
     }
-  }
-  for (const p of bauCuaRoom.players.values()) {
-    p.bets = createEmptyMascotBets();
-    p.lastRoundNet = 0;
-    p.lastRoundPayout = 0;
-    p.ready = false;
   }
 
   scheduleBauCuaNextPhase(BAUCUA_BET_DURATION_MS, runBauCuaShakePhase);
@@ -4189,6 +4231,13 @@ async function handleBauCuaJoin(socket) {
     return;
   }
 
+  if (wallet.balance <= 0) {
+    socket.emit('baucua:error', {
+      message: '💸 Ví bạn đang có 0 Xu! Hãy vay Xu, nhận cứu trợ hoặc mở Rương Báu để có Xu trước khi vào bàn.'
+    });
+    return;
+  }
+
   if (bauCuaRoom.players.size >= BAUCUA_MAX_PLAYERS) {
     socket.emit('baucua:error', {
       message: `Sảnh đã đủ tối đa ${BAUCUA_MAX_PLAYERS} người chơi!`
@@ -4284,6 +4333,10 @@ async function handleBauCuaStartMatch(socket) {
       message: 'Trận đấu đang diễn ra rồi!'
     });
     return;
+  }
+
+  if (await evictZeroBalanceBauCuaPlayers()) {
+    await broadcastBauCuaRoomState();
   }
 
   if (bauCuaRoom.players.size < BAUCUA_MIN_PLAYERS_TO_START) {

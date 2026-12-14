@@ -589,9 +589,18 @@
     const enoughPlayers = players.length >= minStart;
 
     if (el.joinBtn) {
+      const noCoins = isAuth && myBalance <= 0;
       el.joinBtn.hidden = isSeated;
-      el.joinBtn.disabled = !isAuth || isFull;
-      el.joinBtn.textContent = isFull ? `Đã đủ ${room.maxPlayers || 15} người` : '✋ Tham gia';
+      el.joinBtn.disabled = !isAuth || isFull || noCoins;
+      if (isFull) {
+        el.joinBtn.textContent = `Đã đủ ${room.maxPlayers || 15} người`;
+      } else if (noCoins) {
+        el.joinBtn.textContent = '💸 Hết Xu (0 Xu)';
+        el.joinBtn.title = 'Bạn cần > 0 Xu để vào bàn. Hãy Vay Xu hoặc nhận Cứu trợ!';
+      } else {
+        el.joinBtn.textContent = '✋ Tham gia';
+        el.joinBtn.title = 'Tham gia vào bàn chơi';
+      }
     }
     if (el.leaveBtn) {
       el.leaveBtn.hidden = !isSeated;
@@ -601,9 +610,9 @@
       el.startBtn.hidden = !showStartBtn;
       el.startBtn.disabled = !enoughPlayers;
       if (!enoughPlayers) {
-        el.startBtn.textContent = `🎲 Cần đủ ${minStart} người (${players.length}/${minStart})`;
+        el.startBtn.textContent = `🎲 Chờ ${minStart} người (${players.length}/${minStart})`;
       } else {
-        el.startBtn.textContent = room.phase === 'podium' ? '🔄 Chơi trận mới (10 ván)' : '🎲 Bắt đầu (10 ván)';
+        el.startBtn.textContent = room.phase === 'podium' ? '🔄 Chơi mới (10 ván)' : '🎲 Bắt đầu (10 ván)';
       }
     }
 
@@ -670,13 +679,15 @@
     el.leaderboardList.innerHTML = entries
       .map((item) => {
         const isMe = myId && item.telegramId === myId;
+        const topClass = item.rank >= 1 && item.rank <= 3 ? ` is-top-${item.rank}` : '';
+        const topTag = item.rank >= 1 && item.rank <= 3 ? `<span class="bc-lb-top-tag">TOP ${item.rank}</span>` : '';
         const rankLabel = medals[item.rank - 1] || `#${item.rank}`;
         return (
-          `<div class="bc-lb-row${isMe ? ' is-me' : ''}">` +
+          `<div class="bc-lb-row${topClass}${isMe ? ' is-me' : ''}">` +
           `<div class="bc-lb-rank">${escapeHtml(rankLabel)}</div>` +
           `<img class="bc-lb-avatar" src="${escapeHtml(safeAvatarUrl(item.avatarUrl))}" alt="" loading="lazy" />` +
           `<div class="bc-lb-meta">` +
-          `<div class="bc-lb-name">${escapeHtml(item.name)}</div>` +
+          `<div class="bc-lb-name">${escapeHtml(item.name)}${topTag}</div>` +
           `<div class="bc-lb-wins">🏆 ${Number(item.matchesWon || 0)} trận thắng</div>` +
           `</div>` +
           `<div class="bc-lb-balance">💰 ${formatNumber(item.balance)}</div>` +
