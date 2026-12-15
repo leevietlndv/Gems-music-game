@@ -918,6 +918,7 @@
     sock.on('baucua:wallet', (wallet) => {
       if (!wallet) return;
       state.wallet = { ...state.wallet, ...wallet };
+      if (el.reliefBtn) el.reliefBtn.disabled = false;
       renderAll();
     });
 
@@ -955,6 +956,12 @@
     });
 
     sock.on('baucua:error', (payload) => {
+      if (el.incomingLoanBox) {
+        el.incomingLoanBox.querySelectorAll('button').forEach((btn) => {
+          btn.disabled = false;
+        });
+      }
+      if (el.reliefBtn) el.reliefBtn.disabled = false;
       if (!payload?.message) return;
       showToast(payload.message, 'error');
     });
@@ -1012,6 +1019,11 @@
       if (!state.gameEnabled) {
         if (state.mode === 'game') {
           state.mode = 'chat';
+        }
+        state.incomingLoans = [];
+        state.outgoingLoan = null;
+        if (state.debts) {
+          state.debts.incomingCollects = [];
         }
         closeLoanModal();
         closeDebtModal();
@@ -1081,16 +1093,24 @@
       bridge()?.getSocket?.()?.emit('baucua:startMatch');
     });
     el.reliefBtn?.addEventListener('click', () => {
-      bridge()?.getSocket?.()?.emit('baucua:claimRelief');
+      const sock = bridge()?.getSocket?.();
+      if (!sock?.connected || el.reliefBtn.disabled) return;
+      el.reliefBtn.disabled = true;
+      sock.emit('baucua:claimRelief');
     });
 
     el.incomingLoanBox?.addEventListener('click', (evt) => {
+      const sock = bridge()?.getSocket?.();
       const loanBtn = evt.target.closest('[data-loan-action]');
       if (loanBtn) {
+        if (!sock?.connected || loanBtn.disabled) return;
         const action = loanBtn.getAttribute('data-loan-action');
         const loanId = loanBtn.getAttribute('data-loan-id');
         if (!loanId) return;
-        bridge()?.getSocket?.()?.emit('baucua:loanRespond', {
+        el.incomingLoanBox.querySelectorAll('button').forEach((btn) => {
+          btn.disabled = true;
+        });
+        sock.emit('baucua:loanRespond', {
           loanId,
           accept: action === 'accept',
         });
@@ -1099,10 +1119,14 @@
 
       const collectBtn = evt.target.closest('[data-collect-action]');
       if (collectBtn) {
+        if (!sock?.connected || collectBtn.disabled) return;
         const action = collectBtn.getAttribute('data-collect-action');
         const collectId = collectBtn.getAttribute('data-collect-id');
         if (!collectId) return;
-        bridge()?.getSocket?.()?.emit('baucua:debtCollectRespond', {
+        el.incomingLoanBox.querySelectorAll('button').forEach((btn) => {
+          btn.disabled = true;
+        });
+        sock.emit('baucua:debtCollectRespond', {
           collectId,
           accept: action === 'accept',
         });

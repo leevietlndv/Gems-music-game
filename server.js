@@ -3875,6 +3875,43 @@ async function broadcastBauCuaRoomState() {
   }
 }
 
+function buildLoansSnapshotForUser(telegramId) {
+  const id = String(telegramId || '').trim();
+  const incomingLoans = [];
+  let outgoingLoan = null;
+  if (!id) return { incomingLoans, outgoingLoan };
+
+  for (const loan of pendingCoinLoans.values()) {
+    if (loan.toTelegramId === id) {
+      incomingLoans.push({
+        id: loan.id,
+        fromTelegramId: loan.fromTelegramId,
+        fromName: loan.fromName,
+        amount: loan.amount,
+        note: loan.note,
+        expiresAt: loan.expiresAt
+      });
+    } else if (loan.fromTelegramId === id) {
+      outgoingLoan = {
+        id: loan.id,
+        toTelegramId: loan.toTelegramId,
+        toName: loan.toName,
+        amount: loan.amount,
+        note: loan.note,
+        expiresAt: loan.expiresAt
+      };
+    }
+  }
+
+  return { incomingLoans, outgoingLoan };
+}
+
+function emitLoansSnapshotToUser(telegramId) {
+  const id = String(telegramId || '').trim();
+  if (!id) return;
+  io.to(`myplaylist:${id}`).emit('baucua:loansSnapshot', buildLoansSnapshotForUser(id));
+}
+
 async function emitBauCuaPersonalSnapshot(socket) {
   const telegramId = String(socket.telegramId || '');
   if (!telegramId) return;
@@ -3890,29 +3927,7 @@ async function emitBauCuaPersonalSnapshot(socket) {
   const candidatesList = Array.from(profilesMap.values())
     .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
 
-  const incomingLoans = [];
-  let outgoingLoan = null;
-  for (const loan of pendingCoinLoans.values()) {
-    if (loan.toTelegramId === telegramId) {
-      incomingLoans.push({
-        id: loan.id,
-        fromTelegramId: loan.fromTelegramId,
-        fromName: loan.fromName,
-        amount: loan.amount,
-        note: loan.note,
-        expiresAt: loan.expiresAt
-      });
-    } else if (loan.fromTelegramId === telegramId) {
-      outgoingLoan = {
-        id: loan.id,
-        toTelegramId: loan.toTelegramId,
-        toName: loan.toName,
-        amount: loan.amount,
-        note: loan.note,
-        expiresAt: loan.expiresAt
-      };
-    }
-  }
+  const loansSnapshot = buildLoansSnapshotForUser(telegramId);
 
   socket.emit('baucua:state', {
     room: roomPayload,
@@ -3924,10 +3939,7 @@ async function emitBauCuaPersonalSnapshot(socket) {
     matchesWon: wallet.matchesWon,
     lastReliefAt: wallet.lastReliefAt
   });
-  socket.emit('baucua:loansSnapshot', {
-    incomingLoans,
-    outgoingLoan
-  });
+  socket.emit('baucua:loansSnapshot', loansSnapshot);
   socket.emit('baucua:gameEnabledChanged', {
     enabled: bauCuaGameEnabled
   });
@@ -3962,6 +3974,10 @@ async function evictZeroBalanceBauCuaPlayers() {
     if (balance <= 0 && betTotal === 0) {
       bauCuaRoom.players.delete(id);
       evictedIds.push(id);
+      io.to(`myplaylist:${id}`).emit('baucua:wallet', {
+        telegramId: id,
+        balance: Math.max(0, balance)
+      });
       io.to(`myplaylist:${id}`).emit('baucua:toast', {
         type: 'info',
         message: '💸 Bạn đã hết Xu (0 Xu) nên được đưa ra sảnh chờ để xem. Có Xu trở lại hãy bấm Tham gia nhé!'
@@ -4284,11 +4300,19 @@ async function handleBauCuaLeave(socket) {
 
   const refund = bauCuaRoom.phase === 'betting' ? getPlayerBetTotal(player) : 0;
   if (refund > 0) {
-    await pool.query(`
+    const creditRes = await pool.query(`
       UPDATE game_wallets
       SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP
       WHERE telegram_id = $1
+      RETURNING balance, matches_won AS "matchesWon"
     `, [telegramId, refund]);
+    if (creditRes.rows[0]) {
+      io.to(`myplaylist:${telegramId}`).emit('baucua:wallet', {
+        telegramId,
+        balance: Math.max(0, Number(creditRes.rows[0].balance) || 0),
+        matchesWon: Number(creditRes.rows[0].matchesWon) || 0
+      });
+    }
   }
 
   bauCuaRoom.players.delete(telegramId);
@@ -4698,16 +4722,33 @@ async function handleBauCuaClaimRelief(socket) {
       last_relief_at = CURRENT_TIMESTAMP,
       updated_at = CURRENT_TIMESTAMP
     WHERE telegram_id = $1 AND balance = 0
-    RETURNING balance, last_relief_at AS "lastReliefAt"
+    RETURNING balance, matches_won AS "matchesWon", last_relief_at AS "lastReliefAt"
   `, [telegramId, BAUCUA_RELIEF_AMOUNT]);
 
   if (res.rowCount > 0) {
-    if (player) player.balance = Number(res.rows[0].balance) || BAUCUA_RELIEF_AMOUNT;
+    const newBalance = Math.max(0, Number(res.rows[0].balance) || BAUCUA_RELIEF_AMOUNT);
+    const matchesWon = Number(res.rows[0].matchesWon) || wallet.matchesWon || 0;
+    const lastReliefAt = res.rows[0].lastReliefAt ? new Date(res.rows[0].lastReliefAt).getTime() : Date.now();
+    if (player) player.balance = newBalance;
+    io.to(`myplaylist:${telegramId}`).emit('baucua:wallet', {
+      telegramId,
+      balance: newBalance,
+      matchesWon,
+      lastReliefAt
+    });
     socket.emit('baucua:toast', {
       type: 'success',
       message: `🎁 Đã nhận trợ cấp miễn phí +${BAUCUA_RELIEF_AMOUNT} Xu!`
     });
     await broadcastBauCuaRoomState();
+  } else {
+    const freshWallet = await ensureGameWallet(telegramId);
+    io.to(`myplaylist:${telegramId}`).emit('baucua:wallet', {
+      telegramId,
+      balance: freshWallet.balance,
+      matchesWon: freshWallet.matchesWon,
+      lastReliefAt: freshWallet.lastReliefAt
+    });
   }
 }
 
@@ -4801,6 +4842,7 @@ async function handleBauCuaLoanRequest(socket, payload = {}) {
     expiresAt: loan.expiresAt
   });
 
+  emitLoansSnapshotToUser(fromTelegramId);
   io.to(`myplaylist:${fromTelegramId}`).emit('baucua:toast', {
     type: 'info',
     message: `📨 Đã gửi lời hỏi vay ${formatCoinVi(amount)} Xu tới ${toName}.`
@@ -4814,7 +4856,15 @@ async function handleBauCuaLoanRespond(socket, payload = {}) {
 
   const loan = pendingCoinLoans.get(loanId);
   if (!loan) {
-    socket.emit('baucua:error', { message: 'Yêu cầu vay Xu này đã hết hạn hoặc đã được xử lý.' });
+    if (loanId) {
+      socket.emit('baucua:loanResolved', {
+        id: loanId,
+        status: 'expired',
+        message: 'Yêu cầu vay Xu này đã hết hạn hoặc đã được xử lý.'
+      });
+    } else {
+      socket.emit('baucua:error', { message: 'Yêu cầu vay Xu này đã hết hạn hoặc đã được xử lý.' });
+    }
     return;
   }
 
@@ -4823,10 +4873,9 @@ async function handleBauCuaLoanRespond(socket, payload = {}) {
     return;
   }
 
-  clearTimeout(loan.timer);
-  pendingCoinLoans.delete(loanId);
-
   if (!accept) {
+    clearTimeout(loan.timer);
+    pendingCoinLoans.delete(loanId);
     io.to(`myplaylist:${loan.fromTelegramId}`).emit('baucua:loanResolved', {
       id: loan.id,
       status: 'rejected',
@@ -4868,6 +4917,8 @@ async function handleBauCuaLoanRespond(socket, payload = {}) {
 
     if (debit.rowCount === 0) {
       await client.query('ROLLBACK');
+      clearTimeout(loan.timer);
+      pendingCoinLoans.delete(loanId);
       const errorMsg = `Ví bạn không đủ ${formatCoinVi(loan.amount)} Xu để cho ${loan.fromName} vay.`;
       io.to(`myplaylist:${loan.toTelegramId}`).emit('baucua:loanResolved', {
         id: loan.id,
@@ -4894,7 +4945,7 @@ async function handleBauCuaLoanRespond(socket, payload = {}) {
 
     await client.query(`
       INSERT INTO game_coin_debts (lender_telegram_id, borrower_telegram_id, amount, updated_at)
-      VALUES ($1, $2, $3)
+      VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
       ON CONFLICT (lender_telegram_id, borrower_telegram_id)
       DO UPDATE SET
         amount = game_coin_debts.amount + EXCLUDED.amount,
@@ -4909,10 +4960,22 @@ async function handleBauCuaLoanRespond(socket, payload = {}) {
     client.release();
   }
 
+  clearTimeout(loan.timer);
+  pendingCoinLoans.delete(loanId);
+
   const lenderPlayer = bauCuaRoom.players.get(loan.toTelegramId);
   if (lenderPlayer) lenderPlayer.balance = lenderNewBalance;
   const borrowerPlayer = bauCuaRoom.players.get(loan.fromTelegramId);
   if (borrowerPlayer) borrowerPlayer.balance = borrowerNewBalance;
+
+  io.to(`myplaylist:${loan.toTelegramId}`).emit('baucua:wallet', {
+    telegramId: loan.toTelegramId,
+    balance: lenderNewBalance
+  });
+  io.to(`myplaylist:${loan.fromTelegramId}`).emit('baucua:wallet', {
+    telegramId: loan.fromTelegramId,
+    balance: borrowerNewBalance
+  });
 
   io.to(`myplaylist:${loan.toTelegramId}`).emit('baucua:loanResolved', {
     id: loan.id,
@@ -4942,7 +5005,7 @@ async function buildDebtsSnapshotForUser(telegramId) {
     FROM game_coin_debts
     WHERE amount > 0 AND (lender_telegram_id = $1 OR borrower_telegram_id = $1)
     ORDER BY amount DESC, updated_at DESC
-  `);
+  `, [id]);
 
   const relatedIds = [];
   for (const row of res.rows) {
@@ -5192,6 +5255,7 @@ async function handleBauCuaDebtCollectRespond(socket, payload = {}) {
 
   const req = pendingDebtCollects.get(collectId);
   if (!req) {
+    await emitDebtsSnapshotToUser(borrowerId);
     socket.emit('baucua:error', { message: 'Phiếu đòi nợ đã hết hạn hoặc đã xử lý.' });
     return;
   }
@@ -5200,10 +5264,9 @@ async function handleBauCuaDebtCollectRespond(socket, payload = {}) {
     return;
   }
 
-  clearTimeout(req.timer);
-  pendingDebtCollects.delete(collectId);
-
   if (!accept) {
+    clearTimeout(req.timer);
+    pendingDebtCollects.delete(collectId);
     await emitDebtsSnapshotToUser(borrowerId);
     io.to(`myplaylist:${req.lenderTelegramId}`).emit('baucua:toast', {
       type: 'info',
@@ -5219,11 +5282,16 @@ async function handleBauCuaDebtCollectRespond(socket, payload = {}) {
     requestedAmount: req.amount
   });
 
+  clearTimeout(req.timer);
+  pendingDebtCollects.delete(collectId);
+
   if (!res.ok) {
     await emitDebtsSnapshotToUser(borrowerId);
     socket.emit('baucua:error', { message: res.message });
     return;
   }
+
+  await emitDebtsSnapshotToUser(borrowerId);
 
   io.to(`myplaylist:${req.lenderTelegramId}`).emit('baucua:toast', {
     type: 'success',
@@ -5329,6 +5397,14 @@ async function handleBauCuaSetEnabled(socket, payload = {}) {
       clearTimeout(loan.timer);
     }
     pendingCoinLoans.clear();
+    for (const req of pendingDebtCollects.values()) {
+      clearTimeout(req.timer);
+    }
+    pendingDebtCollects.clear();
+    io.to(COMMUNITY_CHAT_ROOM).emit('baucua:loansSnapshot', {
+      incomingLoans: [],
+      outgoingLoan: null
+    });
 
     for (const item of refundedUsers) {
       io.to(`myplaylist:${item.telegramId}`).emit('baucua:wallet', {
