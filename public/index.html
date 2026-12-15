@@ -627,6 +627,7 @@
           <span class="bc-coin-unit">Xu</span>
         </div>
         <div class="bc-top-actions">
+          <button id="bcGiftOpenBtn" class="bc-mini-btn bc-gift-btn" type="button" disabled title="Tặng Xu trực tiếp cho người đang online">💝 Tặng Xu</button>
           <button id="bcDebtBookBtn" class="bc-mini-btn bc-debt-btn" type="button" disabled title="Xem danh sách Ai nợ? và Nợ ai?">
             <span>📒 Sổ nợ</span>
             <span id="bcDebtBadge" class="bc-debt-badge" hidden></span>
@@ -759,6 +760,35 @@
           <div class="bc-loan-modal-actions">
             <button type="button" id="bcLoanCancelBtn" class="bc-mini-btn">Huỷ</button>
             <button type="button" id="bcLoanSubmitBtn" class="bc-primary-btn">Gửi lời vay</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="bcGiftModal" class="bc-loan-modal" hidden role="dialog" aria-modal="true" aria-labelledby="bcGiftModalTitle">
+        <div class="bc-loan-modal-card">
+          <div class="bc-loan-modal-head">
+            <span id="bcGiftModalTitle" class="bc-loan-modal-title">💝 Tặng Xu cho bạn bè</span>
+            <button type="button" id="bcGiftCloseBtn" class="bc-loan-close-btn" aria-label="Đóng">✕</button>
+          </div>
+          <label class="bc-loan-field-label" for="bcGiftTargetSelect">Chọn người nhận (đang online):</label>
+          <select id="bcGiftTargetSelect" class="bc-loan-input"></select>
+
+          <label class="bc-loan-field-label" for="bcGiftAmountInput" id="bcGiftAmountLabel">Số Xu muốn tặng (tối thiểu 10 Xu):</label>
+          <div class="bc-loan-quick-row">
+            <button type="button" class="bc-loan-preset" data-gift-amt="100">+100</button>
+            <button type="button" class="bc-loan-preset" data-gift-amt="250">+250</button>
+            <button type="button" class="bc-loan-preset" data-gift-amt="500">+500</button>
+            <input id="bcGiftAmountInput" class="bc-loan-input bc-loan-amt-input" type="number" min="10" max="50000" step="10" value="100" />
+          </div>
+
+          <label class="bc-loan-field-label" for="bcGiftNoteInput">Lời nhắn (tuỳ chọn, tối đa 80 ký tự):</label>
+          <input id="bcGiftNoteInput" class="bc-loan-input" type="text" maxlength="80" placeholder="Ví dụ: Tặng bạn lấy hên ván này nhé!" />
+
+          <div id="bcGiftErrorBox" class="bc-loan-error" hidden></div>
+
+          <div class="bc-loan-modal-actions">
+            <button type="button" id="bcGiftCancelBtn" class="bc-mini-btn">Huỷ</button>
+            <button type="button" id="bcGiftSubmitBtn" class="bc-primary-btn">💝 Tặng ngay</button>
           </div>
         </div>
       </div>

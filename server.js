@@ -3568,6 +3568,8 @@ const BAUCUA_RELIEF_COOLDOWN_MS = 15 * 60 * 1000;
 const BAUCUA_LOAN_MIN_AMOUNT = 10;
 const BAUCUA_LOAN_MAX_AMOUNT = 500;
 const BAUCUA_LOAN_TTL_MS = 90 * 1000;
+const BAUCUA_GIFT_MIN_AMOUNT = 10;
+const BAUCUA_GIFT_MAX_AMOUNT = 50000;
 const BAUCUA_MASCOTS = ['nai', 'bau', 'ga', 'ca', 'cua', 'tom'];
 const BAUCUA_MASCOT_LABELS = {
   nai: '🦌 Nai',
@@ -4990,6 +4992,120 @@ async function handleBauCuaLoanRespond(socket, payload = {}) {
 
   await emitDebtsSnapshotToUser(loan.toTelegramId);
   await emitDebtsSnapshotToUser(loan.fromTelegramId);
+  await broadcastBauCuaRoomState();
+}
+
+async function handleBauCuaGiftCoins(socket, payload = {}) {
+  const fromTelegramId = String(socket.telegramId || '');
+  const toTelegramId = String(payload.targetTelegramId || '').trim();
+  const amount = Number.parseInt(payload.amount, 10);
+  const noteRaw = String(payload.note ?? '').trim().replace(/\s+/g, ' ');
+  const note = Array.from(noteRaw).slice(0, 80).join('');
+
+  if (!bauCuaGameEnabled) {
+    socket.emit('baucua:error', { message: '🔒 Game Bầu Cua hiện đang tạm khóa bởi Owner.' });
+    return;
+  }
+
+  if (!fromTelegramId || !toTelegramId || fromTelegramId === toTelegramId) {
+    socket.emit('baucua:error', { message: 'Vui lòng chọn người nhận hợp lệ!' });
+    return;
+  }
+
+  if (!Number.isInteger(amount) || amount < BAUCUA_GIFT_MIN_AMOUNT || amount > BAUCUA_GIFT_MAX_AMOUNT) {
+    socket.emit('baucua:error', {
+      message: `Số Xu mỗi lần tặng phải từ ${formatCoinVi(BAUCUA_GIFT_MIN_AMOUNT)} đến tối đa ${formatCoinVi(BAUCUA_GIFT_MAX_AMOUNT)} Xu.`
+    });
+    return;
+  }
+
+  const targetOnline = onlineUsers.has(toTelegramId) || bauCuaRoom.players.has(toTelegramId);
+  if (!targetOnline) {
+    socket.emit('baucua:error', { message: 'Người chơi này hiện không còn online trong phòng.' });
+    return;
+  }
+
+  const profiles = await fetchTelegramUserProfiles([fromTelegramId, toTelegramId]);
+  const fromName = profiles.get(fromTelegramId)?.name || 'Thành viên';
+  const toName = profiles.get(toTelegramId)?.name || 'Thành viên';
+
+  const client = await pool.connect();
+  let senderNewBalance = 0;
+  let receiverNewBalance = 0;
+
+  try {
+    await client.query('BEGIN');
+    // Khóa 2 hàng ví theo thứ tự telegram_id tăng dần để chống deadlock.
+    const orderedIds = [fromTelegramId, toTelegramId].sort();
+    for (const id of orderedIds) {
+      await ensureGameWallet(id, client);
+    }
+    await client.query(`
+      SELECT telegram_id
+      FROM game_wallets
+      WHERE telegram_id = ANY($1::text[])
+      ORDER BY telegram_id ASC
+      FOR UPDATE
+    `, [orderedIds]);
+
+    const debit = await client.query(`
+      UPDATE game_wallets
+      SET balance = balance - $2, updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1 AND balance >= $2
+      RETURNING balance
+    `, [fromTelegramId, amount]);
+
+    if (debit.rowCount === 0) {
+      await client.query('ROLLBACK');
+      socket.emit('baucua:error', {
+        message: `Ví bạn không đủ ${formatCoinVi(amount)} Xu để tặng cho ${toName}!`
+      });
+      return;
+    }
+
+    const credit = await client.query(`
+      UPDATE game_wallets
+      SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1
+      RETURNING balance
+    `, [toTelegramId, amount]);
+
+    senderNewBalance = Math.max(0, Number(debit.rows[0].balance) || 0);
+    receiverNewBalance = Math.max(0, Number(credit.rows[0].balance) || 0);
+
+    await client.query('COMMIT');
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  const senderPlayer = bauCuaRoom.players.get(fromTelegramId);
+  if (senderPlayer) senderPlayer.balance = senderNewBalance;
+  const receiverPlayer = bauCuaRoom.players.get(toTelegramId);
+  if (receiverPlayer) receiverPlayer.balance = receiverNewBalance;
+
+  io.to(`myplaylist:${fromTelegramId}`).emit('baucua:wallet', {
+    telegramId: fromTelegramId,
+    balance: senderNewBalance
+  });
+  io.to(`myplaylist:${toTelegramId}`).emit('baucua:wallet', {
+    telegramId: toTelegramId,
+    balance: receiverNewBalance
+  });
+
+  io.to(`myplaylist:${fromTelegramId}`).emit('baucua:toast', {
+    type: 'success',
+    message: `💝 Bạn đã tặng ${formatCoinVi(amount)} Xu cho ${toName}!`
+  });
+  io.to(`myplaylist:${toTelegramId}`).emit('baucua:toast', {
+    type: 'success',
+    message: note
+      ? `💝 ${fromName} vừa tặng bạn +${formatCoinVi(amount)} Xu: "${note}"`
+      : `💝 ${fromName} vừa tặng bạn +${formatCoinVi(amount)} Xu!`
+  });
+
   await broadcastBauCuaRoomState();
 }
 
@@ -8237,6 +8353,14 @@ io.on('connection', (socket) => {
     enqueueBauCuaMutation(() => handleBauCuaLoanRespond(socket, payload)).catch(error => {
       console.error('❌ Bầu Cua loanRespond error:', error);
       socket.emit('baucua:error', { message: 'Không thể xử lý phiếu vay Xu.' });
+    });
+  });
+
+  socket.on('baucua:giftCoins', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueBauCuaMutation(() => handleBauCuaGiftCoins(socket, payload)).catch(error => {
+      console.error('❌ Bầu Cua giftCoins error:', error);
+      socket.emit('baucua:error', { message: 'Không thể tặng Xu lúc này.' });
     });
   });
 

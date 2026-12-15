@@ -2811,6 +2811,10 @@ body[data-theme="tet_vietnam"] .tet-spring-lantern-right { right: 7px; animation
   cursor: not-allowed;
   transform: none;
 }
+.bc-gift-btn {
+  background: rgba(236, 72, 153, 0.2);
+  border-color: rgba(244, 114, 182, 0.5);
+}
 .bc-relief-btn {
   background: rgba(34, 197, 94, 0.22);
   border-color: rgba(34, 197, 94, 0.55);

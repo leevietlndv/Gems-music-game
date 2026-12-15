@@ -36,6 +36,7 @@
     retentionBox: document.querySelector('#communityChatCard .community-chat-retention'),
     panel: document.getElementById('communityGamePanel'),
     balanceValue: document.getElementById('bcBalanceValue'),
+    giftOpenBtn: document.getElementById('bcGiftOpenBtn'),
     loanOpenBtn: document.getElementById('bcLoanOpenBtn'),
     reliefBtn: document.getElementById('bcReliefBtn'),
     roundLabel: document.getElementById('bcRoundLabel'),
@@ -66,6 +67,15 @@
     loanNoteInput: document.getElementById('bcLoanNoteInput'),
     loanErrorBox: document.getElementById('bcLoanErrorBox'),
     loanSubmitBtn: document.getElementById('bcLoanSubmitBtn'),
+    giftModal: document.getElementById('bcGiftModal'),
+    giftCloseBtn: document.getElementById('bcGiftCloseBtn'),
+    giftCancelBtn: document.getElementById('bcGiftCancelBtn'),
+    giftTargetSelect: document.getElementById('bcGiftTargetSelect'),
+    giftAmountLabel: document.getElementById('bcGiftAmountLabel'),
+    giftAmountInput: document.getElementById('bcGiftAmountInput'),
+    giftNoteInput: document.getElementById('bcGiftNoteInput'),
+    giftErrorBox: document.getElementById('bcGiftErrorBox'),
+    giftSubmitBtn: document.getElementById('bcGiftSubmitBtn'),
     leaderboardNavBtn: document.getElementById('bcLeaderboardNavBtn'),
     leaderboardModal: document.getElementById('bcLeaderboardModal'),
     leaderboardCloseBtn: document.getElementById('bcLeaderboardCloseBtn'),
@@ -275,6 +285,7 @@
     } else {
       state.unreadChat = 0;
       closeLoanModal();
+      closeGiftModal();
     }
     updateToggleUI();
     syncCountdownLoop();
@@ -535,8 +546,18 @@
         el.debtBadge.hidden = true;
       }
     }
+    const otherOnlineCount = state.onlineDirectory.filter((u) => u.telegramId !== myTelegramId).length;
+    if (el.giftOpenBtn) {
+      el.giftOpenBtn.disabled = !isAuth || otherOnlineCount === 0 || myBalance < 10;
+      el.giftOpenBtn.title = !isAuth
+        ? 'Vui lòng mở trong Telegram để tặng Xu'
+        : myBalance < 10
+          ? 'Bạn cần có ít nhất 10 Xu để tặng bạn bè'
+          : otherOnlineCount === 0
+            ? 'Chưa có người online khác để tặng Xu'
+            : 'Tặng Xu trực tiếp cho người đang online (không ghi nợ)';
+    }
     if (el.loanOpenBtn) {
-      const otherOnlineCount = state.onlineDirectory.filter((u) => u.telegramId !== myTelegramId).length;
       el.loanOpenBtn.disabled = !isAuth || otherOnlineCount === 0 || Boolean(state.outgoingLoan);
       el.loanOpenBtn.title = state.outgoingLoan
         ? `Đang chờ ${state.outgoingLoan.toName || 'người chơi'} duyệt lời vay`
@@ -653,6 +674,45 @@
 
   function closeLoanModal() {
     if (el.loanModal) el.loanModal.hidden = true;
+  }
+
+  function openGiftModal() {
+    if (!el.giftModal || !el.giftTargetSelect) return;
+    const myId = bridge()?.getTelegramId?.() || state.wallet?.telegramId;
+    const myBalance = Math.max(0, Math.floor(Number(state.wallet?.balance ?? 0)));
+    if (myBalance < 10) {
+      showToast('Bạn cần có ít nhất 10 Xu để tặng bạn bè.', 'error');
+      return;
+    }
+    const candidates = state.onlineDirectory.filter((u) => u.telegramId !== myId);
+    if (!candidates.length) {
+      showToast('Hiện chưa có thành viên online nào khác để tặng Xu.', 'error');
+      return;
+    }
+    const maxGift = Math.min(50000, myBalance);
+    el.giftTargetSelect.innerHTML = candidates
+      .map(
+        (u) =>
+          `<option value="${escapeHtml(u.telegramId)}">${escapeHtml(u.name)} (${formatNumber(u.balance)} Xu)</option>`
+      )
+      .join('');
+    if (el.giftAmountLabel) {
+      el.giftAmountLabel.textContent = `Số Xu muốn tặng (10 – ${formatNumber(maxGift)} Xu):`;
+    }
+    if (el.giftAmountInput) {
+      el.giftAmountInput.max = String(maxGift);
+      el.giftAmountInput.value = String(Math.min(100, maxGift));
+    }
+    if (el.giftNoteInput) el.giftNoteInput.value = '';
+    if (el.giftErrorBox) {
+      el.giftErrorBox.hidden = true;
+      el.giftErrorBox.textContent = '';
+    }
+    el.giftModal.hidden = false;
+  }
+
+  function closeGiftModal() {
+    if (el.giftModal) el.giftModal.hidden = true;
   }
 
   function renderLeaderboard(payload) {
@@ -1026,6 +1086,7 @@
           state.debts.incomingCollects = [];
         }
         closeLoanModal();
+        closeGiftModal();
         closeDebtModal();
         if (payload?.stoppedByOwner) {
           showToast('🔒 Owner đã tạm tắt Game. Toàn bộ tiền cược đã được hoàn trả!', 'info');
@@ -1169,9 +1230,62 @@
       closeLoanModal();
     });
 
+    el.giftOpenBtn?.addEventListener('click', openGiftModal);
+    el.giftCloseBtn?.addEventListener('click', closeGiftModal);
+    el.giftCancelBtn?.addEventListener('click', closeGiftModal);
+    el.giftModal?.addEventListener('click', (evt) => {
+      if (evt.target === el.giftModal) closeGiftModal();
+    });
+    el.giftModal?.querySelectorAll('[data-gift-amt]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!el.giftAmountInput) return;
+        const myBalance = Math.max(0, Math.floor(Number(state.wallet?.balance ?? 0)));
+        const maxGift = Math.min(50000, myBalance);
+        const preset = Number(btn.getAttribute('data-gift-amt') || 100);
+        el.giftAmountInput.value = String(Math.max(10, Math.min(maxGift, preset)));
+      });
+    });
+
+    el.giftSubmitBtn?.addEventListener('click', () => {
+      const targetTelegramId = el.giftTargetSelect?.value;
+      const amount = Math.floor(Number(el.giftAmountInput?.value || 0));
+      const note = String(el.giftNoteInput?.value || '').trim().slice(0, 80);
+      const myBalance = Math.max(0, Math.floor(Number(state.wallet?.balance ?? 0)));
+      const maxGift = Math.min(50000, myBalance);
+
+      if (!targetTelegramId) {
+        if (el.giftErrorBox) {
+          el.giftErrorBox.textContent = 'Vui lòng chọn người nhận Xu.';
+          el.giftErrorBox.hidden = false;
+        }
+        return;
+      }
+      if (!Number.isFinite(amount) || amount < 10 || amount > maxGift) {
+        if (el.giftErrorBox) {
+          el.giftErrorBox.textContent =
+            maxGift < 10
+              ? 'Ví bạn không đủ tối thiểu 10 Xu để tặng.'
+              : `Số Xu tặng phải từ 10 đến ${formatNumber(maxGift)} Xu.`;
+          el.giftErrorBox.hidden = false;
+        }
+        return;
+      }
+      const sock = bridge()?.getSocket?.();
+      if (!sock?.connected) {
+        if (el.giftErrorBox) {
+          el.giftErrorBox.textContent = 'Đang mất kết nối tới server, vui lòng thử lại.';
+          el.giftErrorBox.hidden = false;
+        }
+        return;
+      }
+      sock.emit('baucua:giftCoins', { targetTelegramId, amount, note });
+      closeGiftModal();
+    });
+
     document.addEventListener('keydown', (evt) => {
       if (evt.key === 'Escape') {
         if (el.loanModal && !el.loanModal.hidden) closeLoanModal();
+        if (el.giftModal && !el.giftModal.hidden) closeGiftModal();
         if (el.leaderboardModal && !el.leaderboardModal.hidden) closeLeaderboardModal();
         if (el.treasureCreateModal && !el.treasureCreateModal.hidden) closeTreasureCreateModal();
         if (el.treasureResultModal && !el.treasureResultModal.hidden) closeTreasureResultModal();
