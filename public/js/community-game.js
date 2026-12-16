@@ -60,6 +60,11 @@
     historyRow: document.getElementById('bcHistoryRow'),
     playersCount: document.getElementById('bcPlayersCount'),
     playersList: document.getElementById('bcPlayersList'),
+    danmakuStage: document.getElementById('bcDanmakuStage'),
+    danmakuPlaceholder: document.getElementById('bcDanmakuPlaceholder'),
+    danmakuInput: document.getElementById('bcDanmakuInput'),
+    danmakuSendBtn: document.getElementById('bcDanmakuSendBtn'),
+    danmakuToggleBtn: document.getElementById('bcDanmakuToggleBtn'),
     loanModal: document.getElementById('bcLoanModal'),
     loanCloseBtn: document.getElementById('bcLoanCloseBtn'),
     loanCancelBtn: document.getElementById('bcLoanCancelBtn'),
@@ -155,6 +160,8 @@
     debts: { owedToMe: [], iOwe: [], incomingCollects: [] },
     dismissedPopupIds: new Set(),
     activeCoinAction: null, // { type: 'loan'|'collect', id: string }
+    danmakuEnabled: true,
+    danmakuLaneNextFreeAt: [0, 0],
     debtTab: 'owed', // 'owed' | 'iowe'
     debtTarget: null,
     boundSocket: null,
@@ -482,6 +489,41 @@
 
   function closeGiftReceivedModal() {
     if (el.giftReceivedModal) el.giftReceivedModal.hidden = true;
+  }
+
+  function spawnDanmakuBullet(payload) {
+    if (!state.danmakuEnabled || !el.danmakuStage || !payload?.text) return;
+    if (state.mode !== 'game' || document.hidden) return;
+
+    if (el.danmakuPlaceholder) el.danmakuPlaceholder.hidden = true;
+    const now = Date.now();
+    let lane = 0;
+    if (state.danmakuLaneNextFreeAt[1] < state.danmakuLaneNextFreeAt[0]) {
+      lane = 1;
+    }
+    state.danmakuLaneNextFreeAt[lane] = now + 1800;
+
+    const stageW = Math.max(240, el.danmakuStage.clientWidth || 320);
+    const myId = bridge()?.getTelegramId?.() || state.wallet?.telegramId;
+    const isOwn = Boolean(myId && payload.telegramId && String(payload.telegramId) === String(myId));
+
+    const item = document.createElement('span');
+    item.className = `bc-danmaku-item${isOwn ? ' is-own' : ''}`;
+    item.style.top = lane === 0 ? '4px' : '28px';
+    item.style.setProperty('--danmaku-stage-w', `${stageW}px`);
+    const textLen = String(payload.text).length;
+    const durationSec = Math.min(9, Math.max(5.5, 5.2 + textLen * 0.055));
+    item.style.animationDuration = `${durationSec.toFixed(2)}s`;
+    item.innerHTML = `<strong>${escapeHtml(payload.senderName || 'Người chơi')}:</strong> ${escapeHtml(payload.text)}`;
+
+    item.addEventListener('animationend', () => {
+      item.remove();
+      if (el.danmakuStage && el.danmakuStage.querySelectorAll('.bc-danmaku-item').length === 0) {
+        if (el.danmakuPlaceholder) el.danmakuPlaceholder.hidden = false;
+      }
+    });
+
+    el.danmakuStage.appendChild(item);
   }
 
   function renderDiceAndOutcome(room, myPlayer) {
@@ -1157,6 +1199,10 @@
       showGiftReceivedPopup(payload);
     });
 
+    sock.on('baucua:danmaku', (payload) => {
+      spawnDanmakuBullet(payload);
+    });
+
     sock.on('baucua:dailyCheckinResult', (res) => {
       if (res?.ok || res?.alreadyCheckedIn) {
         state.wallet = { ...state.wallet, checkedInToday: true };
@@ -1623,6 +1669,40 @@
     el.giftReceivedOkBtn?.addEventListener('click', closeGiftReceivedModal);
     el.giftReceivedModal?.addEventListener('click', (evt) => {
       if (evt.target === el.giftReceivedModal) closeGiftReceivedModal();
+    });
+
+    function sendDanmaku() {
+      const sock = bridge()?.getSocket?.();
+      if (!sock?.connected || !el.danmakuInput) return;
+      const text = String(el.danmakuInput.value || '').trim();
+      if (!text) return;
+      sock.emit('baucua:danmaku', { text });
+      el.danmakuInput.value = '';
+    }
+
+    el.danmakuSendBtn?.addEventListener('click', sendDanmaku);
+    el.danmakuInput?.addEventListener('keydown', (evt) => {
+      if (evt.key === 'Enter') {
+        evt.preventDefault();
+        sendDanmaku();
+      }
+    });
+    el.danmakuToggleBtn?.addEventListener('click', () => {
+      state.danmakuEnabled = !state.danmakuEnabled;
+      el.danmakuToggleBtn.textContent = state.danmakuEnabled ? '💬' : '🔇';
+      el.danmakuToggleBtn.setAttribute('aria-pressed', state.danmakuEnabled ? 'true' : 'false');
+      if (el.danmakuStage) {
+        el.danmakuStage.classList.toggle('is-muted', !state.danmakuEnabled);
+        if (!state.danmakuEnabled) {
+          el.danmakuStage.querySelectorAll('.bc-danmaku-item').forEach((node) => node.remove());
+          if (el.danmakuPlaceholder) {
+            el.danmakuPlaceholder.textContent = '🔇 Đã tắt chữ chạy (bấm 💬 để bật lại)';
+            el.danmakuPlaceholder.hidden = false;
+          }
+        } else if (el.danmakuPlaceholder) {
+          el.danmakuPlaceholder.textContent = '💬 Bình luận chạy chữ sẽ lướt ngang tại đây...';
+        }
+      }
     });
 
     document.addEventListener('visibilitychange', syncCountdownLoop);

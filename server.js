@@ -3561,6 +3561,9 @@ const bauCuaRoom = {
 
 const pendingCoinLoans = new Map(); // loanId -> { id, fromTelegramId, fromName, toTelegramId, toName, amount, note, createdAt, expiresAt, timer }
 const pendingDebtCollects = new Map(); // collectId -> { id, lenderTelegramId, lenderName, borrowerTelegramId, borrowerName, amount, note, createdAt, expiresAt, timer }
+const bauCuaDanmakuCooldown = new Map(); // telegramId -> lastSentMs
+const BAUCUA_DANMAKU_COOLDOWN_MS = 2000;
+const BAUCUA_DANMAKU_MAX_CHARS = 60;
 let activeTreasureChest = null; // { id, totalCoins, maxRecipients, creatorTelegramId, creatorName, createdAt, claimedUsers: Map<telegramId, share> }
 let bauCuaGameEnabled = true;
 
@@ -9161,6 +9164,35 @@ io.on('connection', (socket) => {
         ok: false,
         message: 'Không thể điểm danh lúc này. Vui lòng thử lại sau.'
       });
+    });
+  });
+
+  socket.on('baucua:danmaku', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    if (!bauCuaGameEnabled) return;
+    const telegramId = String(socket.telegramId);
+    const now = Date.now();
+    const lastSent = bauCuaDanmakuCooldown.get(telegramId) || 0;
+    if (now - lastSent < BAUCUA_DANMAKU_COOLDOWN_MS) {
+      socket.emit('baucua:error', { message: 'Bạn nhắn hơi nhanh, chờ 2 giây nhé!' });
+      return;
+    }
+    const raw = String(payload?.text ?? '').trim().replace(/\s+/g, ' ');
+    const text = Array.from(raw).slice(0, BAUCUA_DANMAKU_MAX_CHARS).join('');
+    if (!text) return;
+
+    bauCuaDanmakuCooldown.set(telegramId, now);
+    const senderName =
+      bauCuaRoom.players.get(telegramId)?.name ||
+      onlineUsers.get(telegramId)?.name ||
+      'Người chơi';
+
+    io.to(COMMUNITY_CHAT_ROOM).emit('baucua:danmaku', {
+      id: crypto.randomBytes(4).toString('hex'),
+      telegramId,
+      senderName,
+      text,
+      createdAt: now
     });
   });
 

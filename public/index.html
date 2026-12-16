@@ -669,6 +669,10 @@
         <div id="bcRoundOutcome" class="bc-round-outcome">Bấm Tham gia để vào bàn tối đa 15 người (10 ván/trận).</div>
       </div>
 
+      <div id="bcDanmakuStage" class="bc-danmaku-stage" aria-live="polite" aria-label="Bình luận chạy chữ">
+        <span id="bcDanmakuPlaceholder" class="bc-danmaku-placeholder">💬 Bình luận chạy chữ sẽ lướt ngang tại đây...</span>
+      </div>
+
       <div id="bcBetGrid" class="bc-bet-grid" role="group" aria-label="Bảng đặt cược Bầu Cua">
         <button type="button" class="bc-mascot-card" data-mascot="nai">
           <span class="bc-mascot-emoji" aria-hidden="true">🦌</span>
@@ -732,6 +736,12 @@
       <div class="bc-history-section">
         <span class="bc-section-label">Lịch sử gần nhất:</span>
         <div id="bcHistoryRow" class="bc-history-row"><span class="bc-muted">Chưa có ván nào</span></div>
+      </div>
+
+      <div id="bcDanmakuCompose" class="bc-danmaku-compose">
+        <input id="bcDanmakuInput" class="bc-loan-input bc-danmaku-input" type="text" maxlength="60" placeholder="Bình luận chạy chữ (tối đa 60 ký tự)..." autocomplete="off" />
+        <button id="bcDanmakuSendBtn" class="bc-primary-btn bc-danmaku-send-btn" type="button" title="Gửi bình luận chạy chữ">➤</button>
+        <button id="bcDanmakuToggleBtn" class="bc-mini-btn bc-danmaku-toggle-btn" type="button" title="Ẩn/hiện chữ chạy" aria-pressed="true">💬</button>
       </div>
 
       <div class="bc-players-section">
