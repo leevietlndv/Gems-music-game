@@ -3763,23 +3763,24 @@ body[data-theme="christmas"] .community-game-panel {
 /* ==================== GAME SWITCHER & CỜ CARO (Tương thích 8 theme) ==================== */
 .bc-game-switcher {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
 }
 .bc-game-tab {
   width: 100% !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
-  padding: 7px 10px;
+  gap: 4px;
+  padding: 7px 6px;
   border-radius: 10px;
   border: 1px solid var(--bc-border);
   background: var(--bc-card-bg);
   color: inherit;
   font: inherit;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
@@ -4329,7 +4330,8 @@ body[data-theme="christmas_victorian"] .bc-game-tab.is-active .bc-game-tab-icon 
 }
 
 /* ==================== TIẾN LÊN MIỀN NAM (52 LÁ BÀI CSS/SVG) ==================== */
-.tl-game-view {
+.tl-game-view,
+.tl-table-view {
   display: flex;
   flex-direction: column;
   gap: 8px;

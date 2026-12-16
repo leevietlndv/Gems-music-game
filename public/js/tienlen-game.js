@@ -12,8 +12,14 @@
 
   const el = {
     view: document.getElementById('tienLenGameView'),
+    lobbyCountBadge: document.getElementById('tlLobbyCountBadge'),
+    lobbyView: document.getElementById('tlLobbyView'),
+    tableView: document.getElementById('tlTableView'),
+    createOpenBtn: document.getElementById('tlCreateOpenBtn'),
+    tableList: document.getElementById('tlTableList'),
     roundBadge: document.getElementById('tlRoundBadge'),
     turnTimer: document.getElementById('tlTurnTimer'),
+    leaveBtn: document.getElementById('tlLeaveBtn'),
     opponentsRow: document.getElementById('tlOpponentsRow'),
     tableStatus: document.getElementById('tlTableStatus'),
     tableCards: document.getElementById('tlTableCards'),
@@ -26,9 +32,26 @@
     myHandWrap: document.getElementById('tlMyHandWrap'),
     passBtn: document.getElementById('tlPassBtn'),
     playBtn: document.getElementById('tlPlayBtn'),
-    joinBtn: document.getElementById('tlJoinBtn'),
+    waitingActions: document.getElementById('tlWaitingActions'),
+    hostBetRow: document.getElementById('tlHostBetRow'),
+    inlineBetInput: document.getElementById('tlInlineBetInput'),
+    updateBetBtn: document.getElementById('tlUpdateBetBtn'),
     startBtn: document.getElementById('tlStartBtn'),
-    leaveBtn: document.getElementById('tlLeaveBtn'),
+    spectatorActions: document.getElementById('tlSpectatorActions'),
+    spectatorJoinBtn: document.getElementById('tlSpectatorJoinBtn'),
+    leaveWatchBtn: document.getElementById('tlLeaveWatchBtn'),
+    spectatorsBox: document.getElementById('tlSpectatorsBox'),
+    spectatorsList: document.getElementById('tlSpectatorsList'),
+    chatMessages: document.getElementById('tlChatMessages'),
+    chatInput: document.getElementById('tlChatInput'),
+    chatSendBtn: document.getElementById('tlChatSendBtn'),
+    createModal: document.getElementById('tlCreateModal'),
+    createCloseBtn: document.getElementById('tlCreateCloseBtn'),
+    createCancelBtn: document.getElementById('tlCreateCancelBtn'),
+    createBetLabel: document.getElementById('tlCreateBetLabel'),
+    createBetInput: document.getElementById('tlCreateBetInput'),
+    createErrorBox: document.getElementById('tlCreateErrorBox'),
+    createSubmitBtn: document.getElementById('tlCreateSubmitBtn'),
     toastBox: document.getElementById('bcToastBox'),
   };
 
@@ -37,10 +60,11 @@
   const state = {
     isActiveTab: false,
     myBalance: 2000,
-    room: null,
+    lobbyTables: [],
+    table: null,
     hand: [],
     selected: new Set(),
-    sortMode: 'asc', // 'asc' | 'group'
+    sortMode: 'asc',
     serverOffsetMs: 0,
     boundSocket: null,
     timerInterval: null,
@@ -109,14 +133,14 @@
 
   function updateTurnTimer() {
     if (!el.turnTimer) return;
-    const room = state.room;
-    if (!room || room.phase !== 'playing' || !room.turnEndsAt) {
+    const table = state.table;
+    if (!table || table.phase !== 'playing' || !table.turnEndsAt) {
       el.turnTimer.hidden = true;
       el.turnTimer.classList.remove('is-warning', 'is-urgent');
       return;
     }
     const serverNow = Date.now() + state.serverOffsetMs;
-    const sec = Math.max(0, Math.ceil((Number(room.turnEndsAt) - serverNow) / 1000));
+    const sec = Math.max(0, Math.ceil((Number(table.turnEndsAt) - serverNow) / 1000));
     el.turnTimer.textContent = `⏱ ${sec}s`;
     el.turnTimer.classList.toggle('is-warning', sec <= 10 && sec > 5);
     el.turnTimer.classList.toggle('is-urgent', sec <= 5);
@@ -129,7 +153,7 @@
       state.timerInterval = null;
     }
     updateTurnTimer();
-    if (state.isActiveTab && state.room?.phase === 'playing' && state.room?.turnEndsAt && !document.hidden) {
+    if (state.isActiveTab && state.table?.phase === 'playing' && state.table?.turnEndsAt && !document.hidden) {
       state.timerInterval = setInterval(updateTurnTimer, 250);
     }
   }
@@ -137,7 +161,6 @@
   function getOrderedHand() {
     const base = Rules.sortCards(state.hand);
     if (state.sortMode !== 'group') return base;
-    // Xếp nhóm các đôi / sám / tứ quý lên trước hoặc giữ cùng rank liền kề
     const counts = new Map();
     base.forEach((id) => {
       const c = Rules.parseCard(id);
@@ -153,20 +176,75 @@
     });
   }
 
-  function renderOpponents(room, myId) {
+  function renderLobby() {
+    const tables = Array.isArray(state.lobbyTables) ? state.lobbyTables : [];
+    const openCount = tables.filter((t) => t.playerCount < (t.maxPlayers || 4)).length;
+    if (el.lobbyCountBadge) {
+      if (openCount > 0) {
+        el.lobbyCountBadge.textContent = openCount > 9 ? '9+' : String(openCount);
+        el.lobbyCountBadge.hidden = false;
+      } else {
+        el.lobbyCountBadge.hidden = true;
+      }
+    }
+
+    if (!el.tableList) return;
+    if (!tables.length) {
+      el.tableList.innerHTML =
+        '<div class="bc-muted">Chưa có bàn Tiến Lên nào. Hãy bấm <strong>➕ Tạo bàn</strong> để mở sòng!</div>';
+      return;
+    }
+
+    const myId = bridge()?.getTelegramId?.() || null;
+    el.tableList.innerHTML = tables
+      .map((t) => {
+        const isFull = t.playerCount >= (t.maxPlayers || 4);
+        const isMine = myId && Array.isArray(t.players) && t.players.some((p) => p.telegramId === myId);
+        const isPlaying = t.phase === 'playing';
+        const statusText = isPlaying
+          ? `Đang đánh (${t.playerCount}/${t.maxPlayers || 4})`
+          : isFull
+            ? `Đủ ${t.playerCount}/${t.maxPlayers || 4}`
+            : `Đang chờ (${t.playerCount}/${t.maxPlayers || 4})`;
+        const specText = t.spectatorCount > 0 ? ` · 👁️ ${t.spectatorCount}` : '';
+        const betText = t.betAmount > 0 ? `💰 ${formatNumber(t.betAmount)} Xu` : '🆓 0 Xu (Vui)';
+
+        const joinBtn = isMine
+          ? `<button type="button" class="bc-debt-row-btn" data-tl-join="${escapeHtml(t.id)}">Vào lại</button>`
+          : !isFull && !isPlaying
+            ? `<button type="button" class="bc-debt-row-btn" data-tl-join="${escapeHtml(t.id)}">Tham gia</button>`
+            : '';
+        const watchBtn = !isMine
+          ? `<button type="button" class="bc-mini-btn" data-tl-watch="${escapeHtml(t.id)}">👁️ Xem</button>`
+          : '';
+
+        return (
+          `<div class="caro-table-row">` +
+          `<div class="caro-table-info">` +
+          `<div class="caro-table-title">🃏 Bàn của ${escapeHtml(t.hostName)}</div>` +
+          `<div class="caro-table-sub">${betText} · ${statusText}${specText}</div>` +
+          `</div>` +
+          `<div class="caro-table-actions">${joinBtn}${watchBtn}</div>` +
+          `</div>`
+        );
+      })
+      .join('');
+  }
+
+  function renderOpponents(table, myId) {
     if (!el.opponentsRow) return;
-    const players = Array.isArray(room?.players) ? room.players : [];
+    const players = Array.isArray(table?.players) ? table.players : [];
     const others = players.filter((p) => p.telegramId !== myId);
     if (!others.length) {
       el.opponentsRow.innerHTML =
-        '<div class="bc-muted" style="grid-column:1/-1;text-align:center;">Chưa có đối thủ ngồi bàn (cần 2–4 người, cược 500 Xu).</div>';
+        '<div class="bc-muted" style="grid-column:1/-1;text-align:center;">Đang chờ người chơi khác tham gia (cần 2–4 người)...</div>';
       return;
     }
 
     el.opponentsRow.innerHTML = others
       .map((p) => {
-        const isTurn = room.phase === 'playing' && room.turnTelegramId === p.telegramId;
-        const passed = room.phase === 'playing' && p.passed;
+        const isTurn = table.phase === 'playing' && table.turnTelegramId === p.telegramId;
+        const passed = table.phase === 'playing' && p.passed;
         const hostTag = p.isHost ? ' 👑' : '';
         let stateText = `💰 ${formatNumber(p.balance)}`;
         if (p.finishRank) {
@@ -192,10 +270,10 @@
       .join('');
   }
 
-  function renderResultBox(room) {
+  function renderResultBox(table) {
     if (!el.resultBox) return;
-    const res = room?.lastResult;
-    if (!res || room.phase === 'playing') {
+    const res = table?.lastResult;
+    if (!res || table.phase === 'playing') {
       el.resultBox.hidden = true;
       el.resultBox.innerHTML = '';
       return;
@@ -224,7 +302,37 @@
     el.resultBox.hidden = false;
   }
 
-  function updatePlayActionButtons(room, myPlayer, isMyTurn) {
+  function renderSpectators(table) {
+    const specs = Array.isArray(table?.spectators) ? table.spectators : [];
+    const labelEl = el.spectatorsBox?.querySelector('.caro-spectators-label');
+    if (labelEl) labelEl.textContent = `👁️ Khán giả (${specs.length}):`;
+    if (el.spectatorsList) {
+      el.spectatorsList.textContent = specs.length
+        ? specs.map((s) => s.name).join(', ')
+        : 'Chưa có khán giả';
+    }
+  }
+
+  function renderChatMessages(table) {
+    if (!el.chatMessages) return;
+    const msgs = Array.isArray(table?.messages) ? table.messages : [];
+    if (!msgs.length) {
+      el.chatMessages.innerHTML = '<div class="bc-muted">💬 Chat nhanh với người chơi &amp; khán giả trong bàn...</div>';
+      return;
+    }
+    el.chatMessages.innerHTML = msgs
+      .slice(-40)
+      .map((m) => {
+        const badge = m.role === 'player'
+          ? '<span class="caro-chat-role">🃏</span>'
+          : '<span class="caro-chat-role is-spec">👁️</span>';
+        return `<div class="caro-chat-msg">${badge}<strong>${escapeHtml(m.senderName)}:</strong> ${escapeHtml(m.text)}</div>`;
+      })
+      .join('');
+    el.chatMessages.scrollTop = el.chatMessages.scrollHeight;
+  }
+
+  function updatePlayActionButtons(table, myPlayer, isMyTurn) {
     if (!el.playBtn || !el.passBtn) return;
     if (!isMyTurn || !myPlayer) {
       el.playBtn.disabled = true;
@@ -232,59 +340,55 @@
       return;
     }
     const selectedArr = Array.from(state.selected);
-    const check = selectedArr.length > 0 ? Rules.canBeat(selectedArr, room.tableCards || []) : { ok: false };
+    const check = selectedArr.length > 0 ? Rules.canBeat(selectedArr, table.tableCards || []) : { ok: false };
     el.playBtn.disabled = !check.ok;
-    el.passBtn.disabled = !Array.isArray(room.tableCards) || room.tableCards.length === 0;
+    el.passBtn.disabled = !Array.isArray(table.tableCards) || table.tableCards.length === 0;
   }
 
-  function renderAll() {
+  function renderTable() {
+    const table = state.table;
+    if (!table) return;
+
     const b = bridge();
-    const isAuth = b?.isAuthenticated?.() === true;
     const myId = b?.getTelegramId?.() || null;
-    const room = state.room || {
-      phase: 'lobby',
-      roundNumber: 0,
-      maxPlayers: 4,
-      minPlayers: 2,
-      betAmount: 500,
-      players: [],
-      tableCards: [],
-      pendingChopPenalty: 0,
-      lastActionText: 'Bấm Tham gia để ngồi bàn (cần tối thiểu 500 Xu).',
-    };
-    const players = Array.isArray(room.players) ? room.players : [];
+    const players = Array.isArray(table.players) ? table.players : [];
     const myPlayer = myId ? players.find((p) => p.telegramId === myId) || null : null;
-    const isPlaying = room.phase === 'playing';
-    const isMyTurn = Boolean(isPlaying && myPlayer && room.turnTelegramId === myId);
+    const isSpectator = !myPlayer;
+    const isHost = Boolean(myId && table.hostTelegramId === myId);
+    const isAdminOrOwner = b?.isAdmin?.() === true || b?.isOwner?.() === true;
+    const isPlaying = table.phase === 'playing';
+    const isMyTurn = Boolean(isPlaying && myPlayer && table.turnTelegramId === myId);
 
     if (el.roundBadge) {
-      el.roundBadge.textContent = isPlaying
-        ? `Ván #${room.roundNumber} · ${players.length}/${room.maxPlayers || 4}`
-        : `Sảnh Tiến Lên · ${players.length}/${room.maxPlayers || 4}`;
+      const betText = table.betAmount > 0 ? `Cược ${formatNumber(table.betAmount)} Xu` : 'Chơi vui 0 Xu';
+      el.roundBadge.textContent = table.roundNumber > 0 ? `Ván #${table.roundNumber} · ${betText}` : `Chưa bắt đầu · ${betText}`;
     }
 
-    renderOpponents(room, myId);
+    if (el.leaveBtn) {
+      el.leaveBtn.hidden = isSpectator || (isPlaying && state.hand.length > 0);
+    }
+
+    renderOpponents(table, myId);
 
     if (el.tableStatus) {
-      el.tableStatus.textContent = room.lastActionText || '';
+      el.tableStatus.textContent = table.lastActionText || '';
     }
     if (el.tableCards) {
-      const top = Array.isArray(room.tableCards) ? room.tableCards : [];
+      const top = Array.isArray(table.tableCards) ? table.tableCards : [];
       el.tableCards.innerHTML = top.length
         ? top.map((id) => renderCardHtml(id, { isTable: true })).join('')
         : '<span class="bc-muted" style="color:rgba(255,255,255,0.75);">Chưa có bài trên bàn</span>';
     }
     if (el.chopPill) {
-      const chopAmt = Number(room.pendingChopPenalty || 0);
+      const chopAmt = Number(table.pendingChopPenalty || 0);
       el.chopPill.hidden = chopAmt <= 0;
       if (chopAmt > 0) {
         el.chopPill.textContent = `⚡ Đang chặt: +${formatNumber(chopAmt)} Xu`;
       }
     }
 
-    renderResultBox(room);
+    renderResultBox(table);
 
-    // Bài của mình
     const showHand = Boolean(isPlaying && myPlayer && state.hand.length > 0);
     if (el.myHandSection) el.myHandSection.hidden = !showHand;
     if (showHand) {
@@ -299,41 +403,70 @@
         .map((id) => renderCardHtml(id, { isTable: false, isSelected: state.selected.has(id) }))
         .join('');
     }
-    updatePlayActionButtons(room, myPlayer, isMyTurn);
+    updatePlayActionButtons(table, myPlayer, isMyTurn);
 
-    // Nút sảnh
-    const isSeated = Boolean(myPlayer);
-    const isFull = players.length >= (room.maxPlayers || 4);
-    const isHostOrAdmin = Boolean(myPlayer?.isHost) || b?.isAdmin?.() === true || b?.isOwner?.() === true;
-    const betMin = Number(room.betAmount || 500);
-    const notEnough = isAuth && state.myBalance < betMin;
-
-    if (el.joinBtn) {
-      el.joinBtn.hidden = isSeated || isPlaying;
-      el.joinBtn.disabled = !isAuth || isFull || notEnough;
-      el.joinBtn.textContent = isFull
-        ? `Đủ ${room.maxPlayers || 4} người`
-        : notEnough
-          ? `💸 Cần ${formatNumber(betMin)} Xu`
-          : `✋ Tham gia (${formatNumber(betMin)} Xu)`;
-    }
-    if (el.leaveBtn) {
-      el.leaveBtn.hidden = !isSeated || (isPlaying && state.hand.length > 0);
-      el.leaveBtn.disabled = !isAuth;
-    }
-    if (el.startBtn) {
-      const canShowStart = isAuth && !isPlaying && isHostOrAdmin;
-      const enoughPlayers = players.length >= (room.minPlayers || 2);
-      el.startBtn.hidden = !canShowStart;
-      el.startBtn.disabled = !enoughPlayers;
-      el.startBtn.textContent = !enoughPlayers
-        ? `🃏 Chờ ${room.minPlayers || 2} người (${players.length}/${room.minPlayers || 2})`
-        : room.roundNumber > 0
-          ? '🔄 Chia ván mới'
-          : '🃏 Chia bài ngay';
+    if (el.waitingActions) el.waitingActions.hidden = isSpectator || isPlaying;
+    if (!isSpectator && !isPlaying) {
+      if (el.hostBetRow) el.hostBetRow.hidden = !isHost;
+      if (el.inlineBetInput && document.activeElement !== el.inlineBetInput) {
+        el.inlineBetInput.max = String(Math.max(0, Math.floor(state.myBalance)));
+        el.inlineBetInput.value = String(table.betAmount);
+      }
+      if (el.startBtn) {
+        const canStart = isHost || isAdminOrOwner;
+        const enoughPlayers = players.length >= (table.minPlayers || 2);
+        el.startBtn.hidden = !canStart;
+        el.startBtn.disabled = !enoughPlayers;
+        el.startBtn.textContent = !enoughPlayers
+          ? `🃏 Chờ ${table.minPlayers || 2} người (${players.length}/${table.minPlayers || 2})`
+          : table.roundNumber > 0
+            ? '🔄 Chia ván mới'
+            : '🃏 Chia bài ngay';
+      }
     }
 
+    if (el.spectatorActions) el.spectatorActions.hidden = !isSpectator;
+    if (isSpectator && el.spectatorJoinBtn) {
+      const hasOpenSeat = !isPlaying && players.length < (table.maxPlayers || 4);
+      el.spectatorJoinBtn.hidden = !hasOpenSeat;
+    }
+
+    renderSpectators(table);
+    renderChatMessages(table);
     syncTimerLoop();
+  }
+
+  function renderAll() {
+    renderLobby();
+    const inTable = Boolean(state.table);
+    if (el.lobbyView) el.lobbyView.hidden = inTable;
+    if (el.tableView) el.tableView.hidden = !inTable;
+    if (inTable) {
+      renderTable();
+    } else {
+      syncTimerLoop();
+    }
+  }
+
+  function openCreateModal() {
+    if (!el.createModal) return;
+    const maxBet = Math.max(0, Math.floor(state.myBalance));
+    if (el.createBetLabel) {
+      el.createBetLabel.textContent = `Mức cược mỗi ván (0 Xu hoặc 10 – ${formatNumber(maxBet)} Xu):`;
+    }
+    if (el.createBetInput) {
+      el.createBetInput.max = String(maxBet);
+      el.createBetInput.value = String(Math.min(maxBet, 100));
+    }
+    if (el.createErrorBox) {
+      el.createErrorBox.hidden = true;
+      el.createErrorBox.textContent = '';
+    }
+    el.createModal.hidden = false;
+  }
+
+  function closeCreateModal() {
+    if (el.createModal) el.createModal.hidden = true;
   }
 
   function bindSocketEvents() {
@@ -348,11 +481,15 @@
       }
     });
 
-    sock.on('tienlen:state', (room) => {
-      if (!room) return;
-      state.room = room;
-      if (Number.isFinite(Number(room.serverNow))) {
-        state.serverOffsetMs = Number(room.serverNow) - Date.now();
+    sock.on('tienlen:lobby', (payload) => {
+      state.lobbyTables = Array.isArray(payload?.tables) ? payload.tables : [];
+      renderAll();
+    });
+
+    sock.on('tienlen:tableState', (table) => {
+      state.table = table || null;
+      if (table && Number.isFinite(Number(table.serverNow))) {
+        state.serverOffsetMs = Number(table.serverNow) - Date.now();
       }
       renderAll();
     });
@@ -367,31 +504,111 @@
       renderAll();
     });
 
+    sock.on('tienlen:chatMessage', (msg) => {
+      if (!msg || !state.table) return;
+      if (!Array.isArray(state.table.messages)) state.table.messages = [];
+      state.table.messages.push(msg);
+      if (state.table.messages.length > 50) state.table.messages.shift();
+      renderChatMessages(state.table);
+    });
+
     sock.on('tienlen:toast', (payload) => {
       if (state.isActiveTab && payload?.message) {
         showToast(payload.message, payload.type || 'info');
       }
     });
+
+    sock.on('baucua:gameEnabledChanged', (payload) => {
+      if (payload?.enabled === false) {
+        closeCreateModal();
+        state.table = null;
+        state.hand = [];
+        state.selected.clear();
+        renderAll();
+      }
+    });
+  }
+
+  function sendTableChat() {
+    const text = String(el.chatInput?.value || '').trim();
+    if (!text) return;
+    const sock = bridge()?.getSocket?.();
+    if (!sock?.connected) return;
+    sock.emit('tienlen:sendChat', { text });
+    if (el.chatInput) el.chatInput.value = '';
   }
 
   function wireUIEvents() {
+    el.createOpenBtn?.addEventListener('click', openCreateModal);
+    el.createCloseBtn?.addEventListener('click', closeCreateModal);
+    el.createCancelBtn?.addEventListener('click', closeCreateModal);
+    el.createModal?.addEventListener('click', (evt) => {
+      if (evt.target === el.createModal) closeCreateModal();
+    });
+    el.createModal?.querySelectorAll('[data-tl-bet]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!el.createBetInput) return;
+        const maxBet = Math.max(0, Math.floor(state.myBalance));
+        const preset = Number(btn.getAttribute('data-tl-bet') || 0);
+        el.createBetInput.value = String(Math.min(maxBet, preset));
+      });
+    });
+
+    el.createSubmitBtn?.addEventListener('click', () => {
+      const betAmount = Math.floor(Number(el.createBetInput?.value || 0));
+      const maxBet = Math.max(0, Math.floor(state.myBalance));
+      if (!Number.isFinite(betAmount) || (betAmount !== 0 && betAmount < 10) || betAmount > maxBet) {
+        if (el.createErrorBox) {
+          el.createErrorBox.textContent = `Mức cược phải là 0 Xu hoặc từ 10 đến ${formatNumber(maxBet)} Xu.`;
+          el.createErrorBox.hidden = false;
+        }
+        return;
+      }
+      bridge()?.getSocket?.()?.emit('tienlen:createTable', { betAmount });
+      closeCreateModal();
+    });
+
+    el.tableList?.addEventListener('click', (evt) => {
+      const joinBtn = evt.target.closest('[data-tl-join]');
+      if (joinBtn && !joinBtn.disabled) {
+        const tableId = joinBtn.getAttribute('data-tl-join');
+        if (tableId) bridge()?.getSocket?.()?.emit('tienlen:joinTable', { tableId });
+        return;
+      }
+      const watchBtn = evt.target.closest('[data-tl-watch]');
+      if (watchBtn) {
+        const tableId = watchBtn.getAttribute('data-tl-watch');
+        if (tableId) bridge()?.getSocket?.()?.emit('tienlen:watchTable', { tableId });
+      }
+    });
+
+    el.leaveBtn?.addEventListener('click', () => bridge()?.getSocket?.()?.emit('tienlen:leaveTable'));
+    el.leaveWatchBtn?.addEventListener('click', () => bridge()?.getSocket?.()?.emit('tienlen:leaveWatch'));
+    el.spectatorJoinBtn?.addEventListener('click', () => {
+      if (state.table?.id) {
+        bridge()?.getSocket?.()?.emit('tienlen:joinTable', { tableId: state.table.id });
+      }
+    });
+    el.updateBetBtn?.addEventListener('click', () => {
+      const betAmount = Math.floor(Number(el.inlineBetInput?.value || 0));
+      bridge()?.getSocket?.()?.emit('tienlen:updateBet', { betAmount });
+    });
+    el.startBtn?.addEventListener('click', () => bridge()?.getSocket?.()?.emit('tienlen:startMatch'));
+
     el.myHandWrap?.addEventListener('click', (evt) => {
       const btn = evt.target.closest('[data-card-id]');
       if (!btn) return;
       const cardId = btn.getAttribute('data-card-id');
       if (!cardId) return;
-      if (state.selected.has(cardId)) {
-        state.selected.delete(cardId);
-      } else {
-        state.selected.add(cardId);
-      }
+      if (state.selected.has(cardId)) state.selected.delete(cardId);
+      else state.selected.add(cardId);
       btn.classList.toggle('is-selected', state.selected.has(cardId));
       btn.setAttribute('aria-pressed', state.selected.has(cardId) ? 'true' : 'false');
 
       const myId = bridge()?.getTelegramId?.() || null;
-      const myPlayer = myId ? (state.room?.players || []).find((p) => p.telegramId === myId) : null;
-      const isMyTurn = Boolean(state.room?.phase === 'playing' && myPlayer && state.room?.turnTelegramId === myId);
-      updatePlayActionButtons(state.room, myPlayer, isMyTurn);
+      const myPlayer = myId ? (state.table?.players || []).find((p) => p.telegramId === myId) : null;
+      const isMyTurn = Boolean(state.table?.phase === 'playing' && myPlayer && state.table?.turnTelegramId === myId);
+      updatePlayActionButtons(state.table, myPlayer, isMyTurn);
     });
 
     el.sortBtn?.addEventListener('click', () => {
@@ -399,30 +616,22 @@
       el.sortBtn.textContent = state.sortMode === 'group' ? '⇅ Xếp tăng dần' : '⇅ Xếp nhóm';
       renderAll();
     });
-
     el.clearSelectBtn?.addEventListener('click', () => {
       state.selected.clear();
       renderAll();
     });
-
     el.playBtn?.addEventListener('click', () => {
       const cards = Array.from(state.selected);
-      if (!cards.length) return;
-      bridge()?.getSocket?.()?.emit('tienlen:playCards', { cards });
+      if (cards.length) bridge()?.getSocket?.()?.emit('tienlen:playCards', { cards });
     });
+    el.passBtn?.addEventListener('click', () => bridge()?.getSocket?.()?.emit('tienlen:pass'));
 
-    el.passBtn?.addEventListener('click', () => {
-      bridge()?.getSocket?.()?.emit('tienlen:pass');
-    });
-
-    el.joinBtn?.addEventListener('click', () => {
-      bridge()?.getSocket?.()?.emit('tienlen:join');
-    });
-    el.leaveBtn?.addEventListener('click', () => {
-      bridge()?.getSocket?.()?.emit('tienlen:leave');
-    });
-    el.startBtn?.addEventListener('click', () => {
-      bridge()?.getSocket?.()?.emit('tienlen:startMatch');
+    el.chatSendBtn?.addEventListener('click', sendTableChat);
+    el.chatInput?.addEventListener('keydown', (evt) => {
+      if (evt.key === 'Enter') {
+        evt.preventDefault();
+        sendTableChat();
+      }
     });
 
     document.addEventListener('visibilitychange', syncTimerLoop);
@@ -432,7 +641,7 @@
       if (state.isActiveTab) {
         const sock = bridge()?.getSocket?.();
         if (sock?.connected && bridge()?.isAuthenticated?.()) {
-          sock.emit('tienlen:getState');
+          sock.emit('tienlen:getLobby');
         }
         renderAll();
       } else {
@@ -444,7 +653,7 @@
     window.addEventListener('gems-game-auth-updated', (evt) => {
       bindSocketEvents();
       if (evt?.detail?.authenticated) {
-        bridge()?.getSocket?.()?.emit('tienlen:getState');
+        bridge()?.getSocket?.()?.emit('tienlen:getLobby');
       }
       renderAll();
     });

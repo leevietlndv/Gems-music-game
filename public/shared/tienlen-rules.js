@@ -217,21 +217,42 @@
     return { ok: false, reason: 'Bộ bài chọn chưa chặt được bài trên bàn.' };
   }
 
-  function getChopPenaltyValue(combo) {
+  function getScaledPenalties(betAmount = 500) {
+    const bet = Math.max(0, Math.floor(Number(betAmount) || 0));
+    if (bet <= 0) {
+      return {
+        BLACK_TWO: 0,
+        RED_TWO: 0,
+        THREE_PAIR_SEQ: 0,
+        FOUR_KIND: 0,
+        FOUR_PAIR_SEQ: 0,
+      };
+    }
+    return {
+      BLACK_TWO: Math.max(5, Math.floor(bet * 0.5)),
+      RED_TWO: bet,
+      THREE_PAIR_SEQ: bet,
+      FOUR_KIND: Math.floor(bet * 1.5),
+      FOUR_PAIR_SEQ: bet * 2,
+    };
+  }
+
+  function getChopPenaltyValue(combo, betAmount = 500) {
     if (!combo) return 0;
+    const p = getScaledPenalties(betAmount);
     if (combo.type === 'single' && combo.highRank === 15) {
       const c = parseCard(combo.cards[0]);
-      return c?.isRed ? PENALTIES.RED_TWO : PENALTIES.BLACK_TWO;
+      return c?.isRed ? p.RED_TWO : p.BLACK_TWO;
     }
     if (combo.type === 'pair' && combo.highRank === 15) {
       return combo.cards.reduce((sum, id) => {
         const c = parseCard(id);
-        return sum + (c?.isRed ? PENALTIES.RED_TWO : PENALTIES.BLACK_TWO);
+        return sum + (c?.isRed ? p.RED_TWO : p.BLACK_TWO);
       }, 0);
     }
-    if (combo.type === 'double_seq' && combo.pairCount === 3) return PENALTIES.THREE_PAIR_SEQ;
-    if (combo.type === 'four_kind') return PENALTIES.FOUR_KIND;
-    if (combo.type === 'double_seq' && combo.pairCount === 4) return PENALTIES.FOUR_PAIR_SEQ;
+    if (combo.type === 'double_seq' && combo.pairCount === 3) return p.THREE_PAIR_SEQ;
+    if (combo.type === 'four_kind') return p.FOUR_KIND;
+    if (combo.type === 'double_seq' && combo.pairCount === 4) return p.FOUR_PAIR_SEQ;
     return 0;
   }
 
@@ -294,7 +315,9 @@
     return null;
   }
 
-  function calculateDeadwoodPenalty(handIds) {
+  function calculateDeadwoodPenalty(handIds, betAmount = 500) {
+    const p = getScaledPenalties(betAmount);
+    if (p.RED_TWO <= 0) return { total: 0, details: [] };
     const parsed = (handIds || []).map(parseCard).filter(Boolean).sort((a, b) => a.score - b.score);
     if (parsed.length === 0) return { total: 0, details: [] };
 
@@ -308,7 +331,7 @@
     // Thối Heo (2)
     for (const c of parsed) {
       if (c.rank === 15) {
-        const fee = c.isRed ? PENALTIES.RED_TWO : PENALTIES.BLACK_TWO;
+        const fee = c.isRed ? p.RED_TWO : p.BLACK_TWO;
         total += fee;
         details.push(`Thối ${c.id} (-${fee})`);
       }
@@ -319,8 +342,8 @@
     for (const [r, cnt] of rankCounts.entries()) {
       if (r !== 15 && cnt === 4) {
         fourRanks.add(r);
-        total += PENALTIES.FOUR_KIND;
-        details.push(`Thối Tứ quý (-${PENALTIES.FOUR_KIND})`);
+        total += p.FOUR_KIND;
+        details.push(`Thối Tứ quý (-${p.FOUR_KIND})`);
       }
     }
 
@@ -339,11 +362,11 @@
         run += 1;
       } else {
         if (run >= 4) {
-          total += PENALTIES.FOUR_PAIR_SEQ;
-          details.push(`Thối 4 đôi thông (-${PENALTIES.FOUR_PAIR_SEQ})`);
+          total += p.FOUR_PAIR_SEQ;
+          details.push(`Thối 4 đôi thông (-${p.FOUR_PAIR_SEQ})`);
         } else if (run === 3) {
-          total += PENALTIES.THREE_PAIR_SEQ;
-          details.push(`Thối 3 đôi thông (-${PENALTIES.THREE_PAIR_SEQ})`);
+          total += p.THREE_PAIR_SEQ;
+          details.push(`Thối 3 đôi thông (-${p.THREE_PAIR_SEQ})`);
         }
         run = i < pairRanks.length ? 1 : 0;
       }
@@ -359,6 +382,7 @@
 
   return {
     PENALTIES,
+    getScaledPenalties,
     createDeck,
     parseCard,
     sortCards,

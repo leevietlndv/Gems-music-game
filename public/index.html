@@ -644,6 +644,7 @@
         <button id="bcTabTienLen" class="bc-game-tab" type="button" role="tab" aria-selected="false">
           <span class="bc-game-tab-icon" aria-hidden="true">🃏</span>
           <span>Tiến Lên</span>
+          <span id="tlLobbyCountBadge" class="bc-debt-badge" hidden>0</span>
         </button>
       </div>
 
@@ -831,41 +832,98 @@
       </div>
 
       <div id="tienLenGameView" class="tl-game-view" hidden>
-        <div class="tl-status-bar">
-          <span id="tlRoundBadge" class="bc-round-pill">Sảnh Tiến Lên · 0/4</span>
-          <span class="bc-phase-pill">Cược 500 Xu</span>
-          <span id="tlTurnTimer" class="bc-timer-hero tl-turn-timer" hidden>⏱ 30s</span>
+        <div id="tlLobbyView" class="caro-lobby-view">
+          <div class="caro-lobby-head">
+            <span class="bc-section-label">Sảnh Tiến Lên Miền Nam (2–4 người)</span>
+            <button id="tlCreateOpenBtn" class="bc-primary-btn caro-create-btn" type="button">➕ Tạo bàn</button>
+          </div>
+          <div id="tlTableList" class="caro-table-list">
+            <div class="bc-muted">Chưa có bàn Tiến Lên nào. Hãy bấm <strong>➕ Tạo bàn</strong>!</div>
+          </div>
         </div>
 
-        <div id="tlOpponentsRow" class="tl-opponents-row"></div>
+        <div id="tlTableView" class="tl-table-view" hidden>
+          <div class="tl-status-bar">
+            <span id="tlRoundBadge" class="bc-round-pill">Chưa bắt đầu · Cược 0 Xu</span>
+            <span id="tlTurnTimer" class="bc-timer-hero tl-turn-timer" hidden>⏱ 30s</span>
+            <button id="tlLeaveBtn" type="button" class="bc-mini-btn caro-leave-btn" hidden>← Rời bàn</button>
+          </div>
 
-        <div id="tlTableArea" class="tl-table-area">
-          <div id="tlTableStatus" class="tl-table-status">Bấm Tham gia để ngồi bàn (cần tối thiểu 500 Xu).</div>
-          <div id="tlTableCards" class="tl-table-cards"></div>
-          <div id="tlChopPill" class="tl-chop-pill" hidden></div>
-        </div>
+          <div id="tlOpponentsRow" class="tl-opponents-row"></div>
 
-        <div id="tlResultBox" class="bc-podium-box tl-result-box" hidden></div>
+          <div id="tlTableArea" class="tl-table-area">
+            <div id="tlTableStatus" class="tl-table-status">Đang chờ người chơi khác...</div>
+            <div id="tlTableCards" class="tl-table-cards"></div>
+            <div id="tlChopPill" class="tl-chop-pill" hidden></div>
+          </div>
 
-        <div id="tlMyHandSection" class="tl-my-hand-section" hidden>
-          <div class="tl-hand-toolbar">
-            <span id="tlMyTurnLabel" class="tl-my-turn-label">Bài của bạn (13 lá)</span>
-            <div class="tl-hand-tools">
-              <button id="tlSortBtn" type="button" class="bc-mini-btn">⇅ Xếp bài</button>
-              <button id="tlClearSelectBtn" type="button" class="bc-mini-btn">↺ Bỏ chọn</button>
+          <div id="tlResultBox" class="bc-podium-box tl-result-box" hidden></div>
+
+          <div id="tlMyHandSection" class="tl-my-hand-section" hidden>
+            <div class="tl-hand-toolbar">
+              <span id="tlMyTurnLabel" class="tl-my-turn-label">Bài của bạn (13 lá)</span>
+              <div class="tl-hand-tools">
+                <button id="tlSortBtn" type="button" class="bc-mini-btn">⇅ Xếp bài</button>
+                <button id="tlClearSelectBtn" type="button" class="bc-mini-btn">↺ Bỏ chọn</button>
+              </div>
+            </div>
+            <div id="tlMyHandWrap" class="tl-my-hand-wrap" role="group" aria-label="Bài trên tay"></div>
+            <div id="tlPlayActions" class="tl-play-actions">
+              <button id="tlPassBtn" type="button" class="bc-clear-btn" disabled>⏭ Bỏ lượt</button>
+              <button id="tlPlayBtn" type="button" class="bc-start-btn" disabled>🃏 Đánh bài</button>
             </div>
           </div>
-          <div id="tlMyHandWrap" class="tl-my-hand-wrap" role="group" aria-label="Bài trên tay"></div>
-          <div id="tlPlayActions" class="tl-play-actions">
-            <button id="tlPassBtn" type="button" class="bc-clear-btn" disabled>⏭ Bỏ lượt</button>
-            <button id="tlPlayBtn" type="button" class="bc-start-btn" disabled>🃏 Đánh bài</button>
+
+          <div id="tlWaitingActions" class="caro-waiting-actions">
+            <div id="tlHostBetRow" class="caro-host-bet-row" hidden>
+              <label for="tlInlineBetInput">💰 Cược ván mới:</label>
+              <input id="tlInlineBetInput" class="bc-loan-input caro-inline-bet-input" type="number" min="0" step="10" value="100" />
+              <button id="tlUpdateBetBtn" type="button" class="bc-mini-btn">Đổi cược</button>
+            </div>
+            <button id="tlStartBtn" type="button" class="bc-start-btn" hidden>🃏 Chia bài</button>
+          </div>
+
+          <div id="tlSpectatorActions" class="caro-spectator-actions" hidden>
+            <button id="tlSpectatorJoinBtn" type="button" class="bc-primary-btn" hidden>✋ Ngồi vào bàn</button>
+            <button id="tlLeaveWatchBtn" type="button" class="bc-mini-btn">← Rời xem</button>
+          </div>
+
+          <div id="tlSpectatorsBox" class="caro-spectators-box">
+            <span class="caro-spectators-label">👁️ Khán giả (0):</span>
+            <span id="tlSpectatorsList" class="bc-muted">Chưa có khán giả</span>
+          </div>
+
+          <div id="tlChatBox" class="caro-chat-box">
+            <div id="tlChatMessages" class="caro-chat-messages" role="log" aria-live="polite">
+              <div class="bc-muted">💬 Chat nhanh với người chơi &amp; khán giả trong bàn...</div>
+            </div>
+            <div class="caro-chat-input-row">
+              <input id="tlChatInput" class="bc-loan-input caro-chat-input" type="text" maxlength="120" placeholder="Nhắn trong bàn Tiến Lên..." autocomplete="off" />
+              <button id="tlChatSendBtn" class="bc-primary-btn caro-chat-send-btn" type="button">Gửi</button>
+            </div>
           </div>
         </div>
+      </div>
 
-        <div class="bc-match-controls tl-lobby-controls">
-          <button id="tlJoinBtn" type="button" class="bc-primary-btn">✋ Tham gia (500 Xu)</button>
-          <button id="tlStartBtn" type="button" class="bc-start-btn" hidden>🃏 Chia bài</button>
-          <button id="tlLeaveBtn" type="button" class="bc-leave-btn" hidden>🚪 Rời bàn</button>
+      <div id="tlCreateModal" class="bc-loan-modal" hidden role="dialog" aria-modal="true" aria-labelledby="tlCreateModalTitle">
+        <div class="bc-loan-modal-card">
+          <div class="bc-loan-modal-head">
+            <span id="tlCreateModalTitle" class="bc-loan-modal-title">🃏 Tạo bàn Tiến Lên Miền Nam</span>
+            <button type="button" id="tlCreateCloseBtn" class="bc-loan-close-btn" aria-label="Đóng">✕</button>
+          </div>
+          <label class="bc-loan-field-label" for="tlCreateBetInput" id="tlCreateBetLabel">Mức cược mỗi ván (0 Xu hoặc tối thiểu 10 Xu):</label>
+          <div class="bc-loan-quick-row">
+            <button type="button" class="bc-loan-preset" data-tl-bet="0">0</button>
+            <button type="button" class="bc-loan-preset" data-tl-bet="100">100</button>
+            <button type="button" class="bc-loan-preset" data-tl-bet="500">500</button>
+            <input id="tlCreateBetInput" class="bc-loan-input bc-loan-amt-input" type="number" min="0" step="10" value="100" />
+          </div>
+          <div class="bc-gm-desc">2–4 người chơi, đánh hết Nhất/Nhì/Ba/Bét. Chặt heo/thối hàng tính theo mức cược (nếu hết Xu tự ghi Sổ Nợ).</div>
+          <div id="tlCreateErrorBox" class="bc-loan-error" hidden></div>
+          <div class="bc-loan-modal-actions">
+            <button type="button" id="tlCreateCancelBtn" class="bc-mini-btn">Huỷ</button>
+            <button type="button" id="tlCreateSubmitBtn" class="bc-primary-btn">➕ Tạo bàn ngay</button>
+          </div>
         </div>
       </div>
 

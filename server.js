@@ -6479,10 +6479,11 @@ async function handleCaroSendChat(socket, payload = {}) {
   emitCaroChatMessage(table, msg);
 }
 
-// ==================== COMMUNITY GAME: TIẾN LÊN MIỀN NAM (2–4 NGƯỜI, 500 XU) ====================
+// ==================== COMMUNITY GAME: TIẾN LÊN MIỀN NAM (NHIỀU BÀN, TÙY CHỈNH CƯỢC, KHÁN GIẢ & CHAT) ====================
 const TIENLEN_MAX_PLAYERS = 4;
 const TIENLEN_MIN_PLAYERS = 2;
-const TIENLEN_BET_AMOUNT = 500;
+const TIENLEN_MAX_TABLES = 20;
+const TIENLEN_MIN_BET = 10;
 const TIENLEN_TURN_DURATION_MS = 30 * 1000;
 
 let tienLenMutationQueue = Promise.resolve();
@@ -6492,56 +6493,112 @@ function enqueueTienLenMutation(task) {
   return run;
 }
 
-const tienLenRoom = {
-  phase: 'lobby', // lobby | playing | finished
-  roundNumber: 0,
-  hostTelegramId: null,
-  players: new Map(), // telegramId -> { telegramId, name, avatarUrl, joinedAt, balance, hand, passed, finishRank, betEscrow }
-  seatOrder: [], // telegramId[] theo thứ tự ngồi bàn
-  finishOrder: [], // telegramId[] theo thứ tự về Nhất/Nhì/Ba/Bét
-  tableCards: [],
-  tableOwnerTelegramId: null,
-  pendingChop: null, // { victimTelegramId, totalPenalty, lastLabel }
-  turnTelegramId: null,
-  turnEndsAt: null,
-  turnTimer: null,
-  turnToken: 0,
-  lastActionText: 'Bấm Tham gia để ngồi bàn (cần tối thiểu 500 Xu).',
-  lastResult: null,
-};
+const tienLenTables = new Map(); // tableId -> table
 
-function clearTienLenTurnTimer() {
-  if (tienLenRoom.turnTimer) {
-    clearTimeout(tienLenRoom.turnTimer);
-    tienLenRoom.turnTimer = null;
+function clearTienLenTurnTimer(table) {
+  if (!table) return;
+  if (table.turnTimer) {
+    clearTimeout(table.turnTimer);
+    table.turnTimer = null;
   }
-  tienLenRoom.turnEndsAt = null;
-  tienLenRoom.turnToken += 1;
+  table.turnEndsAt = null;
+  table.turnToken += 1;
 }
 
-function scheduleTienLenTurnTimeout() {
-  clearTienLenTurnTimer();
-  const token = tienLenRoom.turnToken;
-  const expectedTurnId = tienLenRoom.turnTelegramId;
-  if (!expectedTurnId || tienLenRoom.phase !== 'playing') return;
+function scheduleTienLenTurnTimeout(table) {
+  clearTienLenTurnTimer(table);
+  const token = table.turnToken;
+  const expectedTurnId = table.turnTelegramId;
+  if (!expectedTurnId || table.phase !== 'playing') return;
 
-  tienLenRoom.turnEndsAt = Date.now() + TIENLEN_TURN_DURATION_MS;
-  tienLenRoom.turnTimer = setTimeout(() => {
-    tienLenRoom.turnTimer = null;
+  table.turnEndsAt = Date.now() + TIENLEN_TURN_DURATION_MS;
+  table.turnTimer = setTimeout(() => {
+    table.turnTimer = null;
     enqueueTienLenMutation(async () => {
-      if (token !== tienLenRoom.turnToken || tienLenRoom.phase !== 'playing') return;
-      if (tienLenRoom.turnTelegramId !== expectedTurnId) return;
-      await handleTienLenAutoTurn(expectedTurnId);
+      const current = tienLenTables.get(table.id);
+      if (!current || token !== current.turnToken || current.phase !== 'playing') return;
+      if (current.turnTelegramId !== expectedTurnId) return;
+      await handleTienLenAutoTurn(current, expectedTurnId);
     }).catch(err => {
       console.error('❌ Tiến Lên turn timeout error:', err);
     });
   }, TIENLEN_TURN_DURATION_MS);
 }
 
-function buildTienLenPublicPayload() {
-  const seatIds = tienLenRoom.seatOrder.filter(id => tienLenRoom.players.has(id));
+function findTienLenTableByPlayer(telegramId) {
+  const id = String(telegramId || '');
+  if (!id) return null;
+  for (const table of tienLenTables.values()) {
+    if (table.players.has(id)) return table;
+  }
+  return null;
+}
+
+function findTienLenTableForMember(telegramId) {
+  const id = String(telegramId || '');
+  if (!id) return null;
+  for (const table of tienLenTables.values()) {
+    if (table.players.has(id) || table.spectators.has(id)) return table;
+  }
+  return null;
+}
+
+function removeSpectatorFromAllTienLenTables(telegramId) {
+  const id = String(telegramId || '');
+  let changed = null;
+  for (const table of tienLenTables.values()) {
+    if (table.spectators.delete(id)) {
+      changed = table;
+    }
+  }
+  return changed;
+}
+
+function emitToTienLenTableMembers(table, eventName, payload) {
+  if (!table) return;
+  for (const id of table.players.keys()) {
+    io.to(`myplaylist:${id}`).emit(eventName, payload);
+  }
+  for (const id of table.spectators.keys()) {
+    io.to(`myplaylist:${id}`).emit(eventName, payload);
+  }
+}
+
+function buildTienLenLobbyPayload() {
+  const list = Array.from(tienLenTables.values())
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map((table) => {
+      const seatIds = table.seatOrder.filter(id => table.players.has(id));
+      const host = table.players.get(table.hostTelegramId) || table.players.get(seatIds[0]);
+      return {
+        id: table.id,
+        hostTelegramId: table.hostTelegramId,
+        hostName: host?.name || 'Chủ bàn',
+        betAmount: table.betAmount,
+        phase: table.phase,
+        roundNumber: table.roundNumber,
+        playerCount: seatIds.length,
+        maxPlayers: TIENLEN_MAX_PLAYERS,
+        spectatorCount: table.spectators.size,
+        players: seatIds.map(id => {
+          const p = table.players.get(id);
+          return { telegramId: p.telegramId, name: p.name };
+        }),
+        createdAt: table.createdAt
+      };
+    });
+  return { tables: list, serverNow: Date.now() };
+}
+
+function broadcastTienLenLobby() {
+  io.to(COMMUNITY_CHAT_ROOM).emit('tienlen:lobby', buildTienLenLobbyPayload());
+}
+
+function buildTienLenTablePayload(table) {
+  if (!table) return null;
+  const seatIds = table.seatOrder.filter(id => table.players.has(id));
   const players = seatIds.map((id, idx) => {
-    const p = tienLenRoom.players.get(id);
+    const p = table.players.get(id);
     return {
       seat: idx + 1,
       telegramId: p.telegramId,
@@ -6551,26 +6608,29 @@ function buildTienLenPublicPayload() {
       handCount: Array.isArray(p.hand) ? p.hand.length : 0,
       passed: Boolean(p.passed),
       finishRank: p.finishRank || null,
-      isHost: p.telegramId === tienLenRoom.hostTelegramId,
+      isHost: p.telegramId === table.hostTelegramId,
     };
   });
 
   return {
-    phase: tienLenRoom.phase,
-    roundNumber: tienLenRoom.roundNumber,
+    id: table.id,
+    phase: table.phase,
+    roundNumber: table.roundNumber,
     maxPlayers: TIENLEN_MAX_PLAYERS,
     minPlayers: TIENLEN_MIN_PLAYERS,
-    betAmount: TIENLEN_BET_AMOUNT,
-    hostTelegramId: tienLenRoom.hostTelegramId,
+    betAmount: table.betAmount,
+    hostTelegramId: table.hostTelegramId,
     players,
-    finishOrder: [...tienLenRoom.finishOrder],
-    tableCards: [...tienLenRoom.tableCards],
-    tableOwnerTelegramId: tienLenRoom.tableOwnerTelegramId,
-    pendingChopPenalty: tienLenRoom.pendingChop ? tienLenRoom.pendingChop.totalPenalty : 0,
-    turnTelegramId: tienLenRoom.turnTelegramId,
-    turnEndsAt: tienLenRoom.turnEndsAt,
-    lastActionText: tienLenRoom.lastActionText,
-    lastResult: tienLenRoom.lastResult,
+    spectators: Array.from(table.spectators.values()),
+    messages: Array.isArray(table.messages) ? [...table.messages] : [],
+    finishOrder: [...table.finishOrder],
+    tableCards: [...table.tableCards],
+    tableOwnerTelegramId: table.tableOwnerTelegramId,
+    pendingChopPenalty: table.pendingChop ? table.pendingChop.totalPenalty : 0,
+    turnTelegramId: table.turnTelegramId,
+    turnEndsAt: table.turnEndsAt,
+    lastActionText: table.lastActionText,
+    lastResult: table.lastResult,
     serverNow: Date.now(),
   };
 }
@@ -6578,24 +6638,36 @@ function buildTienLenPublicPayload() {
 function emitTienLenPersonalSnapshot(socket) {
   const telegramId = String(socket?.telegramId || '');
   if (!telegramId) return;
-  socket.emit('tienlen:state', buildTienLenPublicPayload());
-  const p = tienLenRoom.players.get(telegramId);
+  socket.emit('tienlen:lobby', buildTienLenLobbyPayload());
+  const table = findTienLenTableForMember(telegramId);
+  if (!table) {
+    socket.emit('tienlen:tableState', null);
+    socket.emit('tienlen:hand', { cards: [] });
+    return;
+  }
+  socket.emit('tienlen:tableState', buildTienLenTablePayload(table));
+  const p = table.players.get(telegramId);
   socket.emit('tienlen:hand', {
     cards: p && Array.isArray(p.hand) ? [...p.hand] : []
   });
 }
 
-function broadcastTienLenStateAndHands() {
-  const publicPayload = buildTienLenPublicPayload();
-  io.to(COMMUNITY_CHAT_ROOM).emit('tienlen:state', publicPayload);
-  for (const [id, p] of tienLenRoom.players.entries()) {
+function broadcastTienLenTableAndHands(table) {
+  if (!table) return;
+  const payload = buildTienLenTablePayload(table);
+  emitToTienLenTableMembers(table, 'tienlen:tableState', payload);
+  for (const [id, p] of table.players.entries()) {
     io.to(`myplaylist:${id}`).emit('tienlen:hand', {
       cards: Array.isArray(p.hand) ? [...p.hand] : []
     });
   }
+  for (const id of table.spectators.keys()) {
+    io.to(`myplaylist:${id}`).emit('tienlen:hand', { cards: [] });
+  }
+  broadcastTienLenLobby();
 }
 
-async function applyCoinPenaltyWithDebt(loserId, winnerId, amount) {
+async function applyCoinPenaltyWithDebt(table, loserId, winnerId, amount) {
   const fee = Math.max(0, Math.floor(Number(amount) || 0));
   if (!loserId || !winnerId || loserId === winnerId || fee <= 0) {
     return { paid: 0, debtAdded: 0 };
@@ -6621,11 +6693,7 @@ async function applyCoinPenaltyWithDebt(loserId, winnerId, amount) {
       FOR UPDATE
     `, [orderedIds]);
 
-    const loserRes = await client.query(`
-      SELECT balance
-      FROM game_wallets
-      WHERE telegram_id = $1
-    `, [loserId]);
+    const loserRes = await client.query(`SELECT balance FROM game_wallets WHERE telegram_id = $1`, [loserId]);
     const currentBalance = Math.max(0, Number(loserRes.rows[0]?.balance) || 0);
     actualPaid = Math.min(currentBalance, fee);
     debtAdded = Math.max(0, fee - actualPaid);
@@ -6671,10 +6739,12 @@ async function applyCoinPenaltyWithDebt(loserId, winnerId, amount) {
     client.release();
   }
 
-  const lp = tienLenRoom.players.get(loserId);
-  if (lp) lp.balance = loserBalance;
-  const wp = tienLenRoom.players.get(winnerId);
-  if (wp) wp.balance = winnerBalance;
+  if (table) {
+    const lp = table.players.get(loserId);
+    if (lp) lp.balance = loserBalance;
+    const wp = table.players.get(winnerId);
+    if (wp) wp.balance = winnerBalance;
+  }
   const bcL = bauCuaRoom.players.get(loserId);
   if (bcL) bcL.balance = loserBalance;
   const bcW = bauCuaRoom.players.get(winnerId);
@@ -6691,96 +6761,90 @@ async function applyCoinPenaltyWithDebt(loserId, winnerId, amount) {
   return { paid: actualPaid, debtAdded };
 }
 
-async function settlePendingTienLenChop() {
-  const chop = tienLenRoom.pendingChop;
-  const winnerId = tienLenRoom.tableOwnerTelegramId;
-  tienLenRoom.pendingChop = null;
-  if (!chop || !winnerId || chop.victimTelegramId === winnerId) return null;
+async function settlePendingTienLenChop(table) {
+  const chop = table.pendingChop;
+  const winnerId = table.tableOwnerTelegramId;
+  table.pendingChop = null;
+  if (!chop || !winnerId || chop.victimTelegramId === winnerId || chop.totalPenalty <= 0) return null;
 
   const { paid, debtAdded } = await applyCoinPenaltyWithDebt(
+    table,
     chop.victimTelegramId,
     winnerId,
     chop.totalPenalty
   );
-  const victimName = tienLenRoom.players.get(chop.victimTelegramId)?.name || 'Người chơi';
-  const winnerName = tienLenRoom.players.get(winnerId)?.name || 'Người chơi';
+  const victimName = table.players.get(chop.victimTelegramId)?.name || 'Người chơi';
+  const winnerName = table.players.get(winnerId)?.name || 'Người chơi';
   const debtNote = debtAdded > 0 ? ` (ghi Sổ Nợ ${formatCoinVi(debtAdded)} Xu)` : '';
   const summary = `⚡ ${winnerName} chặt ${victimName}: +${formatCoinVi(chop.totalPenalty)} Xu${debtNote}!`;
-  io.to(COMMUNITY_CHAT_ROOM).emit('tienlen:toast', { type: 'info', message: summary });
+  emitToTienLenTableMembers(table, 'tienlen:toast', { type: 'info', message: summary });
   return { victimName, winnerName, amount: chop.totalPenalty, paid, debtAdded, summary };
 }
 
-async function evictZeroBalanceTienLenPlayers() {
-  const ids = Array.from(tienLenRoom.players.keys());
+async function evictInsufficientTienLenPlayers(table) {
+  const ids = Array.from(table.players.keys());
   if (ids.length === 0) return;
   const profiles = await fetchTelegramUserProfiles(ids);
   for (const id of ids) {
-    const p = tienLenRoom.players.get(id);
+    const p = table.players.get(id);
     if (!p) continue;
     const bal = profiles.has(id) ? Number(profiles.get(id).balance || 0) : Number(p.balance || 0);
     p.balance = bal;
-    if (bal <= 0) {
-      tienLenRoom.players.delete(id);
-      tienLenRoom.seatOrder = tienLenRoom.seatOrder.filter(x => x !== id);
+    if (bal <= 0 && table.betAmount > 0) {
+      table.players.delete(id);
+      table.seatOrder = table.seatOrder.filter(x => x !== id);
+      table.spectators.set(id, { telegramId: id, name: p.name, avatarUrl: p.avatarUrl || null });
       io.to(`myplaylist:${id}`).emit('tienlen:hand', { cards: [] });
       io.to(`myplaylist:${id}`).emit('tienlen:toast', {
         type: 'info',
-        message: '💸 Bạn còn 0 Xu nên đã được đưa ra làm khán giả. Có Xu lại hãy bấm Tham gia nhé!'
+        message: '💸 Bạn còn 0 Xu nên được chuyển sang chế độ khán giả. Có Xu lại hãy bấm Ngồi vào bàn!'
       });
     }
   }
-  if (tienLenRoom.hostTelegramId && !tienLenRoom.players.has(tienLenRoom.hostTelegramId)) {
-    tienLenRoom.hostTelegramId = tienLenRoom.seatOrder[0] || null;
+  if (table.hostTelegramId && !table.players.has(table.hostTelegramId)) {
+    table.hostTelegramId = table.seatOrder[0] || null;
   }
 }
 
-async function finishTienLenRound({ winType = 'normal', instantWinnerId = null, instantLabel = '' } = {}) {
-  clearTienLenTurnTimer();
-  const chopLog = await settlePendingTienLenChop();
+async function finishTienLenRound(table, { winType = 'normal', instantWinnerId = null, instantLabel = '' } = {}) {
+  clearTienLenTurnTimer(table);
+  const chopLog = await settlePendingTienLenChop(table);
 
-  const seatIds = tienLenRoom.seatOrder.filter(id => tienLenRoom.players.has(id));
+  const seatIds = table.seatOrder.filter(id => table.players.has(id));
   const penaltyNotes = [];
   if (chopLog?.summary) penaltyNotes.push(chopLog.summary);
 
-  const payouts = new Map(); // telegramId -> escrowReturn
+  const bet = Math.max(0, Number(table.betAmount) || 0);
+  const payouts = new Map();
 
   if (winType === 'instant' && instantWinnerId) {
-    // Tới trắng: hoàn lại cược bàn cho tất cả, mỗi người còn lại trả 500 Xu cho người tới trắng
-    for (const id of seatIds) {
-      payouts.set(id, TIENLEN_BET_AMOUNT);
-    }
-    tienLenRoom.finishOrder = [instantWinnerId, ...seatIds.filter(id => id !== instantWinnerId)];
+    for (const id of seatIds) payouts.set(id, bet);
+    table.finishOrder = [instantWinnerId, ...seatIds.filter(id => id !== instantWinnerId)];
   } else {
-    // Thêm người cuối cùng còn bài vào cuối bảng
     for (const id of seatIds) {
-      if (!tienLenRoom.finishOrder.includes(id)) {
-        tienLenRoom.finishOrder.push(id);
-      }
+      if (!table.finishOrder.includes(id)) table.finishOrder.push(id);
     }
-    const order = tienLenRoom.finishOrder;
+    const order = table.finishOrder;
     const n = order.length;
     if (n >= 2) {
-      const firstId = order[0];
-      const lastId = order[n - 1];
-      payouts.set(firstId, TIENLEN_BET_AMOUNT * 2); // 500 vốn + 500 của Bét
-      payouts.set(lastId, 0);
+      payouts.set(order[0], bet * 2);
+      payouts.set(order[n - 1], 0);
       if (n === 3) {
-        payouts.set(order[1], TIENLEN_BET_AMOUNT); // Nhì hòa
+        payouts.set(order[1], bet);
       } else if (n >= 4) {
-        payouts.set(order[1], Math.floor(TIENLEN_BET_AMOUNT * 1.5)); // Nhì +250
-        payouts.set(order[2], Math.floor(TIENLEN_BET_AMOUNT * 0.5)); // Ba -250
+        payouts.set(order[1], Math.floor(bet * 1.5));
+        payouts.set(order[2], Math.floor(bet * 0.5));
       }
     }
   }
 
-  // Trả escrow thắng/thua cược bàn vào game_wallets
   for (const [id, retAmount] of payouts.entries()) {
-    const p = tienLenRoom.players.get(id);
+    const p = table.players.get(id);
     if (!p) continue;
     p.betEscrow = 0;
-    if (retAmount > 0) {
+    const isWinner = id === table.finishOrder[0];
+    if (retAmount > 0 || isWinner) {
       await ensureGameWallet(id);
-      const isWinner = id === tienLenRoom.finishOrder[0];
       const res = await pool.query(`
         UPDATE game_wallets
         SET
@@ -6799,35 +6863,36 @@ async function finishTienLenRound({ winType = 'normal', instantWinnerId = null, 
     }
   }
 
-  const firstWinnerId = tienLenRoom.finishOrder[0];
-  const firstWinnerName = tienLenRoom.players.get(firstWinnerId)?.name || 'Người thắng';
+  const firstWinnerId = table.finishOrder[0];
+  const firstWinnerName = table.players.get(firstWinnerId)?.name || 'Người thắng';
 
-  if (winType === 'instant' && instantWinnerId) {
-    for (const id of seatIds) {
-      if (id === instantWinnerId) continue;
-      const p = tienLenRoom.players.get(id);
-      const { debtAdded } = await applyCoinPenaltyWithDebt(id, instantWinnerId, TIENLEN_BET_AMOUNT);
-      const debtText = debtAdded > 0 ? ` (Sổ nợ +${formatCoinVi(debtAdded)})` : '';
-      penaltyNotes.push(`🌟 ${p?.name || 'Người chơi'} thua Tới trắng (-${formatCoinVi(TIENLEN_BET_AMOUNT)} Xu${debtText})`);
-    }
-  } else {
-    // Phạt thối heo / thối hàng trên bài còn lại cho người về Nhất
-    for (const id of seatIds) {
-      if (id === firstWinnerId) continue;
-      const p = tienLenRoom.players.get(id);
-      if (!p || !Array.isArray(p.hand) || p.hand.length === 0) continue;
-      const deadwood = TienLenRules.calculateDeadwoodPenalty(p.hand);
-      if (deadwood.total > 0) {
-        const { debtAdded } = await applyCoinPenaltyWithDebt(id, firstWinnerId, deadwood.total);
-        const debtText = debtAdded > 0 ? ` · Sổ nợ +${formatCoinVi(debtAdded)}` : '';
-        penaltyNotes.push(`🐷 ${p.name}: ${deadwood.details.join(', ')} → ${firstWinnerName} (+${formatCoinVi(deadwood.total)} Xu${debtText})`);
+  if (bet > 0) {
+    if (winType === 'instant' && instantWinnerId) {
+      for (const id of seatIds) {
+        if (id === instantWinnerId) continue;
+        const p = table.players.get(id);
+        const { debtAdded } = await applyCoinPenaltyWithDebt(table, id, instantWinnerId, bet);
+        const debtText = debtAdded > 0 ? ` (Sổ nợ +${formatCoinVi(debtAdded)})` : '';
+        penaltyNotes.push(`🌟 ${p?.name || 'Người chơi'} thua Tới trắng (-${formatCoinVi(bet)} Xu${debtText})`);
+      }
+    } else {
+      for (const id of seatIds) {
+        if (id === firstWinnerId) continue;
+        const p = table.players.get(id);
+        if (!p || !Array.isArray(p.hand) || p.hand.length === 0) continue;
+        const deadwood = TienLenRules.calculateDeadwoodPenalty(p.hand, bet);
+        if (deadwood.total > 0) {
+          const { debtAdded } = await applyCoinPenaltyWithDebt(table, id, firstWinnerId, deadwood.total);
+          const debtText = debtAdded > 0 ? ` · Sổ nợ +${formatCoinVi(debtAdded)}` : '';
+          penaltyNotes.push(`🐷 ${p.name}: ${deadwood.details.join(', ')} → ${firstWinnerName} (+${formatCoinVi(deadwood.total)} Xu${debtText})`);
+        }
       }
     }
   }
 
-  const rankings = tienLenRoom.finishOrder.map((id, idx) => {
-    const p = tienLenRoom.players.get(id);
-    const escrowNet = (payouts.get(id) ?? 0) - TIENLEN_BET_AMOUNT;
+  const rankings = table.finishOrder.map((id, idx) => {
+    const p = table.players.get(id);
+    const escrowNet = (payouts.get(id) ?? 0) - bet;
     return {
       rank: idx + 1,
       telegramId: id,
@@ -6837,98 +6902,99 @@ async function finishTienLenRound({ winType = 'normal', instantWinnerId = null, 
     };
   });
 
-  tienLenRoom.phase = 'finished';
-  tienLenRoom.turnTelegramId = null;
-  tienLenRoom.lastResult = {
-    roundNumber: tienLenRoom.roundNumber,
+  table.phase = 'finished';
+  table.turnTelegramId = null;
+  table.lastResult = {
+    roundNumber: table.roundNumber,
     winType,
     instantLabel,
     rankings,
     penaltyNotes,
     settledAt: Date.now(),
   };
-  tienLenRoom.lastActionText = winType === 'instant'
+  table.lastActionText = winType === 'instant'
     ? `🌟 ${firstWinnerName} TỚI TRẮNG (${instantLabel})!`
-    : `🏆 Ván #${tienLenRoom.roundNumber} kết thúc! ${firstWinnerName} về Nhất.`;
+    : `🏆 Ván #${table.roundNumber} kết thúc! ${firstWinnerName} về Nhất.`;
 
-  await evictZeroBalanceTienLenPlayers();
-  broadcastTienLenStateAndHands();
+  await evictInsufficientTienLenPlayers(table);
+  if (table.players.size === 0 && table.spectators.size === 0) {
+    tienLenTables.delete(table.id);
+    broadcastTienLenLobby();
+    return;
+  }
+  broadcastTienLenTableAndHands(table);
 }
 
-function getNextActiveTienLenTurnId(fromId, { ignorePassed = false } = {}) {
-  const order = tienLenRoom.seatOrder.filter(id => {
-    const p = tienLenRoom.players.get(id);
+function getNextActiveTienLenTurnId(table, fromId, { ignorePassed = false } = {}) {
+  const order = table.seatOrder.filter(id => {
+    const p = table.players.get(id);
     return p && Array.isArray(p.hand) && p.hand.length > 0;
   });
   if (order.length === 0) return null;
   const startIdx = Math.max(0, order.indexOf(fromId));
   for (let step = 1; step <= order.length; step++) {
     const candId = order[(startIdx + step) % order.length];
-    const p = tienLenRoom.players.get(candId);
+    const p = table.players.get(candId);
     if (!p) continue;
     if (ignorePassed || !p.passed) return candId;
   }
   return null;
 }
 
-async function advanceTienLenTurnOrNewCircle(actingId) {
-  const activeWithCards = tienLenRoom.seatOrder.filter(id => {
-    const p = tienLenRoom.players.get(id);
+async function advanceTienLenTurnOrNewCircle(table, actingId) {
+  const activeWithCards = table.seatOrder.filter(id => {
+    const p = table.players.get(id);
     return p && Array.isArray(p.hand) && p.hand.length > 0;
   });
 
   if (activeWithCards.length <= 1) {
-    await finishTienLenRound({ winType: 'normal' });
+    await finishTienLenRound(table, { winType: 'normal' });
     return;
   }
 
-  const nextId = getNextActiveTienLenTurnId(actingId, { ignorePassed: false });
-  if (!nextId || nextId === tienLenRoom.tableOwnerTelegramId) {
-    // Đã hết vòng: nếu người đánh bộ bàn hiện tại vẫn còn bài thì giữ lượt mở vòng mới;
-    // nếu họ đã hết bài thì chuyển quyền mở vòng mới cho người kế tiếp chưa hết bài!
-    await settlePendingTienLenChop();
-    for (const p of tienLenRoom.players.values()) {
-      p.passed = false;
-    }
-    const owner = tienLenRoom.players.get(tienLenRoom.tableOwnerTelegramId);
+  const nextId = getNextActiveTienLenTurnId(table, actingId, { ignorePassed: false });
+  if (!nextId || nextId === table.tableOwnerTelegramId) {
+    await settlePendingTienLenChop(table);
+    for (const p of table.players.values()) p.passed = false;
+    const owner = table.players.get(table.tableOwnerTelegramId);
     const openerId = owner && owner.hand.length > 0
       ? owner.telegramId
-      : getNextActiveTienLenTurnId(tienLenRoom.tableOwnerTelegramId, { ignorePassed: true });
+      : getNextActiveTienLenTurnId(table, table.tableOwnerTelegramId, { ignorePassed: true });
 
-    tienLenRoom.tableCards = [];
-    tienLenRoom.tableOwnerTelegramId = null;
-    tienLenRoom.turnTelegramId = openerId;
-    const openerName = tienLenRoom.players.get(openerId)?.name || 'Người chơi';
-    tienLenRoom.lastActionText = `🔄 Vòng mới! Đến lượt ${openerName} đánh tự do.`;
-    scheduleTienLenTurnTimeout();
-    broadcastTienLenStateAndHands();
+    table.tableCards = [];
+    table.tableOwnerTelegramId = null;
+    table.turnTelegramId = openerId;
+    const openerName = table.players.get(openerId)?.name || 'Người chơi';
+    table.lastActionText = `🔄 Vòng mới! Đến lượt ${openerName} đánh tự do.`;
+    scheduleTienLenTurnTimeout(table);
+    broadcastTienLenTableAndHands(table);
     return;
   }
 
-  tienLenRoom.turnTelegramId = nextId;
-  scheduleTienLenTurnTimeout();
-  broadcastTienLenStateAndHands();
+  table.turnTelegramId = nextId;
+  scheduleTienLenTurnTimeout(table);
+  broadcastTienLenTableAndHands(table);
 }
 
-async function handleTienLenAutoTurn(playerId) {
-  if (tienLenRoom.phase !== 'playing' || tienLenRoom.turnTelegramId !== playerId) return;
-  const player = tienLenRoom.players.get(playerId);
+async function handleTienLenAutoTurn(table, playerId) {
+  if (table.phase !== 'playing' || table.turnTelegramId !== playerId) return;
+  const player = table.players.get(playerId);
   if (!player || player.hand.length === 0) return;
 
-  if (tienLenRoom.tableCards.length === 0) {
+  if (table.tableCards.length === 0) {
     const lowest = TienLenRules.pickLowestSingle(player.hand);
     if (lowest.length > 0) {
-      await executeTienLenPlay(player, lowest, { isAuto: true });
+      await executeTienLenPlay(table, player, lowest, { isAuto: true });
       return;
     }
   }
 
   player.passed = true;
-  tienLenRoom.lastActionText = `⏱ ${player.name} hết giờ nên tự động Bỏ lượt.`;
-  await advanceTienLenTurnOrNewCircle(playerId);
+  table.lastActionText = `⏱ ${player.name} hết giờ nên tự động Bỏ lượt.`;
+  await advanceTienLenTurnOrNewCircle(table, playerId);
 }
 
-async function executeTienLenPlay(player, rawCardIds, { isAuto = false } = {}) {
+async function executeTienLenPlay(table, player, rawCardIds, { isAuto = false } = {}) {
   const handSet = new Set(player.hand);
   const cleanIds = [];
   for (const id of rawCardIds) {
@@ -6939,83 +7005,167 @@ async function executeTienLenPlay(player, rawCardIds, { isAuto = false } = {}) {
     cleanIds.push(parsed.id);
   }
 
-  const check = TienLenRules.canBeat(cleanIds, tienLenRoom.tableCards);
+  const check = TienLenRules.canBeat(cleanIds, table.tableCards);
   if (!check.ok) {
     return { ok: false, message: check.reason };
   }
 
-  // Ghi nhận chặt heo / chặt hàng
-  if (check.isChop && tienLenRoom.tableOwnerTelegramId && tienLenRoom.tableOwnerTelegramId !== player.telegramId) {
-    const prevTopCombo = TienLenRules.classifyCombo(tienLenRoom.tableCards);
-    const chopFee = TienLenRules.getChopPenaltyValue(prevTopCombo);
-    const prevTotal = tienLenRoom.pendingChop ? tienLenRoom.pendingChop.totalPenalty : 0;
-    tienLenRoom.pendingChop = {
-      victimTelegramId: tienLenRoom.tableOwnerTelegramId,
+  if (check.isChop && table.tableOwnerTelegramId && table.tableOwnerTelegramId !== player.telegramId && table.betAmount > 0) {
+    const prevTopCombo = TienLenRules.classifyCombo(table.tableCards);
+    const chopFee = TienLenRules.getChopPenaltyValue(prevTopCombo, table.betAmount);
+    const prevTotal = table.pendingChop ? table.pendingChop.totalPenalty : 0;
+    table.pendingChop = {
+      victimTelegramId: table.tableOwnerTelegramId,
       totalPenalty: prevTotal + chopFee,
     };
-  } else if (tienLenRoom.tableCards.length === 0) {
-    tienLenRoom.pendingChop = null;
+  } else if (table.tableCards.length === 0) {
+    table.pendingChop = null;
   }
 
-  // Rút bài khỏi tay
   const playedSet = new Set(check.combo.cards);
   player.hand = player.hand.filter(id => !playedSet.has(id));
   player.passed = false;
-  tienLenRoom.tableCards = check.combo.cards;
-  tienLenRoom.tableOwnerTelegramId = player.telegramId;
+  table.tableCards = check.combo.cards;
+  table.tableOwnerTelegramId = player.telegramId;
 
   const prefix = isAuto ? '⏱ Tự đánh: ' : '';
-  tienLenRoom.lastActionText = `${prefix}${player.name} đánh ${check.combo.cards.join(' ')}`;
+  table.lastActionText = `${prefix}${player.name} đánh ${check.combo.cards.join(' ')}`;
 
-  if (player.hand.length === 0 && !tienLenRoom.finishOrder.includes(player.telegramId)) {
-    tienLenRoom.finishOrder.push(player.telegramId);
-    player.finishRank = tienLenRoom.finishOrder.length;
-    tienLenRoom.lastActionText = `🎉 ${player.name} đã hết bài (Hạng #${player.finishRank})!`;
-    if (tienLenRoom.pendingChop) {
-      await settlePendingTienLenChop();
+  if (player.hand.length === 0 && !table.finishOrder.includes(player.telegramId)) {
+    table.finishOrder.push(player.telegramId);
+    player.finishRank = table.finishOrder.length;
+    table.lastActionText = `🎉 ${player.name} đã hết bài (Hạng #${player.finishRank})!`;
+    if (table.pendingChop) {
+      await settlePendingTienLenChop(table);
     }
   }
 
-  await advanceTienLenTurnOrNewCircle(player.telegramId);
+  await advanceTienLenTurnOrNewCircle(table, player.telegramId);
   return { ok: true };
 }
 
-async function handleTienLenJoin(socket) {
+async function handleTienLenCreateTable(socket, payload = {}) {
   const telegramId = String(socket.telegramId || '');
   if (!telegramId) return;
+  if (!bauCuaGameEnabled) {
+    socket.emit('baucua:error', { message: '🔒 Game hiện đang tạm khóa bởi Owner.' });
+    return;
+  }
+  if (findTienLenTableByPlayer(telegramId)) {
+    socket.emit('baucua:error', { message: 'Bạn đang ở trong một bàn Tiến Lên khác rồi.' });
+    return;
+  }
+  if (tienLenTables.size >= TIENLEN_MAX_TABLES) {
+    socket.emit('baucua:error', { message: `Hiện đã đạt tối đa ${TIENLEN_MAX_TABLES} bàn Tiến Lên.` });
+    return;
+  }
 
+  const wallet = await ensureGameWallet(telegramId);
+  const betAmount = Math.floor(Number(payload.betAmount ?? 0));
+  if (!Number.isFinite(betAmount) || (betAmount !== 0 && betAmount < TIENLEN_MIN_BET)) {
+    socket.emit('baucua:error', { message: `Mức cược phải là 0 Xu (chơi vui) hoặc từ ${TIENLEN_MIN_BET} Xu trở lên.` });
+    return;
+  }
+  if (betAmount > wallet.balance) {
+    socket.emit('baucua:error', {
+      message: `Mức cược không được vượt quá số dư ví hiện tại của bạn (${formatCoinVi(wallet.balance)} Xu).`
+    });
+    return;
+  }
+
+  const prevWatched = removeSpectatorFromAllTienLenTables(telegramId);
+  if (prevWatched) {
+    emitToTienLenTableMembers(prevWatched, 'tienlen:tableState', buildTienLenTablePayload(prevWatched));
+  }
+
+  const profiles = await fetchTelegramUserProfiles([telegramId]);
+  const profile = profiles.get(telegramId);
+  const tableId = crypto.randomBytes(4).toString('hex');
+
+  const table = {
+    id: tableId,
+    phase: 'lobby',
+    roundNumber: 0,
+    betAmount,
+    hostTelegramId: telegramId,
+    players: new Map(),
+    seatOrder: [telegramId],
+    spectators: new Map(),
+    messages: [],
+    finishOrder: [],
+    tableCards: [],
+    tableOwnerTelegramId: null,
+    pendingChop: null,
+    turnTelegramId: null,
+    turnEndsAt: null,
+    turnTimer: null,
+    turnToken: 0,
+    lastActionText: `${profile?.name || 'Chủ bàn'} đã tạo bàn Tiến Lên (${betAmount > 0 ? formatCoinVi(betAmount) + ' Xu' : '0 Xu chơi vui'}).`,
+    lastResult: null,
+    createdAt: Date.now(),
+  };
+
+  table.players.set(telegramId, {
+    telegramId,
+    name: profile?.name || 'Chủ bàn',
+    avatarUrl: profile?.avatarUrl || null,
+    joinedAt: Date.now(),
+    balance: wallet.balance,
+    hand: [],
+    passed: false,
+    finishRank: null,
+    betEscrow: 0,
+  });
+
+  tienLenTables.set(tableId, table);
+  broadcastTienLenTableAndHands(table);
+}
+
+async function handleTienLenJoinTable(socket, payload = {}) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
   if (!bauCuaGameEnabled) {
     socket.emit('baucua:error', { message: '🔒 Game hiện đang tạm khóa bởi Owner.' });
     return;
   }
 
-  if (tienLenRoom.players.has(telegramId)) {
+  const existing = findTienLenTableByPlayer(telegramId);
+  if (existing) {
     emitTienLenPersonalSnapshot(socket);
     return;
   }
 
-  if (tienLenRoom.phase === 'playing') {
-    socket.emit('baucua:error', { message: 'Ván Tiến Lên đang diễn ra, vui lòng đợi ván sau!' });
+  const tableId = String(payload.tableId || '').trim();
+  const table = tienLenTables.get(tableId);
+  if (!table) {
+    socket.emit('baucua:error', { message: 'Bàn Tiến Lên này không còn tồn tại.' });
     return;
   }
-
-  if (tienLenRoom.players.size >= TIENLEN_MAX_PLAYERS) {
-    socket.emit('baucua:error', { message: `Bàn Tiến Lên đã đủ tối đa ${TIENLEN_MAX_PLAYERS} người!` });
+  if (table.phase === 'playing') {
+    socket.emit('baucua:error', { message: 'Ván bài đang diễn ra, bạn có thể bấm Xem để cổ vũ!' });
+    return;
+  }
+  if (table.players.size >= TIENLEN_MAX_PLAYERS) {
+    socket.emit('baucua:error', { message: `Bàn đã đủ ${TIENLEN_MAX_PLAYERS} người!` });
     return;
   }
 
   const wallet = await ensureGameWallet(telegramId);
-  if (wallet.balance < TIENLEN_BET_AMOUNT) {
+  if (wallet.balance < table.betAmount) {
     socket.emit('baucua:error', {
-      message: `Cần tối thiểu ${formatCoinVi(TIENLEN_BET_AMOUNT)} Xu để vào bàn Tiến Lên (hiện có ${formatCoinVi(wallet.balance)} Xu).`
+      message: `Cần tối thiểu ${formatCoinVi(table.betAmount)} Xu để ngồi bàn này (bạn có ${formatCoinVi(wallet.balance)} Xu).`
     });
     return;
   }
 
+  const prevWatched = removeSpectatorFromAllTienLenTables(telegramId);
+  if (prevWatched && prevWatched.id !== table.id) {
+    emitToTienLenTableMembers(prevWatched, 'tienlen:tableState', buildTienLenTablePayload(prevWatched));
+  }
+
   const profiles = await fetchTelegramUserProfiles([telegramId]);
   const profile = profiles.get(telegramId);
-
-  tienLenRoom.players.set(telegramId, {
+  table.players.set(telegramId, {
     telegramId,
     name: profile?.name || 'Người chơi',
     avatarUrl: profile?.avatarUrl || null,
@@ -7026,131 +7176,231 @@ async function handleTienLenJoin(socket) {
     finishRank: null,
     betEscrow: 0,
   });
-  tienLenRoom.seatOrder.push(telegramId);
-
-  if (!tienLenRoom.hostTelegramId || !tienLenRoom.players.has(tienLenRoom.hostTelegramId)) {
-    tienLenRoom.hostTelegramId = telegramId;
+  table.seatOrder.push(telegramId);
+  if (!table.hostTelegramId || !table.players.has(table.hostTelegramId)) {
+    table.hostTelegramId = telegramId;
   }
-
-  tienLenRoom.lastActionText = `✋ ${profile?.name || 'Người chơi'} đã ngồi vào bàn (${tienLenRoom.players.size}/${TIENLEN_MAX_PLAYERS}).`;
-  broadcastTienLenStateAndHands();
+  table.lastActionText = `✋ ${profile?.name || 'Người chơi'} đã ngồi vào bàn (${table.players.size}/${TIENLEN_MAX_PLAYERS}).`;
+  broadcastTienLenTableAndHands(table);
 }
 
-async function handleTienLenLeave(socket) {
+async function handleTienLenLeaveTable(socket) {
   const telegramId = String(socket.telegramId || '');
   if (!telegramId) return;
-  const player = tienLenRoom.players.get(telegramId);
+  const table = findTienLenTableByPlayer(telegramId);
+  if (!table) return;
+  const player = table.players.get(telegramId);
   if (!player) return;
 
-  if (tienLenRoom.phase === 'playing' && player.hand.length > 0) {
+  if (table.phase === 'playing' && player.hand.length > 0) {
     socket.emit('baucua:error', { message: 'Ván đang đánh, không thể rời bàn giữa chừng!' });
     return;
   }
 
-  tienLenRoom.players.delete(telegramId);
-  tienLenRoom.seatOrder = tienLenRoom.seatOrder.filter(id => id !== telegramId);
-  if (tienLenRoom.hostTelegramId === telegramId) {
-    tienLenRoom.hostTelegramId = tienLenRoom.seatOrder[0] || null;
+  table.players.delete(telegramId);
+  table.seatOrder = table.seatOrder.filter(id => id !== telegramId);
+  if (table.hostTelegramId === telegramId) {
+    table.hostTelegramId = table.seatOrder[0] || null;
   }
-  if (tienLenRoom.players.size === 0) {
-    clearTienLenTurnTimer();
-    tienLenRoom.phase = 'lobby';
-    tienLenRoom.tableCards = [];
-    tienLenRoom.tableOwnerTelegramId = null;
-    tienLenRoom.finishOrder = [];
-    tienLenRoom.lastActionText = 'Bấm Tham gia để ngồi bàn (cần tối thiểu 500 Xu).';
-  }
+  socket.emit('tienlen:tableState', null);
   socket.emit('tienlen:hand', { cards: [] });
-  broadcastTienLenStateAndHands();
+
+  if (table.players.size === 0) {
+    clearTienLenTurnTimer(table);
+    for (const specId of table.spectators.keys()) {
+      io.to(`myplaylist:${specId}`).emit('tienlen:tableState', null);
+    }
+    tienLenTables.delete(table.id);
+    broadcastTienLenLobby();
+    return;
+  }
+
+  table.lastActionText = `🚪 ${player.name} đã rời bàn.`;
+  broadcastTienLenTableAndHands(table);
+}
+
+async function handleTienLenUpdateBet(socket, payload = {}) {
+  const telegramId = String(socket.telegramId || '');
+  const table = findTienLenTableByPlayer(telegramId);
+  if (!table || table.hostTelegramId !== telegramId) {
+    socket.emit('baucua:error', { message: 'Chỉ Chủ bàn mới được đổi mức cược!' });
+    return;
+  }
+  if (table.phase === 'playing') {
+    socket.emit('baucua:error', { message: 'Không thể đổi cược khi ván đang diễn ra!' });
+    return;
+  }
+  const betAmount = Math.floor(Number(payload.betAmount ?? 0));
+  if (!Number.isFinite(betAmount) || (betAmount !== 0 && betAmount < TIENLEN_MIN_BET)) {
+    socket.emit('baucua:error', { message: `Mức cược phải là 0 Xu hoặc từ ${TIENLEN_MIN_BET} Xu trở lên.` });
+    return;
+  }
+  const wallet = await ensureGameWallet(telegramId);
+  if (betAmount > wallet.balance) {
+    socket.emit('baucua:error', { message: 'Mức cược vượt quá số dư ví hiện tại của bạn.' });
+    return;
+  }
+  table.betAmount = betAmount;
+  table.lastActionText = `💰 Chủ bàn đã đổi mức cược thành ${betAmount > 0 ? formatCoinVi(betAmount) + ' Xu' : '0 Xu (chơi vui)'}.`;
+  broadcastTienLenTableAndHands(table);
+}
+
+async function handleTienLenWatchTable(socket, payload = {}) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+  if (!bauCuaGameEnabled) {
+    socket.emit('baucua:error', { message: '🔒 Game hiện đang tạm khóa bởi Owner.' });
+    return;
+  }
+  if (findTienLenTableByPlayer(telegramId)) {
+    socket.emit('baucua:error', { message: 'Bạn đang ngồi chơi trong một bàn khác rồi.' });
+    return;
+  }
+  const table = tienLenTables.get(String(payload.tableId || '').trim());
+  if (!table) {
+    socket.emit('baucua:error', { message: 'Bàn Tiến Lên này không còn tồn tại.' });
+    return;
+  }
+  const prev = removeSpectatorFromAllTienLenTables(telegramId);
+  if (prev && prev.id !== table.id) {
+    emitToTienLenTableMembers(prev, 'tienlen:tableState', buildTienLenTablePayload(prev));
+  }
+  const profiles = await fetchTelegramUserProfiles([telegramId]);
+  const profile = profiles.get(telegramId);
+  table.spectators.set(telegramId, {
+    telegramId,
+    name: profile?.name || 'Khán giả',
+    avatarUrl: profile?.avatarUrl || null
+  });
+  socket.emit('tienlen:hand', { cards: [] });
+  emitToTienLenTableMembers(table, 'tienlen:tableState', buildTienLenTablePayload(table));
+  broadcastTienLenLobby();
+}
+
+async function handleTienLenLeaveWatch(socket) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+  const prev = removeSpectatorFromAllTienLenTables(telegramId);
+  socket.emit('tienlen:tableState', null);
+  socket.emit('tienlen:hand', { cards: [] });
+  if (prev) {
+    emitToTienLenTableMembers(prev, 'tienlen:tableState', buildTienLenTablePayload(prev));
+    broadcastTienLenLobby();
+  }
+}
+
+async function handleTienLenSendChat(socket, payload = {}) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+  const table = findTienLenTableForMember(telegramId);
+  if (!table) return;
+
+  const rawText = String(payload.text ?? '').trim().replace(/\s+/g, ' ');
+  const text = Array.from(rawText).slice(0, 120).join('');
+  if (!text) return;
+
+  const p = table.players.get(telegramId);
+  const role = p ? 'player' : 'spectator';
+  const senderName = p?.name || table.spectators.get(telegramId)?.name || 'Khán giả';
+
+  const msg = {
+    id: crypto.randomBytes(4).toString('hex'),
+    telegramId,
+    senderName,
+    role,
+    text,
+    createdAt: Date.now()
+  };
+
+  if (!Array.isArray(table.messages)) table.messages = [];
+  table.messages.push(msg);
+  if (table.messages.length > 50) table.messages.shift();
+
+  emitToTienLenTableMembers(table, 'tienlen:chatMessage', msg);
 }
 
 async function handleTienLenStartMatch(socket) {
   const telegramId = String(socket.telegramId || '');
   if (!telegramId) return;
+  const table = findTienLenTableByPlayer(telegramId);
+  if (!table) return;
 
   if (!bauCuaGameEnabled) {
     socket.emit('baucua:error', { message: '🔒 Game hiện đang tạm khóa bởi Owner.' });
     return;
   }
-
-  if (tienLenRoom.phase === 'playing') {
+  if (table.phase === 'playing') {
     socket.emit('baucua:error', { message: 'Ván bài đang diễn ra rồi!' });
     return;
   }
-
-  const isHost = tienLenRoom.hostTelegramId === telegramId;
-  const isAdminOrOwner = socket.isAdmin === true || socket.adminRole === 'owner';
-  if (!isHost && !isAdminOrOwner) {
+  if (table.hostTelegramId !== telegramId && socket.isAdmin !== true && socket.adminRole !== 'owner') {
     socket.emit('baucua:error', { message: 'Chỉ Chủ bàn hoặc Admin/Owner mới có quyền Chia bài!' });
     return;
   }
 
-  await evictZeroBalanceTienLenPlayers();
-  const seatIds = tienLenRoom.seatOrder.filter(id => tienLenRoom.players.has(id));
+  await evictInsufficientTienLenPlayers(table);
+  const seatIds = table.seatOrder.filter(id => table.players.has(id));
   if (seatIds.length < TIENLEN_MIN_PLAYERS) {
-    socket.emit('baucua:error', { message: `Cần ít nhất ${TIENLEN_MIN_PLAYERS} người có từ ${formatCoinVi(TIENLEN_BET_AMOUNT)} Xu trở lên để bắt đầu!` });
+    socket.emit('baucua:error', { message: `Cần ít nhất ${TIENLEN_MIN_PLAYERS} người ngồi bàn để bắt đầu!` });
     return;
   }
 
-  // Kiểm tra tất cả đủ 500 Xu và trừ trước escrow
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    const sortedIds = [...seatIds].sort();
-    for (const id of sortedIds) {
-      await ensureGameWallet(id, client);
-    }
-    const checkRes = await client.query(`
-      SELECT telegram_id AS "telegramId", balance
-      FROM game_wallets
-      WHERE telegram_id = ANY($1::text[])
-      ORDER BY telegram_id ASC
-      FOR UPDATE
-    `, [sortedIds]);
+  const bet = Math.max(0, Number(table.betAmount) || 0);
+  if (bet > 0) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const sortedIds = [...seatIds].sort();
+      for (const id of sortedIds) await ensureGameWallet(id, client);
+      const checkRes = await client.query(`
+        SELECT telegram_id AS "telegramId", balance
+        FROM game_wallets
+        WHERE telegram_id = ANY($1::text[])
+        ORDER BY telegram_id ASC
+        FOR UPDATE
+      `, [sortedIds]);
 
-    const lacking = [];
-    for (const row of checkRes.rows) {
-      const bal = Math.max(0, Number(row.balance) || 0);
-      if (bal < TIENLEN_BET_AMOUNT) {
-        const name = tienLenRoom.players.get(String(row.telegramId))?.name || 'Người chơi';
-        lacking.push(`${name} (${formatCoinVi(bal)} Xu)`);
+      const lacking = [];
+      for (const row of checkRes.rows) {
+        const bal = Math.max(0, Number(row.balance) || 0);
+        if (bal < bet) {
+          const name = table.players.get(String(row.telegramId))?.name || 'Người chơi';
+          lacking.push(`${name} (${formatCoinVi(bal)} Xu)`);
+        }
       }
-    }
-    if (lacking.length > 0) {
-      await client.query('ROLLBACK');
-      socket.emit('baucua:error', { message: `Chưa đủ ${formatCoinVi(TIENLEN_BET_AMOUNT)} Xu: ${lacking.join(', ')}` });
-      return;
+      if (lacking.length > 0) {
+        await client.query('ROLLBACK');
+        socket.emit('baucua:error', { message: `Chưa đủ ${formatCoinVi(bet)} Xu: ${lacking.join(', ')}` });
+        return;
+      }
+
+      for (const id of sortedIds) {
+        const deb = await client.query(`
+          UPDATE game_wallets
+          SET balance = balance - $2, updated_at = CURRENT_TIMESTAMP
+          WHERE telegram_id = $1
+          RETURNING balance
+        `, [id, bet]);
+        const p = table.players.get(id);
+        if (p) {
+          p.balance = Math.max(0, Number(deb.rows[0]?.balance) || 0);
+          p.betEscrow = bet;
+        }
+      }
+      await client.query('COMMIT');
+    } catch (err) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      throw err;
+    } finally {
+      client.release();
     }
 
-    for (const id of sortedIds) {
-      const deb = await client.query(`
-        UPDATE game_wallets
-        SET balance = balance - $2, updated_at = CURRENT_TIMESTAMP
-        WHERE telegram_id = $1
-        RETURNING balance
-      `, [id, TIENLEN_BET_AMOUNT]);
-      const p = tienLenRoom.players.get(id);
-      if (p) {
-        p.balance = Math.max(0, Number(deb.rows[0]?.balance) || 0);
-        p.betEscrow = TIENLEN_BET_AMOUNT;
-      }
+    for (const id of seatIds) {
+      const p = table.players.get(id);
+      if (p) io.to(`myplaylist:${id}`).emit('baucua:wallet', { telegramId: id, balance: p.balance });
     }
-    await client.query('COMMIT');
-  } catch (err) {
-    try { await client.query('ROLLBACK'); } catch (_) {}
-    throw err;
-  } finally {
-    client.release();
   }
 
-  for (const id of seatIds) {
-    const p = tienLenRoom.players.get(id);
-    if (p) {
-      io.to(`myplaylist:${id}`).emit('baucua:wallet', { telegramId: id, balance: p.balance });
-    }
-  }
-
-  // Trộn 52 lá chuẩn bằng crypto.randomInt
   const deck = TienLenRules.createDeck();
   for (let i = deck.length - 1; i > 0; i--) {
     const j = crypto.randomInt(0, i + 1);
@@ -7159,28 +7409,27 @@ async function handleTienLenStartMatch(socket) {
     deck[j] = tmp;
   }
 
-  tienLenRoom.roundNumber += 1;
-  tienLenRoom.phase = 'playing';
-  tienLenRoom.finishOrder = [];
-  tienLenRoom.tableCards = [];
-  tienLenRoom.tableOwnerTelegramId = null;
-  tienLenRoom.pendingChop = null;
-  tienLenRoom.lastResult = null;
+  table.roundNumber += 1;
+  table.phase = 'playing';
+  table.finishOrder = [];
+  table.tableCards = [];
+  table.tableOwnerTelegramId = null;
+  table.pendingChop = null;
+  table.lastResult = null;
 
   for (let i = 0; i < seatIds.length; i++) {
-    const p = tienLenRoom.players.get(seatIds[i]);
+    const p = table.players.get(seatIds[i]);
     if (!p) continue;
     p.hand = TienLenRules.sortCards(deck.slice(i * 13, (i + 1) * 13));
     p.passed = false;
     p.finishRank = null;
   }
 
-  // Kiểm tra Tới trắng
   for (const id of seatIds) {
-    const p = tienLenRoom.players.get(id);
+    const p = table.players.get(id);
     const instant = p ? TienLenRules.detectInstantWin(p.hand) : null;
     if (instant) {
-      await finishTienLenRound({
+      await finishTienLenRound(table, {
         winType: 'instant',
         instantWinnerId: id,
         instantLabel: instant.label,
@@ -7189,11 +7438,10 @@ async function handleTienLenStartMatch(socket) {
     }
   }
 
-  // Chọn người đi trước (ai cầm 3♠ hoặc người có lá nhỏ nhất)
   let starterId = seatIds[0];
   let bestScore = Infinity;
   for (const id of seatIds) {
-    const p = tienLenRoom.players.get(id);
+    const p = table.players.get(id);
     const firstCard = p?.hand?.[0] ? TienLenRules.parseCard(p.hand[0]) : null;
     if (firstCard && firstCard.score < bestScore) {
       bestScore = firstCard.score;
@@ -7201,82 +7449,80 @@ async function handleTienLenStartMatch(socket) {
     }
   }
 
-  tienLenRoom.turnTelegramId = starterId;
-  const starterName = tienLenRoom.players.get(starterId)?.name || 'Người chơi';
-  tienLenRoom.lastActionText = `🃏 Đã chia bài ván #${tienLenRoom.roundNumber}! ${starterName} đánh trước.`;
-  scheduleTienLenTurnTimeout();
-  broadcastTienLenStateAndHands();
+  table.turnTelegramId = starterId;
+  const starterName = table.players.get(starterId)?.name || 'Người chơi';
+  table.lastActionText = `🃏 Ván #${table.roundNumber} bắt đầu! ${starterName} đánh trước.`;
+  scheduleTienLenTurnTimeout(table);
+  broadcastTienLenTableAndHands(table);
 }
 
 async function handleTienLenPlayCards(socket, payload = {}) {
   const telegramId = String(socket.telegramId || '');
-  if (!telegramId) return;
-  if (tienLenRoom.phase !== 'playing' || tienLenRoom.turnTelegramId !== telegramId) {
+  const table = findTienLenTableByPlayer(telegramId);
+  if (!table || table.phase !== 'playing' || table.turnTelegramId !== telegramId) {
     socket.emit('baucua:error', { message: 'Chưa tới lượt đánh của bạn!' });
     return;
   }
-  const player = tienLenRoom.players.get(telegramId);
+  const player = table.players.get(telegramId);
   if (!player) return;
 
   const cards = Array.isArray(payload.cards) ? payload.cards : [];
-  const res = await executeTienLenPlay(player, cards, { isAuto: false });
-  if (!res.ok) {
-    socket.emit('baucua:error', { message: res.message });
-  }
+  const res = await executeTienLenPlay(table, player, cards, { isAuto: false });
+  if (!res.ok) socket.emit('baucua:error', { message: res.message });
 }
 
 async function handleTienLenPass(socket) {
   const telegramId = String(socket.telegramId || '');
-  if (!telegramId) return;
-  if (tienLenRoom.phase !== 'playing' || tienLenRoom.turnTelegramId !== telegramId) {
+  const table = findTienLenTableByPlayer(telegramId);
+  if (!table || table.phase !== 'playing' || table.turnTelegramId !== telegramId) {
     socket.emit('baucua:error', { message: 'Chưa tới lượt của bạn!' });
     return;
   }
-  if (tienLenRoom.tableCards.length === 0) {
+  if (table.tableCards.length === 0) {
     socket.emit('baucua:error', { message: 'Bạn đang mở vòng mới, phải đánh ít nhất 1 lá!' });
     return;
   }
-  const player = tienLenRoom.players.get(telegramId);
+  const player = table.players.get(telegramId);
   if (!player) return;
 
   player.passed = true;
-  tienLenRoom.lastActionText = `⏭ ${player.name} Bỏ lượt.`;
-  await advanceTienLenTurnOrNewCircle(telegramId);
+  table.lastActionText = `⏭ ${player.name} Bỏ lượt.`;
+  await advanceTienLenTurnOrNewCircle(table, telegramId);
 }
 
 async function refundAndResetTienLenRoom() {
-  clearTienLenTurnTimer();
-  if (tienLenRoom.phase === 'playing') {
-    for (const p of tienLenRoom.players.values()) {
-      if (p.betEscrow > 0) {
-        const res = await pool.query(`
-          UPDATE game_wallets
-          SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP
-          WHERE telegram_id = $1
-          RETURNING balance, matches_won AS "matchesWon"
-        `, [p.telegramId, p.betEscrow]);
-        const newBal = Math.max(0, Number(res.rows[0]?.balance) || p.balance);
-        io.to(`myplaylist:${p.telegramId}`).emit('baucua:wallet', {
-          telegramId: p.telegramId,
-          balance: newBal,
-          matchesWon: Number(res.rows[0]?.matchesWon) || 0
-        });
+  for (const table of tienLenTables.values()) {
+    clearTienLenTurnTimer(table);
+    if (table.phase === 'playing') {
+      for (const p of table.players.values()) {
+        if (p.betEscrow > 0) {
+          const res = await pool.query(`
+            UPDATE game_wallets
+            SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP
+            WHERE telegram_id = $1
+            RETURNING balance, matches_won AS "matchesWon"
+          `, [p.telegramId, p.betEscrow]);
+          const newBal = Math.max(0, Number(res.rows[0]?.balance) || p.balance);
+          io.to(`myplaylist:${p.telegramId}`).emit('baucua:wallet', {
+            telegramId: p.telegramId,
+            balance: newBal,
+            matchesWon: Number(res.rows[0]?.matchesWon) || 0
+          });
+        }
+        io.to(`myplaylist:${p.telegramId}`).emit('tienlen:hand', { cards: [] });
+        io.to(`myplaylist:${p.telegramId}`).emit('tienlen:tableState', null);
       }
-      io.to(`myplaylist:${p.telegramId}`).emit('tienlen:hand', { cards: [] });
+    } else {
+      for (const p of table.players.keys()) {
+        io.to(`myplaylist:${p}`).emit('tienlen:tableState', null);
+      }
+    }
+    for (const sId of table.spectators.keys()) {
+      io.to(`myplaylist:${sId}`).emit('tienlen:tableState', null);
     }
   }
-  tienLenRoom.players.clear();
-  tienLenRoom.seatOrder = [];
-  tienLenRoom.finishOrder = [];
-  tienLenRoom.hostTelegramId = null;
-  tienLenRoom.phase = 'lobby';
-  tienLenRoom.tableCards = [];
-  tienLenRoom.tableOwnerTelegramId = null;
-  tienLenRoom.pendingChop = null;
-  tienLenRoom.turnTelegramId = null;
-  tienLenRoom.lastResult = null;
-  tienLenRoom.lastActionText = '🔒 Game đã tạm khóa bởi Owner.';
-  io.to(COMMUNITY_CHAT_ROOM).emit('tienlen:state', buildTienLenPublicPayload());
+  tienLenTables.clear();
+  broadcastTienLenLobby();
 }
 
 // ==================== THEME SYSTEM PHASE 3C ====================
@@ -10161,24 +10407,62 @@ io.on('connection', (socket) => {
     });
   });
 
-  socket.on('tienlen:getState', () => {
+  socket.on('tienlen:getLobby', () => {
     if (socket.authenticated !== true || !socket.telegramId) return;
     emitTienLenPersonalSnapshot(socket);
   });
 
-  socket.on('tienlen:join', () => {
+  socket.on('tienlen:createTable', (payload = {}) => {
     if (socket.authenticated !== true || !socket.telegramId) return;
-    enqueueTienLenMutation(() => handleTienLenJoin(socket)).catch(error => {
-      console.error('❌ Tiến Lên join error:', error);
+    enqueueTienLenMutation(() => handleTienLenCreateTable(socket, payload)).catch(error => {
+      console.error('❌ Tiến Lên createTable error:', error);
+      socket.emit('baucua:error', { message: 'Không thể tạo bàn Tiến Lên.' });
+    });
+  });
+
+  socket.on('tienlen:joinTable', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueTienLenMutation(() => handleTienLenJoinTable(socket, payload)).catch(error => {
+      console.error('❌ Tiến Lên joinTable error:', error);
       socket.emit('baucua:error', { message: 'Không thể vào bàn Tiến Lên.' });
     });
   });
 
-  socket.on('tienlen:leave', () => {
+  socket.on('tienlen:leaveTable', () => {
     if (socket.authenticated !== true || !socket.telegramId) return;
-    enqueueTienLenMutation(() => handleTienLenLeave(socket)).catch(error => {
-      console.error('❌ Tiến Lên leave error:', error);
+    enqueueTienLenMutation(() => handleTienLenLeaveTable(socket)).catch(error => {
+      console.error('❌ Tiến Lên leaveTable error:', error);
       socket.emit('baucua:error', { message: 'Không thể rời bàn Tiến Lên.' });
+    });
+  });
+
+  socket.on('tienlen:updateBet', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueTienLenMutation(() => handleTienLenUpdateBet(socket, payload)).catch(error => {
+      console.error('❌ Tiến Lên updateBet error:', error);
+      socket.emit('baucua:error', { message: 'Không thể đổi cược lúc này.' });
+    });
+  });
+
+  socket.on('tienlen:watchTable', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueTienLenMutation(() => handleTienLenWatchTable(socket, payload)).catch(error => {
+      console.error('❌ Tiến Lên watchTable error:', error);
+      socket.emit('baucua:error', { message: 'Không thể vào xem bàn lúc này.' });
+    });
+  });
+
+  socket.on('tienlen:leaveWatch', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueTienLenMutation(() => handleTienLenLeaveWatch(socket)).catch(error => {
+      console.error('❌ Tiến Lên leaveWatch error:', error);
+    });
+  });
+
+  socket.on('tienlen:sendChat', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueTienLenMutation(() => handleTienLenSendChat(socket, payload)).catch(error => {
+      console.error('❌ Tiến Lên sendChat error:', error);
     });
   });
 
