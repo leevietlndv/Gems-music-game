@@ -3786,7 +3786,27 @@ body[data-theme="christmas"] .community-game-panel {
 .bc-game-tab.is-active {
   background: var(--bc-accent, #ff6b2c);
   border-color: transparent;
-  color: #ffffff;
+  color: var(--bc-accent-text, #ffffff) !important;
+}
+.bc-game-tab-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.22);
+  line-height: 1;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
+}
+body[data-theme="cyber"] .bc-game-tab.is-active,
+body[data-theme="tet_vietnam"] .bc-game-tab.is-active,
+body[data-theme="christmas_victorian"] .bc-game-tab.is-active {
+  --bc-accent-text: #18181b;
+}
+body[data-theme="cyber"] .bc-game-tab.is-active .bc-game-tab-icon,
+body[data-theme="tet_vietnam"] .bc-game-tab.is-active .bc-game-tab-icon,
+body[data-theme="christmas_victorian"] .bc-game-tab.is-active .bc-game-tab-icon {
+  background: rgba(24, 24, 27, 0.16);
 }
 .bc-game-view,
 .caro-game-view,
@@ -4043,4 +4063,137 @@ body[data-theme="christmas"] .community-game-panel {
   background: var(--bc-card-bg) !important;
   color: inherit !important;
   border: 1px solid var(--bc-border) !important;
+}
+.caro-center-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 54px;
+}
+.caro-center-timer {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(245, 158, 11, 0.65);
+  font-size: 12px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.caro-center-timer.is-urgent {
+  background: rgba(239, 68, 68, 0.25);
+  border-color: rgba(239, 68, 68, 0.8);
+  color: #ef4444;
+}
+.caro-center-timer.is-paused {
+  background: rgba(148, 163, 184, 0.25);
+  border-color: rgba(148, 163, 184, 0.7);
+}
+.caro-pause-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(245, 158, 11, 0.6);
+  font-size: 11px;
+  font-weight: 800;
+}
+.caro-pause-btn {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  padding: 9px 10px !important;
+}
+.caro-lobby-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+.caro-watch-btn {
+  width: auto !important;
+  flex: 0 0 auto !important;
+  padding: 6px 9px !important;
+  font-size: 11px !important;
+}
+.caro-spectators-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: var(--bc-card-bg);
+  border: 1px solid var(--bc-border);
+  font-size: 11px;
+}
+.caro-spectators-label {
+  font-weight: 800;
+  white-space: nowrap;
+}
+.caro-spectators-list {
+  opacity: 0.86;
+  line-height: 1.4;
+}
+.caro-chat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--bc-card-bg);
+  border: 1px solid var(--bc-border);
+}
+.caro-chat-messages {
+  max-height: 130px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+.caro-chat-line {
+  word-break: break-word;
+}
+.caro-chat-role {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 900;
+  margin-right: 4px;
+}
+.caro-chat-role.is-x {
+  background: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+}
+.caro-chat-role.is-o {
+  background: rgba(56, 189, 248, 0.2);
+  color: #0284c7;
+}
+.caro-chat-role.is-spectator {
+  background: rgba(148, 163, 184, 0.25);
+  color: inherit;
+}
+.caro-chat-input-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.caro-chat-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 6px 9px !important;
+  font-size: 12px !important;
+  background: var(--bc-card-bg) !important;
+  color: inherit !important;
+  border: 1px solid var(--bc-border) !important;
+}
+.caro-chat-send-btn {
+  width: auto !important;
+  flex: 0 0 auto !important;
+  padding: 6px 12px !important;
+  font-size: 12px !important;
+  background: var(--bc-accent, #ff6b2c);
+  color: var(--bc-accent-text, #ffffff) !important;
+  border-color: transparent;
 }

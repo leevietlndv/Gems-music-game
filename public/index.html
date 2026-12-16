@@ -632,9 +632,13 @@
       </div>
 
       <div class="bc-game-switcher" role="tablist" aria-label="Chọn trò chơi">
-        <button id="bcTabBauCua" class="bc-game-tab is-active" type="button" role="tab" aria-selected="true">🎲 Bầu Cua</button>
+        <button id="bcTabBauCua" class="bc-game-tab is-active" type="button" role="tab" aria-selected="true">
+          <span class="bc-game-tab-icon" aria-hidden="true">🎲</span>
+          <span>Bầu Cua</span>
+        </button>
         <button id="bcTabCaro" class="bc-game-tab" type="button" role="tab" aria-selected="false">
-          <span>❌⭕ Cờ Caro</span>
+          <span class="bc-game-tab-icon" aria-hidden="true">❌⭕</span>
+          <span>Cờ Caro</span>
           <span id="caroLobbyCountBadge" class="bc-debt-badge" hidden>0</span>
         </button>
       </div>
@@ -753,12 +757,15 @@
         <div id="caroTableView" class="caro-table-view" hidden>
           <div class="caro-table-topbar">
             <span id="caroRoundBadge" class="bc-round-pill">Sảnh chờ · Cược 0 Xu</span>
-            <span id="caroTurnTimer" class="bc-timer-hero caro-turn-timer" hidden>⏱ 30s</span>
+            <span id="caroPauseBadge" class="caro-pause-badge" hidden>⏸ Tạm dừng</span>
           </div>
 
           <div class="caro-players-bar">
             <div id="caroPlayerXCard" class="caro-player-card"></div>
-            <div class="caro-vs-pill">VS</div>
+            <div class="caro-center-slot">
+              <div id="caroVsPill" class="caro-vs-pill">VS</div>
+              <div id="caroTurnTimer" class="caro-center-timer" hidden aria-live="polite">⏱ 30s</div>
+            </div>
             <div id="caroPlayerOCard" class="caro-player-card"></div>
           </div>
 
@@ -770,6 +777,7 @@
 
           <div id="caroPlayingActions" class="caro-action-row" hidden>
             <button id="caroConfirmMoveBtn" class="bc-primary-btn caro-confirm-btn" type="button" disabled>✓ Đã xong</button>
+            <button id="caroPauseBtn" class="bc-mini-btn caro-pause-btn" type="button">⏸ Tạm dừng</button>
             <button id="caroSurrenderBtn" class="bc-mini-btn caro-surrender-btn" type="button">🏳️ Đầu hàng</button>
           </div>
 
@@ -783,6 +791,26 @@
               <button id="caroStartRoundBtn" class="bc-primary-btn" type="button" hidden>▶ Bắt đầu ván</button>
               <button id="caroReadyBtn" class="bc-primary-btn" type="button" hidden>✓ Sẵn sàng</button>
               <button id="caroLeaveBtn" class="bc-mini-btn caro-leave-btn" type="button">← Rời bàn</button>
+            </div>
+          </div>
+
+          <div id="caroSpectatorActions" class="caro-action-row" hidden>
+            <button id="caroSpectatorJoinBtn" class="bc-primary-btn" type="button" hidden>✋ Vào chơi</button>
+            <button id="caroLeaveWatchBtn" class="bc-mini-btn caro-leave-btn" type="button">← Rời xem</button>
+          </div>
+
+          <div id="caroSpectatorsBox" class="caro-spectators-box">
+            <span class="caro-spectators-label">👁️ Khán giả (0):</span>
+            <span id="caroSpectatorsList" class="caro-spectators-list">Chưa có khán giả</span>
+          </div>
+
+          <div id="caroChatBox" class="caro-chat-box">
+            <div id="caroChatMessages" class="caro-chat-messages" role="log" aria-live="polite">
+              <div class="bc-muted">💬 Chat nhanh với người chơi &amp; khán giả trong bàn...</div>
+            </div>
+            <div class="caro-chat-input-row">
+              <input id="caroChatInput" class="bc-loan-input caro-chat-input" type="text" maxlength="120" placeholder="Nhắn trong bàn cờ..." autocomplete="off" />
+              <button id="caroChatSendBtn" class="bc-primary-btn caro-chat-send-btn" type="button">Gửi</button>
             </div>
           </div>
         </div>

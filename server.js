@@ -4233,6 +4233,11 @@ async function handleBauCuaJoin(socket) {
     return;
   }
 
+  const prevWatched = removeSpectatorFromAllCaroTables(telegramId);
+  if (prevWatched && prevWatched.id !== table.id) {
+    emitCaroTableState(prevWatched);
+  }
+
   const profiles = await fetchTelegramUserProfiles([telegramId]);
   const profile = profiles.get(telegramId);
 
@@ -4556,6 +4561,11 @@ async function handleTreasureCreate(socket, payload = {}) {
   if (totalCoins < maxRecipients) {
     socket.emit('baucua:error', { message: 'Tổng số Xu phải lớn hơn hoặc bằng số người nhận.' });
     return;
+  }
+
+  const prevWatched = removeSpectatorFromAllCaroTables(telegramId);
+  if (prevWatched && prevWatched.id !== table.id) {
+    emitCaroTableState(prevWatched);
   }
 
   const profiles = await fetchTelegramUserProfiles([telegramId]);
@@ -5604,6 +5614,31 @@ function findCaroTableByUser(telegramId) {
   return null;
 }
 
+function findCaroTableBySpectator(telegramId) {
+  const id = String(telegramId || '');
+  if (!id) return null;
+  for (const table of caroTables.values()) {
+    if (table.spectators?.has(id)) return table;
+  }
+  return null;
+}
+
+function findCaroTableForMember(telegramId) {
+  return findCaroTableByUser(telegramId) || findCaroTableBySpectator(telegramId);
+}
+
+function removeSpectatorFromAllCaroTables(telegramId) {
+  const id = String(telegramId || '');
+  if (!id) return null;
+  for (const table of caroTables.values()) {
+    if (table.spectators?.has(id)) {
+      table.spectators.delete(id);
+      return table;
+    }
+  }
+  return null;
+}
+
 function getCaroPlayerMark(table, telegramId) {
   const id = String(telegramId || '');
   if (table.players.X?.telegramId === id) return 'X';
@@ -5633,6 +5668,7 @@ function buildCaroLobbyPayload() {
       status: t.status,
       roundNumber: t.roundNumber,
       playerCount: (t.players.X ? 1 : 0) + (t.players.O ? 1 : 0),
+      spectatorCount: t.spectators ? t.spectators.size : 0,
       players: {
         X: t.players.X ? { telegramId: t.players.X.telegramId, name: t.players.X.name, avatarUrl: t.players.X.avatarUrl } : null,
         O: t.players.O ? { telegramId: t.players.O.telegramId, name: t.players.O.name, avatarUrl: t.players.O.avatarUrl } : null
@@ -5653,12 +5689,20 @@ function buildCaroTablePayload(table) {
     roundNumber: table.roundNumber,
     turn: table.turn,
     turnEndsAt: table.turnEndsAt,
+    paused: Boolean(table.paused),
+    pausedByName: table.pausedByName || null,
+    remainingTurnMs: table.remainingTurnMs ?? null,
     serverNow: Date.now(),
     lastMove: table.lastMove,
     winningCells: table.winningCells || [],
     winnerMark: table.winnerMark || null,
     winReason: table.winReason || null,
     board: [...table.board],
+    spectators: Array.from((table.spectators || new Map()).values()).map(s => ({
+      telegramId: s.telegramId,
+      name: s.name
+    })),
+    messages: Array.isArray(table.messages) ? [...table.messages] : [],
     players: {
       X: table.players.X ? { ...table.players.X } : null,
       O: table.players.O ? { ...table.players.O } : null
@@ -5677,6 +5721,25 @@ function emitCaroTableState(table) {
   }
   if (table.players.O) {
     io.to(`myplaylist:${table.players.O.telegramId}`).emit('caro:tableState', payload);
+  }
+  if (table.spectators) {
+    for (const spectatorId of table.spectators.keys()) {
+      io.to(`myplaylist:${spectatorId}`).emit('caro:tableState', payload);
+    }
+  }
+}
+
+function emitCaroChatMessage(table, msg) {
+  if (table.players.X) {
+    io.to(`myplaylist:${table.players.X.telegramId}`).emit('caro:chatMessage', msg);
+  }
+  if (table.players.O) {
+    io.to(`myplaylist:${table.players.O.telegramId}`).emit('caro:chatMessage', msg);
+  }
+  if (table.spectators) {
+    for (const spectatorId of table.spectators.keys()) {
+      io.to(`myplaylist:${spectatorId}`).emit('caro:chatMessage', msg);
+    }
   }
 }
 
@@ -5725,15 +5788,20 @@ function checkCaroWin(board, row, col, mark) {
   return null;
 }
 
-function scheduleCaroTurnTimeout(table) {
+function scheduleCaroTurnTimeout(table, durationMs = CARO_TURN_DURATION_MS) {
   clearCaroTurnTimer(table);
+  const safeDuration = Math.max(1000, Number(durationMs) || CARO_TURN_DURATION_MS);
   const token = table.turnToken;
-  table.turnEndsAt = Date.now() + CARO_TURN_DURATION_MS;
+  table.paused = false;
+  table.pausedBy = null;
+  table.pausedByName = null;
+  table.remainingTurnMs = null;
+  table.turnEndsAt = Date.now() + safeDuration;
   table.turnTimer = setTimeout(() => {
     table.turnTimer = null;
     enqueueCaroMutation(async () => {
       if (!caroTables.has(table.id)) return;
-      if (table.status !== 'playing' || table.turnToken !== token) return;
+      if (table.status !== 'playing' || table.paused || table.turnToken !== token) return;
       const loserMark = table.turn;
       const winnerMark = loserMark === 'X' ? 'O' : 'X';
       await finishCaroRound(table, {
@@ -5742,11 +5810,15 @@ function scheduleCaroTurnTimeout(table) {
         winReason: 'timeout'
       });
     }).catch(err => console.error('❌ Caro timeout error:', err));
-  }, CARO_TURN_DURATION_MS);
+  }, safeDuration);
 }
 
 async function finishCaroRound(table, { winnerMark = null, winningCells = [], winReason = 'five_in_a_row' }) {
   clearCaroTurnTimer(table);
+  table.paused = false;
+  table.pausedBy = null;
+  table.pausedByName = null;
+  table.remainingTurnMs = null;
   const pot = Number(table.pot) || 0;
   table.pot = 0;
   table.status = 'finished';
@@ -5854,6 +5926,12 @@ async function refundAndResetAllCaroTables() {
     }
     if (table.players.X) io.to(`myplaylist:${table.players.X.telegramId}`).emit('caro:tableState', null);
     if (table.players.O) io.to(`myplaylist:${table.players.O.telegramId}`).emit('caro:tableState', null);
+    if (table.spectators) {
+      for (const specId of table.spectators.keys()) {
+        io.to(`myplaylist:${specId}`).emit('caro:tableState', null);
+      }
+      table.spectators.clear();
+    }
   }
   caroTables.clear();
   broadcastCaroLobby();
@@ -5888,6 +5966,11 @@ async function handleCaroCreateTable(socket, payload = {}) {
     return;
   }
 
+  const prevWatched = removeSpectatorFromAllCaroTables(telegramId);
+  if (prevWatched && prevWatched.id !== table.id) {
+    emitCaroTableState(prevWatched);
+  }
+
   const profiles = await fetchTelegramUserProfiles([telegramId]);
   const profile = profiles.get(telegramId);
   const tableId = crypto.randomBytes(4).toString('hex');
@@ -5903,11 +5986,17 @@ async function handleCaroCreateTable(socket, payload = {}) {
     turnEndsAt: null,
     turnTimer: null,
     turnToken: 0,
+    paused: false,
+    pausedBy: null,
+    pausedByName: null,
+    remainingTurnMs: null,
     lastMove: null,
     winningCells: [],
     winnerMark: null,
     winReason: null,
     board: new Array(CARO_CELL_COUNT).fill(null),
+    spectators: new Map(),
+    messages: [],
     createdAt: Date.now(),
     players: {
       X: {
@@ -5964,6 +6053,11 @@ async function handleCaroJoinTable(socket, payload = {}) {
     return;
   }
 
+  const prevWatched = removeSpectatorFromAllCaroTables(telegramId);
+  if (prevWatched && prevWatched.id !== table.id) {
+    emitCaroTableState(prevWatched);
+  }
+
   const profiles = await fetchTelegramUserProfiles([telegramId]);
   const profile = profiles.get(telegramId);
   const slot = !table.players.O ? 'O' : 'X';
@@ -6004,6 +6098,12 @@ async function handleCaroLeaveTable(socket) {
   const remaining = table.players.X || table.players.O;
   if (!remaining) {
     clearCaroTurnTimer(table);
+    if (table.spectators) {
+      for (const specId of table.spectators.keys()) {
+        io.to(`myplaylist:${specId}`).emit('caro:tableState', null);
+      }
+      table.spectators.clear();
+    }
     caroTables.delete(table.id);
   } else {
     if (table.hostTelegramId === telegramId) {
@@ -6181,6 +6281,10 @@ async function handleCaroMakeMove(socket, payload = {}) {
   const telegramId = String(socket.telegramId || '');
   const table = findCaroTableByUser(telegramId);
   if (!table || table.status !== 'playing') return;
+  if (table.paused) {
+    socket.emit('baucua:error', { message: 'Ván cờ đang tạm dừng! Hãy bấm Tiếp tục trước khi đánh.' });
+    return;
+  }
 
   const mark = getCaroPlayerMark(table, telegramId);
   if (!mark || table.turn !== mark) {
@@ -6238,6 +6342,114 @@ async function handleCaroSurrender(socket) {
     winningCells: [],
     winReason: 'surrender'
   });
+}
+
+async function handleCaroTogglePause(socket) {
+  const telegramId = String(socket.telegramId || '');
+  const table = findCaroTableByUser(telegramId);
+  if (!table || table.status !== 'playing') return;
+  const mark = getCaroPlayerMark(table, telegramId);
+  if (!mark) return;
+
+  const actorName = table.players[mark]?.name || 'Người chơi';
+  if (!table.paused) {
+    const remaining = table.turnEndsAt ? Math.max(1000, table.turnEndsAt - Date.now()) : CARO_TURN_DURATION_MS;
+    clearCaroTurnTimer(table);
+    table.paused = true;
+    table.pausedBy = telegramId;
+    table.pausedByName = actorName;
+    table.remainingTurnMs = remaining;
+    emitCaroTableState(table);
+  } else {
+    const resumeMs = Math.max(1000, Number(table.remainingTurnMs) || CARO_TURN_DURATION_MS);
+    scheduleCaroTurnTimeout(table, resumeMs);
+    emitCaroTableState(table);
+  }
+}
+
+async function handleCaroWatchTable(socket, payload = {}) {
+  const telegramId = String(socket.telegramId || '');
+  const tableId = String(payload.tableId || '').trim();
+  if (!telegramId || !tableId) return;
+  if (!bauCuaGameEnabled) {
+    socket.emit('baucua:error', { message: '🔒 Game hiện đang tạm khóa bởi Owner.' });
+    return;
+  }
+
+  const playingTable = findCaroTableByUser(telegramId);
+  if (playingTable) {
+    socket.emit('caro:tableState', buildCaroTablePayload(playingTable));
+    return;
+  }
+
+  const table = caroTables.get(tableId);
+  if (!table) {
+    socket.emit('baucua:error', { message: 'Bàn Cờ Caro này không còn tồn tại.' });
+    broadcastCaroLobby();
+    return;
+  }
+
+  const prevWatched = removeSpectatorFromAllCaroTables(telegramId);
+  if (prevWatched && prevWatched.id !== table.id) {
+    emitCaroTableState(prevWatched);
+  }
+
+  const profiles = await fetchTelegramUserProfiles([telegramId]);
+  const profile = profiles.get(telegramId);
+  if (!table.spectators) table.spectators = new Map();
+  table.spectators.set(telegramId, {
+    telegramId,
+    name: profile?.name || 'Khán giả',
+    avatarUrl: profile?.avatarUrl || null,
+    joinedAt: Date.now()
+  });
+
+  emitCaroTableState(table);
+  broadcastCaroLobby();
+}
+
+async function handleCaroLeaveWatch(socket) {
+  const telegramId = String(socket.telegramId || '');
+  const prevWatched = removeSpectatorFromAllCaroTables(telegramId);
+  io.to(`myplaylist:${telegramId}`).emit('caro:tableState', null);
+  if (prevWatched) {
+    emitCaroTableState(prevWatched);
+    broadcastCaroLobby();
+  }
+}
+
+async function handleCaroSendChat(socket, payload = {}) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+  const table = findCaroTableForMember(telegramId);
+  if (!table) return;
+
+  const rawText = String(payload.text ?? '').trim().replace(/\s+/g, ' ');
+  const text = Array.from(rawText).slice(0, 120).join('');
+  if (!text) return;
+
+  const mark = getCaroPlayerMark(table, telegramId);
+  const role = mark || 'spectator';
+  const senderName = mark
+    ? (table.players[mark]?.name || 'Người chơi')
+    : (table.spectators?.get(telegramId)?.name || 'Khán giả');
+
+  const msg = {
+    id: crypto.randomBytes(4).toString('hex'),
+    telegramId,
+    senderName,
+    role,
+    text,
+    createdAt: Date.now()
+  };
+
+  if (!Array.isArray(table.messages)) table.messages = [];
+  table.messages.push(msg);
+  if (table.messages.length > 50) {
+    table.messages.shift();
+  }
+
+  emitCaroChatMessage(table, msg);
 }
 
 // ==================== THEME SYSTEM PHASE 3C ====================
@@ -8989,7 +9201,7 @@ io.on('connection', (socket) => {
   socket.on('caro:getLobby', () => {
     if (socket.authenticated !== true || !socket.telegramId) return;
     socket.emit('caro:lobby', buildCaroLobbyPayload());
-    const t = findCaroTableByUser(socket.telegramId);
+    const t = findCaroTableForMember(socket.telegramId);
     socket.emit('caro:tableState', t ? buildCaroTablePayload(t) : null);
   });
 
@@ -9054,6 +9266,36 @@ io.on('connection', (socket) => {
     enqueueCaroMutation(() => handleCaroSurrender(socket)).catch(error => {
       console.error('❌ Caro surrender error:', error);
       socket.emit('baucua:error', { message: 'Không thể đầu hàng lúc này.' });
+    });
+  });
+
+  socket.on('caro:togglePause', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueCaroMutation(() => handleCaroTogglePause(socket)).catch(error => {
+      console.error('❌ Caro togglePause error:', error);
+      socket.emit('baucua:error', { message: 'Không thể tạm dừng lúc này.' });
+    });
+  });
+
+  socket.on('caro:watchTable', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueCaroMutation(() => handleCaroWatchTable(socket, payload)).catch(error => {
+      console.error('❌ Caro watchTable error:', error);
+      socket.emit('baucua:error', { message: 'Không thể vào xem bàn cờ lúc này.' });
+    });
+  });
+
+  socket.on('caro:leaveWatch', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueCaroMutation(() => handleCaroLeaveWatch(socket)).catch(error => {
+      console.error('❌ Caro leaveWatch error:', error);
+    });
+  });
+
+  socket.on('caro:sendChat', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueCaroMutation(() => handleCaroSendChat(socket, payload)).catch(error => {
+      console.error('❌ Caro sendChat error:', error);
     });
   });
 
