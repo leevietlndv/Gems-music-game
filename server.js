@@ -3562,8 +3562,19 @@ const bauCuaRoom = {
 const pendingCoinLoans = new Map(); // loanId -> { id, fromTelegramId, fromName, toTelegramId, toName, amount, note, createdAt, expiresAt, timer }
 const pendingDebtCollects = new Map(); // collectId -> { id, lenderTelegramId, lenderName, borrowerTelegramId, borrowerName, amount, note, createdAt, expiresAt, timer }
 const bauCuaDanmakuCooldown = new Map(); // telegramId -> lastSentMs
+const bauCuaRecentDanmaku = []; // tối đa 8 comment gần nhất để đồng bộ cho người mới vào
 const BAUCUA_DANMAKU_COOLDOWN_MS = 2000;
 const BAUCUA_DANMAKU_MAX_CHARS = 60;
+const BAUCUA_DANMAKU_MAX_HISTORY = 8;
+const BAUCUA_DANMAKU_TTL_MS = 3 * 60 * 1000;
+
+function getActiveBauCuaDanmakuHistory() {
+  const cutoff = Date.now() - BAUCUA_DANMAKU_TTL_MS;
+  while (bauCuaRecentDanmaku.length > 0 && bauCuaRecentDanmaku[0].createdAt < cutoff) {
+    bauCuaRecentDanmaku.shift();
+  }
+  return [...bauCuaRecentDanmaku];
+}
 let activeTreasureChest = null; // { id, totalCoins, maxRecipients, creatorTelegramId, creatorName, createdAt, claimedUsers: Map<telegramId, share> }
 let bauCuaGameEnabled = true;
 
@@ -3914,6 +3925,7 @@ async function emitBauCuaPersonalSnapshot(socket) {
     enabled: bauCuaGameEnabled
   });
   socket.emit('baucua:debtsSnapshot', await buildDebtsSnapshotForUser(telegramId));
+  socket.emit('baucua:danmakuHistory', getActiveBauCuaDanmakuHistory());
   socket.emit('caro:lobby', buildCaroLobbyPayload());
   const userCaroTable = findCaroTableByUser(telegramId);
   if (userCaroTable) {
@@ -5234,6 +5246,7 @@ async function handleBauCuaGetDebts(socket) {
   const telegramId = String(socket.telegramId || '');
   if (!telegramId) return;
   socket.emit('baucua:debtsSnapshot', await buildDebtsSnapshotForUser(telegramId));
+  socket.emit('baucua:danmakuHistory', getActiveBauCuaDanmakuHistory());
   socket.emit('caro:lobby', buildCaroLobbyPayload());
   const userCaroTable = findCaroTableByUser(telegramId);
   if (userCaroTable) {
@@ -5575,6 +5588,7 @@ async function handleBauCuaSetEnabled(socket, payload = {}) {
       clearTimeout(req.timer);
     }
     pendingDebtCollects.clear();
+    bauCuaRecentDanmaku.length = 0;
     io.to(COMMUNITY_CHAT_ROOM).emit('baucua:loansSnapshot', {
       incomingLoans: [],
       outgoingLoan: null
@@ -9187,13 +9201,19 @@ io.on('connection', (socket) => {
       onlineUsers.get(telegramId)?.name ||
       'Người chơi';
 
-    io.to(COMMUNITY_CHAT_ROOM).emit('baucua:danmaku', {
+    const danmakuItem = {
       id: crypto.randomBytes(4).toString('hex'),
       telegramId,
       senderName,
       text,
       createdAt: now
-    });
+    };
+    bauCuaRecentDanmaku.push(danmakuItem);
+    while (bauCuaRecentDanmaku.length > BAUCUA_DANMAKU_MAX_HISTORY) {
+      bauCuaRecentDanmaku.shift();
+    }
+
+    io.to(COMMUNITY_CHAT_ROOM).emit('baucua:danmaku', danmakuItem);
   });
 
   socket.on('baucua:getDebts', () => {

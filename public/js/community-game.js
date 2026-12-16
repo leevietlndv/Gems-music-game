@@ -162,6 +162,8 @@
     activeCoinAction: null, // { type: 'loan'|'collect', id: string }
     danmakuEnabled: true,
     danmakuLaneNextFreeAt: [0, 0],
+    danmakuQueue: [], // tối đa 8 comment gần nhất, mỗi comment lặp tối đa 4 vòng
+    danmakuPumpTimer: null,
     debtTab: 'owed', // 'owed' | 'iowe'
     debtTarget: null,
     boundSocket: null,
@@ -491,39 +493,113 @@
     if (el.giftReceivedModal) el.giftReceivedModal.hidden = true;
   }
 
-  function spawnDanmakuBullet(payload) {
-    if (!state.danmakuEnabled || !el.danmakuStage || !payload?.text) return;
-    if (state.mode !== 'game' || document.hidden) return;
+  const DANMAKU_MAX_ITEMS = 8;
+  const DANMAKU_MAX_LOOPS = 4;
+  const DANMAKU_LANE_GAP_MS = 2400;
 
-    if (el.danmakuPlaceholder) el.danmakuPlaceholder.hidden = true;
-    const now = Date.now();
-    let lane = 0;
-    if (state.danmakuLaneNextFreeAt[1] < state.danmakuLaneNextFreeAt[0]) {
-      lane = 1;
+  function enqueueDanmakuItem(payload, isLive = true) {
+    if (!payload?.text) return;
+    const id = String(payload.id || `${Date.now()}-${Math.random()}`);
+    if (state.danmakuQueue.some((item) => item.id === id)) return;
+
+    state.danmakuQueue.push({
+      id,
+      telegramId: payload.telegramId || null,
+      senderName: payload.senderName || 'Người chơi',
+      text: String(payload.text),
+      remainingLoops: DANMAKU_MAX_LOOPS,
+      priority: isLive,
+      inFlight: false,
+      lastFinishedAt: 0,
+    });
+
+    while (state.danmakuQueue.length > DANMAKU_MAX_ITEMS) {
+      const dropIdx = state.danmakuQueue.findIndex((item) => !item.inFlight);
+      if (dropIdx >= 0) {
+        state.danmakuQueue.splice(dropIdx, 1);
+      } else {
+        state.danmakuQueue.shift();
+      }
     }
-    state.danmakuLaneNextFreeAt[lane] = now + 1800;
+
+    pumpDanmakuQueue();
+  }
+
+  function launchDanmakuItemOnLane(entry, lane) {
+    if (!el.danmakuStage || !entry) return;
+    if (el.danmakuPlaceholder) el.danmakuPlaceholder.hidden = true;
+
+    const now = Date.now();
+    entry.inFlight = true;
+    entry.priority = false;
+    state.danmakuLaneNextFreeAt[lane] = now + DANMAKU_LANE_GAP_MS;
 
     const stageW = Math.max(240, el.danmakuStage.clientWidth || 320);
     const myId = bridge()?.getTelegramId?.() || state.wallet?.telegramId;
-    const isOwn = Boolean(myId && payload.telegramId && String(payload.telegramId) === String(myId));
+    const isOwn = Boolean(myId && entry.telegramId && String(entry.telegramId) === String(myId));
 
     const item = document.createElement('span');
     item.className = `bc-danmaku-item${isOwn ? ' is-own' : ''}`;
     item.style.top = lane === 0 ? '4px' : '28px';
     item.style.setProperty('--danmaku-stage-w', `${stageW}px`);
-    const textLen = String(payload.text).length;
-    const durationSec = Math.min(9, Math.max(5.5, 5.2 + textLen * 0.055));
+    const textLen = String(entry.text).length;
+    const durationSec = Math.min(10.5, Math.max(7.0, 6.8 + textLen * 0.06));
     item.style.animationDuration = `${durationSec.toFixed(2)}s`;
-    item.innerHTML = `<strong>${escapeHtml(payload.senderName || 'Người chơi')}:</strong> ${escapeHtml(payload.text)}`;
+    item.innerHTML = `<strong>${escapeHtml(entry.senderName)}:</strong> ${escapeHtml(entry.text)}`;
 
     item.addEventListener('animationend', () => {
       item.remove();
-      if (el.danmakuStage && el.danmakuStage.querySelectorAll('.bc-danmaku-item').length === 0) {
+      entry.inFlight = false;
+      entry.lastFinishedAt = Date.now();
+      entry.remainingLoops -= 1;
+      if (entry.remainingLoops <= 0) {
+        state.danmakuQueue = state.danmakuQueue.filter((q) => q.id !== entry.id);
+      }
+      if (
+        el.danmakuStage &&
+        el.danmakuStage.querySelectorAll('.bc-danmaku-item').length === 0 &&
+        state.danmakuQueue.length === 0
+      ) {
         if (el.danmakuPlaceholder) el.danmakuPlaceholder.hidden = false;
       }
+      pumpDanmakuQueue();
     });
 
     el.danmakuStage.appendChild(item);
+  }
+
+  function pumpDanmakuQueue() {
+    if (!state.danmakuEnabled || !el.danmakuStage) return;
+    if (state.mode !== 'game' || document.hidden) return;
+    if (state.danmakuQueue.length === 0) return;
+
+    const now = Date.now();
+    for (let lane = 0; lane < 2; lane += 1) {
+      if (now < state.danmakuLaneNextFreeAt[lane]) continue;
+
+      const candidates = state.danmakuQueue.filter((item) => !item.inFlight && item.remainingLoops > 0);
+      if (candidates.length === 0) break;
+
+      // Ưu tiên comment mới gửi chạy ngay lập tức; sau đó mới tới các comment chạy lặp lại
+      let next = candidates.find((item) => item.priority);
+      if (!next) {
+        candidates.sort((a, b) => a.lastFinishedAt - b.lastFinishedAt);
+        next = candidates[0];
+      }
+      if (!next) break;
+      launchDanmakuItemOnLane(next, lane);
+    }
+
+    if (!state.danmakuPumpTimer && state.danmakuQueue.length > 0) {
+      state.danmakuPumpTimer = setInterval(() => {
+        if (state.danmakuQueue.length === 0) {
+          clearInterval(state.danmakuPumpTimer);
+          state.danmakuPumpTimer = null;
+          return;
+        }
+        pumpDanmakuQueue();
+      }, 900);
+    }
   }
 
   function renderDiceAndOutcome(room, myPlayer) {
@@ -1200,7 +1276,12 @@
     });
 
     sock.on('baucua:danmaku', (payload) => {
-      spawnDanmakuBullet(payload);
+      enqueueDanmakuItem(payload, true);
+    });
+
+    sock.on('baucua:danmakuHistory', (items) => {
+      if (!Array.isArray(items)) return;
+      items.forEach((item) => enqueueDanmakuItem(item, false));
     });
 
     sock.on('baucua:dailyCheckinResult', (res) => {
@@ -1695,12 +1776,16 @@
         el.danmakuStage.classList.toggle('is-muted', !state.danmakuEnabled);
         if (!state.danmakuEnabled) {
           el.danmakuStage.querySelectorAll('.bc-danmaku-item').forEach((node) => node.remove());
+          state.danmakuQueue.forEach((q) => { q.inFlight = false; });
           if (el.danmakuPlaceholder) {
             el.danmakuPlaceholder.textContent = '🔇 Đã tắt chữ chạy (bấm 💬 để bật lại)';
             el.danmakuPlaceholder.hidden = false;
           }
-        } else if (el.danmakuPlaceholder) {
-          el.danmakuPlaceholder.textContent = '💬 Bình luận chạy chữ sẽ lướt ngang tại đây...';
+        } else {
+          if (el.danmakuPlaceholder) {
+            el.danmakuPlaceholder.textContent = '💬 Bình luận chạy chữ sẽ lướt ngang tại đây...';
+          }
+          pumpDanmakuQueue();
         }
       }
     });
