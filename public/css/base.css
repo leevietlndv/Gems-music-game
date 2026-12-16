@@ -3651,12 +3651,14 @@ body[data-theme="christmas"] .community-game-panel {
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
 .bc-debt-row-btn {
-  padding: 6px 10px !important;
+  width: auto !important;
+  flex: 0 0 auto !important;
+  padding: 6px 12px !important;
   border-radius: 8px;
   border: 0;
   background: #ff6b2c;
-  color: #ffffff;
-  font-size: 11px;
+  color: #ffffff !important;
+  font-size: 11.5px;
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
@@ -3924,60 +3926,78 @@ body[data-theme="christmas"] .community-game-panel {
 .caro-board-wrap {
   width: 100%;
   overflow-x: auto;
-  padding: 4px;
+  padding: 5px;
   border-radius: 10px;
-  background: var(--bc-card-bg);
-  border: 1px solid var(--bc-border);
+  background: #d6c7a9;
+  border: 1.5px solid #9c8a68;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.14);
 }
 .caro-board-grid {
   display: grid;
   grid-template-columns: repeat(15, minmax(0, 1fr));
+  grid-template-rows: repeat(15, minmax(0, 1fr));
   gap: 1px;
   width: 100%;
   min-width: 285px;
   aspect-ratio: 1 / 1;
-  background: var(--bc-border);
-  border: 1px solid var(--bc-border);
-  border-radius: 6px;
+  background: #a89878;
+  border: 1px solid #8f7e5e;
+  border-radius: 4px;
   overflow: hidden;
   user-select: none;
   touch-action: manipulation;
 }
 .caro-cell {
   width: 100% !important;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: none !important;
+  max-height: none !important;
+  aspect-ratio: 1 / 1;
   padding: 0 !important;
   margin: 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
-  background: rgba(128, 128, 128, 0.08);
-  display: flex;
+  box-shadow: none !important;
+  transform: none !important;
+  background: #fcfaf2 !important;
+  color: #1e293b !important;
+  display: flex !important;
   align-items: center;
   justify-content: center;
-  font-size: clamp(10px, 2.8vw, 14px);
-  font-weight: 900;
-  line-height: 1;
+  font-size: clamp(10px, 2.8vw, 14px) !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
   cursor: pointer;
+  overflow: hidden;
   position: relative;
 }
+.caro-cell:hover:not(:disabled) {
+  background: #fef3c7 !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+.caro-cell:disabled {
+  opacity: 1 !important;
+  cursor: default;
+}
 .caro-cell.is-x {
-  color: #ef4444;
+  color: #dc2626 !important;
 }
 .caro-cell.is-o {
-  color: #0284c7;
+  color: #2563eb !important;
 }
 .caro-cell.is-preview {
-  background: rgba(245, 158, 11, 0.28);
-  box-shadow: inset 0 0 0 1.5px #f59e0b;
+  background: #fde68a !important;
+  box-shadow: inset 0 0 0 1.5px #d97706 !important;
 }
 .caro-cell.is-last {
-  background: rgba(250, 204, 21, 0.22);
+  background: #fef08a !important;
 }
 .caro-cell.is-win {
-  background: rgba(34, 197, 94, 0.32);
-  box-shadow: inset 0 0 0 1.5px #22c55e;
+  background: #bbf7d0 !important;
+  box-shadow: inset 0 0 0 1.5px #16a34a !important;
 }
 .caro-action-row {
   display: flex;
@@ -3988,6 +4008,11 @@ body[data-theme="christmas"] .community-game-panel {
   flex: 1 1 0;
   padding: 9px 10px;
   font-size: 12.5px;
+}
+.caro-leave-btn {
+  flex: 0 0 auto !important;
+  width: auto !important;
+  padding: 9px 12px !important;
 }
 .caro-confirm-btn {
   background: #16a34a !important;
@@ -4015,4 +4040,7 @@ body[data-theme="christmas"] .community-game-panel {
   min-width: 70px;
   padding: 6px 8px !important;
   font-size: 12px !important;
+  background: var(--bc-card-bg) !important;
+  color: inherit !important;
+  border: 1px solid var(--bc-border) !important;
 }
