@@ -641,6 +641,10 @@
           <span>Cờ Caro</span>
           <span id="caroLobbyCountBadge" class="bc-debt-badge" hidden>0</span>
         </button>
+        <button id="bcTabTienLen" class="bc-game-tab" type="button" role="tab" aria-selected="false">
+          <span class="bc-game-tab-icon" aria-hidden="true">🃏</span>
+          <span>Tiến Lên</span>
+        </button>
       </div>
 
       <div id="bcToastBox" class="bc-toast-box" hidden role="status" aria-live="polite"></div>
@@ -823,6 +827,45 @@
               <button id="caroChatSendBtn" class="bc-primary-btn caro-chat-send-btn" type="button">Gửi</button>
             </div>
           </div>
+        </div>
+      </div>
+
+      <div id="tienLenGameView" class="tl-game-view" hidden>
+        <div class="tl-status-bar">
+          <span id="tlRoundBadge" class="bc-round-pill">Sảnh Tiến Lên · 0/4</span>
+          <span class="bc-phase-pill">Cược 500 Xu</span>
+          <span id="tlTurnTimer" class="bc-timer-hero tl-turn-timer" hidden>⏱ 30s</span>
+        </div>
+
+        <div id="tlOpponentsRow" class="tl-opponents-row"></div>
+
+        <div id="tlTableArea" class="tl-table-area">
+          <div id="tlTableStatus" class="tl-table-status">Bấm Tham gia để ngồi bàn (cần tối thiểu 500 Xu).</div>
+          <div id="tlTableCards" class="tl-table-cards"></div>
+          <div id="tlChopPill" class="tl-chop-pill" hidden></div>
+        </div>
+
+        <div id="tlResultBox" class="bc-podium-box tl-result-box" hidden></div>
+
+        <div id="tlMyHandSection" class="tl-my-hand-section" hidden>
+          <div class="tl-hand-toolbar">
+            <span id="tlMyTurnLabel" class="tl-my-turn-label">Bài của bạn (13 lá)</span>
+            <div class="tl-hand-tools">
+              <button id="tlSortBtn" type="button" class="bc-mini-btn">⇅ Xếp bài</button>
+              <button id="tlClearSelectBtn" type="button" class="bc-mini-btn">↺ Bỏ chọn</button>
+            </div>
+          </div>
+          <div id="tlMyHandWrap" class="tl-my-hand-wrap" role="group" aria-label="Bài trên tay"></div>
+          <div id="tlPlayActions" class="tl-play-actions">
+            <button id="tlPassBtn" type="button" class="bc-clear-btn" disabled>⏭ Bỏ lượt</button>
+            <button id="tlPlayBtn" type="button" class="bc-start-btn" disabled>🃏 Đánh bài</button>
+          </div>
+        </div>
+
+        <div class="bc-match-controls tl-lobby-controls">
+          <button id="tlJoinBtn" type="button" class="bc-primary-btn">✋ Tham gia (500 Xu)</button>
+          <button id="tlStartBtn" type="button" class="bc-start-btn" hidden>🃏 Chia bài</button>
+          <button id="tlLeaveBtn" type="button" class="bc-leave-btn" hidden>🚪 Rời bàn</button>
         </div>
       </div>
 
@@ -1236,8 +1279,10 @@
   <script defer src="/js/effects/christmas-snowfall.js"></script>
   <script defer src="/js/effects/tet-spring.js"></script>
   <script defer src="/js/theme-preview.js"></script>
+  <script defer src="/shared/tienlen-rules.js"></script>
   <script defer src="/js/community-game.js"></script>
   <script defer src="/js/caro-game.js"></script>
+  <script defer src="/js/tienlen-game.js"></script>
   <!-- Logic chính của GEMS Radio -->
   <script type="module" src="/js/app.js"></script>
 </body>

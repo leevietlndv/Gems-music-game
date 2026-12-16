@@ -5,9 +5,11 @@
     titleLabel: document.getElementById('communityChatTitleLabel'),
     tabBauCua: document.getElementById('bcTabBauCua'),
     tabCaro: document.getElementById('bcTabCaro'),
+    tabTienLen: document.getElementById('bcTabTienLen'),
     lobbyCountBadge: document.getElementById('caroLobbyCountBadge'),
     baucuaView: document.getElementById('baucuaGameView'),
     caroView: document.getElementById('caroGameView'),
+    tienLenView: document.getElementById('tienLenGameView'),
     lobbyView: document.getElementById('caroLobbyView'),
     tableView: document.getElementById('caroTableView'),
     createOpenBtn: document.getElementById('caroCreateOpenBtn'),
@@ -99,18 +101,28 @@
   }
 
   function setActiveGameTab(tab) {
-    state.activeTab = tab === 'caro' ? 'caro' : 'baucua';
+    state.activeTab = tab === 'caro' ? 'caro' : tab === 'tienlen' ? 'tienlen' : 'baucua';
     const isCaro = state.activeTab === 'caro';
-    el.tabBauCua?.classList.toggle('is-active', !isCaro);
-    el.tabBauCua?.setAttribute('aria-selected', !isCaro ? 'true' : 'false');
+    const isTienLen = state.activeTab === 'tienlen';
+    const isBauCua = state.activeTab === 'baucua';
+
+    el.tabBauCua?.classList.toggle('is-active', isBauCua);
+    el.tabBauCua?.setAttribute('aria-selected', isBauCua ? 'true' : 'false');
     el.tabCaro?.classList.toggle('is-active', isCaro);
     el.tabCaro?.setAttribute('aria-selected', isCaro ? 'true' : 'false');
+    el.tabTienLen?.classList.toggle('is-active', isTienLen);
+    el.tabTienLen?.setAttribute('aria-selected', isTienLen ? 'true' : 'false');
 
-    if (el.baucuaView) el.baucuaView.hidden = isCaro;
+    if (el.baucuaView) el.baucuaView.hidden = !isBauCua;
     if (el.caroView) el.caroView.hidden = !isCaro;
+    if (el.tienLenView) el.tienLenView.hidden = !isTienLen;
 
     if (el.titleLabel) {
-      el.titleLabel.textContent = isCaro ? '❌⭕ Cờ Caro' : '🎲 Bầu Cua Đại Chiến';
+      el.titleLabel.textContent = isCaro
+        ? '❌⭕ Cờ Caro'
+        : isTienLen
+          ? '🃏 Tiến Lên Miền Nam'
+          : '🎲 Bầu Cua Đại Chiến';
     }
 
     if (isCaro) {
@@ -120,6 +132,10 @@
       }
       renderCaro();
     }
+
+    window.dispatchEvent(new CustomEvent('gems-subgame-tab-changed', {
+      detail: { tab: state.activeTab }
+    }));
   }
 
   function updateTurnTimer() {
@@ -470,6 +486,7 @@
   function wireUIEvents() {
     el.tabBauCua?.addEventListener('click', () => setActiveGameTab('baucua'));
     el.tabCaro?.addEventListener('click', () => setActiveGameTab('caro'));
+    el.tabTienLen?.addEventListener('click', () => setActiveGameTab('tienlen'));
 
     el.createOpenBtn?.addEventListener('click', openCreateModal);
     el.createCloseBtn?.addEventListener('click', closeCreateModal);

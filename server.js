@@ -12,6 +12,7 @@ const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
 // Logic parse YouTube DÙNG CHUNG với client (public/shared/youtube.js) — chỉ sửa ở đó.
 const { getYouTubeVideoId } = require('./public/shared/youtube.js');
+const TienLenRules = require('./public/shared/tienlen-rules.js');
 
 const app = express();
 const server = http.createServer(app);
@@ -5252,6 +5253,7 @@ async function handleBauCuaGetDebts(socket) {
   if (userCaroTable) {
     socket.emit('caro:tableState', buildCaroTablePayload(userCaroTable));
   }
+  emitTienLenPersonalSnapshot(socket);
 }
 
 async function settleDebtRepayment({ borrowerId, lenderId, requestedAmount }) {
@@ -5603,6 +5605,7 @@ async function handleBauCuaSetEnabled(socket, payload = {}) {
     }
 
     await refundAndResetAllCaroTables();
+    await refundAndResetTienLenRoom();
     await broadcastBauCuaRoomState();
   }
 
@@ -6474,6 +6477,806 @@ async function handleCaroSendChat(socket, payload = {}) {
   }
 
   emitCaroChatMessage(table, msg);
+}
+
+// ==================== COMMUNITY GAME: TIẾN LÊN MIỀN NAM (2–4 NGƯỜI, 500 XU) ====================
+const TIENLEN_MAX_PLAYERS = 4;
+const TIENLEN_MIN_PLAYERS = 2;
+const TIENLEN_BET_AMOUNT = 500;
+const TIENLEN_TURN_DURATION_MS = 30 * 1000;
+
+let tienLenMutationQueue = Promise.resolve();
+function enqueueTienLenMutation(task) {
+  const run = tienLenMutationQueue.then(task, task);
+  tienLenMutationQueue = run.catch(() => {});
+  return run;
+}
+
+const tienLenRoom = {
+  phase: 'lobby', // lobby | playing | finished
+  roundNumber: 0,
+  hostTelegramId: null,
+  players: new Map(), // telegramId -> { telegramId, name, avatarUrl, joinedAt, balance, hand, passed, finishRank, betEscrow }
+  seatOrder: [], // telegramId[] theo thứ tự ngồi bàn
+  finishOrder: [], // telegramId[] theo thứ tự về Nhất/Nhì/Ba/Bét
+  tableCards: [],
+  tableOwnerTelegramId: null,
+  pendingChop: null, // { victimTelegramId, totalPenalty, lastLabel }
+  turnTelegramId: null,
+  turnEndsAt: null,
+  turnTimer: null,
+  turnToken: 0,
+  lastActionText: 'Bấm Tham gia để ngồi bàn (cần tối thiểu 500 Xu).',
+  lastResult: null,
+};
+
+function clearTienLenTurnTimer() {
+  if (tienLenRoom.turnTimer) {
+    clearTimeout(tienLenRoom.turnTimer);
+    tienLenRoom.turnTimer = null;
+  }
+  tienLenRoom.turnEndsAt = null;
+  tienLenRoom.turnToken += 1;
+}
+
+function scheduleTienLenTurnTimeout() {
+  clearTienLenTurnTimer();
+  const token = tienLenRoom.turnToken;
+  const expectedTurnId = tienLenRoom.turnTelegramId;
+  if (!expectedTurnId || tienLenRoom.phase !== 'playing') return;
+
+  tienLenRoom.turnEndsAt = Date.now() + TIENLEN_TURN_DURATION_MS;
+  tienLenRoom.turnTimer = setTimeout(() => {
+    tienLenRoom.turnTimer = null;
+    enqueueTienLenMutation(async () => {
+      if (token !== tienLenRoom.turnToken || tienLenRoom.phase !== 'playing') return;
+      if (tienLenRoom.turnTelegramId !== expectedTurnId) return;
+      await handleTienLenAutoTurn(expectedTurnId);
+    }).catch(err => {
+      console.error('❌ Tiến Lên turn timeout error:', err);
+    });
+  }, TIENLEN_TURN_DURATION_MS);
+}
+
+function buildTienLenPublicPayload() {
+  const seatIds = tienLenRoom.seatOrder.filter(id => tienLenRoom.players.has(id));
+  const players = seatIds.map((id, idx) => {
+    const p = tienLenRoom.players.get(id);
+    return {
+      seat: idx + 1,
+      telegramId: p.telegramId,
+      name: p.name,
+      avatarUrl: p.avatarUrl || null,
+      balance: Number(p.balance) || 0,
+      handCount: Array.isArray(p.hand) ? p.hand.length : 0,
+      passed: Boolean(p.passed),
+      finishRank: p.finishRank || null,
+      isHost: p.telegramId === tienLenRoom.hostTelegramId,
+    };
+  });
+
+  return {
+    phase: tienLenRoom.phase,
+    roundNumber: tienLenRoom.roundNumber,
+    maxPlayers: TIENLEN_MAX_PLAYERS,
+    minPlayers: TIENLEN_MIN_PLAYERS,
+    betAmount: TIENLEN_BET_AMOUNT,
+    hostTelegramId: tienLenRoom.hostTelegramId,
+    players,
+    finishOrder: [...tienLenRoom.finishOrder],
+    tableCards: [...tienLenRoom.tableCards],
+    tableOwnerTelegramId: tienLenRoom.tableOwnerTelegramId,
+    pendingChopPenalty: tienLenRoom.pendingChop ? tienLenRoom.pendingChop.totalPenalty : 0,
+    turnTelegramId: tienLenRoom.turnTelegramId,
+    turnEndsAt: tienLenRoom.turnEndsAt,
+    lastActionText: tienLenRoom.lastActionText,
+    lastResult: tienLenRoom.lastResult,
+    serverNow: Date.now(),
+  };
+}
+
+function emitTienLenPersonalSnapshot(socket) {
+  const telegramId = String(socket?.telegramId || '');
+  if (!telegramId) return;
+  socket.emit('tienlen:state', buildTienLenPublicPayload());
+  const p = tienLenRoom.players.get(telegramId);
+  socket.emit('tienlen:hand', {
+    cards: p && Array.isArray(p.hand) ? [...p.hand] : []
+  });
+}
+
+function broadcastTienLenStateAndHands() {
+  const publicPayload = buildTienLenPublicPayload();
+  io.to(COMMUNITY_CHAT_ROOM).emit('tienlen:state', publicPayload);
+  for (const [id, p] of tienLenRoom.players.entries()) {
+    io.to(`myplaylist:${id}`).emit('tienlen:hand', {
+      cards: Array.isArray(p.hand) ? [...p.hand] : []
+    });
+  }
+}
+
+async function applyCoinPenaltyWithDebt(loserId, winnerId, amount) {
+  const fee = Math.max(0, Math.floor(Number(amount) || 0));
+  if (!loserId || !winnerId || loserId === winnerId || fee <= 0) {
+    return { paid: 0, debtAdded: 0 };
+  }
+
+  const client = await pool.connect();
+  let loserBalance = 0;
+  let winnerBalance = 0;
+  let actualPaid = 0;
+  let debtAdded = 0;
+
+  try {
+    await client.query('BEGIN');
+    const orderedIds = [loserId, winnerId].sort();
+    for (const id of orderedIds) {
+      await ensureGameWallet(id, client);
+    }
+    await client.query(`
+      SELECT telegram_id
+      FROM game_wallets
+      WHERE telegram_id = ANY($1::text[])
+      ORDER BY telegram_id ASC
+      FOR UPDATE
+    `, [orderedIds]);
+
+    const loserRes = await client.query(`
+      SELECT balance
+      FROM game_wallets
+      WHERE telegram_id = $1
+    `, [loserId]);
+    const currentBalance = Math.max(0, Number(loserRes.rows[0]?.balance) || 0);
+    actualPaid = Math.min(currentBalance, fee);
+    debtAdded = Math.max(0, fee - actualPaid);
+
+    if (actualPaid > 0) {
+      const deb = await client.query(`
+        UPDATE game_wallets
+        SET balance = balance - $2, updated_at = CURRENT_TIMESTAMP
+        WHERE telegram_id = $1
+        RETURNING balance
+      `, [loserId, actualPaid]);
+      loserBalance = Math.max(0, Number(deb.rows[0]?.balance) || 0);
+
+      const cred = await client.query(`
+        UPDATE game_wallets
+        SET balance = balance + $2, total_won = total_won + $2, updated_at = CURRENT_TIMESTAMP
+        WHERE telegram_id = $1
+        RETURNING balance
+      `, [winnerId, actualPaid]);
+      winnerBalance = Math.max(0, Number(cred.rows[0]?.balance) || 0);
+    } else {
+      loserBalance = currentBalance;
+      const winRes = await client.query(`SELECT balance FROM game_wallets WHERE telegram_id = $1`, [winnerId]);
+      winnerBalance = Math.max(0, Number(winRes.rows[0]?.balance) || 0);
+    }
+
+    if (debtAdded > 0) {
+      await client.query(`
+        INSERT INTO game_coin_debts (lender_telegram_id, borrower_telegram_id, amount, updated_at)
+        VALUES ($1, $2, $3)
+        ON CONFLICT (lender_telegram_id, borrower_telegram_id)
+        DO UPDATE SET
+          amount = game_coin_debts.amount + EXCLUDED.amount,
+          updated_at = CURRENT_TIMESTAMP
+      `, [winnerId, loserId, debtAdded]);
+    }
+
+    await client.query('COMMIT');
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  const lp = tienLenRoom.players.get(loserId);
+  if (lp) lp.balance = loserBalance;
+  const wp = tienLenRoom.players.get(winnerId);
+  if (wp) wp.balance = winnerBalance;
+  const bcL = bauCuaRoom.players.get(loserId);
+  if (bcL) bcL.balance = loserBalance;
+  const bcW = bauCuaRoom.players.get(winnerId);
+  if (bcW) bcW.balance = winnerBalance;
+
+  io.to(`myplaylist:${loserId}`).emit('baucua:wallet', { telegramId: loserId, balance: loserBalance });
+  io.to(`myplaylist:${winnerId}`).emit('baucua:wallet', { telegramId: winnerId, balance: winnerBalance });
+
+  if (debtAdded > 0) {
+    await emitDebtsSnapshotToUser(loserId);
+    await emitDebtsSnapshotToUser(winnerId);
+  }
+
+  return { paid: actualPaid, debtAdded };
+}
+
+async function settlePendingTienLenChop() {
+  const chop = tienLenRoom.pendingChop;
+  const winnerId = tienLenRoom.tableOwnerTelegramId;
+  tienLenRoom.pendingChop = null;
+  if (!chop || !winnerId || chop.victimTelegramId === winnerId) return null;
+
+  const { paid, debtAdded } = await applyCoinPenaltyWithDebt(
+    chop.victimTelegramId,
+    winnerId,
+    chop.totalPenalty
+  );
+  const victimName = tienLenRoom.players.get(chop.victimTelegramId)?.name || 'Người chơi';
+  const winnerName = tienLenRoom.players.get(winnerId)?.name || 'Người chơi';
+  const debtNote = debtAdded > 0 ? ` (ghi Sổ Nợ ${formatCoinVi(debtAdded)} Xu)` : '';
+  const summary = `⚡ ${winnerName} chặt ${victimName}: +${formatCoinVi(chop.totalPenalty)} Xu${debtNote}!`;
+  io.to(COMMUNITY_CHAT_ROOM).emit('tienlen:toast', { type: 'info', message: summary });
+  return { victimName, winnerName, amount: chop.totalPenalty, paid, debtAdded, summary };
+}
+
+async function evictZeroBalanceTienLenPlayers() {
+  const ids = Array.from(tienLenRoom.players.keys());
+  if (ids.length === 0) return;
+  const profiles = await fetchTelegramUserProfiles(ids);
+  for (const id of ids) {
+    const p = tienLenRoom.players.get(id);
+    if (!p) continue;
+    const bal = profiles.has(id) ? Number(profiles.get(id).balance || 0) : Number(p.balance || 0);
+    p.balance = bal;
+    if (bal <= 0) {
+      tienLenRoom.players.delete(id);
+      tienLenRoom.seatOrder = tienLenRoom.seatOrder.filter(x => x !== id);
+      io.to(`myplaylist:${id}`).emit('tienlen:hand', { cards: [] });
+      io.to(`myplaylist:${id}`).emit('tienlen:toast', {
+        type: 'info',
+        message: '💸 Bạn còn 0 Xu nên đã được đưa ra làm khán giả. Có Xu lại hãy bấm Tham gia nhé!'
+      });
+    }
+  }
+  if (tienLenRoom.hostTelegramId && !tienLenRoom.players.has(tienLenRoom.hostTelegramId)) {
+    tienLenRoom.hostTelegramId = tienLenRoom.seatOrder[0] || null;
+  }
+}
+
+async function finishTienLenRound({ winType = 'normal', instantWinnerId = null, instantLabel = '' } = {}) {
+  clearTienLenTurnTimer();
+  const chopLog = await settlePendingTienLenChop();
+
+  const seatIds = tienLenRoom.seatOrder.filter(id => tienLenRoom.players.has(id));
+  const penaltyNotes = [];
+  if (chopLog?.summary) penaltyNotes.push(chopLog.summary);
+
+  const payouts = new Map(); // telegramId -> escrowReturn
+
+  if (winType === 'instant' && instantWinnerId) {
+    // Tới trắng: hoàn lại cược bàn cho tất cả, mỗi người còn lại trả 500 Xu cho người tới trắng
+    for (const id of seatIds) {
+      payouts.set(id, TIENLEN_BET_AMOUNT);
+    }
+    tienLenRoom.finishOrder = [instantWinnerId, ...seatIds.filter(id => id !== instantWinnerId)];
+  } else {
+    // Thêm người cuối cùng còn bài vào cuối bảng
+    for (const id of seatIds) {
+      if (!tienLenRoom.finishOrder.includes(id)) {
+        tienLenRoom.finishOrder.push(id);
+      }
+    }
+    const order = tienLenRoom.finishOrder;
+    const n = order.length;
+    if (n >= 2) {
+      const firstId = order[0];
+      const lastId = order[n - 1];
+      payouts.set(firstId, TIENLEN_BET_AMOUNT * 2); // 500 vốn + 500 của Bét
+      payouts.set(lastId, 0);
+      if (n === 3) {
+        payouts.set(order[1], TIENLEN_BET_AMOUNT); // Nhì hòa
+      } else if (n >= 4) {
+        payouts.set(order[1], Math.floor(TIENLEN_BET_AMOUNT * 1.5)); // Nhì +250
+        payouts.set(order[2], Math.floor(TIENLEN_BET_AMOUNT * 0.5)); // Ba -250
+      }
+    }
+  }
+
+  // Trả escrow thắng/thua cược bàn vào game_wallets
+  for (const [id, retAmount] of payouts.entries()) {
+    const p = tienLenRoom.players.get(id);
+    if (!p) continue;
+    p.betEscrow = 0;
+    if (retAmount > 0) {
+      await ensureGameWallet(id);
+      const isWinner = id === tienLenRoom.finishOrder[0];
+      const res = await pool.query(`
+        UPDATE game_wallets
+        SET
+          balance = balance + $2,
+          matches_won = matches_won + $3,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE telegram_id = $1
+        RETURNING balance, matches_won AS "matchesWon"
+      `, [id, retAmount, isWinner ? 1 : 0]);
+      p.balance = Math.max(0, Number(res.rows[0]?.balance) || p.balance);
+      io.to(`myplaylist:${id}`).emit('baucua:wallet', {
+        telegramId: id,
+        balance: p.balance,
+        matchesWon: Number(res.rows[0]?.matchesWon) || 0
+      });
+    }
+  }
+
+  const firstWinnerId = tienLenRoom.finishOrder[0];
+  const firstWinnerName = tienLenRoom.players.get(firstWinnerId)?.name || 'Người thắng';
+
+  if (winType === 'instant' && instantWinnerId) {
+    for (const id of seatIds) {
+      if (id === instantWinnerId) continue;
+      const p = tienLenRoom.players.get(id);
+      const { debtAdded } = await applyCoinPenaltyWithDebt(id, instantWinnerId, TIENLEN_BET_AMOUNT);
+      const debtText = debtAdded > 0 ? ` (Sổ nợ +${formatCoinVi(debtAdded)})` : '';
+      penaltyNotes.push(`🌟 ${p?.name || 'Người chơi'} thua Tới trắng (-${formatCoinVi(TIENLEN_BET_AMOUNT)} Xu${debtText})`);
+    }
+  } else {
+    // Phạt thối heo / thối hàng trên bài còn lại cho người về Nhất
+    for (const id of seatIds) {
+      if (id === firstWinnerId) continue;
+      const p = tienLenRoom.players.get(id);
+      if (!p || !Array.isArray(p.hand) || p.hand.length === 0) continue;
+      const deadwood = TienLenRules.calculateDeadwoodPenalty(p.hand);
+      if (deadwood.total > 0) {
+        const { debtAdded } = await applyCoinPenaltyWithDebt(id, firstWinnerId, deadwood.total);
+        const debtText = debtAdded > 0 ? ` · Sổ nợ +${formatCoinVi(debtAdded)}` : '';
+        penaltyNotes.push(`🐷 ${p.name}: ${deadwood.details.join(', ')} → ${firstWinnerName} (+${formatCoinVi(deadwood.total)} Xu${debtText})`);
+      }
+    }
+  }
+
+  const rankings = tienLenRoom.finishOrder.map((id, idx) => {
+    const p = tienLenRoom.players.get(id);
+    const escrowNet = (payouts.get(id) ?? 0) - TIENLEN_BET_AMOUNT;
+    return {
+      rank: idx + 1,
+      telegramId: id,
+      name: p?.name || 'Người chơi',
+      netEscrow: escrowNet,
+      remainingCards: p?.hand?.length || 0,
+    };
+  });
+
+  tienLenRoom.phase = 'finished';
+  tienLenRoom.turnTelegramId = null;
+  tienLenRoom.lastResult = {
+    roundNumber: tienLenRoom.roundNumber,
+    winType,
+    instantLabel,
+    rankings,
+    penaltyNotes,
+    settledAt: Date.now(),
+  };
+  tienLenRoom.lastActionText = winType === 'instant'
+    ? `🌟 ${firstWinnerName} TỚI TRẮNG (${instantLabel})!`
+    : `🏆 Ván #${tienLenRoom.roundNumber} kết thúc! ${firstWinnerName} về Nhất.`;
+
+  await evictZeroBalanceTienLenPlayers();
+  broadcastTienLenStateAndHands();
+}
+
+function getNextActiveTienLenTurnId(fromId, { ignorePassed = false } = {}) {
+  const order = tienLenRoom.seatOrder.filter(id => {
+    const p = tienLenRoom.players.get(id);
+    return p && Array.isArray(p.hand) && p.hand.length > 0;
+  });
+  if (order.length === 0) return null;
+  const startIdx = Math.max(0, order.indexOf(fromId));
+  for (let step = 1; step <= order.length; step++) {
+    const candId = order[(startIdx + step) % order.length];
+    const p = tienLenRoom.players.get(candId);
+    if (!p) continue;
+    if (ignorePassed || !p.passed) return candId;
+  }
+  return null;
+}
+
+async function advanceTienLenTurnOrNewCircle(actingId) {
+  const activeWithCards = tienLenRoom.seatOrder.filter(id => {
+    const p = tienLenRoom.players.get(id);
+    return p && Array.isArray(p.hand) && p.hand.length > 0;
+  });
+
+  if (activeWithCards.length <= 1) {
+    await finishTienLenRound({ winType: 'normal' });
+    return;
+  }
+
+  const nextId = getNextActiveTienLenTurnId(actingId, { ignorePassed: false });
+  if (!nextId || nextId === tienLenRoom.tableOwnerTelegramId) {
+    // Đã hết vòng: nếu người đánh bộ bàn hiện tại vẫn còn bài thì giữ lượt mở vòng mới;
+    // nếu họ đã hết bài thì chuyển quyền mở vòng mới cho người kế tiếp chưa hết bài!
+    await settlePendingTienLenChop();
+    for (const p of tienLenRoom.players.values()) {
+      p.passed = false;
+    }
+    const owner = tienLenRoom.players.get(tienLenRoom.tableOwnerTelegramId);
+    const openerId = owner && owner.hand.length > 0
+      ? owner.telegramId
+      : getNextActiveTienLenTurnId(tienLenRoom.tableOwnerTelegramId, { ignorePassed: true });
+
+    tienLenRoom.tableCards = [];
+    tienLenRoom.tableOwnerTelegramId = null;
+    tienLenRoom.turnTelegramId = openerId;
+    const openerName = tienLenRoom.players.get(openerId)?.name || 'Người chơi';
+    tienLenRoom.lastActionText = `🔄 Vòng mới! Đến lượt ${openerName} đánh tự do.`;
+    scheduleTienLenTurnTimeout();
+    broadcastTienLenStateAndHands();
+    return;
+  }
+
+  tienLenRoom.turnTelegramId = nextId;
+  scheduleTienLenTurnTimeout();
+  broadcastTienLenStateAndHands();
+}
+
+async function handleTienLenAutoTurn(playerId) {
+  if (tienLenRoom.phase !== 'playing' || tienLenRoom.turnTelegramId !== playerId) return;
+  const player = tienLenRoom.players.get(playerId);
+  if (!player || player.hand.length === 0) return;
+
+  if (tienLenRoom.tableCards.length === 0) {
+    const lowest = TienLenRules.pickLowestSingle(player.hand);
+    if (lowest.length > 0) {
+      await executeTienLenPlay(player, lowest, { isAuto: true });
+      return;
+    }
+  }
+
+  player.passed = true;
+  tienLenRoom.lastActionText = `⏱ ${player.name} hết giờ nên tự động Bỏ lượt.`;
+  await advanceTienLenTurnOrNewCircle(playerId);
+}
+
+async function executeTienLenPlay(player, rawCardIds, { isAuto = false } = {}) {
+  const handSet = new Set(player.hand);
+  const cleanIds = [];
+  for (const id of rawCardIds) {
+    const parsed = TienLenRules.parseCard(id);
+    if (!parsed || !handSet.has(parsed.id) || cleanIds.includes(parsed.id)) {
+      return { ok: false, message: 'Lá bài không hợp lệ hoặc không có trên tay bạn.' };
+    }
+    cleanIds.push(parsed.id);
+  }
+
+  const check = TienLenRules.canBeat(cleanIds, tienLenRoom.tableCards);
+  if (!check.ok) {
+    return { ok: false, message: check.reason };
+  }
+
+  // Ghi nhận chặt heo / chặt hàng
+  if (check.isChop && tienLenRoom.tableOwnerTelegramId && tienLenRoom.tableOwnerTelegramId !== player.telegramId) {
+    const prevTopCombo = TienLenRules.classifyCombo(tienLenRoom.tableCards);
+    const chopFee = TienLenRules.getChopPenaltyValue(prevTopCombo);
+    const prevTotal = tienLenRoom.pendingChop ? tienLenRoom.pendingChop.totalPenalty : 0;
+    tienLenRoom.pendingChop = {
+      victimTelegramId: tienLenRoom.tableOwnerTelegramId,
+      totalPenalty: prevTotal + chopFee,
+    };
+  } else if (tienLenRoom.tableCards.length === 0) {
+    tienLenRoom.pendingChop = null;
+  }
+
+  // Rút bài khỏi tay
+  const playedSet = new Set(check.combo.cards);
+  player.hand = player.hand.filter(id => !playedSet.has(id));
+  player.passed = false;
+  tienLenRoom.tableCards = check.combo.cards;
+  tienLenRoom.tableOwnerTelegramId = player.telegramId;
+
+  const prefix = isAuto ? '⏱ Tự đánh: ' : '';
+  tienLenRoom.lastActionText = `${prefix}${player.name} đánh ${check.combo.cards.join(' ')}`;
+
+  if (player.hand.length === 0 && !tienLenRoom.finishOrder.includes(player.telegramId)) {
+    tienLenRoom.finishOrder.push(player.telegramId);
+    player.finishRank = tienLenRoom.finishOrder.length;
+    tienLenRoom.lastActionText = `🎉 ${player.name} đã hết bài (Hạng #${player.finishRank})!`;
+    if (tienLenRoom.pendingChop) {
+      await settlePendingTienLenChop();
+    }
+  }
+
+  await advanceTienLenTurnOrNewCircle(player.telegramId);
+  return { ok: true };
+}
+
+async function handleTienLenJoin(socket) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+
+  if (!bauCuaGameEnabled) {
+    socket.emit('baucua:error', { message: '🔒 Game hiện đang tạm khóa bởi Owner.' });
+    return;
+  }
+
+  if (tienLenRoom.players.has(telegramId)) {
+    emitTienLenPersonalSnapshot(socket);
+    return;
+  }
+
+  if (tienLenRoom.phase === 'playing') {
+    socket.emit('baucua:error', { message: 'Ván Tiến Lên đang diễn ra, vui lòng đợi ván sau!' });
+    return;
+  }
+
+  if (tienLenRoom.players.size >= TIENLEN_MAX_PLAYERS) {
+    socket.emit('baucua:error', { message: `Bàn Tiến Lên đã đủ tối đa ${TIENLEN_MAX_PLAYERS} người!` });
+    return;
+  }
+
+  const wallet = await ensureGameWallet(telegramId);
+  if (wallet.balance < TIENLEN_BET_AMOUNT) {
+    socket.emit('baucua:error', {
+      message: `Cần tối thiểu ${formatCoinVi(TIENLEN_BET_AMOUNT)} Xu để vào bàn Tiến Lên (hiện có ${formatCoinVi(wallet.balance)} Xu).`
+    });
+    return;
+  }
+
+  const profiles = await fetchTelegramUserProfiles([telegramId]);
+  const profile = profiles.get(telegramId);
+
+  tienLenRoom.players.set(telegramId, {
+    telegramId,
+    name: profile?.name || 'Người chơi',
+    avatarUrl: profile?.avatarUrl || null,
+    joinedAt: Date.now(),
+    balance: wallet.balance,
+    hand: [],
+    passed: false,
+    finishRank: null,
+    betEscrow: 0,
+  });
+  tienLenRoom.seatOrder.push(telegramId);
+
+  if (!tienLenRoom.hostTelegramId || !tienLenRoom.players.has(tienLenRoom.hostTelegramId)) {
+    tienLenRoom.hostTelegramId = telegramId;
+  }
+
+  tienLenRoom.lastActionText = `✋ ${profile?.name || 'Người chơi'} đã ngồi vào bàn (${tienLenRoom.players.size}/${TIENLEN_MAX_PLAYERS}).`;
+  broadcastTienLenStateAndHands();
+}
+
+async function handleTienLenLeave(socket) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+  const player = tienLenRoom.players.get(telegramId);
+  if (!player) return;
+
+  if (tienLenRoom.phase === 'playing' && player.hand.length > 0) {
+    socket.emit('baucua:error', { message: 'Ván đang đánh, không thể rời bàn giữa chừng!' });
+    return;
+  }
+
+  tienLenRoom.players.delete(telegramId);
+  tienLenRoom.seatOrder = tienLenRoom.seatOrder.filter(id => id !== telegramId);
+  if (tienLenRoom.hostTelegramId === telegramId) {
+    tienLenRoom.hostTelegramId = tienLenRoom.seatOrder[0] || null;
+  }
+  if (tienLenRoom.players.size === 0) {
+    clearTienLenTurnTimer();
+    tienLenRoom.phase = 'lobby';
+    tienLenRoom.tableCards = [];
+    tienLenRoom.tableOwnerTelegramId = null;
+    tienLenRoom.finishOrder = [];
+    tienLenRoom.lastActionText = 'Bấm Tham gia để ngồi bàn (cần tối thiểu 500 Xu).';
+  }
+  socket.emit('tienlen:hand', { cards: [] });
+  broadcastTienLenStateAndHands();
+}
+
+async function handleTienLenStartMatch(socket) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+
+  if (!bauCuaGameEnabled) {
+    socket.emit('baucua:error', { message: '🔒 Game hiện đang tạm khóa bởi Owner.' });
+    return;
+  }
+
+  if (tienLenRoom.phase === 'playing') {
+    socket.emit('baucua:error', { message: 'Ván bài đang diễn ra rồi!' });
+    return;
+  }
+
+  const isHost = tienLenRoom.hostTelegramId === telegramId;
+  const isAdminOrOwner = socket.isAdmin === true || socket.adminRole === 'owner';
+  if (!isHost && !isAdminOrOwner) {
+    socket.emit('baucua:error', { message: 'Chỉ Chủ bàn hoặc Admin/Owner mới có quyền Chia bài!' });
+    return;
+  }
+
+  await evictZeroBalanceTienLenPlayers();
+  const seatIds = tienLenRoom.seatOrder.filter(id => tienLenRoom.players.has(id));
+  if (seatIds.length < TIENLEN_MIN_PLAYERS) {
+    socket.emit('baucua:error', { message: `Cần ít nhất ${TIENLEN_MIN_PLAYERS} người có từ ${formatCoinVi(TIENLEN_BET_AMOUNT)} Xu trở lên để bắt đầu!` });
+    return;
+  }
+
+  // Kiểm tra tất cả đủ 500 Xu và trừ trước escrow
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const sortedIds = [...seatIds].sort();
+    for (const id of sortedIds) {
+      await ensureGameWallet(id, client);
+    }
+    const checkRes = await client.query(`
+      SELECT telegram_id AS "telegramId", balance
+      FROM game_wallets
+      WHERE telegram_id = ANY($1::text[])
+      ORDER BY telegram_id ASC
+      FOR UPDATE
+    `, [sortedIds]);
+
+    const lacking = [];
+    for (const row of checkRes.rows) {
+      const bal = Math.max(0, Number(row.balance) || 0);
+      if (bal < TIENLEN_BET_AMOUNT) {
+        const name = tienLenRoom.players.get(String(row.telegramId))?.name || 'Người chơi';
+        lacking.push(`${name} (${formatCoinVi(bal)} Xu)`);
+      }
+    }
+    if (lacking.length > 0) {
+      await client.query('ROLLBACK');
+      socket.emit('baucua:error', { message: `Chưa đủ ${formatCoinVi(TIENLEN_BET_AMOUNT)} Xu: ${lacking.join(', ')}` });
+      return;
+    }
+
+    for (const id of sortedIds) {
+      const deb = await client.query(`
+        UPDATE game_wallets
+        SET balance = balance - $2, updated_at = CURRENT_TIMESTAMP
+        WHERE telegram_id = $1
+        RETURNING balance
+      `, [id, TIENLEN_BET_AMOUNT]);
+      const p = tienLenRoom.players.get(id);
+      if (p) {
+        p.balance = Math.max(0, Number(deb.rows[0]?.balance) || 0);
+        p.betEscrow = TIENLEN_BET_AMOUNT;
+      }
+    }
+    await client.query('COMMIT');
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    throw err;
+  } finally {
+    client.release();
+  }
+
+  for (const id of seatIds) {
+    const p = tienLenRoom.players.get(id);
+    if (p) {
+      io.to(`myplaylist:${id}`).emit('baucua:wallet', { telegramId: id, balance: p.balance });
+    }
+  }
+
+  // Trộn 52 lá chuẩn bằng crypto.randomInt
+  const deck = TienLenRules.createDeck();
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(0, i + 1);
+    const tmp = deck[i];
+    deck[i] = deck[j];
+    deck[j] = tmp;
+  }
+
+  tienLenRoom.roundNumber += 1;
+  tienLenRoom.phase = 'playing';
+  tienLenRoom.finishOrder = [];
+  tienLenRoom.tableCards = [];
+  tienLenRoom.tableOwnerTelegramId = null;
+  tienLenRoom.pendingChop = null;
+  tienLenRoom.lastResult = null;
+
+  for (let i = 0; i < seatIds.length; i++) {
+    const p = tienLenRoom.players.get(seatIds[i]);
+    if (!p) continue;
+    p.hand = TienLenRules.sortCards(deck.slice(i * 13, (i + 1) * 13));
+    p.passed = false;
+    p.finishRank = null;
+  }
+
+  // Kiểm tra Tới trắng
+  for (const id of seatIds) {
+    const p = tienLenRoom.players.get(id);
+    const instant = p ? TienLenRules.detectInstantWin(p.hand) : null;
+    if (instant) {
+      await finishTienLenRound({
+        winType: 'instant',
+        instantWinnerId: id,
+        instantLabel: instant.label,
+      });
+      return;
+    }
+  }
+
+  // Chọn người đi trước (ai cầm 3♠ hoặc người có lá nhỏ nhất)
+  let starterId = seatIds[0];
+  let bestScore = Infinity;
+  for (const id of seatIds) {
+    const p = tienLenRoom.players.get(id);
+    const firstCard = p?.hand?.[0] ? TienLenRules.parseCard(p.hand[0]) : null;
+    if (firstCard && firstCard.score < bestScore) {
+      bestScore = firstCard.score;
+      starterId = id;
+    }
+  }
+
+  tienLenRoom.turnTelegramId = starterId;
+  const starterName = tienLenRoom.players.get(starterId)?.name || 'Người chơi';
+  tienLenRoom.lastActionText = `🃏 Đã chia bài ván #${tienLenRoom.roundNumber}! ${starterName} đánh trước.`;
+  scheduleTienLenTurnTimeout();
+  broadcastTienLenStateAndHands();
+}
+
+async function handleTienLenPlayCards(socket, payload = {}) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+  if (tienLenRoom.phase !== 'playing' || tienLenRoom.turnTelegramId !== telegramId) {
+    socket.emit('baucua:error', { message: 'Chưa tới lượt đánh của bạn!' });
+    return;
+  }
+  const player = tienLenRoom.players.get(telegramId);
+  if (!player) return;
+
+  const cards = Array.isArray(payload.cards) ? payload.cards : [];
+  const res = await executeTienLenPlay(player, cards, { isAuto: false });
+  if (!res.ok) {
+    socket.emit('baucua:error', { message: res.message });
+  }
+}
+
+async function handleTienLenPass(socket) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+  if (tienLenRoom.phase !== 'playing' || tienLenRoom.turnTelegramId !== telegramId) {
+    socket.emit('baucua:error', { message: 'Chưa tới lượt của bạn!' });
+    return;
+  }
+  if (tienLenRoom.tableCards.length === 0) {
+    socket.emit('baucua:error', { message: 'Bạn đang mở vòng mới, phải đánh ít nhất 1 lá!' });
+    return;
+  }
+  const player = tienLenRoom.players.get(telegramId);
+  if (!player) return;
+
+  player.passed = true;
+  tienLenRoom.lastActionText = `⏭ ${player.name} Bỏ lượt.`;
+  await advanceTienLenTurnOrNewCircle(telegramId);
+}
+
+async function refundAndResetTienLenRoom() {
+  clearTienLenTurnTimer();
+  if (tienLenRoom.phase === 'playing') {
+    for (const p of tienLenRoom.players.values()) {
+      if (p.betEscrow > 0) {
+        const res = await pool.query(`
+          UPDATE game_wallets
+          SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP
+          WHERE telegram_id = $1
+          RETURNING balance, matches_won AS "matchesWon"
+        `, [p.telegramId, p.betEscrow]);
+        const newBal = Math.max(0, Number(res.rows[0]?.balance) || p.balance);
+        io.to(`myplaylist:${p.telegramId}`).emit('baucua:wallet', {
+          telegramId: p.telegramId,
+          balance: newBal,
+          matchesWon: Number(res.rows[0]?.matchesWon) || 0
+        });
+      }
+      io.to(`myplaylist:${p.telegramId}`).emit('tienlen:hand', { cards: [] });
+    }
+  }
+  tienLenRoom.players.clear();
+  tienLenRoom.seatOrder = [];
+  tienLenRoom.finishOrder = [];
+  tienLenRoom.hostTelegramId = null;
+  tienLenRoom.phase = 'lobby';
+  tienLenRoom.tableCards = [];
+  tienLenRoom.tableOwnerTelegramId = null;
+  tienLenRoom.pendingChop = null;
+  tienLenRoom.turnTelegramId = null;
+  tienLenRoom.lastResult = null;
+  tienLenRoom.lastActionText = '🔒 Game đã tạm khóa bởi Owner.';
+  io.to(COMMUNITY_CHAT_ROOM).emit('tienlen:state', buildTienLenPublicPayload());
 }
 
 // ==================== THEME SYSTEM PHASE 3C ====================
@@ -9355,6 +10158,51 @@ io.on('connection', (socket) => {
     if (socket.authenticated !== true || !socket.telegramId) return;
     enqueueCaroMutation(() => handleCaroSendChat(socket, payload)).catch(error => {
       console.error('❌ Caro sendChat error:', error);
+    });
+  });
+
+  socket.on('tienlen:getState', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    emitTienLenPersonalSnapshot(socket);
+  });
+
+  socket.on('tienlen:join', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueTienLenMutation(() => handleTienLenJoin(socket)).catch(error => {
+      console.error('❌ Tiến Lên join error:', error);
+      socket.emit('baucua:error', { message: 'Không thể vào bàn Tiến Lên.' });
+    });
+  });
+
+  socket.on('tienlen:leave', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueTienLenMutation(() => handleTienLenLeave(socket)).catch(error => {
+      console.error('❌ Tiến Lên leave error:', error);
+      socket.emit('baucua:error', { message: 'Không thể rời bàn Tiến Lên.' });
+    });
+  });
+
+  socket.on('tienlen:startMatch', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueTienLenMutation(() => handleTienLenStartMatch(socket)).catch(error => {
+      console.error('❌ Tiến Lên startMatch error:', error);
+      socket.emit('baucua:error', { message: 'Không thể chia bài lúc này.' });
+    });
+  });
+
+  socket.on('tienlen:playCards', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueTienLenMutation(() => handleTienLenPlayCards(socket, payload)).catch(error => {
+      console.error('❌ Tiến Lên playCards error:', error);
+      socket.emit('baucua:error', { message: 'Không thể đánh bài lúc này.' });
+    });
+  });
+
+  socket.on('tienlen:pass', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueTienLenMutation(() => handleTienLenPass(socket)).catch(error => {
+      console.error('❌ Tiến Lên pass error:', error);
+      socket.emit('baucua:error', { message: 'Không thể bỏ lượt lúc này.' });
     });
   });
 
