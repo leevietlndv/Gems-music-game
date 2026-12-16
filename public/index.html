@@ -285,7 +285,7 @@
           <span class="form-switch-track" aria-hidden="true"></span>
         </span>
       </label>
-      <span id="sessionCountdown" class="app-navbar-session-timer" aria-live="polite" aria-label="Thời gian phiên còn lại" hidden>--:--</span>
+      <button id="bcDailyCheckinBtn" class="bc-daily-checkin-btn" type="button" disabled title="Điểm danh hàng ngày nhận +500 Xu">📅 Điểm danh +500</button>
       <button id="appNavbarToggle" class="app-navbar-toggle" type="button" aria-label="Mở menu"
         aria-expanded="false" aria-controls="appNavbarDropdown">☰</button>
     </div>
@@ -303,7 +303,6 @@
       <a class="app-navbar-item admin-only" href="/admin.html" role="menuitem">👑 Quản lý Admin</a>
       <button class="app-navbar-item owner-only" type="button" role="menuitem" id="bcGameManageNavBtn">🎮 Quản lý Game</button>
       <a class="app-navbar-item admin-only" href="/myplaylist-admin.html" role="menuitem">🎧 Quản lý My Playlist</a>
-      <button class="app-navbar-item admin-only" type="button" role="menuitem" data-nav-target="scriptSettings">⚙️ Cài đặt kịch bản</button>
     </div>
   </nav>
 
@@ -318,12 +317,7 @@
       <span class="form-mascot" data-mascot="panda" role="img" aria-label="Mascot gấu trúc"></span>
     </div>
 
-    <!-- 2. Hàng thứ hai: Công tắc đóng mở form và Đếm ngược -->
-    <div class="form-status-row">
-      <span id="formCountdown" class="form-countdown" aria-live="polite" aria-label="Thời gian mở form còn lại" hidden>--:--</span>
-    </div>
-
-    <!-- 3. Hàng dưới cùng: Ô nhập link -->
+    <!-- 2. Hàng dưới cùng: Ô nhập link -->
     <div class="input-group">
       <input type="text" id="songUrl" placeholder="https://www.youtube.com/watch?v=..." />
       <button id="btnSubmit" class="btn-submit">🚀 Gửi bài hát</button>
@@ -637,14 +631,23 @@
         </div>
       </div>
 
+      <div class="bc-game-switcher" role="tablist" aria-label="Chọn trò chơi">
+        <button id="bcTabBauCua" class="bc-game-tab is-active" type="button" role="tab" aria-selected="true">🎲 Bầu Cua</button>
+        <button id="bcTabCaro" class="bc-game-tab" type="button" role="tab" aria-selected="false">
+          <span>❌⭕ Cờ Caro</span>
+          <span id="caroLobbyCountBadge" class="bc-debt-badge" hidden>0</span>
+        </button>
+      </div>
+
+      <div id="bcToastBox" class="bc-toast-box" hidden role="status" aria-live="polite"></div>
+      <div id="bcIncomingLoanBox" class="bc-incoming-loan-box" hidden role="alert"></div>
+
+      <div id="baucuaGameView" class="bc-game-view">
       <div class="bc-status-bar">
         <span id="bcRoundLabel" class="bc-round-pill">Sảnh chờ · 0/15</span>
         <span id="bcPhaseLabel" class="bc-phase-pill">Sẵn sàng</span>
         <span id="bcReadySummary" class="bc-ready-summary" hidden>✓ Xong: 0/0</span>
       </div>
-
-      <div id="bcToastBox" class="bc-toast-box" hidden role="status" aria-live="polite"></div>
-      <div id="bcIncomingLoanBox" class="bc-incoming-loan-box" hidden role="alert"></div>
 
       <div id="bcDiceStage" class="bc-dice-stage" data-phase="lobby">
         <div class="bc-stage-top">
@@ -733,6 +736,78 @@
           <span id="bcPlayersCount" class="bc-players-count">0/15</span>
         </div>
         <div id="bcPlayersList" class="bc-players-list"></div>
+      </div>
+      </div><!-- /#baucuaGameView -->
+
+      <div id="caroGameView" class="caro-game-view" hidden>
+        <div id="caroLobbyView" class="caro-lobby-view">
+          <div class="caro-lobby-head">
+            <span class="bc-section-label">Sảnh Cờ Caro (15×15 · Chặn 2 đầu)</span>
+            <button id="caroCreateOpenBtn" class="bc-primary-btn caro-create-btn" type="button">➕ Tạo bàn</button>
+          </div>
+          <div id="caroTableList" class="caro-table-list">
+            <div class="bc-muted">Chưa có bàn Cờ Caro nào. Hãy bấm <strong>Tạo bàn</strong> để mở kèo!</div>
+          </div>
+        </div>
+
+        <div id="caroTableView" class="caro-table-view" hidden>
+          <div class="caro-table-topbar">
+            <span id="caroRoundBadge" class="bc-round-pill">Sảnh chờ · Cược 0 Xu</span>
+            <span id="caroTurnTimer" class="bc-timer-hero caro-turn-timer" hidden>⏱ 30s</span>
+            <button id="caroLeaveBtn" class="bc-mini-btn" type="button">← Rời bàn</button>
+          </div>
+
+          <div class="caro-players-bar">
+            <div id="caroPlayerXCard" class="caro-player-card"></div>
+            <div class="caro-vs-pill">VS</div>
+            <div id="caroPlayerOCard" class="caro-player-card"></div>
+          </div>
+
+          <div id="caroStatusText" class="caro-status-text">Đang chờ người chơi thứ 2...</div>
+
+          <div class="caro-board-wrap">
+            <div id="caroBoardGrid" class="caro-board-grid" role="grid" aria-label="Bàn cờ Caro 15x15"></div>
+          </div>
+
+          <div id="caroPlayingActions" class="caro-action-row" hidden>
+            <button id="caroConfirmMoveBtn" class="bc-primary-btn caro-confirm-btn" type="button" disabled>✓ Đã xong</button>
+            <button id="caroSurrenderBtn" class="bc-mini-btn caro-surrender-btn" type="button">🏳️ Đầu hàng</button>
+          </div>
+
+          <div id="caroWaitingActions" class="caro-waiting-actions" hidden>
+            <div id="caroHostBetRow" class="caro-host-bet-row" hidden>
+              <span class="caro-bet-label">💰 Cược ván mới:</span>
+              <input id="caroInlineBetInput" class="bc-loan-input caro-inline-bet-input" type="number" min="0" step="10" value="0" />
+              <button id="caroUpdateBetBtn" class="bc-mini-btn" type="button">Đổi cược</button>
+            </div>
+            <div class="caro-action-row">
+              <button id="caroStartRoundBtn" class="bc-primary-btn" type="button" hidden>▶ Bắt đầu ván</button>
+              <button id="caroReadyBtn" class="bc-primary-btn" type="button" hidden>✓ Sẵn sàng</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="caroCreateModal" class="bc-loan-modal" hidden role="dialog" aria-modal="true" aria-labelledby="caroCreateModalTitle">
+        <div class="bc-loan-modal-card">
+          <div class="bc-loan-modal-head">
+            <span id="caroCreateModalTitle" class="bc-loan-modal-title">❌⭕ Tạo bàn Cờ Caro</span>
+            <button type="button" id="caroCreateCloseBtn" class="bc-loan-close-btn" aria-label="Đóng">✕</button>
+          </div>
+          <label class="bc-loan-field-label" for="caroCreateBetInput" id="caroCreateBetLabel">Mức cược mỗi ván (0 Xu hoặc tối thiểu 10 Xu):</label>
+          <div class="bc-loan-quick-row">
+            <button type="button" class="bc-loan-preset" data-caro-bet="0">0</button>
+            <button type="button" class="bc-loan-preset" data-caro-bet="100">100</button>
+            <button type="button" class="bc-loan-preset" data-caro-bet="500">500</button>
+            <input id="caroCreateBetInput" class="bc-loan-input bc-loan-amt-input" type="number" min="0" step="10" value="100" />
+          </div>
+          <div class="bc-gm-desc">Luật: Đủ 5 quân liên tiếp (không bị chặn 2 đầu) là thắng. 30 giây/lượt. Mức cược tối đa bằng số dư ví hiện tại của chủ bàn.</div>
+          <div id="caroCreateErrorBox" class="bc-loan-error" hidden></div>
+          <div class="bc-loan-modal-actions">
+            <button type="button" id="caroCreateCancelBtn" class="bc-mini-btn">Huỷ</button>
+            <button type="button" id="caroCreateSubmitBtn" class="bc-primary-btn">➕ Tạo bàn ngay</button>
+          </div>
+        </div>
       </div>
 
       <div id="bcLoanModal" class="bc-loan-modal" hidden role="dialog" aria-modal="true" aria-labelledby="bcLoanModalTitle">
@@ -874,52 +949,6 @@
         <button id="myPlaylistPickerCancel" class="playlist-picker-cancel" type="button">Hủy</button>
     </div>
   </div>
-
-    <!-- CÀI ĐẶT KỊCH BẢN: UI admin, chưa thay đổi logic server. -->
-    <section id="scriptSettings" class="script-settings admin-only" aria-label="Cài đặt kịch bản">
-      <div class="script-settings-bar">
-        <div class="script-settings-summary">
-          <span class="script-settings-summary-icon" aria-hidden="true">⚙️</span>
-          <span>Cài đặt kịch bản</span>
-        </div>
-
-        <div class="script-settings-actions">
-          <button id="scriptSettingsCancel" class="script-settings-toggle" type="button"
-            aria-label="Kịch bản đang tắt" title="Chưa có kịch bản đang chạy" aria-pressed="false" disabled>
-            <span class="script-toggle-label script-toggle-label-on" aria-hidden="true">ON</span>
-            <span class="script-toggle-label script-toggle-label-off" aria-hidden="true">OFF</span>
-            <span class="script-toggle-knob" aria-hidden="true"></span>
-          </button>
-          <button id="scriptSettingsEdit" class="script-settings-edit" type="button"
-            aria-label="Chỉnh sửa cài đặt kịch bản" aria-expanded="false" title="Chỉnh sửa"></button>
-        </div>
-      </div>
-
-      <div id="scriptSettingsDetails" class="script-settings-details" aria-hidden="true">
-        <div class="script-settings-field">
-          <label for="sessionDuration">1) Thời lượng phiên phát nhạc</label>
-          <div class="script-settings-input-wrap">
-            <input id="sessionDuration" class="script-settings-input" type="number" min="1" step="1" value="60"
-              inputmode="numeric" aria-label="Thời lượng phiên phát nhạc">
-            <span class="script-settings-unit">phút</span>
-          </div>
-        </div>
-
-        <div class="script-settings-field">
-          <label for="formOpenDuration">2) Thời gian mở form</label>
-          <div class="script-settings-input-wrap">
-            <input id="formOpenDuration" class="script-settings-input" type="number" min="1" step="1" value="30"
-              inputmode="numeric" aria-label="Thời gian mở form">
-            <span class="script-settings-unit">phút</span>
-          </div>
-        </div>
-
-        <div class="script-settings-buttons">
-          <button id="scriptSettingsConfirm" class="script-settings-confirm" type="button">✓ Xác nhận</button>
-          <button id="scriptSettingsReset" class="script-settings-reset" type="button">↺ Đặt lại</button>
-        </div>
-      </div>
-    </section>
 
     <div id="blacklistBar" class="blacklist-bar">
       <div class="blacklist-summary">
@@ -1144,6 +1173,7 @@
   <script defer src="/js/effects/tet-spring.js"></script>
   <script defer src="/js/theme-preview.js"></script>
   <script defer src="/js/community-game.js"></script>
+  <script defer src="/js/caro-game.js"></script>
   <!-- Logic chính của GEMS Radio -->
   <script type="module" src="/js/app.js"></script>
 </body>

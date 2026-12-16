@@ -463,8 +463,14 @@ async function initDatabase() {
       total_won BIGINT NOT NULL DEFAULT 0,
       matches_won INTEGER NOT NULL DEFAULT 0,
       last_relief_at TIMESTAMPTZ,
+      last_checkin_date TEXT,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
+  `);
+
+  await pool.query(`
+    ALTER TABLE game_wallets
+    ADD COLUMN IF NOT EXISTS last_checkin_date TEXT
   `);
 
   // Sổ nợ Xu P2P (Ai nợ? / Nợ ai?)
@@ -954,62 +960,6 @@ function validateTelegramInitData(initData) {
 }
 
 let isFormOpen = true;
-
-// ==================== SCRIPT SESSION TIMER (STEP 4A) ====================
-// Chỉ lưu RAM: Admin xác nhận sẽ bắt đầu một phiên mới.
-// endsAt là mốc thời gian tuyệt đối để mọi client tự đếm ngược đồng bộ.
-let scriptSessionEndsAt = null;
-let scriptSessionTimer = null;
-let scriptSessionToken = 0;
-let scriptFormEndsAt = null;
-let scriptFormTimer = null;
-let scriptFormToken = 0;
-
-function getScriptSessionState() {
-  return {
-    active: Number.isFinite(scriptSessionEndsAt) && scriptSessionEndsAt > Date.now(),
-    endsAt: Number.isFinite(scriptSessionEndsAt) ? scriptSessionEndsAt : null,
-    serverNow: Date.now()
-  };
-}
-
-function clearScriptSessionTimer() {
-  if (scriptSessionTimer) {
-    clearTimeout(scriptSessionTimer);
-    scriptSessionTimer = null;
-  }
-  scriptSessionEndsAt = null;
-  scriptSessionToken += 1;
-}
-
-function getScriptFormState() {
-  return {
-    active: Number.isFinite(scriptFormEndsAt) && scriptFormEndsAt > Date.now(),
-    endsAt: Number.isFinite(scriptFormEndsAt) ? scriptFormEndsAt : null,
-    serverNow: Date.now()
-  };
-}
-
-function clearScriptFormTimer() {
-  if (scriptFormTimer) {
-    clearTimeout(scriptFormTimer);
-    scriptFormTimer = null;
-  }
-  scriptFormEndsAt = null;
-  scriptFormToken += 1;
-}
-
-function normalizeScriptDurationMinutes(value) {
-  if (value === null || value === undefined || value === '') return null;
-  const minutes = Number(value);
-  if (!Number.isFinite(minutes) || minutes < 1 || minutes > 24 * 60) return undefined;
-  return minutes;
-}
-
-function clearScriptTimers() {
-  clearScriptSessionTimer();
-  clearScriptFormTimer();
-}
 
 let songs = [];
 // Danh sách blacklist được cache trong RAM sau khi tải từ PostgreSQL.
@@ -3565,6 +3515,7 @@ const BAUCUA_PODIUM_DURATION_MS = 8000;
 const BAUCUA_INITIAL_BALANCE = 2000;
 const BAUCUA_RELIEF_AMOUNT = 300;
 const BAUCUA_RELIEF_COOLDOWN_MS = 15 * 60 * 1000;
+const BAUCUA_DAILY_CHECKIN_AMOUNT = 500;
 const BAUCUA_LOAN_MIN_AMOUNT = 10;
 const BAUCUA_LOAN_MAX_AMOUNT = 500;
 const BAUCUA_LOAN_TTL_MS = 90 * 1000;
@@ -3654,6 +3605,14 @@ function scheduleBauCuaNextPhase(delayMs, callback) {
   }, safeDelay);
 }
 
+function getVietnamDateKey(nowMs = Date.now()) {
+  const vnTime = new Date(Number(nowMs) + 7 * 60 * 60 * 1000);
+  const year = vnTime.getUTCFullYear();
+  const month = String(vnTime.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(vnTime.getUTCDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 async function ensureGameWallet(telegramId, client = pool) {
   const id = String(telegramId || '').trim();
   if (!id) throw new Error('Thiếu Telegram ID');
@@ -3670,19 +3629,23 @@ async function ensureGameWallet(telegramId, client = pool) {
       balance,
       total_won AS "totalWon",
       matches_won AS "matchesWon",
-      last_relief_at AS "lastReliefAt"
+      last_relief_at AS "lastReliefAt",
+      last_checkin_date AS "lastCheckinDate"
     FROM game_wallets
     WHERE telegram_id = $1
     LIMIT 1
   `, [id]);
 
   const row = res.rows[0] || {};
+  const lastCheckinDate = row.lastCheckinDate ? String(row.lastCheckinDate) : null;
   return {
     telegramId: id,
     balance: Math.max(0, Number(row.balance) || 0),
     totalWon: Number(row.totalWon) || 0,
     matchesWon: Number(row.matchesWon) || 0,
-    lastReliefAt: row.lastReliefAt ? new Date(row.lastReliefAt).getTime() : null
+    lastReliefAt: row.lastReliefAt ? new Date(row.lastReliefAt).getTime() : null,
+    lastCheckinDate,
+    checkedInToday: lastCheckinDate === getVietnamDateKey()
   };
 }
 
@@ -3939,13 +3902,20 @@ async function emitBauCuaPersonalSnapshot(socket) {
     telegramId,
     balance: wallet.balance,
     matchesWon: wallet.matchesWon,
-    lastReliefAt: wallet.lastReliefAt
+    lastReliefAt: wallet.lastReliefAt,
+    lastCheckinDate: wallet.lastCheckinDate,
+    checkedInToday: wallet.checkedInToday
   });
   socket.emit('baucua:loansSnapshot', loansSnapshot);
   socket.emit('baucua:gameEnabledChanged', {
     enabled: bauCuaGameEnabled
   });
   socket.emit('baucua:debtsSnapshot', await buildDebtsSnapshotForUser(telegramId));
+  socket.emit('caro:lobby', buildCaroLobbyPayload());
+  const userCaroTable = findCaroTableByUser(telegramId);
+  if (userCaroTable) {
+    socket.emit('caro:tableState', buildCaroTablePayload(userCaroTable));
+  }
 
   if (
     bauCuaGameEnabled &&
@@ -5109,6 +5079,69 @@ async function handleBauCuaGiftCoins(socket, payload = {}) {
   await broadcastBauCuaRoomState();
 }
 
+async function handleBauCuaDailyCheckin(socket) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+
+  await ensureGameWallet(telegramId);
+  const todayKey = getVietnamDateKey();
+
+  const res = await pool.query(`
+    UPDATE game_wallets
+    SET
+      balance = balance + $2,
+      last_checkin_date = $3,
+      updated_at = CURRENT_TIMESTAMP
+    WHERE telegram_id = $1 AND (last_checkin_date IS NULL OR last_checkin_date <> $3)
+    RETURNING
+      balance,
+      matches_won AS "matchesWon",
+      last_relief_at AS "lastReliefAt",
+      last_checkin_date AS "lastCheckinDate"
+  `, [telegramId, BAUCUA_DAILY_CHECKIN_AMOUNT, todayKey]);
+
+  if (res.rowCount === 0) {
+    const freshWallet = await ensureGameWallet(telegramId);
+    io.to(`myplaylist:${telegramId}`).emit('baucua:wallet', {
+      telegramId,
+      balance: freshWallet.balance,
+      matchesWon: freshWallet.matchesWon,
+      lastReliefAt: freshWallet.lastReliefAt,
+      lastCheckinDate: freshWallet.lastCheckinDate,
+      checkedInToday: true
+    });
+    socket.emit('baucua:dailyCheckinResult', {
+      ok: false,
+      alreadyCheckedIn: true,
+      message: `Hôm nay bạn đã điểm danh nhận ${formatCoinVi(BAUCUA_DAILY_CHECKIN_AMOUNT)} Xu rồi! Quay lại vào ngày mai nhé.`
+    });
+    return;
+  }
+
+  const row = res.rows[0];
+  const newBalance = Math.max(0, Number(row.balance) || 0);
+  const matchesWon = Number(row.matchesWon) || 0;
+  const lastReliefAt = row.lastReliefAt ? new Date(row.lastReliefAt).getTime() : null;
+  const player = bauCuaRoom.players.get(telegramId);
+  if (player) player.balance = newBalance;
+
+  io.to(`myplaylist:${telegramId}`).emit('baucua:wallet', {
+    telegramId,
+    balance: newBalance,
+    matchesWon,
+    lastReliefAt,
+    lastCheckinDate: todayKey,
+    checkedInToday: true
+  });
+  socket.emit('baucua:dailyCheckinResult', {
+    ok: true,
+    amount: BAUCUA_DAILY_CHECKIN_AMOUNT,
+    balance: newBalance,
+    message: `📅 Điểm danh thành công! Bạn nhận được +${formatCoinVi(BAUCUA_DAILY_CHECKIN_AMOUNT)} Xu!`
+  });
+  await broadcastBauCuaRoomState();
+}
+
 async function buildDebtsSnapshotForUser(telegramId) {
   const id = String(telegramId || '').trim();
   if (!id) return { owedToMe: [], iOwe: [], incomingCollects: [] };
@@ -5181,6 +5214,11 @@ async function handleBauCuaGetDebts(socket) {
   const telegramId = String(socket.telegramId || '');
   if (!telegramId) return;
   socket.emit('baucua:debtsSnapshot', await buildDebtsSnapshotForUser(telegramId));
+  socket.emit('caro:lobby', buildCaroLobbyPayload());
+  const userCaroTable = findCaroTableByUser(telegramId);
+  if (userCaroTable) {
+    socket.emit('caro:tableState', buildCaroTablePayload(userCaroTable));
+  }
 }
 
 async function settleDebtRepayment({ borrowerId, lenderId, requestedAmount }) {
@@ -5530,12 +5568,675 @@ async function handleBauCuaSetEnabled(socket, payload = {}) {
       });
     }
 
+    await refundAndResetAllCaroTables();
     await broadcastBauCuaRoomState();
   }
 
   io.to(COMMUNITY_CHAT_ROOM).emit('baucua:gameEnabledChanged', {
     enabled: nextEnabled,
     stoppedByOwner: !nextEnabled
+  });
+}
+
+// ==================== COMMUNITY GAME: CỜ CARO 1V1 (15x15, CƯỢC XU) ====================
+const CARO_BOARD_SIZE = 15;
+const CARO_CELL_COUNT = CARO_BOARD_SIZE * CARO_BOARD_SIZE;
+const CARO_TURN_DURATION_MS = 30 * 1000;
+const CARO_MAX_TABLES = 20;
+const CARO_MIN_BET = 10;
+
+const caroTables = new Map(); // tableId -> tableObj
+let caroMutationQueue = Promise.resolve();
+function enqueueCaroMutation(task) {
+  const run = caroMutationQueue.then(task, task);
+  caroMutationQueue = run.catch(() => {});
+  return run;
+}
+
+function findCaroTableByUser(telegramId) {
+  const id = String(telegramId || '');
+  if (!id) return null;
+  for (const table of caroTables.values()) {
+    if (table.players.X?.telegramId === id || table.players.O?.telegramId === id) {
+      return table;
+    }
+  }
+  return null;
+}
+
+function getCaroPlayerMark(table, telegramId) {
+  const id = String(telegramId || '');
+  if (table.players.X?.telegramId === id) return 'X';
+  if (table.players.O?.telegramId === id) return 'O';
+  return null;
+}
+
+function clearCaroTurnTimer(table) {
+  if (table.turnTimer) {
+    clearTimeout(table.turnTimer);
+    table.turnTimer = null;
+  }
+  table.turnEndsAt = null;
+  table.turnToken = (table.turnToken || 0) + 1;
+}
+
+function buildCaroLobbyPayload() {
+  const tables = Array.from(caroTables.values())
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map(t => ({
+      id: t.id,
+      hostTelegramId: t.hostTelegramId,
+      hostName: t.players.X?.telegramId === t.hostTelegramId
+        ? t.players.X.name
+        : (t.players.O?.name || 'Chủ bàn'),
+      betAmount: t.betAmount,
+      status: t.status,
+      roundNumber: t.roundNumber,
+      playerCount: (t.players.X ? 1 : 0) + (t.players.O ? 1 : 0),
+      players: {
+        X: t.players.X ? { telegramId: t.players.X.telegramId, name: t.players.X.name, avatarUrl: t.players.X.avatarUrl } : null,
+        O: t.players.O ? { telegramId: t.players.O.telegramId, name: t.players.O.name, avatarUrl: t.players.O.avatarUrl } : null
+      }
+    }));
+  return { tables, serverNow: Date.now() };
+}
+
+function buildCaroTablePayload(table) {
+  if (!table) return null;
+  return {
+    id: table.id,
+    hostTelegramId: table.hostTelegramId,
+    betAmount: table.betAmount,
+    pot: table.pot,
+    boardSize: CARO_BOARD_SIZE,
+    status: table.status,
+    roundNumber: table.roundNumber,
+    turn: table.turn,
+    turnEndsAt: table.turnEndsAt,
+    serverNow: Date.now(),
+    lastMove: table.lastMove,
+    winningCells: table.winningCells || [],
+    winnerMark: table.winnerMark || null,
+    winReason: table.winReason || null,
+    board: [...table.board],
+    players: {
+      X: table.players.X ? { ...table.players.X } : null,
+      O: table.players.O ? { ...table.players.O } : null
+    }
+  };
+}
+
+function broadcastCaroLobby() {
+  io.to(COMMUNITY_CHAT_ROOM).emit('caro:lobby', buildCaroLobbyPayload());
+}
+
+function emitCaroTableState(table) {
+  const payload = buildCaroTablePayload(table);
+  if (table.players.X) {
+    io.to(`myplaylist:${table.players.X.telegramId}`).emit('caro:tableState', payload);
+  }
+  if (table.players.O) {
+    io.to(`myplaylist:${table.players.O.telegramId}`).emit('caro:tableState', payload);
+  }
+}
+
+/**
+ * Luật Cờ Caro Việt Nam: đủ >= 5 quân liên tiếp theo 1 trong 4 hướng,
+ * VÀ KHÔNG bị quân đối thủ chặn ở cả 2 đầu.
+ */
+function checkCaroWin(board, row, col, mark) {
+  const opponent = mark === 'X' ? 'O' : 'X';
+  const directions = [
+    [0, 1],  // ngang
+    [1, 0],  // dọc
+    [1, 1],  // chéo chính
+    [1, -1]  // chéo phụ
+  ];
+
+  for (const [dr, dc] of directions) {
+    const line = [row * CARO_BOARD_SIZE + col];
+
+    let r = row - dr;
+    let c = col - dc;
+    while (r >= 0 && r < CARO_BOARD_SIZE && c >= 0 && c < CARO_BOARD_SIZE && board[r * CARO_BOARD_SIZE + c] === mark) {
+      line.unshift(r * CARO_BOARD_SIZE + c);
+      r -= dr;
+      c -= dc;
+    }
+    const blockedBefore =
+      r >= 0 && r < CARO_BOARD_SIZE && c >= 0 && c < CARO_BOARD_SIZE &&
+      board[r * CARO_BOARD_SIZE + c] === opponent;
+
+    r = row + dr;
+    c = col + dc;
+    while (r >= 0 && r < CARO_BOARD_SIZE && c >= 0 && c < CARO_BOARD_SIZE && board[r * CARO_BOARD_SIZE + c] === mark) {
+      line.push(r * CARO_BOARD_SIZE + c);
+      r += dr;
+      c += dc;
+    }
+    const blockedAfter =
+      r >= 0 && r < CARO_BOARD_SIZE && c >= 0 && c < CARO_BOARD_SIZE &&
+      board[r * CARO_BOARD_SIZE + c] === opponent;
+
+    if (line.length >= 5 && !(blockedBefore && blockedAfter)) {
+      return line;
+    }
+  }
+  return null;
+}
+
+function scheduleCaroTurnTimeout(table) {
+  clearCaroTurnTimer(table);
+  const token = table.turnToken;
+  table.turnEndsAt = Date.now() + CARO_TURN_DURATION_MS;
+  table.turnTimer = setTimeout(() => {
+    table.turnTimer = null;
+    enqueueCaroMutation(async () => {
+      if (!caroTables.has(table.id)) return;
+      if (table.status !== 'playing' || table.turnToken !== token) return;
+      const loserMark = table.turn;
+      const winnerMark = loserMark === 'X' ? 'O' : 'X';
+      await finishCaroRound(table, {
+        winnerMark,
+        winningCells: [],
+        winReason: 'timeout'
+      });
+    }).catch(err => console.error('❌ Caro timeout error:', err));
+  }, CARO_TURN_DURATION_MS);
+}
+
+async function finishCaroRound(table, { winnerMark = null, winningCells = [], winReason = 'five_in_a_row' }) {
+  clearCaroTurnTimer(table);
+  const pot = Number(table.pot) || 0;
+  table.pot = 0;
+  table.status = 'finished';
+  table.winnerMark = winnerMark;
+  table.winningCells = winningCells;
+  table.winReason = winReason;
+  if (table.players.X) table.players.X.ready = false;
+  if (table.players.O) table.players.O.ready = false;
+
+  const pX = table.players.X;
+  const pO = table.players.O;
+
+  if (winnerMark && table.players[winnerMark]) {
+    const winner = table.players[winnerMark];
+    const loser = table.players[winnerMark === 'X' ? 'O' : 'X'];
+    winner.wins = (Number(winner.wins) || 0) + 1;
+
+    if (pot > 0) {
+      const creditRes = await pool.query(`
+        UPDATE game_wallets
+        SET balance = balance + $2, total_won = total_won + $3, updated_at = CURRENT_TIMESTAMP
+        WHERE telegram_id = $1
+        RETURNING balance, matches_won AS "matchesWon"
+      `, [winner.telegramId, pot, Math.floor(pot / 2)]);
+      const newBal = Math.max(0, Number(creditRes.rows[0]?.balance) || 0);
+      winner.balance = newBal;
+      io.to(`myplaylist:${winner.telegramId}`).emit('baucua:wallet', {
+        telegramId: winner.telegramId,
+        balance: newBal,
+        matchesWon: Number(creditRes.rows[0]?.matchesWon) || 0
+      });
+    }
+
+    const reasonText =
+      winReason === 'timeout' ? ' (đối thủ hết giờ)' :
+      winReason === 'surrender' ? ' (đối thủ đầu hàng)' :
+      winReason === 'leave' ? ' (đối thủ rời bàn)' : '';
+
+    io.to(`myplaylist:${winner.telegramId}`).emit('baucua:toast', {
+      type: 'success',
+      message: pot > 0
+        ? `🏆 Bạn thắng ván Caro${reasonText}! Nhận +${formatCoinVi(pot)} Xu!`
+        : `🏆 Bạn thắng ván Caro${reasonText}!`
+    });
+    if (loser) {
+      io.to(`myplaylist:${loser.telegramId}`).emit('baucua:toast', {
+        type: 'info',
+        message: `😢 Bạn thua ván Caro${reasonText}.`
+      });
+    }
+  } else {
+    // Hòa -> hoàn cược
+    const refund = Math.floor(pot / 2);
+    if (refund > 0) {
+      for (const p of [pX, pO].filter(Boolean)) {
+        const creditRes = await pool.query(`
+          UPDATE game_wallets
+          SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP
+          WHERE telegram_id = $1
+          RETURNING balance, matches_won AS "matchesWon"
+        `, [p.telegramId, refund]);
+        const newBal = Math.max(0, Number(creditRes.rows[0]?.balance) || 0);
+        p.balance = newBal;
+        io.to(`myplaylist:${p.telegramId}`).emit('baucua:wallet', {
+          telegramId: p.telegramId,
+          balance: newBal,
+          matchesWon: Number(creditRes.rows[0]?.matchesWon) || 0
+        });
+      }
+    }
+    for (const p of [pX, pO].filter(Boolean)) {
+      io.to(`myplaylist:${p.telegramId}`).emit('baucua:toast', {
+        type: 'info',
+        message: refund > 0
+          ? `🤝 Ván Caro hòa! Đã hoàn lại ${formatCoinVi(refund)} Xu.`
+          : '🤝 Ván Caro hòa!'
+      });
+    }
+  }
+
+  emitCaroTableState(table);
+  broadcastCaroLobby();
+}
+
+async function refundAndResetAllCaroTables() {
+  for (const table of caroTables.values()) {
+    clearCaroTurnTimer(table);
+    if (table.status === 'playing' && table.pot > 0) {
+      const refund = Math.floor(table.pot / 2);
+      for (const p of [table.players.X, table.players.O].filter(Boolean)) {
+        if (refund > 0) {
+          const creditRes = await pool.query(`
+            UPDATE game_wallets
+            SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP
+            WHERE telegram_id = $1
+            RETURNING balance, matches_won AS "matchesWon"
+          `, [p.telegramId, refund]);
+          io.to(`myplaylist:${p.telegramId}`).emit('baucua:wallet', {
+            telegramId: p.telegramId,
+            balance: Math.max(0, Number(creditRes.rows[0]?.balance) || 0),
+            matchesWon: Number(creditRes.rows[0]?.matchesWon) || 0
+          });
+        }
+      }
+    }
+    if (table.players.X) io.to(`myplaylist:${table.players.X.telegramId}`).emit('caro:tableState', null);
+    if (table.players.O) io.to(`myplaylist:${table.players.O.telegramId}`).emit('caro:tableState', null);
+  }
+  caroTables.clear();
+  broadcastCaroLobby();
+}
+
+async function handleCaroCreateTable(socket, payload = {}) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+  if (!bauCuaGameEnabled) {
+    socket.emit('baucua:error', { message: '🔒 Game hiện đang tạm khóa bởi Owner.' });
+    return;
+  }
+  if (findCaroTableByUser(telegramId)) {
+    socket.emit('baucua:error', { message: 'Bạn đang ở trong một bàn Cờ Caro khác rồi.' });
+    return;
+  }
+  if (caroTables.size >= CARO_MAX_TABLES) {
+    socket.emit('baucua:error', { message: `Hiện đã đạt tối đa ${CARO_MAX_TABLES} bàn Caro.` });
+    return;
+  }
+
+  const wallet = await ensureGameWallet(telegramId);
+  const betAmount = Math.floor(Number(payload.betAmount ?? 0));
+  if (!Number.isFinite(betAmount) || (betAmount !== 0 && betAmount < CARO_MIN_BET)) {
+    socket.emit('baucua:error', { message: `Mức cược phải là 0 Xu (chơi vui) hoặc từ ${CARO_MIN_BET} Xu trở lên.` });
+    return;
+  }
+  if (betAmount > wallet.balance) {
+    socket.emit('baucua:error', {
+      message: `Mức cược không được vượt quá số dư ví hiện tại của bạn (${formatCoinVi(wallet.balance)} Xu).`
+    });
+    return;
+  }
+
+  const profiles = await fetchTelegramUserProfiles([telegramId]);
+  const profile = profiles.get(telegramId);
+  const tableId = crypto.randomBytes(4).toString('hex');
+
+  const table = {
+    id: tableId,
+    hostTelegramId: telegramId,
+    betAmount,
+    pot: 0,
+    status: 'waiting',
+    roundNumber: 0,
+    turn: 'X',
+    turnEndsAt: null,
+    turnTimer: null,
+    turnToken: 0,
+    lastMove: null,
+    winningCells: [],
+    winnerMark: null,
+    winReason: null,
+    board: new Array(CARO_CELL_COUNT).fill(null),
+    createdAt: Date.now(),
+    players: {
+      X: {
+        telegramId,
+        name: profile?.name || 'Người chơi',
+        avatarUrl: profile?.avatarUrl || null,
+        balance: wallet.balance,
+        ready: true,
+        wins: 0
+      },
+      O: null
+    }
+  };
+
+  caroTables.set(tableId, table);
+  emitCaroTableState(table);
+  broadcastCaroLobby();
+}
+
+async function handleCaroJoinTable(socket, payload = {}) {
+  const telegramId = String(socket.telegramId || '');
+  const tableId = String(payload.tableId || '').trim();
+  if (!telegramId || !tableId) return;
+  if (!bauCuaGameEnabled) {
+    socket.emit('baucua:error', { message: '🔒 Game hiện đang tạm khóa bởi Owner.' });
+    return;
+  }
+  const existing = findCaroTableByUser(telegramId);
+  if (existing) {
+    if (existing.id === tableId) {
+      socket.emit('caro:tableState', buildCaroTablePayload(existing));
+      return;
+    }
+    socket.emit('baucua:error', { message: 'Bạn đang ở trong một bàn Cờ Caro khác rồi.' });
+    return;
+  }
+
+  const table = caroTables.get(tableId);
+  if (!table) {
+    socket.emit('baucua:error', { message: 'Bàn Cờ Caro này không còn tồn tại.' });
+    broadcastCaroLobby();
+    return;
+  }
+  if (table.players.X && table.players.O) {
+    socket.emit('baucua:error', { message: 'Bàn này đã đủ 2 người chơi.' });
+    return;
+  }
+
+  const wallet = await ensureGameWallet(telegramId);
+  if (wallet.balance < table.betAmount) {
+    socket.emit('baucua:error', {
+      message: `Bạn cần ít nhất ${formatCoinVi(table.betAmount)} Xu để vào bàn này (hiện có ${formatCoinVi(wallet.balance)} Xu).`
+    });
+    return;
+  }
+
+  const profiles = await fetchTelegramUserProfiles([telegramId]);
+  const profile = profiles.get(telegramId);
+  const slot = !table.players.O ? 'O' : 'X';
+  table.players[slot] = {
+    telegramId,
+    name: profile?.name || 'Người chơi',
+    avatarUrl: profile?.avatarUrl || null,
+    balance: wallet.balance,
+    ready: true,
+    wins: 0
+  };
+
+  emitCaroTableState(table);
+  broadcastCaroLobby();
+}
+
+async function handleCaroLeaveTable(socket) {
+  const telegramId = String(socket.telegramId || '');
+  const table = findCaroTableByUser(telegramId);
+  if (!table) {
+    socket.emit('caro:tableState', null);
+    return;
+  }
+
+  const mark = getCaroPlayerMark(table, telegramId);
+  if (table.status === 'playing' && mark) {
+    const winnerMark = mark === 'X' ? 'O' : 'X';
+    await finishCaroRound(table, {
+      winnerMark,
+      winningCells: [],
+      winReason: 'leave'
+    });
+  }
+
+  if (mark) table.players[mark] = null;
+  io.to(`myplaylist:${telegramId}`).emit('caro:tableState', null);
+
+  const remaining = table.players.X || table.players.O;
+  if (!remaining) {
+    clearCaroTurnTimer(table);
+    caroTables.delete(table.id);
+  } else {
+    if (table.hostTelegramId === telegramId) {
+      table.hostTelegramId = remaining.telegramId;
+      remaining.ready = true;
+    }
+    table.status = 'waiting';
+    table.board = new Array(CARO_CELL_COUNT).fill(null);
+    table.lastMove = null;
+    table.winningCells = [];
+    table.winnerMark = null;
+    table.winReason = null;
+    emitCaroTableState(table);
+  }
+  broadcastCaroLobby();
+}
+
+async function handleCaroUpdateBet(socket, payload = {}) {
+  const telegramId = String(socket.telegramId || '');
+  const table = findCaroTableByUser(telegramId);
+  if (!table) return;
+  if (table.hostTelegramId !== telegramId) {
+    socket.emit('baucua:error', { message: 'Chỉ chủ bàn mới có quyền thay đổi mức cược Xu.' });
+    return;
+  }
+  if (table.status === 'playing') {
+    socket.emit('baucua:error', { message: 'Không thể đổi mức cược khi ván đang diễn ra.' });
+    return;
+  }
+
+  const wallet = await ensureGameWallet(telegramId);
+  const betAmount = Math.floor(Number(payload.betAmount ?? 0));
+  if (!Number.isFinite(betAmount) || (betAmount !== 0 && betAmount < CARO_MIN_BET)) {
+    socket.emit('baucua:error', { message: `Mức cược phải là 0 Xu hoặc từ ${CARO_MIN_BET} Xu trở lên.` });
+    return;
+  }
+  if (betAmount > wallet.balance) {
+    socket.emit('baucua:error', {
+      message: `Mức cược tối đa là số dư ví hiện tại của chủ bàn (${formatCoinVi(wallet.balance)} Xu).`
+    });
+    return;
+  }
+
+  table.betAmount = betAmount;
+  // Reset trạng thái sẵn sàng của khách để xác nhận mức cược mới
+  for (const m of ['X', 'O']) {
+    if (table.players[m]) {
+      table.players[m].ready = table.players[m].telegramId === table.hostTelegramId;
+    }
+  }
+
+  emitCaroTableState(table);
+  broadcastCaroLobby();
+  socket.emit('baucua:toast', {
+    type: 'success',
+    message: `💰 Đã cập nhật mức cược ván mới: ${formatCoinVi(betAmount)} Xu.`
+  });
+}
+
+async function handleCaroToggleReady(socket) {
+  const telegramId = String(socket.telegramId || '');
+  const table = findCaroTableByUser(telegramId);
+  if (!table || table.status === 'playing') return;
+  const mark = getCaroPlayerMark(table, telegramId);
+  if (!mark || table.hostTelegramId === telegramId) return;
+
+  const wallet = await ensureGameWallet(telegramId);
+  const nextReady = !table.players[mark].ready;
+  if (nextReady && wallet.balance < table.betAmount) {
+    socket.emit('baucua:error', {
+      message: `Ví bạn chỉ còn ${formatCoinVi(wallet.balance)} Xu, không đủ mức cược ${formatCoinVi(table.betAmount)} Xu.`
+    });
+    return;
+  }
+  table.players[mark].balance = wallet.balance;
+  table.players[mark].ready = nextReady;
+  emitCaroTableState(table);
+}
+
+async function handleCaroStartRound(socket) {
+  const telegramId = String(socket.telegramId || '');
+  const table = findCaroTableByUser(telegramId);
+  if (!table) return;
+  if (!bauCuaGameEnabled) {
+    socket.emit('baucua:error', { message: '🔒 Game hiện đang tạm khóa bởi Owner.' });
+    return;
+  }
+  if (table.hostTelegramId !== telegramId) {
+    socket.emit('baucua:error', { message: 'Chỉ chủ bàn mới có thể bấm Bắt đầu ván!' });
+    return;
+  }
+  if (table.status === 'playing') {
+    socket.emit('baucua:error', { message: 'Ván đấu đang diễn ra rồi!' });
+    return;
+  }
+  if (!table.players.X || !table.players.O) {
+    socket.emit('baucua:error', { message: 'Cần đủ 2 người chơi mới có thể bắt đầu!' });
+    return;
+  }
+  const guest = table.players.X.telegramId === table.hostTelegramId ? table.players.O : table.players.X;
+  if (!guest.ready) {
+    socket.emit('baucua:error', { message: `Đang chờ ${guest.name} bấm Sẵn sàng với mức cược ${formatCoinVi(table.betAmount)} Xu!` });
+    return;
+  }
+
+  const pX = table.players.X;
+  const pO = table.players.O;
+  const bet = table.betAmount;
+
+  if (bet > 0) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const orderedIds = [pX.telegramId, pO.telegramId].sort();
+      for (const id of orderedIds) await ensureGameWallet(id, client);
+      await client.query(`
+        SELECT telegram_id FROM game_wallets
+        WHERE telegram_id = ANY($1::text[])
+        ORDER BY telegram_id ASC
+        FOR UPDATE
+      `, [orderedIds]);
+
+      const dX = await client.query(`
+        UPDATE game_wallets SET balance = balance - $2, updated_at = CURRENT_TIMESTAMP
+        WHERE telegram_id = $1 AND balance >= $2
+        RETURNING balance
+      `, [pX.telegramId, bet]);
+      if (dX.rowCount === 0) {
+        await client.query('ROLLBACK');
+        socket.emit('baucua:error', { message: `${pX.name} không đủ ${formatCoinVi(bet)} Xu để bắt đầu ván.` });
+        return;
+      }
+
+      const dO = await client.query(`
+        UPDATE game_wallets SET balance = balance - $2, updated_at = CURRENT_TIMESTAMP
+        WHERE telegram_id = $1 AND balance >= $2
+        RETURNING balance
+      `, [pO.telegramId, bet]);
+      if (dO.rowCount === 0) {
+        await client.query('ROLLBACK');
+        socket.emit('baucua:error', { message: `${pO.name} không đủ ${formatCoinVi(bet)} Xu để bắt đầu ván.` });
+        return;
+      }
+
+      pX.balance = Math.max(0, Number(dX.rows[0].balance) || 0);
+      pO.balance = Math.max(0, Number(dO.rows[0].balance) || 0);
+      await client.query('COMMIT');
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    io.to(`myplaylist:${pX.telegramId}`).emit('baucua:wallet', { telegramId: pX.telegramId, balance: pX.balance });
+    io.to(`myplaylist:${pO.telegramId}`).emit('baucua:wallet', { telegramId: pO.telegramId, balance: pO.balance });
+  }
+
+  table.roundNumber += 1;
+  table.pot = bet * 2;
+  table.status = 'playing';
+  table.board = new Array(CARO_CELL_COUNT).fill(null);
+  table.lastMove = null;
+  table.winningCells = [];
+  table.winnerMark = null;
+  table.winReason = null;
+  table.turn = table.roundNumber % 2 === 1 ? 'X' : 'O';
+
+  scheduleCaroTurnTimeout(table);
+  emitCaroTableState(table);
+  broadcastCaroLobby();
+}
+
+async function handleCaroMakeMove(socket, payload = {}) {
+  const telegramId = String(socket.telegramId || '');
+  const table = findCaroTableByUser(telegramId);
+  if (!table || table.status !== 'playing') return;
+
+  const mark = getCaroPlayerMark(table, telegramId);
+  if (!mark || table.turn !== mark) {
+    socket.emit('baucua:error', { message: 'Chưa tới lượt của bạn!' });
+    return;
+  }
+
+  const row = Number.parseInt(payload.row, 10);
+  const col = Number.parseInt(payload.col, 10);
+  if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || row >= CARO_BOARD_SIZE || col < 0 || col >= CARO_BOARD_SIZE) {
+    return;
+  }
+  const idx = row * CARO_BOARD_SIZE + col;
+  if (table.board[idx] !== null) {
+    socket.emit('baucua:error', { message: 'Ô này đã có quân cờ rồi!' });
+    return;
+  }
+
+  table.board[idx] = mark;
+  table.lastMove = idx;
+
+  const winCells = checkCaroWin(table.board, row, col, mark);
+  if (winCells) {
+    await finishCaroRound(table, {
+      winnerMark: mark,
+      winningCells: winCells,
+      winReason: 'five_in_a_row'
+    });
+    return;
+  }
+
+  if (table.board.every(cell => cell !== null)) {
+    await finishCaroRound(table, {
+      winnerMark: null,
+      winningCells: [],
+      winReason: 'draw'
+    });
+    return;
+  }
+
+  table.turn = mark === 'X' ? 'O' : 'X';
+  scheduleCaroTurnTimeout(table);
+  emitCaroTableState(table);
+}
+
+async function handleCaroSurrender(socket) {
+  const telegramId = String(socket.telegramId || '');
+  const table = findCaroTableByUser(telegramId);
+  if (!table || table.status !== 'playing') return;
+  const mark = getCaroPlayerMark(table, telegramId);
+  if (!mark) return;
+  const winnerMark = mark === 'X' ? 'O' : 'X';
+  await finishCaroRound(table, {
+    winnerMark,
+    winningCells: [],
+    winReason: 'surrender'
   });
 }
 
@@ -6301,9 +7002,7 @@ function broadcastState() {
     playback: getPlaybackState(),
     volume: getGlobalVolume(),
     volumeVersion: globalVolumeVersion,
-    online: getOnlineSummary(),
-    scriptSession: getScriptSessionState(),
-    scriptForm: getScriptFormState()
+    online: getOnlineSummary()
   });
 }
 
@@ -7552,133 +8251,6 @@ app.post('/api/spin', async (req, res) => {
   }
 });
 
-// ==================== API: SCRIPT SESSION / FORM TIMER ====================
-app.post('/api/script-settings/start-session', async (req, res) => {
-  const auth = await requireTelegramAdmin(req, res);
-  if (!auth.ok) return;
-
-  const minutes = normalizeScriptDurationMinutes(req.body?.sessionDurationMinutes);
-  const formMinutes = normalizeScriptDurationMinutes(req.body?.formOpenDurationMinutes);
-  if (minutes === undefined) {
-    return res.status(400).json({
-      success: false,
-      message: 'Thời lượng phiên phải từ 1 đến 1440 phút, hoặc để trống để không giới hạn.'
-    });
-  }
-  if (formMinutes === undefined) {
-    return res.status(400).json({
-      success: false,
-      message: 'Thời gian mở form phải từ 1 đến 1440 phút, hoặc để trống để không giới hạn.'
-    });
-  }
-
-  try {
-    const result = await enqueueGameMutation(async () => {
-      clearScriptTimers();
-
-      const now = Date.now();
-      const sessionToken = scriptSessionToken;
-      const formToken = scriptFormToken;
-      scriptSessionEndsAt = minutes === null ? null : now + Math.round(minutes * 60 * 1000);
-      scriptFormEndsAt = formMinutes === null ? null : now + Math.round(formMinutes * 60 * 1000);
-
-      // Xác nhận kịch bản luôn bắt đầu với form ở trạng thái mở.
-      isFormOpen = true;
-
-      const session = getScriptSessionState();
-      const form = getScriptFormState();
-
-      io.emit('scriptSessionState', session);
-      broadcastState();
-
-      if (scriptSessionEndsAt != null) {
-        scriptSessionTimer = setTimeout(() => {
-          enqueueGameMutation(async () => {
-            if (sessionToken !== scriptSessionToken || !Number.isFinite(scriptSessionEndsAt)) return;
-            if (Date.now() < scriptSessionEndsAt) return;
-
-            // Hết phiên: dùng đúng cơ chế Reset Game hiện tại.
-            await pool.query('DELETE FROM songs');
-            songs = [];
-            lastWinner = null;
-            clearServerSpinLock();
-            stopPlayback();
-            lastAction = null;
-                    syncAutoPlayModeWithSongCount();
-
-            scriptSessionEndsAt = null;
-            scriptSessionTimer = null;
-            scriptSessionToken += 1;
-
-            io.emit('scriptSessionState', getScriptSessionState());
-            broadcastState();
-            console.log('⏱️ Hết thời lượng phiên → tự động Reset Game và ngừng phát nhạc.');
-          }).catch(error => {
-            console.error('❌ Lỗi Reset Game tự động khi hết phiên:', error);
-          });
-        }, Math.max(0, scriptSessionEndsAt - Date.now()));
-      }
-
-      if (scriptFormEndsAt != null) {
-        scriptFormTimer = setTimeout(() => {
-          enqueueGameMutation(async () => {
-            if (formToken !== scriptFormToken || !Number.isFinite(scriptFormEndsAt)) return;
-            if (Date.now() < scriptFormEndsAt) return;
-
-            isFormOpen = false;
-            scriptFormEndsAt = null;
-            scriptFormTimer = null;
-            scriptFormToken += 1;
-
-            broadcastState();
-            console.log('⏱️ Hết thời gian mở form → tự động đóng form.');
-          }).catch(error => {
-            console.error('❌ Lỗi tự động đóng form khi hết thời gian:', error);
-          });
-        }, Math.max(0, scriptFormEndsAt - Date.now()));
-      }
-
-      return { success: true, session, form };
-    });
-
-    res.json(result);
-  } catch (error) {
-    console.error('❌ Lỗi bắt đầu phiên phát nhạc:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Không thể bắt đầu phiên phát nhạc!'
-    });
-  }
-});
-
-// ==================== API: CANCEL SCRIPT TIMERS ====================
-app.post('/api/script-settings/cancel-session', async (req, res) => {
-  const auth = await requireTelegramAdmin(req, res);
-  if (!auth.ok) return;
-
-  try {
-    const result = await enqueueGameMutation(async () => {
-      clearScriptTimers();
-      const session = getScriptSessionState();
-      const form = getScriptFormState();
-
-      io.emit('scriptSessionState', session);
-      broadcastState();
-      console.log('⏹️ Admin đã hủy kịch bản đang đếm. Không reset game và không thay đổi trạng thái form.');
-
-      return { success: true, session, form };
-    });
-
-    res.json(result);
-  } catch (error) {
-    console.error('❌ Lỗi hủy kịch bản:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Không thể hủy kịch bản!'
-    });
-  }
-});
-
 // ==================== API: TOGGLE FORM ====================
 app.post('/api/toggle-form', async (req, res) => {
   const auth = await requireTelegramAdmin(req, res);
@@ -7906,9 +8478,7 @@ function sendInitialState(socket) {
     playback: getPlaybackState(),
     volume: getGlobalVolume(),
     volumeVersion: globalVolumeVersion,
-    online: getOnlineSummary(),
-    scriptSession: getScriptSessionState(),
-    scriptForm: getScriptFormState()
+    online: getOnlineSummary()
   });
 
   socket.emit('volumeState', {
@@ -8364,6 +8934,17 @@ io.on('connection', (socket) => {
     });
   });
 
+  socket.on('baucua:dailyCheckin', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueBauCuaMutation(() => handleBauCuaDailyCheckin(socket)).catch(error => {
+      console.error('❌ Bầu Cua dailyCheckin error:', error);
+      socket.emit('baucua:dailyCheckinResult', {
+        ok: false,
+        message: 'Không thể điểm danh lúc này. Vui lòng thử lại sau.'
+      });
+    });
+  });
+
   socket.on('baucua:getDebts', () => {
     if (socket.authenticated !== true || !socket.telegramId) return;
     handleBauCuaGetDebts(socket).catch(error => {
@@ -8401,6 +8982,78 @@ io.on('connection', (socket) => {
     enqueueBauCuaMutation(() => handleBauCuaSetEnabled(socket, payload)).catch(error => {
       console.error('❌ Bầu Cua setEnabled error:', error);
       socket.emit('baucua:error', { message: 'Không thể thay đổi trạng thái Game lúc này.' });
+    });
+  });
+
+  // ==================== COMMUNITY GAME: CỜ CARO 1V1 ====================
+  socket.on('caro:getLobby', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    socket.emit('caro:lobby', buildCaroLobbyPayload());
+    const t = findCaroTableByUser(socket.telegramId);
+    socket.emit('caro:tableState', t ? buildCaroTablePayload(t) : null);
+  });
+
+  socket.on('caro:createTable', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueCaroMutation(() => handleCaroCreateTable(socket, payload)).catch(error => {
+      console.error('❌ Caro createTable error:', error);
+      socket.emit('baucua:error', { message: 'Không thể tạo bàn Cờ Caro lúc này.' });
+    });
+  });
+
+  socket.on('caro:joinTable', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueCaroMutation(() => handleCaroJoinTable(socket, payload)).catch(error => {
+      console.error('❌ Caro joinTable error:', error);
+      socket.emit('baucua:error', { message: 'Không thể vào bàn Cờ Caro lúc này.' });
+    });
+  });
+
+  socket.on('caro:leaveTable', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueCaroMutation(() => handleCaroLeaveTable(socket)).catch(error => {
+      console.error('❌ Caro leaveTable error:', error);
+      socket.emit('baucua:error', { message: 'Không thể rời bàn lúc này.' });
+    });
+  });
+
+  socket.on('caro:updateBet', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueCaroMutation(() => handleCaroUpdateBet(socket, payload)).catch(error => {
+      console.error('❌ Caro updateBet error:', error);
+      socket.emit('baucua:error', { message: 'Không thể đổi mức cược lúc này.' });
+    });
+  });
+
+  socket.on('caro:toggleReady', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueCaroMutation(() => handleCaroToggleReady(socket)).catch(error => {
+      console.error('❌ Caro toggleReady error:', error);
+      socket.emit('baucua:error', { message: 'Không thể xác nhận sẵn sàng lúc này.' });
+    });
+  });
+
+  socket.on('caro:startRound', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueCaroMutation(() => handleCaroStartRound(socket)).catch(error => {
+      console.error('❌ Caro startRound error:', error);
+      socket.emit('baucua:error', { message: 'Không thể bắt đầu ván Cờ Caro.' });
+    });
+  });
+
+  socket.on('caro:makeMove', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueCaroMutation(() => handleCaroMakeMove(socket, payload)).catch(error => {
+      console.error('❌ Caro makeMove error:', error);
+      socket.emit('baucua:error', { message: 'Không thể đánh nước đi này.' });
+    });
+  });
+
+  socket.on('caro:surrender', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueCaroMutation(() => handleCaroSurrender(socket)).catch(error => {
+      console.error('❌ Caro surrender error:', error);
+      socket.emit('baucua:error', { message: 'Không thể đầu hàng lúc này.' });
     });
   });
 

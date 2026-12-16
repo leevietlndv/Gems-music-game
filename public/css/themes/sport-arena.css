@@ -117,18 +117,6 @@ body[data-theme="sport_arena"] .form-switch input:checked + .form-switch-track::
   transform: translate(20px, -50%);
 }
 
-body[data-theme="sport_arena"] .app-navbar-session-timer {
-  font-family: var(--sport-display);
-  font-size: 20px;
-  font-weight: 900;
-  letter-spacing: 0.04em;
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--sport-yellow);
-  color: var(--sport-ink);
-  border: 1.5px solid var(--sport-ink);
-}
-
 body[data-theme="sport_arena"] .app-navbar-toggle {
   background: var(--sport-ink);
   color: var(--sport-white);
@@ -198,17 +186,6 @@ body[data-theme="sport_arena"] .card-title {
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--sport-ink) !important;
-}
-
-body[data-theme="sport_arena"] .form-countdown {
-  font-family: var(--sport-display);
-  font-size: 17px;
-  font-weight: 800;
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--sport-yellow);
-  color: var(--sport-ink);
-  border: 1.5px solid var(--sport-ink);
 }
 
 body[data-theme="sport_arena"] input[type="text"],
@@ -982,76 +959,6 @@ body[data-theme="sport_arena"] .song-item button:hover:not(:disabled) {
 body[data-theme="sport_arena"] .song-action-btn.saved {
   background: var(--sport-mint);
   color: var(--sport-mint-deep);
-}
-
-/* Script Settings */
-body[data-theme="sport_arena"] .script-settings-bar,
-body[data-theme="sport_arena"] .script-settings-details {
-  background: var(--sport-white) !important;
-  color: var(--sport-ink) !important;
-  border: 2px solid var(--sport-ink) !important;
-  border-radius: 14px;
-  box-shadow: 0 4px 0 var(--sport-ink);
-}
-
-body[data-theme="sport_arena"] .script-settings-summary {
-  font-family: var(--sport-ui-font);
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--sport-ink);
-}
-
-body[data-theme="sport_arena"] .script-settings-edit {
-  background: var(--sport-surface-soft);
-  color: var(--sport-ink);
-  border: 1.5px solid var(--sport-ink);
-}
-
-body[data-theme="sport_arena"] .script-settings-edit:hover {
-  background: var(--sport-yellow);
-}
-
-body[data-theme="sport_arena"] .script-settings-toggle {
-  background: #D9DDE7;
-  border: 1.5px solid var(--sport-ink);
-  color: var(--sport-ink);
-}
-
-body[data-theme="sport_arena"] .script-settings-toggle .script-toggle-knob {
-  top: 50%;
-  transform: translateY(-50%);
-}
-
-body[data-theme="sport_arena"] .script-settings-toggle.active,
-body[data-theme="sport_arena"] .script-settings-toggle[aria-pressed="true"] {
-  background: #7BF1A8;
-}
-
-body[data-theme="sport_arena"] .script-settings-toggle.active .script-toggle-knob {
-  transform: translate(36px, -50%);
-}
-
-body[data-theme="sport_arena"] .script-settings-field label,
-body[data-theme="sport_arena"] .script-settings-unit {
-  color: var(--sport-ink);
-  font-weight: 700;
-}
-
-body[data-theme="sport_arena"] .script-settings-confirm {
-  background: var(--sport-orange) !important;
-  color: var(--sport-white) !important;
-  border: 1.5px solid var(--sport-ink) !important;
-  font-weight: 800;
-  box-shadow: 0 2px 0 var(--sport-ink);
-}
-
-body[data-theme="sport_arena"] .script-settings-reset {
-  background: var(--sport-surface-soft) !important;
-  color: var(--sport-ink) !important;
-  border: 1.5px solid var(--sport-ink) !important;
-  font-weight: 700;
 }
 
 /* Blacklist */

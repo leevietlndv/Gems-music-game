@@ -102,14 +102,12 @@ body[data-theme="christmas"] #xmasSnowToggle:hover {
   background: linear-gradient(180deg, #FFFFFF, #EFE3CE);
   box-shadow: var(--gems-xmas-inner-glow), 0 5px 14px rgba(72, 52, 30, 0.15);
 }
-
-/* ==================== 2. SURFACES, CARDS & BARS ==================== */
+/* ==================== 2. SURFACES,
+CARDS & BARS ==================== */
 body[data-theme="christmas"] .app-navbar-bar,
 body[data-theme="christmas"] .online-bar,
-body[data-theme="christmas"] .script-settings-bar,
 body[data-theme="christmas"] #blacklistBar,
 body[data-theme="christmas"] .card,
-body[data-theme="christmas"] .script-settings-details,
 body[data-theme="christmas"] .online-details,
 body[data-theme="christmas"] .blacklist-details,
 body[data-theme="christmas"] .playlist-picker-card {
@@ -121,10 +119,8 @@ body[data-theme="christmas"] .playlist-picker-card {
   border-radius: 16px;
   box-shadow: var(--gems-xmas-inner-glow), var(--gems-xmas-shadow);
 }
-
 body[data-theme="christmas"] .app-navbar-bar,
 body[data-theme="christmas"] .online-bar,
-body[data-theme="christmas"] .script-settings-bar,
 body[data-theme="christmas"] #blacklistBar {
   border-radius: 13px;
 }
@@ -144,7 +140,6 @@ body[data-theme="christmas"] .blacklist-details {
   border-color: rgba(158, 31, 50, 0.34);
   background: rgba(255, 249, 247, 0.92);
 }
-
 body[data-theme="christmas"] .app-navbar-title,
 body[data-theme="christmas"] .card-title,
 body[data-theme="christmas"] .community-chat-title,
@@ -155,8 +150,6 @@ body[data-theme="christmas"] .health-title,
 body[data-theme="christmas"] .action-label,
 body[data-theme="christmas"] .online-summary,
 body[data-theme="christmas"] .blacklist-summary,
-body[data-theme="christmas"] .script-settings-summary,
-body[data-theme="christmas"] .script-settings-field label,
 body[data-theme="christmas"] .blacklist-title,
 body[data-theme="christmas"] .song-title,
 body[data-theme="christmas"] .playback-time-row,
@@ -194,23 +187,13 @@ body[data-theme="christmas"] .app-navbar-item:hover {
 body[data-theme="christmas"] .app-navbar-divider {
   background: var(--gems-xmas-border-soft);
 }
-
 body[data-theme="christmas"] .app-navbar-section-label,
-body[data-theme="christmas"] .script-settings-unit,
 body[data-theme="christmas"] .online-empty,
 body[data-theme="christmas"] .blacklist-empty,
 body[data-theme="christmas"] .playback-time-duration,
 body[data-theme="christmas"] .action-label {
   color: var(--gems-xmas-muted);
 }
-
-body[data-theme="christmas"] .app-navbar-session-timer,
-body[data-theme="christmas"] .form-countdown {
-  color: var(--gems-xmas-green);
-  font-weight: 800;
-}
-
-body[data-theme="christmas"] .script-settings-input,
 body[data-theme="christmas"] input[type="text"],
 body[data-theme="christmas"] .playlist-picker-create input {
   background: rgba(255, 255, 255, 0.94);
@@ -219,8 +202,6 @@ body[data-theme="christmas"] .playlist-picker-create input {
   border-radius: 10px;
   box-shadow: inset 0 1px 3px rgba(72, 52, 30, 0.06);
 }
-
-body[data-theme="christmas"] .script-settings-input:focus,
 body[data-theme="christmas"] input[type="text"]:focus,
 body[data-theme="christmas"] .playlist-picker-create input:focus {
   border-color: var(--gems-xmas-green);
@@ -233,10 +214,9 @@ body[data-theme="christmas"] a:focus-visible {
   outline: 2px solid var(--gems-xmas-gold);
   outline-offset: 2px;
 }
-
-/* ==================== 4. BUTTONS, SWITCHES & BADGES ==================== */
+/* ==================== 4. BUTTONS,
+SWITCHES & BADGES ==================== */
 body[data-theme="christmas"] .app-navbar-toggle,
-body[data-theme="christmas"] .script-settings-edit,
 body[data-theme="christmas"] .online-details-toggle,
 body[data-theme="christmas"] .blacklist-details-toggle,
 body[data-theme="christmas"] .btn-reset-icon,
@@ -250,20 +230,16 @@ body[data-theme="christmas"] .btn-audio-toggle {
   border-radius: 10px;
   box-shadow: var(--gems-xmas-inner-glow), 0 2px 5px rgba(72, 52, 30, 0.08);
 }
-
 body[data-theme="christmas"] .app-navbar-toggle:hover,
-body[data-theme="christmas"] .script-settings-edit:hover,
 body[data-theme="christmas"] .online-details-toggle:hover,
 body[data-theme="christmas"] .blacklist-details-toggle:hover,
 body[data-theme="christmas"] .btn-reset-icon:hover,
 body[data-theme="christmas"] .btn-playback-control:hover:not(:disabled) {
   background: linear-gradient(180deg, #FFFFFF, #E6D8C0);
 }
-
 body[data-theme="christmas"] .btn-submit,
 body[data-theme="christmas"] .playlist-picker-create button,
 body[data-theme="christmas"] .playlist-picker-option,
-body[data-theme="christmas"] .script-settings-confirm,
 body[data-theme="christmas"] .btn-unblock-song,
 body[data-theme="christmas"] .vote-button.like,
 body[data-theme="christmas"] .btn-audio-toggle.enabled {
@@ -272,15 +248,11 @@ body[data-theme="christmas"] .btn-audio-toggle.enabled {
   border: 1px solid var(--gems-xmas-green-deep);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 4px 12px rgba(22, 101, 66, 0.24);
 }
-
 body[data-theme="christmas"] .btn-submit:hover:not(:disabled),
-body[data-theme="christmas"] .script-settings-confirm:hover,
 body[data-theme="christmas"] .btn-unblock-song:hover,
 body[data-theme="christmas"] .playlist-picker-option:hover {
   background: linear-gradient(180deg, #21915E 0%, #135A3B 100%);
 }
-
-body[data-theme="christmas"] .script-settings-reset,
 body[data-theme="christmas"] .btn-playback-sync {
   background: linear-gradient(180deg, var(--gems-xmas-gold-bright) 0%, var(--gems-xmas-gold) 100%);
   color: #2B221B;
@@ -292,8 +264,6 @@ body[data-theme="christmas"] .btn-playback-sync {
 body[data-theme="christmas"] .btn-playback-sync:hover {
   background: linear-gradient(180deg, #F0D180 0%, #D9AD4E 100%);
 }
-
-body[data-theme="christmas"] .script-settings-toggle.active,
 body[data-theme="christmas"] .form-switch input:checked + .form-switch-track {
   background: var(--gems-xmas-green);
 }

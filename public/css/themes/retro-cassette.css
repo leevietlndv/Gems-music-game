@@ -220,24 +220,6 @@ body[data-theme="retro_cassette"] .form-switch input:checked + .form-switch-trac
     inset 0 1px 0 #E6FFF7;
 }
 
-/* Đồng hồ phiên dạng ô LCD tối chữ xanh phosphor */
-body[data-theme="retro_cassette"] .app-navbar-session-timer {
-  font-family: var(--rc-mono);
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  font-variant-numeric: tabular-nums;
-  padding: 2px 12px;
-  border-radius: 999px;
-  background: var(--rc-bay);
-  color: var(--rc-cyan);
-  border: 1.5px solid #2E3433;
-  box-shadow:
-    inset 0 1.5px 4px rgba(0, 0, 0, 0.65),
-    0 1px 0 #FAF8F2;
-  text-shadow: 0 0 8px rgba(57, 243, 187, 0.35);
-}
-
 /* Nút Menu ☰ dạng phím bấm cơ học màu Vàng Cát / Ochre (như phím phụ Ảnh 5) */
 body[data-theme="retro_cassette"] .app-navbar-toggle {
   background: linear-gradient(180deg, var(--rc-sand-top) 0%, var(--rc-sand) 100%);
@@ -337,23 +319,6 @@ body[data-theme="retro_cassette"] #formMascots {
   padding-bottom: 12px;
   border-bottom: 2px solid rgba(35, 39, 38, 0.14);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
-}
-
-/* Đồng hồ đếm ngược mở form kiểu màn hình LCD nhỏ */
-body[data-theme="retro_cassette"] .form-countdown {
-  font-family: var(--rc-mono);
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  padding: 3px 12px;
-  border-radius: 999px;
-  background: var(--rc-bay);
-  color: var(--rc-cyan);
-  border: 1.5px solid #2E3433;
-  box-shadow:
-    inset 0 1.5px 4px rgba(0, 0, 0, 0.65),
-    0 1px 0 #FAF8F2;
-  text-shadow: 0 0 8px rgba(57, 243, 187, 0.32);
 }
 
 /* Ô nhập liệu dạng khe màn hình CRT tối lồng trong vỏ máy kem */
@@ -1542,104 +1507,6 @@ body[data-theme="retro_cassette"] .song-action-btn.song-delete:hover:not(:disabl
   background: #3D1E1A;
   border-color: var(--rc-led-red);
   color: #FF9480;
-}
-
-/* Cài đặt kịch bản (Admin Hardware Module) */
-body[data-theme="retro_cassette"] .script-settings-bar,
-body[data-theme="retro_cassette"] .script-settings-details {
-  background: linear-gradient(180deg, var(--rc-chassis-top) 0%, var(--rc-chassis) 100%) !important;
-  color: var(--rc-ink) !important;
-  border: 2px solid var(--rc-seam) !important;
-  border-radius: 14px;
-  box-shadow:
-    inset 0 1.5px 0 #FCFBF7,
-    inset 0 -2.5px 0 var(--rc-chassis-lip),
-    0 4px 0 #0C0E0E;
-}
-
-body[data-theme="retro_cassette"] .script-settings-summary {
-  font-family: var(--rc-display);
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--rc-ink);
-}
-
-body[data-theme="retro_cassette"] .script-settings-edit {
-  background: linear-gradient(180deg, var(--rc-sand-top) 0%, var(--rc-sand) 100%);
-  color: var(--rc-ink);
-  border: 1.5px solid var(--rc-seam);
-  border-radius: 8px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 250, 238, 0.65),
-    inset 0 -2px 0 var(--rc-sand-lip);
-}
-
-body[data-theme="retro_cassette"] .script-settings-edit:hover {
-  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%);
-  color: #FFFFFF;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 233, 214, 0.55),
-    inset 0 -2px 0 var(--rc-orange-lip);
-}
-
-body[data-theme="retro_cassette"] .script-settings-toggle {
-  background: var(--rc-bay);
-  border: 1.5px solid var(--rc-seam);
-  color: var(--rc-lcd-muted);
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.65);
-}
-
-body[data-theme="retro_cassette"] .script-settings-toggle .script-toggle-knob {
-  top: 50%;
-  transform: translateY(-50%);
-  background: linear-gradient(180deg, #FAF8F2 0%, #DFDACE 100%);
-}
-
-body[data-theme="retro_cassette"] .script-settings-toggle.active,
-body[data-theme="retro_cassette"] .script-settings-toggle[aria-pressed="true"] {
-  background: #143F35;
-  color: var(--rc-cyan);
-  box-shadow: inset 0 0 8px rgba(57, 243, 187, 0.35);
-}
-
-body[data-theme="retro_cassette"] .script-settings-toggle.active .script-toggle-knob {
-  transform: translate(36px, -50%);
-  background: var(--rc-cyan);
-  box-shadow: 0 0 8px rgba(57, 243, 187, 0.8);
-}
-
-body[data-theme="retro_cassette"] .script-settings-field label,
-body[data-theme="retro_cassette"] .script-settings-unit {
-  color: var(--rc-ink);
-  font-weight: 700;
-}
-
-body[data-theme="retro_cassette"] .script-settings-confirm {
-  font-family: var(--rc-display);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  background: linear-gradient(180deg, var(--rc-orange-top) 0%, var(--rc-orange) 100%) !important;
-  color: #FFFFFF !important;
-  border: 1.5px solid var(--rc-seam) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 233, 214, 0.55),
-    inset 0 -2.5px 0 var(--rc-orange-lip);
-}
-
-body[data-theme="retro_cassette"] .script-settings-reset {
-  font-family: var(--rc-display);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  background: linear-gradient(180deg, var(--rc-sand-top) 0%, var(--rc-sand) 100%) !important;
-  color: var(--rc-ink) !important;
-  border: 1.5px solid var(--rc-seam) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 250, 238, 0.65),
-    inset 0 -2.5px 0 var(--rc-sand-lip);
 }
 
 /* Blacklist Module */

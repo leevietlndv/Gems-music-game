@@ -264,23 +264,6 @@ body[data-theme="tet_vietnam"] .form-switch input:checked + .form-switch-track::
     inset 0 1px 0 #FFFFFF;
 }
 
-/* Đồng hồ phiên kiểu thẻ Sơn Hạ chữ Vàng Kim */
-body[data-theme="tet_vietnam"] .app-navbar-session-timer {
-  font-family: var(--tet-ui-font);
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  font-variant-numeric: tabular-nums;
-  padding: 2px 12px;
-  border-radius: 999px;
-  background: var(--tet-bay);
-  color: var(--tet-gold-bright) !important;
-  border: 1.5px solid var(--tet-gold);
-  box-shadow:
-    inset 0 1.5px 4px rgba(0, 0, 0, 0.6),
-    0 1px 0 rgba(255, 255, 255, 0.75);
-}
-
 /* Nút Menu ☰ tạo dáng Ấn Triện Đỏ Son Thếp Vàng */
 body[data-theme="tet_vietnam"] .app-navbar-toggle {
   background: linear-gradient(180deg, var(--tet-cinnabar-top) 0%, var(--tet-cinnabar) 100%) !important;
@@ -414,22 +397,6 @@ body[data-theme="tet_vietnam"] #formMascots {
   padding-bottom: 12px;
   border-bottom: 1.5px solid rgba(196, 28, 40, 0.2);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
-}
-
-/* Đồng hồ mở form kiểu ấn Sơn Hạ chữ Vàng Kim */
-body[data-theme="tet_vietnam"] .form-countdown {
-  font-family: var(--tet-ui-font);
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  padding: 3px 12px;
-  border-radius: 999px;
-  background: var(--tet-bay);
-  color: var(--tet-gold-bright) !important;
-  border: 1.5px solid var(--tet-gold);
-  box-shadow:
-    inset 0 1.5px 4px rgba(0, 0, 0, 0.6),
-    0 1px 0 rgba(255, 255, 255, 0.75);
 }
 
 /* Ô nhập liệu nền giấy quyến sáng viền đồng, mực nho rõ nét */
@@ -1651,107 +1618,6 @@ body[data-theme="tet_vietnam"] .song-action-btn.song-delete {
 body[data-theme="tet_vietnam"] .song-action-btn:hover:not(:disabled) {
   background: #480F1A;
   border-color: var(--tet-gold-bright);
-}
-
-/* Cài đặt kịch bản (Admin Giấy Dó & Đồng Xu Hoàng Kim) */
-body[data-theme="tet_vietnam"] .script-settings-bar,
-body[data-theme="tet_vietnam"] .script-settings-details {
-  background: linear-gradient(180deg, var(--tet-paper-top) 0%, var(--tet-paper) 100%) !important;
-  color: var(--tet-ink) !important;
-  border: 2px solid var(--tet-gold) !important;
-  border-radius: 14px;
-  box-shadow:
-    inset 0 1.5px 0 #FFFFFF,
-    inset 0 -2.5px 0 var(--tet-paper-lip),
-    0 4px 0 #260307;
-}
-
-body[data-theme="tet_vietnam"] .script-settings-summary,
-body[data-theme="tet_vietnam"] .script-settings-summary * {
-  font-family: var(--tet-display);
-}
-
-body[data-theme="tet_vietnam"] .script-settings-summary {
-  font-size: 15.5px;
-  font-weight: 800;
-  letter-spacing: 0.015em;
-  text-transform: uppercase;
-  color: var(--tet-ink-title) !important;
-}
-
-body[data-theme="tet_vietnam"] .script-settings-edit {
-  background: linear-gradient(180deg, var(--tet-gold-top) 0%, var(--tet-gold) 100%) !important;
-  color: var(--tet-ink) !important;
-  border: 1.5px solid var(--tet-bronze-seam) !important;
-  border-radius: 8px;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 250, 224, 0.72),
-    inset 0 -2px 0 var(--tet-gold-lip);
-}
-
-body[data-theme="tet_vietnam"] .script-settings-edit:hover {
-  background: linear-gradient(180deg, var(--tet-cinnabar-top) 0%, var(--tet-cinnabar) 100%) !important;
-  color: var(--tet-gold-bright) !important;
-  border-color: #7C0D15 !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 224, 150, 0.45),
-    inset 0 -2px 0 var(--tet-cinnabar-lip);
-}
-
-body[data-theme="tet_vietnam"] .script-settings-toggle {
-  background: var(--tet-bay);
-  border: 1.5px solid #966712;
-  color: var(--tet-lacquer-muted);
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
-}
-
-body[data-theme="tet_vietnam"] .script-settings-toggle .script-toggle-knob {
-  top: 50%;
-  transform: translateY(-50%);
-  background: linear-gradient(180deg, #FFFDF7 0%, #E7D2A5 100%);
-}
-
-body[data-theme="tet_vietnam"] .script-settings-toggle.active,
-body[data-theme="tet_vietnam"] .script-settings-toggle[aria-pressed="true"] {
-  background: linear-gradient(90deg, #B51621 0%, #DF2B38 100%);
-  color: #FFF7DF;
-  border-color: #8A111A;
-}
-
-body[data-theme="tet_vietnam"] .script-settings-toggle.active .script-toggle-knob {
-  transform: translate(36px, -50%);
-  background: linear-gradient(180deg, #FFF5B8 0%, #E5A829 100%);
-  box-shadow: 0 0 8px rgba(247, 213, 105, 0.75);
-}
-
-body[data-theme="tet_vietnam"] .script-settings-field label,
-body[data-theme="tet_vietnam"] .script-settings-unit {
-  color: var(--tet-ink) !important;
-  font-weight: 700;
-}
-
-body[data-theme="tet_vietnam"] .script-settings-confirm {
-  font-family: var(--tet-display);
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  background: linear-gradient(180deg, var(--tet-cinnabar-top) 0%, var(--tet-cinnabar) 100%) !important;
-  color: #FFF7DF !important;
-  border: 1.5px solid #EAB949 !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 238, 178, 0.5),
-    inset 0 -2.5px 0 var(--tet-cinnabar-lip);
-}
-
-body[data-theme="tet_vietnam"] .script-settings-reset {
-  font-family: var(--tet-display);
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  background: linear-gradient(180deg, var(--tet-gold-top) 0%, var(--tet-gold) 100%) !important;
-  color: var(--tet-ink) !important;
-  border: 1.5px solid var(--tet-bronze-seam) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 250, 224, 0.72),
-    inset 0 -2.5px 0 var(--tet-gold-lip);
 }
 
 /* Khu vực Blacklist */

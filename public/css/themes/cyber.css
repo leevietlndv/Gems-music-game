@@ -297,22 +297,6 @@ body[data-theme="cyber"] .form-switch input:checked + .form-switch-track::before
     -2px 0 0 var(--cp-red);
 }
 
-/* Đồng hồ phiên kiểu chip đếm số Kiroshi */
-body[data-theme="cyber"] .app-navbar-session-timer {
-  font-family: var(--cp-mono);
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  font-variant-numeric: tabular-nums;
-  padding: 2px 12px;
-  border-radius: 3px;
-  background: #090B10;
-  color: var(--cp-yellow) !important;
-  border: 1px solid var(--cp-yellow);
-  border-left: 3px solid var(--cp-red);
-  text-shadow: 0 0 8px rgba(252, 238, 10, 0.38);
-}
-
 /* Nút Menu ☰ kiểu phím kích hoạt Vàng Điện - Đen Carbon */
 body[data-theme="cyber"] .app-navbar-toggle {
   background: var(--cp-yellow) !important;
@@ -448,19 +432,6 @@ body[data-theme="cyber"] .card-title {
 body[data-theme="cyber"] #formMascots {
   padding-bottom: 12px;
   border-bottom: 1px dashed rgba(0, 240, 255, 0.28);
-}
-
-body[data-theme="cyber"] .form-countdown {
-  font-family: var(--cp-mono);
-  font-size: 14.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  padding: 3px 12px;
-  border-radius: 2px;
-  background: #090B10;
-  color: var(--cp-cyan) !important;
-  border: 1px solid var(--cp-cyan);
-  border-left: 3px solid var(--cp-yellow);
 }
 
 /* Ô nhập dữ liệu kiểu Terminal Khe Cắm Shard (Đen Sâu + Viền Cyan/Yellow sắc lẹm) */
@@ -1602,114 +1573,6 @@ body[data-theme="cyber"] .song-action-btn.song-delete:hover:not(:disabled) {
   background: var(--cp-red);
   border-color: var(--cp-red);
   color: #FFFFFF !important;
-}
-
-/* Cài đặt kịch bản (Script Settings) */
-body[data-theme="cyber"] .script-settings-bar,
-body[data-theme="cyber"] .script-settings-details {
-  position: relative;
-  background: linear-gradient(155deg, #151925 0%, #0E1018 100%) !important;
-  color: var(--cp-text) !important;
-  border: 1px solid var(--cp-border) !important;
-  border-left: 4px solid var(--cp-yellow) !important;
-  border-radius: 0;
-  clip-path: var(--cp-clip-bar);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.58) !important;
-}
-
-body[data-theme="cyber"] .script-settings-bar::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 16px;
-  left: auto;
-  width: 38px;
-  height: 2px;
-  background: var(--cp-yellow);
-  box-shadow: 0 0 8px rgba(252, 238, 10, 0.8);
-  pointer-events: none;
-}
-
-body[data-theme="cyber"] .script-settings-summary,
-body[data-theme="cyber"] .script-settings-summary * {
-  font-family: var(--cp-display);
-}
-
-body[data-theme="cyber"] .script-settings-summary {
-  font-size: 15.5px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--cp-yellow) !important;
-}
-
-body[data-theme="cyber"] .script-settings-edit {
-  background: #0B0D14 !important;
-  color: var(--cp-cyan) !important;
-  border: 1px solid var(--cp-border-cyan) !important;
-  border-radius: 2px;
-}
-
-body[data-theme="cyber"] .script-settings-edit:hover {
-  background: var(--cp-yellow) !important;
-  color: var(--cp-ink-dark) !important;
-  border-color: var(--cp-yellow) !important;
-}
-
-body[data-theme="cyber"] .script-settings-toggle {
-  background: #090B10;
-  border: 1.5px solid #353D54;
-  border-radius: 4px;
-  color: var(--cp-text-muted);
-}
-
-body[data-theme="cyber"] .script-settings-toggle .script-toggle-knob {
-  top: 50%;
-  transform: translateY(-50%);
-  border-radius: 2px;
-  background: #73819C;
-}
-
-body[data-theme="cyber"] .script-settings-toggle.active,
-body[data-theme="cyber"] .script-settings-toggle[aria-pressed="true"] {
-  background: rgba(0, 240, 255, 0.16);
-  border-color: var(--cp-cyan);
-  color: var(--cp-cyan);
-}
-
-body[data-theme="cyber"] .script-settings-toggle.active .script-toggle-knob {
-  transform: translate(36px, -50%);
-  background: var(--cp-yellow);
-  box-shadow: 0 0 8px rgba(252, 238, 10, 0.85);
-}
-
-body[data-theme="cyber"] .script-settings-field label,
-body[data-theme="cyber"] .script-settings-unit {
-  color: var(--cp-text-soft) !important;
-  font-weight: 700;
-}
-
-body[data-theme="cyber"] .script-settings-confirm {
-  font-family: var(--cp-display);
-  font-weight: 800;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  background: var(--cp-yellow) !important;
-  color: var(--cp-ink-dark) !important;
-  border: 0 !important;
-  border-left: 4px solid var(--cp-red) !important;
-  border-radius: 0;
-  clip-path: var(--cp-clip-btn);
-}
-
-body[data-theme="cyber"] .script-settings-reset {
-  font-family: var(--cp-display);
-  font-weight: 700;
-  text-transform: uppercase;
-  background: #141824 !important;
-  color: var(--cp-cyan) !important;
-  border: 1px solid var(--cp-border-cyan) !important;
-  border-radius: 2px;
 }
 
 /* Blacklist — Cổng Chặn Blackwall / ICE Breach Red */

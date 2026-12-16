@@ -158,234 +158,6 @@
       letter-spacing: 0.04em;
     }
 
-    /* ==================== SCRIPT SETTINGS (ADMIN) ==================== */
-    .script-settings {
-      width: 100%;
-      max-width: 480px;
-      margin-top: 10px;
-    }
-
-    .script-settings-bar {
-      min-height: 52px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 7px 16px 7px 14px;
-      background: #252f42;
-      border-radius: 10px;
-    }
-
-    .script-settings-summary {
-      min-width: 0;
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      color: #eee;
-      font-size: 15px;
-      font-weight: 700;
-    }
-
-    .script-settings-summary-icon {
-      font-size: 19px;
-      flex: 0 0 auto;
-    }
-
-    .script-settings-actions {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      flex: 0 0 auto;
-    }
-
-    .script-settings-edit {
-      width: 36px;
-      height: 36px;
-      min-width: 36px;
-      max-width: 36px;
-      flex: 0 0 36px;
-      padding: 0;
-      border-radius: 8px;
-      background: #1a2232;
-      color: #fff;
-      font-size: 18px;
-      line-height: 1;
-    }
-
-    /* Công tắc kịch bản: ON = đang có ít nhất một timer, OFF = không chạy. */
-    .script-settings-toggle {
-      position: relative;
-      width: 72px;
-      height: 36px;
-      min-width: 72px;
-      max-width: 72px;
-      flex: 0 0 72px;
-      padding: 0;
-      border-radius: 18px;
-      background: #d32f2f;
-      color: #fff;
-      cursor: not-allowed;
-      overflow: hidden;
-      transition: background 0.15s ease, border-color 0.15s ease;
-    }
-
-    .script-settings-toggle .script-toggle-label {
-      position: absolute;
-      top: 0;
-      height: 34px;
-      display: flex;
-      align-items: center;
-      font-size: 10px;
-      font-weight: 700;
-      line-height: 1;
-      letter-spacing: 0.02em;
-      pointer-events: none;
-      transition: opacity 0.15s ease;
-    }
-
-    .script-settings-toggle .script-toggle-label-off {
-      right: 8px;
-      opacity: 1;
-    }
-
-    .script-settings-toggle .script-toggle-label-on {
-      left: 9px;
-      opacity: 0;
-    }
-
-    .script-settings-toggle .script-toggle-knob {
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      background: #fff;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-      transition: transform 0.15s ease;
-      pointer-events: none;
-    }
-
-    .script-settings-toggle.active {
-      background: #2e7d32;
-      border-color: #43a047;
-      cursor: pointer;
-    }
-
-    .script-settings-toggle.active .script-toggle-label-off {
-      opacity: 0;
-    }
-
-    .script-settings-toggle.active .script-toggle-label-on {
-      opacity: 1;
-    }
-
-    .script-settings-toggle.active .script-toggle-knob {
-      transform: translateX(36px);
-    }
-
-    .script-settings-toggle.active:hover {
-      background: #388e3c;
-    }
-
-    .script-settings-edit:hover {
-      background: #2d3a52;
-    }
-
-    .script-settings-edit:active,
-    .script-settings-toggle.active:active {
-      transform: scale(0.96);
-    }
-
-    .script-settings-details {
-      display: none;
-      margin-top: 6px;
-      padding: 12px;
-      background: #252f42;
-      border-radius: 10px;
-    }
-
-    .script-settings-details.open {
-      display: block;
-    }
-
-    .script-settings-field {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 10px;
-    }
-
-    .script-settings-field label {
-      color: #eee;
-      font-size: 14px;
-      font-weight: 600;
-      line-height: 1.3;
-    }
-
-    .script-settings-input-wrap {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .script-settings-input {
-      width: 86px;
-      height: 38px;
-      padding: 6px 8px;
-      border: 1px solid #3b4861;
-      border-radius: 8px;
-      background: #1a2232;
-      color: #fff;
-      font-size: 14px;
-      text-align: center;
-    }
-
-    .script-settings-unit {
-      color: #aaa;
-      font-size: 13px;
-      white-space: nowrap;
-    }
-
-    .script-settings-buttons {
-      display: flex;
-      justify-content: center;
-      gap: 10px;
-      margin-top: 12px;
-    }
-
-    .script-settings-confirm,
-    .script-settings-reset {
-      min-width: 105px;
-      min-height: 38px;
-      padding: 8px 14px;
-      border: 0;
-      border-radius: 8px;
-      color: #fff;
-      font-size: 14px;
-      font-weight: 700;
-    }
-
-    .script-settings-confirm {
-      background: #2e7d32;
-    }
-
-    .script-settings-reset {
-      background: #455a64;
-    }
-
-    @media (max-width: 380px) {
-      .script-settings-field {
-        grid-template-columns: 1fr;
-        gap: 6px;
-      }
-
-      .script-settings-input-wrap {
-        justify-content: flex-start;
-      }
-    }
-
     .form-status-row {
       display: flex; 
       justify-content: center; /* Căn giữa phần tử bên trong */
@@ -477,16 +249,6 @@
       cursor: pointer;
       user-select: none;
       -webkit-user-drag: none;
-    }
-
-    .form-countdown {
-      color: #00e676;
-      font-size: 15px;
-      font-weight: 600;
-      letter-spacing: 0.05em;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-      text-align: center; /* Căn giữa văn bản */
     }
 
     @media (max-width: 380px) {
@@ -3931,4 +3693,326 @@ body[data-theme="christmas"] .community-game-panel {
   font-size: 12px;
   line-height: 1.45;
   opacity: 0.88;
+}
+
+/* Nút Điểm danh hàng ngày (+500 Xu) trên thanh Navbar */
+.bc-daily-checkin-btn {
+  width: auto !important;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 12px;
+  min-height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 191, 36, 0.7);
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #ffffff !important;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(234, 88, 12, 0.35);
+  transition: transform 0.12s ease, opacity 0.15s ease, filter 0.15s ease;
+}
+.bc-daily-checkin-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+.bc-daily-checkin-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+.bc-daily-checkin-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+.bc-daily-checkin-btn.is-checked {
+  background: rgba(22, 163, 74, 0.88);
+  border-color: rgba(134, 239, 172, 0.65);
+  opacity: 0.86;
+}
+.bc-floating-toast {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1200;
+  max-width: min(92vw, 380px);
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #14532d;
+  color: #ffffff;
+  border: 1px solid rgba(134, 239, 172, 0.65);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+}
+.bc-floating-toast.is-error {
+  background: #7f1d1d;
+  border-color: rgba(252, 165, 165, 0.65);
+}
+
+/* ==================== GAME SWITCHER & CỜ CARO (Tương thích 8 theme) ==================== */
+.bc-game-switcher {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.bc-game-tab {
+  width: 100% !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--bc-border);
+  background: var(--bc-card-bg);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+.bc-game-tab.is-active {
+  background: var(--bc-accent, #ff6b2c);
+  border-color: transparent;
+  color: #ffffff;
+}
+.bc-game-view,
+.caro-game-view,
+.caro-lobby-view,
+.caro-table-view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.caro-lobby-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.caro-create-btn {
+  width: auto !important;
+  padding: 6px 12px;
+  font-size: 12px;
+  background: var(--bc-accent, #ff6b2c);
+  color: #ffffff;
+  border-color: transparent;
+}
+.caro-table-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.caro-table-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--bc-card-bg);
+  border: 1px solid var(--bc-border);
+}
+.caro-table-meta {
+  min-width: 0;
+  flex: 1;
+}
+.caro-table-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.caro-table-sub {
+  font-size: 11px;
+  opacity: 0.8;
+  margin-top: 2px;
+}
+.caro-table-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.caro-turn-timer {
+  font-size: 12px !important;
+  padding: 4px 9px !important;
+}
+.caro-players-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+.caro-player-card {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: var(--bc-card-bg);
+  border: 1.5px solid var(--bc-border);
+  min-width: 0;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.caro-player-card.is-turn {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+}
+.caro-player-mark {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 13px;
+  flex: 0 0 auto;
+}
+.caro-player-mark.is-x {
+  background: rgba(239, 68, 68, 0.2);
+  color: #ef4444;
+}
+.caro-player-mark.is-o {
+  background: rgba(56, 189, 248, 0.2);
+  color: #0ea5e9;
+}
+.caro-player-info {
+  min-width: 0;
+  flex: 1;
+}
+.caro-player-name {
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.caro-player-sub {
+  font-size: 10px;
+  opacity: 0.78;
+}
+.caro-vs-pill {
+  font-size: 10px;
+  font-weight: 900;
+  opacity: 0.75;
+}
+.caro-status-text {
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--bc-card-bg);
+  border: 1px solid var(--bc-border);
+}
+.caro-board-wrap {
+  width: 100%;
+  overflow-x: auto;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--bc-card-bg);
+  border: 1px solid var(--bc-border);
+}
+.caro-board-grid {
+  display: grid;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  gap: 1px;
+  width: 100%;
+  min-width: 285px;
+  aspect-ratio: 1 / 1;
+  background: var(--bc-border);
+  border: 1px solid var(--bc-border);
+  border-radius: 6px;
+  overflow: hidden;
+  user-select: none;
+  touch-action: manipulation;
+}
+.caro-cell {
+  width: 100% !important;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: rgba(128, 128, 128, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(10px, 2.8vw, 14px);
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  position: relative;
+}
+.caro-cell.is-x {
+  color: #ef4444;
+}
+.caro-cell.is-o {
+  color: #0284c7;
+}
+.caro-cell.is-preview {
+  background: rgba(245, 158, 11, 0.28);
+  box-shadow: inset 0 0 0 1.5px #f59e0b;
+}
+.caro-cell.is-last {
+  background: rgba(250, 204, 21, 0.22);
+}
+.caro-cell.is-win {
+  background: rgba(34, 197, 94, 0.32);
+  box-shadow: inset 0 0 0 1.5px #22c55e;
+}
+.caro-action-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.caro-action-row > button {
+  flex: 1 1 0;
+  padding: 9px 10px;
+  font-size: 12.5px;
+}
+.caro-confirm-btn {
+  background: #16a34a !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+.caro-waiting-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.caro-host-bet-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.caro-bet-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.caro-inline-bet-input {
+  flex: 1 1 70px;
+  width: auto !important;
+  min-width: 70px;
+  padding: 6px 8px !important;
+  font-size: 12px !important;
 }

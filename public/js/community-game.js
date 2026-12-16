@@ -36,6 +36,7 @@
     retentionBox: document.querySelector('#communityChatCard .community-chat-retention'),
     panel: document.getElementById('communityGamePanel'),
     balanceValue: document.getElementById('bcBalanceValue'),
+    dailyCheckinBtn: document.getElementById('bcDailyCheckinBtn'),
     giftOpenBtn: document.getElementById('bcGiftOpenBtn'),
     loanOpenBtn: document.getElementById('bcLoanOpenBtn'),
     reliefBtn: document.getElementById('bcReliefBtn'),
@@ -136,7 +137,7 @@
     serverOffsetMs: 0,
     room: null,
     onlineDirectory: [],
-    wallet: { telegramId: null, balance: 2000, matchesWon: 0 },
+    wallet: { telegramId: null, balance: 2000, matchesWon: 0, checkedInToday: false },
     incomingLoans: [],
     outgoingLoan: null,
     debts: { owedToMe: [], iOwe: [], incomingCollects: [] },
@@ -187,6 +188,28 @@
     state.toastTimer = setTimeout(() => {
       if (el.toastBox) el.toastBox.hidden = true;
     }, 3600);
+  }
+
+  let floatingToastEl = null;
+  let floatingToastTimer = null;
+  function showFloatingToast(message, type = 'success') {
+    if (!floatingToastEl) {
+      floatingToastEl = document.createElement('div');
+      floatingToastEl.className = 'bc-floating-toast';
+      floatingToastEl.setAttribute('role', 'status');
+      floatingToastEl.setAttribute('aria-live', 'polite');
+      document.body.appendChild(floatingToastEl);
+    }
+    if (floatingToastTimer) {
+      clearTimeout(floatingToastTimer);
+      floatingToastTimer = null;
+    }
+    floatingToastEl.textContent = String(message || '');
+    floatingToastEl.classList.toggle('is-error', type === 'error');
+    floatingToastEl.hidden = false;
+    floatingToastTimer = setTimeout(() => {
+      if (floatingToastEl) floatingToastEl.hidden = true;
+    }, 3400);
   }
 
   function updateToggleUI() {
@@ -532,6 +555,17 @@
 
     if (el.balanceValue) {
       el.balanceValue.textContent = isAuth ? formatNumber(myBalance) : '--';
+    }
+    if (el.dailyCheckinBtn) {
+      const checkedIn = state.wallet?.checkedInToday === true;
+      el.dailyCheckinBtn.disabled = !isAuth || checkedIn;
+      el.dailyCheckinBtn.classList.toggle('is-checked', isAuth && checkedIn);
+      el.dailyCheckinBtn.textContent = isAuth && checkedIn ? '✅ Đã điểm danh' : '📅 Điểm danh +500';
+      el.dailyCheckinBtn.title = !isAuth
+        ? 'Vui lòng mở trong Telegram để điểm danh nhận Xu'
+        : checkedIn
+          ? 'Hôm nay bạn đã điểm danh nhận 500 Xu (reset 00:00 giờ VN)'
+          : 'Điểm danh hàng ngày nhận +500 Xu';
     }
     if (el.debtBookBtn) {
       el.debtBookBtn.disabled = !isAuth;
@@ -1015,6 +1049,23 @@
       showToast(payload.message, payload.type === 'success' ? 'success' : 'info');
     });
 
+    sock.on('baucua:dailyCheckinResult', (res) => {
+      if (res?.ok || res?.alreadyCheckedIn) {
+        state.wallet = { ...state.wallet, checkedInToday: true };
+        renderAll();
+      } else if (el.dailyCheckinBtn) {
+        el.dailyCheckinBtn.disabled = false;
+      }
+      if (res?.message) {
+        const toastType = res.ok ? 'success' : 'error';
+        if (state.mode === 'game') {
+          showToast(res.message, toastType);
+        } else {
+          showFloatingToast(res.message, toastType);
+        }
+      }
+    });
+
     sock.on('baucua:error', (payload) => {
       if (el.incomingLoanBox) {
         el.incomingLoanBox.querySelectorAll('button').forEach((btn) => {
@@ -1158,6 +1209,13 @@
       if (!sock?.connected || el.reliefBtn.disabled) return;
       el.reliefBtn.disabled = true;
       sock.emit('baucua:claimRelief');
+    });
+
+    el.dailyCheckinBtn?.addEventListener('click', () => {
+      const sock = bridge()?.getSocket?.();
+      if (!sock?.connected || el.dailyCheckinBtn.disabled) return;
+      el.dailyCheckinBtn.disabled = true;
+      sock.emit('baucua:dailyCheckin');
     });
 
     el.incomingLoanBox?.addEventListener('click', (evt) => {

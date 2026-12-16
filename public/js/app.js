@@ -147,8 +147,6 @@
     };
 
     const formOpenSwitch = document.getElementById('formOpenSwitch');
-    const sessionCountdown = document.getElementById('sessionCountdown');
-    const formCountdown = document.getElementById('formCountdown');
     const songUrlInput = document.getElementById('songUrl');
     const btnSubmit = document.getElementById('btnSubmit');
     const appNavbarToggle = document.getElementById('appNavbarToggle');
@@ -187,234 +185,6 @@
         setNavbarOpen(false);
       }
     }
-
-    const scriptSettings = document.getElementById('scriptSettings');
-    const scriptSettingsCancel = document.getElementById('scriptSettingsCancel');
-    const scriptSettingsEdit = document.getElementById('scriptSettingsEdit');
-    const scriptSettingsDetails = document.getElementById('scriptSettingsDetails');
-    const scriptSettingsConfirm = document.getElementById('scriptSettingsConfirm');
-    const scriptSettingsReset = document.getElementById('scriptSettingsReset');
-    const sessionDuration = document.getElementById('sessionDuration');
-    const formOpenDuration = document.getElementById('formOpenDuration');
-
-    let scriptSessionEndsAt = null;
-    let scriptSessionCountdownTimer = null;
-    let scriptFormEndsAt = null;
-    let scriptFormCountdownTimer = null;
-    function formatCountdownDetailed(totalSeconds) {
-      const seconds = Math.max(0, Math.ceil(Number(totalSeconds) || 0));
-
-      // Từ 1 giờ trở lên: hiển thị theo giờ + phút.
-      if (seconds >= 3600) {
-        const hours = Math.floor(seconds / 3600);
-        const minutes = Math.floor((seconds % 3600) / 60);
-        return minutes > 0
-          ? `${hours} giờ ${minutes} phút`
-          : `${hours} giờ`;
-      }
-
-      // Từ 1 phút đến dưới 1 giờ: chỉ hiển thị số phút.
-      if (seconds >= 60) {
-        return `${Math.floor(seconds / 60)} phút`;
-      }
-
-      // Dưới 1 phút: chỉ hiển thị số giây.
-      return `${seconds} giây`;
-    }
-
-    function updateSessionCountdown() {
-      if (!sessionCountdown) return;
-
-      if (!Number.isFinite(scriptSessionEndsAt)) {
-        sessionCountdown.hidden = true;
-        sessionCountdown.textContent = '';
-        return;
-      }
-
-      sessionCountdown.hidden = false;
-      const remainingMs = Math.max(0, scriptSessionEndsAt - (Date.now() + serverClockOffsetMs));
-      sessionCountdown.textContent = formatCountdownDetailed(remainingMs / 1000);
-    }
-
-    function setSessionCountdownState(data = null) {
-      const endsAt = Number(data?.endsAt);
-      scriptSessionEndsAt = data?.active === true && Number.isFinite(endsAt) ? endsAt : null;
-
-      if (scriptSessionCountdownTimer) {
-        clearInterval(scriptSessionCountdownTimer);
-        scriptSessionCountdownTimer = null;
-      }
-
-      updateSessionCountdown();
-
-      if (scriptSessionEndsAt != null) {
-        scriptSessionCountdownTimer = setInterval(updateSessionCountdown, 250);
-      }
-      updateScriptSettingsCancelUI();
-    }
-
-    function updateScriptSettingsCancelUI() {
-      if (!scriptSettingsCancel) return;
-      const hasActiveTimer = Number.isFinite(scriptSessionEndsAt) || Number.isFinite(scriptFormEndsAt);
-      const isAdminUser = window.isAdmin === true;
-      const isOn = hasActiveTimer && isAdminUser;
-
-      // OFF chỉ là trạng thái không có kịch bản; để bật lại, Admin dùng Edit → Xác nhận.
-      // Khi ON, bấm công tắc sẽ thực hiện đúng chức năng Hủy kịch bản hiện có.
-      scriptSettingsCancel.disabled = !hasActiveTimer || !isAdminUser;
-      scriptSettingsCancel.classList.toggle('active', isOn);
-      scriptSettingsCancel.setAttribute('aria-disabled', scriptSettingsCancel.disabled ? 'true' : 'false');
-      scriptSettingsCancel.setAttribute('aria-pressed', isOn ? 'true' : 'false');
-      scriptSettingsCancel.setAttribute('aria-label', isOn ? 'Kịch bản đang bật' : 'Kịch bản đang tắt');
-      scriptSettingsCancel.title = isOn
-        ? 'Tắt và hủy kịch bản đang đếm'
-        : 'Chưa có kịch bản đang chạy';
-    }
-
-    function updateFormCountdown() {
-      if (!formCountdown) return;
-
-      if (!Number.isFinite(scriptFormEndsAt)) {
-        formCountdown.hidden = true;
-        formCountdown.textContent = '';
-        return;
-      }
-
-      const remainingMs = Math.max(0, scriptFormEndsAt - (Date.now() + serverClockOffsetMs));
-      formCountdown.hidden = false;
-      formCountdown.textContent = formatCountdownDetailed(remainingMs / 1000);
-    }
-
-    function setFormCountdownState(data = null) {
-      const endsAt = Number(data?.endsAt);
-      scriptFormEndsAt = data?.active === true && Number.isFinite(endsAt) ? endsAt : null;
-
-      if (scriptFormCountdownTimer) {
-        clearInterval(scriptFormCountdownTimer);
-        scriptFormCountdownTimer = null;
-      }
-
-      updateFormCountdown();
-
-      if (scriptFormEndsAt != null) {
-        scriptFormCountdownTimer = setInterval(updateFormCountdown, 250);
-      }
-      updateScriptSettingsCancelUI();
-    }
-
-    function updateScriptSettingsAdminUI() {
-      if (!scriptSettings) return;
-      scriptSettings.classList.toggle('admin-only', window.isAdmin !== true);
-      if (window.isAdmin !== true) {
-        scriptSettingsDetails?.classList.remove('open');
-        scriptSettingsDetails?.setAttribute('aria-hidden', 'true');
-        scriptSettingsEdit?.setAttribute('aria-expanded', 'false');
-        if (scriptSettingsEdit) scriptSettingsEdit.title = 'Chỉnh sửa';
-        if (scriptEditMorph) scriptEditMorph.morphTo(Pencil, 'snappy');
-      }
-      updateScriptSettingsCancelUI();
-    }
-
-    scriptSettingsEdit?.addEventListener('click', () => {
-      if (window.isAdmin !== true || !scriptSettingsDetails) return;
-
-      const isOpen = scriptSettingsDetails.classList.contains('open');
-      if (isOpen) {
-        scriptSettingsDetails.classList.remove('open');
-        scriptSettingsDetails.setAttribute('aria-hidden', 'true');
-        scriptSettingsEdit.setAttribute('aria-expanded', 'false');
-        scriptSettingsEdit.title = 'Chỉnh sửa';
-        if (scriptEditMorph) scriptEditMorph.morphTo(Pencil, 'snappy');
-      } else {
-        scriptSettingsDetails.classList.add('open');
-        scriptSettingsDetails.setAttribute('aria-hidden', 'false');
-        scriptSettingsEdit.setAttribute('aria-expanded', 'true');
-        scriptSettingsEdit.title = 'Đóng cài đặt';
-        if (scriptEditMorph) scriptEditMorph.morphTo(X, 'snappy');
-        sessionDuration?.focus();
-      }
-    });
-
-    scriptSettingsConfirm?.addEventListener('click', async () => {
-      if (window.isAdmin !== true) return;
-
-      const sessionRaw = sessionDuration?.value?.trim() ?? '';
-      const formRaw = formOpenDuration?.value?.trim() ?? '';
-      const sessionValue = sessionRaw === '' ? null : Number(sessionRaw);
-      const formValue = formRaw === '' ? null : Number(formRaw);
-      if ((sessionValue !== null && (!Number.isFinite(sessionValue) || sessionValue < 1)) ||
-          (formValue !== null && (!Number.isFinite(formValue) || formValue < 1))) {
-        await gemsAlert('Vui lòng nhập thời gian từ 1 phút trở lên, hoặc để trống nếu không giới hạn thời gian.');
-        return;
-      }
-
-      try {
-        scriptSettingsConfirm.disabled = true;
-        const response = await fetch('/api/script-settings/start-session', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            initData: telegramInitData,
-            sessionDurationMinutes: sessionValue,
-            formOpenDurationMinutes: formValue
-          })
-        });
-        const data = await response.json();
-        if (!data.success) {
-          await gemsAlert(data.message || 'Không thể bắt đầu phiên phát nhạc.');
-          return;
-        }
-
-        setSessionCountdownState(data.session);
-        setFormCountdownState(data.form);
-        scriptSettingsDetails?.classList.remove('open');
-        scriptSettingsDetails?.setAttribute('aria-hidden', 'true');
-        scriptSettingsEdit?.setAttribute('aria-expanded', 'false');
-        if (scriptSettingsEdit) scriptSettingsEdit.title = 'Chỉnh sửa';
-        if (scriptEditMorph) scriptEditMorph.morphTo(Pencil, 'snappy');
-      } catch (error) {
-        console.error('❌ Lỗi bắt đầu phiên phát nhạc:', error);
-        await gemsAlert('Lỗi kết nối đến server!');
-      } finally {
-        scriptSettingsConfirm.disabled = false;
-      }
-    });
-
-    scriptSettingsCancel?.addEventListener('click', async () => {
-      // Công tắc chỉ cho phép chuyển ON → OFF bằng chức năng Hủy kịch bản hiện có.
-      // OFF → ON không tự khởi chạy với giá trị mặc định; Admin cần mở Edit và Xác nhận.
-      if (window.isAdmin !== true || scriptSettingsCancel.disabled) return;
-
-      try {
-        scriptSettingsCancel.disabled = true;
-        const response = await fetch('/api/script-settings/cancel-session', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ initData: telegramInitData })
-        });
-        const data = await response.json();
-        if (!data.success) {
-          await gemsAlert(data.message || 'Không thể hủy kịch bản.');
-          updateScriptSettingsCancelUI();
-          return;
-        }
-
-        setSessionCountdownState(data.session);
-        setFormCountdownState(data.form);
-      } catch (error) {
-        console.error('❌ Lỗi hủy kịch bản:', error);
-        await gemsAlert('Lỗi kết nối đến server!');
-        updateScriptSettingsCancelUI();
-      }
-    });
-
-    scriptSettingsReset?.addEventListener('click', () => {
-      if (window.isAdmin !== true) return;
-      if (sessionDuration) sessionDuration.value = '60';
-      if (formOpenDuration) formOpenDuration.value = '30';
-    });
-
-    updateScriptSettingsAdminUI();
 
     appNavbarToggle?.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -574,7 +344,7 @@
     const addedToPlaylistSet = new Set();
 
     // Toàn cục các biến lưu trữ instance Morph
-    var menuMorph, playMorph, audioMorph, autoPlayMorph, onlineToggleMorph, blacklistToggleMorph, resetMorph, scriptEditMorph;
+    var menuMorph, playMorph, audioMorph, autoPlayMorph, onlineToggleMorph, blacklistToggleMorph, resetMorph;
 
     // Đưa hàm createSvg ra ngoài để có thể tái sử dụng cho danh sách bài hát động
     const createSvg = (btn) => {
@@ -602,7 +372,6 @@
       if (onlineToggleIcon) onlineToggleMorph = createMorph(createSvg(onlineToggleIcon), ChevronDown);
       if (blacklistToggleIcon) blacklistToggleMorph = createMorph(createSvg(blacklistToggleIcon), ChevronDown);
       if (btnReset) resetMorph = createMorph(createSvg(btnReset), RefreshCw);
-      if (scriptSettingsEdit) scriptEditMorph = createMorph(createSvg(scriptSettingsEdit), Pencil);
     }
 
     // Gọi khởi tạo SVG cho các nút
@@ -2766,7 +2535,6 @@ async function sendCommunityChatMessage() {
         detail: { authenticated: socketAuthenticated, isAdmin: window.isAdmin }
       }));
       updateNavbarAdminUI();
-      updateScriptSettingsAdminUI();
       updatePlaybackTimelineAccess();
       updatePlaybackControlUI();
       updateVolumeAccess();
@@ -2817,9 +2585,6 @@ async function sendCommunityChatMessage() {
       if (Number.isFinite(Number(data.volume))) {
         setGlobalVolumeFromServer(data.volume, data.volumeVersion);
       }
-
-      if (data.scriptSession) setSessionCountdownState(data.scriptSession);
-      if (data.scriptForm) setFormCountdownState(data.scriptForm);
 
       if (typeof data.autoPlayMode !== 'undefined') {
         autoPlayMode = Number(data.autoPlayMode) || 0;
