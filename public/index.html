@@ -1145,6 +1145,32 @@
     </div>
   </div>
 
+  <!-- Popup toàn màn hình: Xin vay Xu / Nhắc đòi nợ -->
+  <div id="bcCoinActionOverlay" class="bc-treasure-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="bcCoinActionTitle">
+    <div class="bc-treasure-drop-card bc-coin-action-card">
+      <button type="button" id="bcCoinActionDismissBtn" class="bc-treasure-dismiss" aria-label="Ẩn tạm">✕</button>
+      <div id="bcCoinActionIcon" class="bc-treasure-chest-icon" aria-hidden="true">🤝</div>
+      <div id="bcCoinActionTitle" class="bc-treasure-drop-title">YÊU CẦU VAY XU</div>
+      <div id="bcCoinActionInfo" class="bc-treasure-drop-info"></div>
+      <div id="bcCoinActionNote" class="bc-coin-action-note" hidden></div>
+      <div class="bc-coin-action-buttons">
+        <button type="button" id="bcCoinActionRejectBtn" class="bc-mini-btn">Từ chối</button>
+        <button type="button" id="bcCoinActionAcceptBtn" class="bc-primary-btn">Đồng ý</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Popup toàn màn hình: Chúc mừng nhận Tặng Xu -->
+  <div id="bcGiftReceivedModal" class="bc-global-modal" hidden role="dialog" aria-modal="true" aria-labelledby="bcGiftReceivedTitle">
+    <div class="bc-global-modal-card bc-treasure-result-card">
+      <div class="bc-treasure-result-icon" aria-hidden="true">💝</div>
+      <div id="bcGiftReceivedTitle" class="bc-treasure-result-title">Bạn vừa được tặng Xu!</div>
+      <div id="bcGiftReceivedBody" class="bc-treasure-result-body"></div>
+      <div id="bcGiftReceivedNote" class="bc-coin-action-note" hidden></div>
+      <button type="button" id="bcGiftReceivedOkBtn" class="bc-primary-btn">Tuyệt vời!</button>
+    </div>
+  </div>
+
   <!-- Sổ nợ (Ai nợ? / Nợ ai?) -->
   <div id="bcDebtModal" class="bc-global-modal" hidden role="dialog" aria-modal="true" aria-labelledby="bcDebtModalTitle">
     <div class="bc-global-modal-card bc-debt-card">

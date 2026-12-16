@@ -5085,6 +5085,13 @@ async function handleBauCuaGiftCoins(socket, payload = {}) {
       ? `💝 ${fromName} vừa tặng bạn +${formatCoinVi(amount)} Xu: "${note}"`
       : `💝 ${fromName} vừa tặng bạn +${formatCoinVi(amount)} Xu!`
   });
+  io.to(`myplaylist:${toTelegramId}`).emit('baucua:giftReceived', {
+    fromTelegramId,
+    fromName,
+    amount,
+    note,
+    balance: receiverNewBalance
+  });
 
   await broadcastBauCuaRoomState();
 }

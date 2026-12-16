@@ -99,6 +99,18 @@
     treasureResultModal: document.getElementById('bcTreasureResultModal'),
     treasureResultBody: document.getElementById('bcTreasureResultBody'),
     treasureResultOkBtn: document.getElementById('bcTreasureResultOkBtn'),
+    coinActionOverlay: document.getElementById('bcCoinActionOverlay'),
+    coinActionDismissBtn: document.getElementById('bcCoinActionDismissBtn'),
+    coinActionIcon: document.getElementById('bcCoinActionIcon'),
+    coinActionTitle: document.getElementById('bcCoinActionTitle'),
+    coinActionInfo: document.getElementById('bcCoinActionInfo'),
+    coinActionNote: document.getElementById('bcCoinActionNote'),
+    coinActionRejectBtn: document.getElementById('bcCoinActionRejectBtn'),
+    coinActionAcceptBtn: document.getElementById('bcCoinActionAcceptBtn'),
+    giftReceivedModal: document.getElementById('bcGiftReceivedModal'),
+    giftReceivedBody: document.getElementById('bcGiftReceivedBody'),
+    giftReceivedNote: document.getElementById('bcGiftReceivedNote'),
+    giftReceivedOkBtn: document.getElementById('bcGiftReceivedOkBtn'),
     debtBookBtn: document.getElementById('bcDebtBookBtn'),
     debtBadge: document.getElementById('bcDebtBadge'),
     debtModal: document.getElementById('bcDebtModal'),
@@ -141,6 +153,8 @@
     incomingLoans: [],
     outgoingLoan: null,
     debts: { owedToMe: [], iOwe: [], incomingCollects: [] },
+    dismissedPopupIds: new Set(),
+    activeCoinAction: null, // { type: 'loan'|'collect', id: string }
     debtTab: 'owed', // 'owed' | 'iowe'
     debtTarget: null,
     boundSocket: null,
@@ -379,6 +393,95 @@
 
     el.incomingLoanBox.hidden = true;
     el.incomingLoanBox.innerHTML = '';
+  }
+
+  function renderGlobalCoinActionPopup() {
+    if (!el.coinActionOverlay) return;
+    const loan = state.incomingLoans.find((item) => item?.id && !state.dismissedPopupIds.has(`loan:${item.id}`));
+    if (loan) {
+      state.activeCoinAction = { type: 'loan', id: loan.id };
+      if (el.coinActionIcon) el.coinActionIcon.textContent = '🤝';
+      if (el.coinActionTitle) el.coinActionTitle.textContent = 'YÊU CẦU VAY XU';
+      if (el.coinActionInfo) {
+        el.coinActionInfo.innerHTML =
+          `<strong>${escapeHtml(loan.fromName || 'Người chơi')}</strong> muốn vay bạn <strong>${formatNumber(loan.amount)} Xu</strong>`;
+      }
+      if (el.coinActionNote) {
+        if (loan.note) {
+          el.coinActionNote.textContent = `"${loan.note}"`;
+          el.coinActionNote.hidden = false;
+        } else {
+          el.coinActionNote.hidden = true;
+          el.coinActionNote.textContent = '';
+        }
+      }
+      if (el.coinActionRejectBtn) {
+        el.coinActionRejectBtn.disabled = false;
+        el.coinActionRejectBtn.textContent = 'Từ chối';
+      }
+      if (el.coinActionAcceptBtn) {
+        el.coinActionAcceptBtn.disabled = false;
+        el.coinActionAcceptBtn.textContent = `Cho vay +${formatNumber(loan.amount)}`;
+      }
+      el.coinActionOverlay.hidden = false;
+      return;
+    }
+
+    const collects = Array.isArray(state.debts?.incomingCollects) ? state.debts.incomingCollects : [];
+    const collect = collects.find((item) => item?.id && !state.dismissedPopupIds.has(`collect:${item.id}`));
+    if (collect) {
+      state.activeCoinAction = { type: 'collect', id: collect.id };
+      if (el.coinActionIcon) el.coinActionIcon.textContent = '📒';
+      if (el.coinActionTitle) el.coinActionTitle.textContent = 'NHẮC TRẢ NỢ XU';
+      if (el.coinActionInfo) {
+        el.coinActionInfo.innerHTML =
+          `<strong>${escapeHtml(collect.lenderName || 'Chủ nợ')}</strong> nhắc bạn trả <strong>${formatNumber(collect.amount)} Xu</strong> tiền nợ`;
+      }
+      if (el.coinActionNote) {
+        if (collect.note) {
+          el.coinActionNote.textContent = `"${collect.note}"`;
+          el.coinActionNote.hidden = false;
+        } else {
+          el.coinActionNote.hidden = true;
+          el.coinActionNote.textContent = '';
+        }
+      }
+      if (el.coinActionRejectBtn) {
+        el.coinActionRejectBtn.disabled = false;
+        el.coinActionRejectBtn.textContent = 'Từ chối';
+      }
+      if (el.coinActionAcceptBtn) {
+        el.coinActionAcceptBtn.disabled = false;
+        el.coinActionAcceptBtn.textContent = `Trả ngay +${formatNumber(collect.amount)}`;
+      }
+      el.coinActionOverlay.hidden = false;
+      return;
+    }
+
+    state.activeCoinAction = null;
+    el.coinActionOverlay.hidden = true;
+  }
+
+  function showGiftReceivedPopup(payload) {
+    if (!el.giftReceivedModal || !payload) return;
+    if (el.giftReceivedBody) {
+      el.giftReceivedBody.innerHTML =
+        `<strong>${escapeHtml(payload.fromName || 'Bạn bè')}</strong> vừa tặng bạn <strong>+${formatNumber(payload.amount)} Xu</strong>!`;
+    }
+    if (el.giftReceivedNote) {
+      if (payload.note) {
+        el.giftReceivedNote.textContent = `"${payload.note}"`;
+        el.giftReceivedNote.hidden = false;
+      } else {
+        el.giftReceivedNote.hidden = true;
+        el.giftReceivedNote.textContent = '';
+      }
+    }
+    el.giftReceivedModal.hidden = false;
+  }
+
+  function closeGiftReceivedModal() {
+    if (el.giftReceivedModal) el.giftReceivedModal.hidden = true;
   }
 
   function renderDiceAndOutcome(room, myPlayer) {
@@ -674,6 +777,7 @@
     renderChatGameBanner();
 
     renderIncomingLoans();
+    renderGlobalCoinActionPopup();
     renderDiceAndOutcome(room, myPlayer);
     renderMascotGrid(room, myPlayer, isAuth);
     renderPodium(room);
@@ -1049,6 +1153,10 @@
       showToast(payload.message, payload.type === 'success' ? 'success' : 'info');
     });
 
+    sock.on('baucua:giftReceived', (payload) => {
+      showGiftReceivedPopup(payload);
+    });
+
     sock.on('baucua:dailyCheckinResult', (res) => {
       if (res?.ok || res?.alreadyCheckedIn) {
         state.wallet = { ...state.wallet, checkedInToday: true };
@@ -1072,6 +1180,8 @@
           btn.disabled = false;
         });
       }
+      if (el.coinActionRejectBtn) el.coinActionRejectBtn.disabled = false;
+      if (el.coinActionAcceptBtn) el.coinActionAcceptBtn.disabled = false;
       if (el.reliefBtn) el.reliefBtn.disabled = false;
       if (!payload?.message) return;
       showToast(payload.message, 'error');
@@ -1485,6 +1595,34 @@
     el.treasureResultOkBtn?.addEventListener('click', closeTreasureResultModal);
     el.treasureResultModal?.addEventListener('click', (evt) => {
       if (evt.target === el.treasureResultModal) closeTreasureResultModal();
+    });
+
+    el.coinActionDismissBtn?.addEventListener('click', () => {
+      if (state.activeCoinAction) {
+        state.dismissedPopupIds.add(`${state.activeCoinAction.type}:${state.activeCoinAction.id}`);
+      }
+      renderGlobalCoinActionPopup();
+    });
+
+    function respondGlobalCoinAction(accept) {
+      const sock = bridge()?.getSocket?.();
+      const action = state.activeCoinAction;
+      if (!sock?.connected || !action) return;
+      if (el.coinActionRejectBtn) el.coinActionRejectBtn.disabled = true;
+      if (el.coinActionAcceptBtn) el.coinActionAcceptBtn.disabled = true;
+      if (action.type === 'loan') {
+        sock.emit('baucua:loanRespond', { loanId: action.id, accept });
+      } else if (action.type === 'collect') {
+        sock.emit('baucua:debtCollectRespond', { collectId: action.id, accept });
+      }
+    }
+
+    el.coinActionRejectBtn?.addEventListener('click', () => respondGlobalCoinAction(false));
+    el.coinActionAcceptBtn?.addEventListener('click', () => respondGlobalCoinAction(true));
+
+    el.giftReceivedOkBtn?.addEventListener('click', closeGiftReceivedModal);
+    el.giftReceivedModal?.addEventListener('click', (evt) => {
+      if (evt.target === el.giftReceivedModal) closeGiftReceivedModal();
     });
 
     document.addEventListener('visibilitychange', syncCountdownLoop);
