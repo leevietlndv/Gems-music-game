@@ -805,13 +805,13 @@
             <div class="caro-action-row">
               <button id="caroStartRoundBtn" class="bc-primary-btn" type="button" hidden>▶ Bắt đầu ván</button>
               <button id="caroReadyBtn" class="bc-primary-btn" type="button" hidden>✓ Sẵn sàng</button>
-              <button id="caroLeaveBtn" class="bc-mini-btn caro-leave-btn" type="button">← Rời bàn</button>
+              <button id="caroLeaveBtn" class="bc-mini-btn caro-leave-btn" type="button">Rời bàn</button>
             </div>
           </div>
 
           <div id="caroSpectatorActions" class="caro-action-row" hidden>
             <button id="caroSpectatorJoinBtn" class="bc-primary-btn" type="button" hidden>✋ Vào chơi</button>
-            <button id="caroLeaveWatchBtn" class="bc-mini-btn caro-leave-btn" type="button">← Rời xem</button>
+            <button id="caroLeaveWatchBtn" class="bc-mini-btn caro-leave-btn" type="button">Rời xem</button>
           </div>
 
           <div id="caroSpectatorsBox" class="caro-spectators-box">
@@ -846,7 +846,6 @@
           <div class="tl-status-bar">
             <span id="tlRoundBadge" class="bc-round-pill">Chưa bắt đầu · Cược 0 Xu</span>
             <span id="tlTurnTimer" class="bc-timer-hero tl-turn-timer" hidden>⏱ 30s</span>
-            <button id="tlLeaveBtn" type="button" class="bc-mini-btn caro-leave-btn" hidden>← Rời bàn</button>
           </div>
 
           <div id="tlOpponentsRow" class="tl-opponents-row"></div>
@@ -880,12 +879,15 @@
               <input id="tlInlineBetInput" class="bc-loan-input caro-inline-bet-input" type="number" min="0" step="10" value="100" />
               <button id="tlUpdateBetBtn" type="button" class="bc-mini-btn">Đổi cược</button>
             </div>
-            <button id="tlStartBtn" type="button" class="bc-start-btn" hidden>🃏 Chia bài</button>
+            <div class="caro-action-row tl-waiting-btn-row">
+              <button id="tlStartBtn" type="button" class="bc-start-btn" hidden>🃏 Chia bài</button>
+              <button id="tlLeaveBtn" type="button" class="bc-mini-btn caro-leave-btn" hidden>Rời bàn</button>
+            </div>
           </div>
 
           <div id="tlSpectatorActions" class="caro-spectator-actions" hidden>
             <button id="tlSpectatorJoinBtn" type="button" class="bc-primary-btn" hidden>✋ Ngồi vào bàn</button>
-            <button id="tlLeaveWatchBtn" type="button" class="bc-mini-btn">← Rời xem</button>
+            <button id="tlLeaveWatchBtn" type="button" class="bc-mini-btn caro-leave-btn">Rời xem</button>
           </div>
 
           <div id="tlSpectatorsBox" class="caro-spectators-box">
