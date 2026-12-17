@@ -37,6 +37,7 @@
     inlineBetInput: document.getElementById('tlInlineBetInput'),
     updateBetBtn: document.getElementById('tlUpdateBetBtn'),
     startBtn: document.getElementById('tlStartBtn'),
+    readyBtn: document.getElementById('tlReadyBtn'),
     spectatorActions: document.getElementById('tlSpectatorActions'),
     spectatorJoinBtn: document.getElementById('tlSpectatorJoinBtn'),
     leaveWatchBtn: document.getElementById('tlLeaveWatchBtn'),
@@ -215,16 +216,16 @@
             ? `<button type="button" class="bc-debt-row-btn" data-tl-join="${escapeHtml(t.id)}">Tham gia</button>`
             : '';
         const watchBtn = !isMine
-          ? `<button type="button" class="bc-mini-btn" data-tl-watch="${escapeHtml(t.id)}">👁️ Xem</button>`
+          ? `<button type="button" class="bc-mini-btn caro-watch-btn" data-tl-watch="${escapeHtml(t.id)}">👁️ Xem</button>`
           : '';
 
         return (
-          `<div class="caro-table-row">` +
-          `<div class="caro-table-info">` +
+          `<div class="caro-table-item">` +
+          `<div class="caro-table-meta">` +
           `<div class="caro-table-title">🃏 Bàn của ${escapeHtml(t.hostName)}</div>` +
           `<div class="caro-table-sub">${betText} · ${statusText}${specText}</div>` +
           `</div>` +
-          `<div class="caro-table-actions">${joinBtn}${watchBtn}</div>` +
+          `<div class="caro-lobby-actions">${watchBtn}${joinBtn}</div>` +
           `</div>`
         );
       })
@@ -279,13 +280,23 @@
       return;
     }
 
-    const medals = ['🥇 Nhất', '🥈 Nhì', '🥉 Ba', '💀 Bét'];
-    const rows = (res.rankings || []).map((r) => {
+    const rankings = Array.isArray(res.rankings) ? res.rankings : [];
+    const totalRanks = rankings.length;
+    const rows = rankings.map((r) => {
       const net = Number(r.netEscrow || 0);
       const sign = net >= 0 ? '+' : '';
-      const label = medals[r.rank - 1] || `#${r.rank}`;
+      let label = `#${r.rank}`;
+      if (r.rank === 1) label = '🥇 Nhất';
+      else if (totalRanks >= 2 && r.rank === totalRanks) label = '💀 Bét';
+      else if (r.rank === 2) label = '🥈 Nhì';
+      else if (r.rank === 3) label = '🥉 Ba';
       return `<div class="bc-podium-row"><span>${label}: ${escapeHtml(r.name)}</span><span>${sign}${formatNumber(net)} Xu</span></div>`;
     });
+
+    const instantCardsHtml =
+      res.winType === 'instant' && Array.isArray(res.instantCards) && res.instantCards.length
+        ? `<div class="tl-instant-cards">${res.instantCards.map((c) => renderCardHtml(c, { isTable: true })).join('')}</div>`
+        : '';
 
     const notes = Array.isArray(res.penaltyNotes) && res.penaltyNotes.length
       ? `<div class="tl-result-penalties">${res.penaltyNotes.map((n) => `<div>${escapeHtml(n)}</div>`).join('')}</div>`
@@ -297,6 +308,7 @@
 
     el.resultBox.innerHTML =
       `<div class="bc-podium-title">${title}</div>` +
+      instantCardsHtml +
       `<div class="bc-podium-list">${rows.join('')}</div>` +
       notes;
     el.resultBox.hidden = false;
@@ -415,13 +427,24 @@
       if (el.startBtn) {
         const canStart = isHost || isAdminOrOwner;
         const enoughPlayers = players.length >= (table.minPlayers || 2);
+        const unreadyCount = players.filter((p) => !p.isHost && p.ready === false).length;
         el.startBtn.hidden = !canStart;
-        el.startBtn.disabled = !enoughPlayers;
+        el.startBtn.disabled = !enoughPlayers || unreadyCount > 0;
         el.startBtn.textContent = !enoughPlayers
           ? `🃏 Chờ ${table.minPlayers || 2} người (${players.length}/${table.minPlayers || 2})`
-          : table.roundNumber > 0
-            ? '🔄 Chia ván mới'
-            : '🃏 Chia bài ngay';
+          : unreadyCount > 0
+            ? `⏳ Chờ ${unreadyCount} khách Sẵn sàng`
+            : table.roundNumber > 0
+              ? '🔄 Chia ván mới'
+              : '🃏 Chia bài ngay';
+      }
+      if (el.readyBtn) {
+        const isGuest = Boolean(myPlayer && !isHost);
+        el.readyBtn.hidden = !isGuest;
+        if (isGuest) {
+          const isReady = myPlayer.ready !== false;
+          el.readyBtn.textContent = isReady ? '✓ Đã sẵn sàng (bấm để hủy)' : '✓ Sẵn sàng';
+        }
       }
     }
 
@@ -594,6 +617,7 @@
       bridge()?.getSocket?.()?.emit('tienlen:updateBet', { betAmount });
     });
     el.startBtn?.addEventListener('click', () => bridge()?.getSocket?.()?.emit('tienlen:startMatch'));
+    el.readyBtn?.addEventListener('click', () => bridge()?.getSocket?.()?.emit('tienlen:toggleReady'));
 
     el.myHandWrap?.addEventListener('click', (evt) => {
       const btn = evt.target.closest('[data-card-id]');

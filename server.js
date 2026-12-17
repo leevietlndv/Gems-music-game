@@ -6485,6 +6485,7 @@ const TIENLEN_MIN_PLAYERS = 2;
 const TIENLEN_MAX_TABLES = 20;
 const TIENLEN_MIN_BET = 10;
 const TIENLEN_TURN_DURATION_MS = 30 * 1000;
+const TIENLEN_AFK_TURN_DURATION_MS = 8 * 1000;
 
 let tienLenMutationQueue = Promise.resolve();
 function enqueueTienLenMutation(task) {
@@ -6511,7 +6512,12 @@ function scheduleTienLenTurnTimeout(table) {
   const expectedTurnId = table.turnTelegramId;
   if (!expectedTurnId || table.phase !== 'playing') return;
 
-  table.turnEndsAt = Date.now() + TIENLEN_TURN_DURATION_MS;
+  const currentPlayer = table.players.get(expectedTurnId);
+  const durationMs = (Number(currentPlayer?.consecutiveTimeouts) || 0) >= 2
+    ? TIENLEN_AFK_TURN_DURATION_MS
+    : TIENLEN_TURN_DURATION_MS;
+
+  table.turnEndsAt = Date.now() + durationMs;
   table.turnTimer = setTimeout(() => {
     table.turnTimer = null;
     enqueueTienLenMutation(async () => {
@@ -6522,7 +6528,7 @@ function scheduleTienLenTurnTimeout(table) {
     }).catch(err => {
       console.error('❌ Tiến Lên turn timeout error:', err);
     });
-  }, TIENLEN_TURN_DURATION_MS);
+  }, durationMs);
 }
 
 function findTienLenTableByPlayer(telegramId) {
@@ -6607,6 +6613,7 @@ function buildTienLenTablePayload(table) {
       balance: Number(p.balance) || 0,
       handCount: Array.isArray(p.hand) ? p.hand.length : 0,
       passed: Boolean(p.passed),
+      ready: p.telegramId === table.hostTelegramId ? true : p.ready !== false,
       finishRank: p.finishRank || null,
       isHost: p.telegramId === table.hostTelegramId,
     };
@@ -6832,8 +6839,9 @@ async function finishTienLenRound(table, { winType = 'normal', instantWinnerId =
       if (n === 3) {
         payouts.set(order[1], bet);
       } else if (n >= 4) {
-        payouts.set(order[1], Math.floor(bet * 1.5));
-        payouts.set(order[2], Math.floor(bet * 0.5));
+        const thirdShare = Math.floor(bet * 0.5);
+        payouts.set(order[2], thirdShare);
+        payouts.set(order[1], bet * 2 - thirdShare);
       }
     }
   }
@@ -6902,12 +6910,18 @@ async function finishTienLenRound(table, { winType = 'normal', instantWinnerId =
     };
   });
 
+  const instantCards =
+    winType === 'instant' && instantWinnerId && Array.isArray(table.players.get(instantWinnerId)?.hand)
+      ? [...table.players.get(instantWinnerId).hand]
+      : [];
+
   table.phase = 'finished';
   table.turnTelegramId = null;
   table.lastResult = {
     roundNumber: table.roundNumber,
     winType,
     instantLabel,
+    instantCards,
     rankings,
     penaltyNotes,
     settledAt: Date.now(),
@@ -6980,6 +6994,8 @@ async function handleTienLenAutoTurn(table, playerId) {
   if (table.phase !== 'playing' || table.turnTelegramId !== playerId) return;
   const player = table.players.get(playerId);
   if (!player || player.hand.length === 0) return;
+
+  player.consecutiveTimeouts = (Number(player.consecutiveTimeouts) || 0) + 1;
 
   if (table.tableCards.length === 0) {
     const lowest = TienLenRules.pickLowestSingle(player.hand);
@@ -7113,6 +7129,8 @@ async function handleTienLenCreateTable(socket, payload = {}) {
     balance: wallet.balance,
     hand: [],
     passed: false,
+    ready: true,
+    consecutiveTimeouts: 0,
     finishRank: null,
     betEscrow: 0,
   });
@@ -7173,6 +7191,8 @@ async function handleTienLenJoinTable(socket, payload = {}) {
     balance: wallet.balance,
     hand: [],
     passed: false,
+    ready: true,
+    consecutiveTimeouts: 0,
     finishRank: null,
     betEscrow: 0,
   });
@@ -7241,7 +7261,33 @@ async function handleTienLenUpdateBet(socket, payload = {}) {
     return;
   }
   table.betAmount = betAmount;
-  table.lastActionText = `💰 Chủ bàn đã đổi mức cược thành ${betAmount > 0 ? formatCoinVi(betAmount) + ' Xu' : '0 Xu (chơi vui)'}.`;
+  for (const p of table.players.values()) {
+    p.ready = p.telegramId === table.hostTelegramId;
+  }
+  table.lastActionText = `💰 Chủ bàn đã đổi mức cược thành ${betAmount > 0 ? formatCoinVi(betAmount) + ' Xu' : '0 Xu (chơi vui)'}. Khách bấm Sẵn sàng để xác nhận!`;
+  broadcastTienLenTableAndHands(table);
+}
+
+async function handleTienLenToggleReady(socket) {
+  const telegramId = String(socket.telegramId || '');
+  const table = findTienLenTableByPlayer(telegramId);
+  if (!table || table.phase === 'playing') return;
+  if (table.hostTelegramId === telegramId) return;
+  const p = table.players.get(telegramId);
+  if (!p) return;
+
+  const nextReady = !p.ready;
+  if (nextReady && table.betAmount > 0) {
+    const wallet = await ensureGameWallet(telegramId);
+    p.balance = wallet.balance;
+    if (wallet.balance < table.betAmount) {
+      socket.emit('baucua:error', {
+        message: `Ví bạn chỉ còn ${formatCoinVi(wallet.balance)} Xu, không đủ mức cược ${formatCoinVi(table.betAmount)} Xu.`
+      });
+      return;
+    }
+  }
+  p.ready = nextReady;
   broadcastTienLenTableAndHands(table);
 }
 
@@ -7345,6 +7391,16 @@ async function handleTienLenStartMatch(socket) {
     return;
   }
 
+  const unreadyGuests = seatIds
+    .map(id => table.players.get(id))
+    .filter(p => p && p.telegramId !== table.hostTelegramId && p.ready === false);
+  if (unreadyGuests.length > 0) {
+    socket.emit('baucua:error', {
+      message: `Đang chờ bấm Sẵn sàng: ${unreadyGuests.map(p => p.name).join(', ')}`
+    });
+    return;
+  }
+
   const bet = Math.max(0, Number(table.betAmount) || 0);
   if (bet > 0) {
     const client = await pool.connect();
@@ -7422,6 +7478,7 @@ async function handleTienLenStartMatch(socket) {
     if (!p) continue;
     p.hand = TienLenRules.sortCards(deck.slice(i * 13, (i + 1) * 13));
     p.passed = false;
+    p.consecutiveTimeouts = 0;
     p.finishRank = null;
   }
 
@@ -7467,6 +7524,7 @@ async function handleTienLenPlayCards(socket, payload = {}) {
   if (!player) return;
 
   const cards = Array.isArray(payload.cards) ? payload.cards : [];
+  player.consecutiveTimeouts = 0;
   const res = await executeTienLenPlay(table, player, cards, { isAuto: false });
   if (!res.ok) socket.emit('baucua:error', { message: res.message });
 }
@@ -7486,6 +7544,7 @@ async function handleTienLenPass(socket) {
   if (!player) return;
 
   player.passed = true;
+  player.consecutiveTimeouts = 0;
   table.lastActionText = `⏭ ${player.name} Bỏ lượt.`;
   await advanceTienLenTurnOrNewCircle(table, telegramId);
 }
@@ -10441,6 +10500,14 @@ io.on('connection', (socket) => {
     enqueueTienLenMutation(() => handleTienLenUpdateBet(socket, payload)).catch(error => {
       console.error('❌ Tiến Lên updateBet error:', error);
       socket.emit('baucua:error', { message: 'Không thể đổi cược lúc này.' });
+    });
+  });
+
+  socket.on('tienlen:toggleReady', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueTienLenMutation(() => handleTienLenToggleReady(socket)).catch(error => {
+      console.error('❌ Tiến Lên toggleReady error:', error);
+      socket.emit('baucua:error', { message: 'Không thể cập nhật trạng thái Sẵn sàng.' });
     });
   });
 

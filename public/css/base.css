@@ -3764,23 +3764,25 @@ body[data-theme="christmas"] .community-game-panel {
 .bc-game-switcher {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
+  gap: 4px;
 }
 .bc-game-tab {
   width: 100% !important;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 7px 6px;
+  gap: 3px;
+  padding: 6px 4px;
   border-radius: 10px;
   border: 1px solid var(--bc-border);
   background: var(--bc-card-bg);
   color: inherit;
   font: inherit;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 800;
   white-space: nowrap;
+  overflow: hidden;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
@@ -3793,11 +3795,25 @@ body[data-theme="christmas"] .community-game-panel {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 5px;
-  border-radius: 6px;
+  flex: 0 0 auto;
+  padding: 1px 3px;
+  border-radius: 5px;
   background: rgba(0, 0, 0, 0.22);
+  font-size: 10px;
+  letter-spacing: -1px;
   line-height: 1;
   filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.45));
+}
+@media (max-width: 390px) {
+  .bc-game-tab {
+    font-size: 10px;
+    padding: 6px 3px;
+    gap: 2px;
+  }
+  .bc-game-tab-icon {
+    font-size: 9px;
+    padding: 1px 2px;
+  }
 }
 body[data-theme="cyber"] .bc-game-tab.is-active,
 body[data-theme="tet_vietnam"] .bc-game-tab.is-active,
@@ -3825,11 +3841,24 @@ body[data-theme="christmas_victorian"] .bc-game-tab.is-active .bc-game-tab-icon 
 }
 .caro-create-btn {
   width: auto !important;
+  flex: 0 0 auto !important;
+  white-space: nowrap;
   padding: 6px 12px;
   font-size: 12px;
   background: var(--bc-accent, #ff6b2c);
-  color: #ffffff;
+  color: var(--bc-accent-text, #ffffff) !important;
   border-color: transparent;
+}
+.tl-instant-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  margin-top: 6px;
+}
+.tl-instant-cards .tl-card.is-table {
+  transform: scale(0.84);
+  margin: -3px -2px;
 }
 .caro-table-list {
   display: flex;
