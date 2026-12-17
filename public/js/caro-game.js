@@ -390,7 +390,8 @@
       if (el.readyBtn) {
         el.readyBtn.hidden = isHost || !myMark;
         const myReady = Boolean(myMark && table.players?.[myMark]?.ready);
-        el.readyBtn.textContent = myReady ? '✓ Đã sẵn sàng (bấm để hủy)' : '✓ Sẵn sàng';
+        el.readyBtn.textContent = myReady ? '✓ Đã sẵn sàng' : '✓ Sẵn sàng';
+        el.readyBtn.title = myReady ? 'Bạn đã sẵn sàng (bấm để hủy)' : 'Bấm để xác nhận sẵn sàng';
       }
     }
 

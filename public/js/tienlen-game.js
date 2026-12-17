@@ -443,7 +443,8 @@
         el.readyBtn.hidden = !isGuest;
         if (isGuest) {
           const isReady = myPlayer.ready !== false;
-          el.readyBtn.textContent = isReady ? '✓ Đã sẵn sàng (bấm để hủy)' : '✓ Sẵn sàng';
+          el.readyBtn.textContent = isReady ? '✓ Đã sẵn sàng' : '✓ Sẵn sàng';
+          el.readyBtn.title = isReady ? 'Bạn đã sẵn sàng (bấm để hủy)' : 'Bấm để xác nhận sẵn sàng';
         }
       }
     }
