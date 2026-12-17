@@ -244,8 +244,10 @@
 
     el.opponentsRow.innerHTML = others
       .map((p) => {
-        const isTurn = table.phase === 'playing' && table.turnTelegramId === p.telegramId;
-        const passed = table.phase === 'playing' && p.passed;
+        const isPlaying = table.phase === 'playing';
+        const isTurn = isPlaying && table.turnTelegramId === p.telegramId;
+        const isWaiting = isPlaying && table.turnTelegramId !== p.telegramId;
+        const passed = isPlaying && p.passed;
         const hostTag = p.isHost ? ' 👑' : '';
         let stateText = `💰 ${formatNumber(p.balance)}`;
         if (p.finishRank) {
@@ -256,7 +258,7 @@
           stateText = '⚡ Đang đánh';
         }
         return (
-          `<div class="tl-opp-card${isTurn ? ' is-turn' : ''}${passed ? ' is-passed' : ''}">` +
+          `<div class="tl-opp-card${isTurn ? ' is-turn' : ''}${isWaiting ? ' is-waiting' : ''}${passed ? ' is-passed' : ''}">` +
           `<div class="tl-opp-top">` +
           `<img class="tl-opp-avatar" src="${escapeHtml(safeAvatarUrl(p.avatarUrl))}" alt="" loading="lazy" />` +
           `<div class="tl-opp-name">${escapeHtml(p.name)}${hostTag}</div>` +
@@ -387,9 +389,13 @@
     }
     if (el.tableCards) {
       const top = Array.isArray(table.tableCards) ? table.tableCards : [];
-      el.tableCards.innerHTML = top.length
-        ? top.map((id) => renderCardHtml(id, { isTable: true })).join('')
-        : '<span class="bc-muted" style="color:rgba(255,255,255,0.75);">Chưa có bài trên bàn</span>';
+      if (top.length > 0) {
+        el.tableCards.innerHTML = top.map((id) => renderCardHtml(id, { isTable: true })).join('');
+      } else if (table.phase === 'finished' && table.lastResult?.winType === 'instant') {
+        el.tableCards.innerHTML = '<span class="bc-muted" style="color:rgba(255,255,255,0.9);">🌟 Ván kết thúc bằng Tới trắng — xem bộ bài bên dưới!</span>';
+      } else {
+        el.tableCards.innerHTML = '<span class="bc-muted" style="color:rgba(255,255,255,0.75);">Chưa có bài trên bàn</span>';
+      }
     }
     if (el.chopPill) {
       const chopAmt = Number(table.pendingChopPenalty || 0);
@@ -402,7 +408,11 @@
     renderResultBox(table);
 
     const showHand = Boolean(isPlaying && myPlayer && state.hand.length > 0);
-    if (el.myHandSection) el.myHandSection.hidden = !showHand;
+    if (el.myHandSection) {
+      el.myHandSection.hidden = !showHand;
+      el.myHandSection.classList.toggle('is-my-turn', showHand && isMyTurn);
+      el.myHandSection.classList.toggle('is-waiting-turn', showHand && !isMyTurn);
+    }
     if (showHand) {
       const ordered = getOrderedHand();
       if (el.myTurnLabel) {

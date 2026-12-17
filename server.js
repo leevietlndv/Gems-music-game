@@ -5829,6 +5829,14 @@ function scheduleCaroTurnTimeout(table, durationMs = CARO_TURN_DURATION_MS) {
     enqueueCaroMutation(async () => {
       if (!caroTables.has(table.id)) return;
       if (table.status !== 'playing' || table.paused || table.turnToken !== token) return;
+      const pm = table.pendingMove;
+      if (pm && pm.mark === table.turn) {
+        const idx = pm.row * CARO_BOARD_SIZE + pm.col;
+        if (idx >= 0 && idx < CARO_CELL_COUNT && table.board[idx] === null) {
+          await applyCaroMove(table, pm.mark, pm.row, pm.col);
+          return;
+        }
+      }
       const loserMark = table.turn;
       const winnerMark = loserMark === 'X' ? 'O' : 'X';
       await finishCaroRound(table, {
@@ -5840,12 +5848,43 @@ function scheduleCaroTurnTimeout(table, durationMs = CARO_TURN_DURATION_MS) {
   }, safeDuration);
 }
 
+async function applyCaroMove(table, mark, row, col) {
+  const idx = row * CARO_BOARD_SIZE + col;
+  table.board[idx] = mark;
+  table.lastMove = idx;
+  table.pendingMove = null;
+
+  const winCells = checkCaroWin(table.board, row, col, mark);
+  if (winCells) {
+    await finishCaroRound(table, {
+      winnerMark: mark,
+      winningCells: winCells,
+      winReason: 'five_in_a_row'
+    });
+    return;
+  }
+
+  if (table.board.every(cell => cell !== null)) {
+    await finishCaroRound(table, {
+      winnerMark: null,
+      winningCells: [],
+      winReason: 'draw'
+    });
+    return;
+  }
+
+  table.turn = mark === 'X' ? 'O' : 'X';
+  scheduleCaroTurnTimeout(table);
+  emitCaroTableState(table);
+}
+
 async function finishCaroRound(table, { winnerMark = null, winningCells = [], winReason = 'five_in_a_row' }) {
   clearCaroTurnTimer(table);
   table.paused = false;
   table.pausedBy = null;
   table.pausedByName = null;
   table.remainingTurnMs = null;
+  table.pendingMove = null;
   const pot = Number(table.pot) || 0;
   table.pot = 0;
   table.status = 'finished';
@@ -6294,6 +6333,7 @@ async function handleCaroStartRound(socket) {
   table.status = 'playing';
   table.board = new Array(CARO_CELL_COUNT).fill(null);
   table.lastMove = null;
+  table.pendingMove = null;
   table.winningCells = [];
   table.winnerMark = null;
   table.winReason = null;
@@ -6302,6 +6342,24 @@ async function handleCaroStartRound(socket) {
   scheduleCaroTurnTimeout(table);
   emitCaroTableState(table);
   broadcastCaroLobby();
+}
+
+async function handleCaroPreviewMove(socket, payload = {}) {
+  const telegramId = String(socket.telegramId || '');
+  const table = findCaroTableByUser(telegramId);
+  if (!table || table.status !== 'playing' || table.paused) return;
+  const mark = getCaroPlayerMark(table, telegramId);
+  if (!mark || table.turn !== mark) return;
+
+  const row = Number.parseInt(payload.row, 10);
+  const col = Number.parseInt(payload.col, 10);
+  if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || row >= CARO_BOARD_SIZE || col < 0 || col >= CARO_BOARD_SIZE) {
+    table.pendingMove = null;
+    return;
+  }
+  const idx = row * CARO_BOARD_SIZE + col;
+  if (table.board[idx] !== null) return;
+  table.pendingMove = { mark, row, col };
 }
 
 async function handleCaroMakeMove(socket, payload = {}) {
@@ -6330,31 +6388,7 @@ async function handleCaroMakeMove(socket, payload = {}) {
     return;
   }
 
-  table.board[idx] = mark;
-  table.lastMove = idx;
-
-  const winCells = checkCaroWin(table.board, row, col, mark);
-  if (winCells) {
-    await finishCaroRound(table, {
-      winnerMark: mark,
-      winningCells: winCells,
-      winReason: 'five_in_a_row'
-    });
-    return;
-  }
-
-  if (table.board.every(cell => cell !== null)) {
-    await finishCaroRound(table, {
-      winnerMark: null,
-      winningCells: [],
-      winReason: 'draw'
-    });
-    return;
-  }
-
-  table.turn = mark === 'X' ? 'O' : 'X';
-  scheduleCaroTurnTimeout(table);
-  emitCaroTableState(table);
+  await applyCaroMove(table, mark, row, col);
 }
 
 async function handleCaroSurrender(socket) {
@@ -6900,7 +6934,10 @@ async function finishTienLenRound(table, { winType = 'normal', instantWinnerId =
 
   const rankings = table.finishOrder.map((id, idx) => {
     const p = table.players.get(id);
-    const escrowNet = (payouts.get(id) ?? 0) - bet;
+    const escrowNet =
+      winType === 'instant' && instantWinnerId
+        ? (id === instantWinnerId ? bet * Math.max(0, seatIds.length - 1) : -bet)
+        : (payouts.get(id) ?? 0) - bet;
     return {
       rank: idx + 1,
       telegramId: id,
@@ -10418,6 +10455,11 @@ io.on('connection', (socket) => {
       console.error('❌ Caro startRound error:', error);
       socket.emit('baucua:error', { message: 'Không thể bắt đầu ván Cờ Caro.' });
     });
+  });
+
+  socket.on('caro:previewMove', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueueCaroMutation(() => handleCaroPreviewMove(socket, payload)).catch(() => {});
   });
 
   socket.on('caro:makeMove', (payload = {}) => {

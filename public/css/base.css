@@ -3922,8 +3922,40 @@ body[data-theme="christmas_victorian"] .bc-game-tab.is-active .bc-game-tab-icon 
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .caro-player-card.is-turn {
-  border-color: #f59e0b;
-  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25);
+  opacity: 1 !important;
+  filter: none !important;
+  border-color: #f59e0b !important;
+  background: rgba(245, 158, 11, 0.16) !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45), 0 4px 12px rgba(245, 158, 11, 0.25) !important;
+  transform: scale(1.02);
+}
+.caro-player-card.is-waiting {
+  opacity: 0.42;
+  filter: grayscale(0.35);
+  transform: scale(0.97);
+}
+.tl-opp-card {
+  transition: opacity 0.18s ease, transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.tl-opp-card.is-turn {
+  opacity: 1 !important;
+  filter: none !important;
+  border-color: #f59e0b !important;
+  background: rgba(245, 158, 11, 0.16) !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.45), 0 4px 12px rgba(245, 158, 11, 0.25) !important;
+  transform: scale(1.02);
+}
+.tl-opp-card.is-waiting {
+  opacity: 0.42;
+  filter: grayscale(0.35);
+  transform: scale(0.97);
+}
+.tl-hand-section.is-my-turn {
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35);
+}
+.tl-hand-section.is-waiting-turn .tl-hand-head {
+  opacity: 0.55;
 }
 .caro-player-mark {
   width: 22px;

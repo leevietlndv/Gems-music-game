@@ -223,8 +223,11 @@
 
   function renderPlayerCard(container, mark, player, table, myId) {
     if (!container) return;
-    const isTurn = table.status === 'playing' && table.turn === mark;
+    const isPlaying = table.status === 'playing';
+    const isTurn = isPlaying && table.turn === mark;
+    const isWaiting = isPlaying && table.turn !== mark;
     container.classList.toggle('is-turn', isTurn);
+    container.classList.toggle('is-waiting', isWaiting);
     if (!player) {
       container.innerHTML =
         `<span class="caro-player-mark ${mark === 'X' ? 'is-x' : 'is-o'}">${mark}</span>` +
@@ -333,8 +336,8 @@
         } else {
           el.statusText.textContent = isMyTurn
             ? state.pendingCell != null
-              ? `Bạn (${myMark}) đã chọn ô — bấm ✓ Đã xong để chốt nước!`
-              : `Tới lượt bạn (${myMark})! Chạm 1 ô trống rồi bấm ✓ Đã xong.`
+              ? `Bạn (${myMark}) đã chọn ô — nhấp lại ô đó hoặc bấm ✓ Đã xong!`
+              : `Tới lượt bạn (${myMark})! Nhấp 2 lần vào ô để đánh ngay.`
             : `Đang chờ đối thủ (${table.turn}) đánh nước...`;
         }
       } else if (table.status === 'finished') {
@@ -546,7 +549,24 @@
       const idx = Number(cell.dataset.cellIndex);
       if (!Number.isInteger(idx) || idx < 0 || idx >= BOARD_SIZE * BOARD_SIZE) return;
       if (!state.table || state.table.board[idx] !== null) return;
+      const row = Math.floor(idx / BOARD_SIZE);
+      const col = idx % BOARD_SIZE;
+      const sock = bridge()?.getSocket?.();
+
+      // Nhấp lần 2 vào đúng ô đang chọn -> chốt nước đi ngay lập tức!
+      if (state.pendingCell === idx) {
+        if (!sock?.connected) return;
+        state.pendingCell = null;
+        if (el.confirmMoveBtn) el.confirmMoveBtn.disabled = true;
+        sock.emit('caro:makeMove', { row, col });
+        return;
+      }
+
+      // Nhấp lần 1 -> chọn ô preview & báo server để nếu hết 30s tự đánh ô này
       state.pendingCell = idx;
+      if (sock?.connected) {
+        sock.emit('caro:previewMove', { row, col });
+      }
       renderTable();
     });
 
