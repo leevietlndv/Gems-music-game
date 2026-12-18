@@ -8402,25 +8402,31 @@ async function getPetHeavenWorldSnapshot(viewerTelegramId) {
   const [petsRes, housesRes, foodRes, myHousesRes] = await Promise.all([
     pool.query(`
       SELECT
-        telegram_id AS "ownerId",
-        pet_id AS "petId",
-        COALESCE(level, 1) AS level,
-        nickname,
-        COALESCE(exp, 0) AS exp,
-        last_fed_at AS "lastFedAt",
-        is_equipped AS "isEquipped"
-      FROM user_pets
-      ORDER BY purchased_at ASC
+        up.telegram_id AS "ownerId",
+        up.pet_id AS "petId",
+        COALESCE(up.level, 1) AS level,
+        up.nickname,
+        COALESCE(up.exp, 0) AS exp,
+        up.last_fed_at AS "lastFedAt",
+        up.is_equipped AS "isEquipped",
+        NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS "fullName",
+        u.username AS "username"
+      FROM user_pets up
+      LEFT JOIN users u ON u.telegram_id = up.telegram_id
+      ORDER BY up.purchased_at ASC
       LIMIT 120
     `),
     pool.query(`
       SELECT
-        telegram_id AS "telegramId",
-        house_id AS "houseId",
-        pos_x AS "posX",
-        pos_y AS "posY"
-      FROM user_pet_houses
-      WHERE is_placed = TRUE AND pos_x IS NOT NULL AND pos_y IS NOT NULL
+        uh.telegram_id AS "telegramId",
+        uh.house_id AS "houseId",
+        uh.pos_x AS "posX",
+        uh.pos_y AS "posY",
+        NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS "fullName",
+        u.username AS "username"
+      FROM user_pet_houses uh
+      LEFT JOIN users u ON u.telegram_id = uh.telegram_id
+      WHERE uh.is_placed = TRUE AND uh.pos_x IS NOT NULL AND uh.pos_y IS NOT NULL
     `),
     viewerTelegramId ? pool.query(`
       SELECT food_id AS "foodId", quantity
@@ -8439,7 +8445,7 @@ async function getPetHeavenWorldSnapshot(viewerTelegramId) {
   for (const row of petsRes.rows) {
     const cat = PET_CATALOG_MAP.get(row.petId);
     if (!cat) continue;
-    const ownerName = row.ownerName || onlineUsers.get(String(row.ownerId))?.name || `User #${String(row.ownerId).slice(-4)}`;
+    const ownerName = row.fullName || (row.username ? `@${row.username}` : '') || `User #${String(row.ownerId).slice(-4)}`;
     const lastFedMs = row.lastFedAt ? new Date(row.lastFedAt).getTime() : nowMs;
     const isHungry = (nowMs - lastFedMs) >= PET_HUNGRY_AFTER_MS;
     pets.push({
@@ -8462,7 +8468,7 @@ async function getPetHeavenWorldSnapshot(viewerTelegramId) {
   for (const row of housesRes.rows) {
     const hCat = PET_HOUSE_MAP.get(row.houseId);
     if (!hCat) continue;
-    const ownerName = row.ownerName || onlineUsers.get(String(row.telegramId))?.name || `User #${String(row.telegramId).slice(-4)}`;
+    const ownerName = row.fullName || (row.username ? `@${row.username}` : '') || `User #${String(row.telegramId).slice(-4)}`;
     houses.push({
       telegramId: String(row.telegramId),
       ownerName,
