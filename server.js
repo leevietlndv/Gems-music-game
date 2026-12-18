@@ -8402,29 +8402,25 @@ async function getPetHeavenWorldSnapshot(viewerTelegramId) {
   const [petsRes, housesRes, foodRes, myHousesRes] = await Promise.all([
     pool.query(`
       SELECT
-        up.telegram_id AS "ownerId",
-        up.pet_id AS "petId",
-        COALESCE(up.level, 1) AS level,
-        up.nickname,
-        COALESCE(up.exp, 0) AS exp,
-        up.last_fed_at AS "lastFedAt",
-        up.is_equipped AS "isEquipped",
-        COALESCE(gw.display_name, '') AS "ownerName"
-      FROM user_pets up
-      LEFT JOIN game_wallets gw ON gw.telegram_id = up.telegram_id
-      ORDER BY up.purchased_at ASC
+        telegram_id AS "ownerId",
+        pet_id AS "petId",
+        COALESCE(level, 1) AS level,
+        nickname,
+        COALESCE(exp, 0) AS exp,
+        last_fed_at AS "lastFedAt",
+        is_equipped AS "isEquipped"
+      FROM user_pets
+      ORDER BY purchased_at ASC
       LIMIT 120
     `),
     pool.query(`
       SELECT
-        uh.telegram_id AS "telegramId",
-        uh.house_id AS "houseId",
-        uh.pos_x AS "posX",
-        uh.pos_y AS "posY",
-        COALESCE(gw.display_name, '') AS "ownerName"
-      FROM user_pet_houses uh
-      LEFT JOIN game_wallets gw ON gw.telegram_id = uh.telegram_id
-      WHERE uh.is_placed = TRUE AND uh.pos_x IS NOT NULL AND uh.pos_y IS NOT NULL
+        telegram_id AS "telegramId",
+        house_id AS "houseId",
+        pos_x AS "posX",
+        pos_y AS "posY"
+      FROM user_pet_houses
+      WHERE is_placed = TRUE AND pos_x IS NOT NULL AND pos_y IS NOT NULL
     `),
     viewerTelegramId ? pool.query(`
       SELECT food_id AS "foodId", quantity
