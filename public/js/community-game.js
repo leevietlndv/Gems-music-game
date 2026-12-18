@@ -741,6 +741,15 @@
         const hostTag = p.isHost ? ' 👑' : '';
         const net = Number(p.netProfit || 0);
         const sign = net >= 0 ? '+' : '';
+        const petAnim =
+          room?.phase === 'reveal'
+            ? Number(p.lastRoundNet || 0) > 0 ? 'happy' : Number(p.lastRoundNet || 0) < 0 ? 'sad' : 'idle'
+            : room?.phase === 'podium'
+              ? net > 0 ? 'happy' : net < 0 ? 'sad' : 'idle'
+              : 'idle';
+        const petHtml = p.petSpriteUrl
+          ? `<span class="gems-pet-mini" data-anim="${petAnim}" style="background-image:url('${escapeHtml(p.petSpriteUrl)}')" title="Pet đồng hành"></span>`
+          : '';
         return (
           `<div class="bc-player-row${isMe ? ' is-me' : ''}">` +
           `<img class="bc-player-avatar" src="${escapeHtml(safeAvatarUrl(p.avatarUrl))}" alt="" loading="lazy" />` +
@@ -748,6 +757,7 @@
           `<div class="bc-player-name">${escapeHtml(p.name)}${hostTag}</div>` +
           `<div class="bc-player-sub">💰 ${formatNumber(p.balance)} · ${sign}${formatNumber(net)}</div>` +
           `</div>` +
+          petHtml +
           (room?.phase === 'betting' && p.ready ? '<span class="bc-player-ready-pill">✅ Xong</span>' : '') +
           `</div>`
         );
@@ -998,6 +1008,9 @@
         const topClass = item.rank >= 1 && item.rank <= 3 ? ` is-top-${item.rank}` : '';
         const topTag = item.rank >= 1 && item.rank <= 3 ? `<span class="bc-lb-top-tag">TOP ${item.rank}</span>` : '';
         const rankLabel = medals[item.rank - 1] || `#${item.rank}`;
+        const petHtml = item.petSpriteUrl
+          ? `<span class="gems-pet-mini" data-anim="idle" style="background-image:url('${escapeHtml(item.petSpriteUrl)}')" title="Pet đồng hành"></span>`
+          : '';
         return (
           `<div class="bc-lb-row${topClass}${isMe ? ' is-me' : ''}">` +
           `<div class="bc-lb-rank">${escapeHtml(rankLabel)}</div>` +
@@ -1006,6 +1019,7 @@
           `<div class="bc-lb-name">${escapeHtml(item.name)}${topTag}</div>` +
           `<div class="bc-lb-wins">🏆 ${Number(item.matchesWon || 0)} trận thắng</div>` +
           `</div>` +
+          petHtml +
           `<div class="bc-lb-balance">💰 ${formatNumber(item.balance)}</div>` +
           `</div>`
         );

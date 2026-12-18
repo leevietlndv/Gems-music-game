@@ -246,12 +246,20 @@
         : isTurn
           ? '🎯 Đang đi...'
           : `🏆 ${Number(player.wins || 0)} thắng`;
+    const petAnim =
+      table.status === 'finished' && table.winnerMark
+        ? table.winnerMark === mark ? 'happy' : 'sad'
+        : 'idle';
+    const petHtml = player.petSpriteUrl
+      ? `<span class="gems-pet-mini" data-anim="${petAnim}" style="background-image:url('${escapeHtml(player.petSpriteUrl)}')" title="Pet đồng hành"></span>`
+      : '';
     container.innerHTML =
       `<span class="caro-player-mark ${mark === 'X' ? 'is-x' : 'is-o'}">${mark}</span>` +
       `<div class="caro-player-info">` +
       `<div class="caro-player-name">${escapeHtml(player.name)}${isMe ? ' (Bạn)' : ''}</div>` +
       `<div class="caro-player-sub">${readyTag}</div>` +
-      `</div>`;
+      `</div>` +
+      petHtml;
   }
 
   function renderSpectators(table) {

@@ -4397,6 +4397,31 @@ body[data-theme="christmas_victorian"] .bc-game-tab.is-active .bc-game-tab-icon 
   font-size: 12px !important;
 }
 
+/* ==================== PET COMPANION SPRITE (PHASE 3 - 4x4 GRID) ==================== */
+.gems-pet-mini {
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  background-repeat: no-repeat;
+  background-size: 400% 400%;
+  background-position-y: 0%;
+  animation: gemsPetFrames 1.05s linear infinite;
+  pointer-events: none;
+  vertical-align: middle;
+}
+.gems-pet-mini[data-anim="idle"] { background-position-y: 0%; animation-duration: 1.05s; }
+.gems-pet-mini[data-anim="happy"] { background-position-y: 33.3333%; animation-duration: 0.7s; }
+.gems-pet-mini[data-anim="sad"] { background-position-y: 66.6667%; animation-duration: 1.1s; }
+.gems-pet-mini[data-anim="walk"] { background-position-y: 100%; animation-duration: 0.65s; }
+
+@keyframes gemsPetFrames {
+  0%, 24.99% { background-position-x: 0%; }
+  25%, 49.99% { background-position-x: 33.3333%; }
+  50%, 74.99% { background-position-x: 66.6667%; }
+  75%, 100% { background-position-x: 100%; }
+}
+
 /* ==================== TIẾN LÊN MIỀN NAM (52 LÁ BÀI CSS/SVG) ==================== */
 .tl-game-view,
 .tl-table-view {

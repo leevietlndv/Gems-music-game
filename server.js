@@ -494,6 +494,22 @@ async function initDatabase() {
     )
   `);
 
+  // Pet Shop Phase 2: Kho Pet đã sở hữu và trạng thái trang bị theo tài khoản Telegram.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS user_pets (
+      telegram_id TEXT NOT NULL,
+      pet_id TEXT NOT NULL,
+      is_equipped BOOLEAN NOT NULL DEFAULT FALSE,
+      purchased_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (telegram_id, pet_id)
+    )
+  `);
+
+  await pool.query(`
+    CREATE INDEX IF NOT EXISTS idx_user_pets_equipped
+    ON user_pets (telegram_id, is_equipped)
+  `);
+
   console.log('🗄️ PostgreSQL: Database ready');
 }
 
@@ -3678,9 +3694,11 @@ async function fetchTelegramUserProfiles(telegramIds) {
       u.last_name AS "lastName",
       u.avatar_key AS "avatarKey",
       COALESCE(w.balance, $2) AS balance,
-      COALESCE(w.matches_won, 0) AS "matchesWon"
+      COALESCE(w.matches_won, 0) AS "matchesWon",
+      up.pet_id AS "equippedPetId"
     FROM users u
     LEFT JOIN game_wallets w ON w.telegram_id = u.telegram_id
+    LEFT JOIN user_pets up ON up.telegram_id = u.telegram_id AND up.is_equipped = TRUE
     WHERE u.telegram_id = ANY($1::text[])
   `, [ids, BAUCUA_INITIAL_BALANCE]);
 
@@ -3692,11 +3710,14 @@ async function fetchTelegramUserProfiles(telegramIds) {
     const avatarUrl = row.avatarKey && cloudinaryConfig.cloudName
       ? `https://res.cloudinary.com/${cloudinaryConfig.cloudName}/image/upload/${row.avatarKey}`
       : null;
+    const equippedPet = row.equippedPetId ? (PET_CATALOG_MAP.get(row.equippedPetId) || null) : null;
 
     profiles.set(id, {
       telegramId: id,
       name: displayName,
       avatarUrl,
+      petSpriteUrl: equippedPet?.spriteUrl || null,
+      petName: equippedPet?.name || null,
       balance: Math.max(0, Number(row.balance) || 0),
       matchesWon: Number(row.matchesWon) || 0
     });
@@ -3742,11 +3763,13 @@ function buildBauCuaPublicRoomPayload(profilesMap) {
       p.balance = balance;
       if (profile?.name) p.name = profile.name;
       if (profile?.avatarUrl !== undefined) p.avatarUrl = profile.avatarUrl;
+      if (profile?.petSpriteUrl !== undefined) p.petSpriteUrl = profile.petSpriteUrl;
       return {
         slot: index + 1,
         telegramId: p.telegramId,
         name: p.name,
         avatarUrl: p.avatarUrl || null,
+        petSpriteUrl: p.petSpriteUrl || null,
         balance,
         netProfit: Number(p.netProfit) || 0,
         lastRoundNet: Number(p.lastRoundNet) || 0,
@@ -4481,9 +4504,11 @@ async function handleBauCuaGetLeaderboard(socket) {
       u.username,
       u.first_name AS "firstName",
       u.last_name AS "lastName",
-      u.avatar_key AS "avatarKey"
+      u.avatar_key AS "avatarKey",
+      up.pet_id AS "equippedPetId"
     FROM game_wallets w
     LEFT JOIN users u ON u.telegram_id = w.telegram_id
+    LEFT JOIN user_pets up ON up.telegram_id = w.telegram_id AND up.is_equipped = TRUE
     ORDER BY w.balance DESC, w.matches_won DESC, w.total_won DESC, w.telegram_id ASC
     LIMIT 50
   `);
@@ -4496,11 +4521,13 @@ async function handleBauCuaGetLeaderboard(socket) {
     const avatarUrl = row.avatarKey && cloudinaryConfig.cloudName
       ? `https://res.cloudinary.com/${cloudinaryConfig.cloudName}/image/upload/${row.avatarKey}`
       : null;
+    const equippedPet = row.equippedPetId ? (PET_CATALOG_MAP.get(row.equippedPetId) || null) : null;
     return {
       rank: idx + 1,
       telegramId: id,
       name,
       avatarUrl,
+      petSpriteUrl: equippedPet?.spriteUrl || null,
       balance: Math.max(0, Number(row.balance) || 0),
       matchesWon: Number(row.matchesWon) || 0,
     };
@@ -6069,6 +6096,7 @@ async function handleCaroCreateTable(socket, payload = {}) {
         telegramId,
         name: profile?.name || 'Người chơi',
         avatarUrl: profile?.avatarUrl || null,
+        petSpriteUrl: profile?.petSpriteUrl || null,
         balance: wallet.balance,
         ready: true,
         wins: 0
@@ -6131,6 +6159,7 @@ async function handleCaroJoinTable(socket, payload = {}) {
     telegramId,
     name: profile?.name || 'Người chơi',
     avatarUrl: profile?.avatarUrl || null,
+    petSpriteUrl: profile?.petSpriteUrl || null,
     balance: wallet.balance,
     ready: true,
     wins: 0
@@ -6644,6 +6673,7 @@ function buildTienLenTablePayload(table) {
       telegramId: p.telegramId,
       name: p.name,
       avatarUrl: p.avatarUrl || null,
+      petSpriteUrl: p.petSpriteUrl || null,
       balance: Number(p.balance) || 0,
       handCount: Array.isArray(p.hand) ? p.hand.length : 0,
       passed: Boolean(p.passed),
@@ -7162,6 +7192,7 @@ async function handleTienLenCreateTable(socket, payload = {}) {
     telegramId,
     name: profile?.name || 'Chủ bàn',
     avatarUrl: profile?.avatarUrl || null,
+    petSpriteUrl: profile?.petSpriteUrl || null,
     joinedAt: Date.now(),
     balance: wallet.balance,
     hand: [],
@@ -7224,6 +7255,7 @@ async function handleTienLenJoinTable(socket, payload = {}) {
     telegramId,
     name: profile?.name || 'Người chơi',
     avatarUrl: profile?.avatarUrl || null,
+    petSpriteUrl: profile?.petSpriteUrl || null,
     joinedAt: Date.now(),
     balance: wallet.balance,
     hand: [],
@@ -7620,6 +7652,189 @@ async function refundAndResetTienLenRoom() {
   tienLenTables.clear();
   broadcastTienLenLobby();
 }
+
+// ==================== PET SHOP PHASE 2 ====================
+// Danh mục Pet — khi bạn vẽ thêm Pet mới, chỉ cần thêm ảnh vào public/img/pets/
+// và thêm 1 object vào mảng PET_CATALOG bên dưới.
+const PET_CATALOG = [
+  {
+    id: 'lucky_cat',
+    name: 'Mèo Thần Tài',
+    description: 'Chú mèo chibi mang lại may mắn trong mọi ván Bầu Cua, Cờ Caro và Tiến Lên.',
+    price: 4000,
+    rarity: 'rare', // common | rare | epic | legendary
+    spriteUrl: '/img/pets/lucky-cat.webp',
+  }
+];
+const PET_CATALOG_MAP = new Map(PET_CATALOG.map(p => [p.id, p]));
+
+async function getUserPetShopState(telegramId) {
+  const id = String(telegramId || '').trim();
+  const wallet = await ensureGameWallet(id);
+  const ownedRes = await pool.query(`
+    SELECT pet_id AS "petId", is_equipped AS "isEquipped", purchased_at AS "purchasedAt"
+    FROM user_pets
+    WHERE telegram_id = $1
+    ORDER BY purchased_at ASC
+  `, [id]);
+
+  const ownedPetIds = [];
+  let equippedPetId = null;
+  for (const row of ownedRes.rows) {
+    if (!PET_CATALOG_MAP.has(row.petId)) continue;
+    ownedPetIds.push(row.petId);
+    if (row.isEquipped) equippedPetId = row.petId;
+  }
+
+  return {
+    balance: wallet.balance,
+    catalog: PET_CATALOG,
+    ownedPetIds,
+    equippedPetId,
+  };
+}
+
+app.post('/api/pet-shop/state', async (req, res) => {
+  const auth = validateTelegramInitData(req.body?.initData || '');
+  if (!auth.valid) {
+    return res.status(401).json({ success: false, message: `Xác thực Telegram thất bại: ${auth.message}` });
+  }
+  try {
+    const state = await getUserPetShopState(String(auth.user.id));
+    return res.json({ success: true, ...state });
+  } catch (error) {
+    console.error('❌ Lỗi tải trạng thái Pet Shop:', error);
+    return res.status(500).json({ success: false, message: 'Không thể tải Cửa hàng Pet lúc này.' });
+  }
+});
+
+app.post('/api/pet-shop/buy', async (req, res) => {
+  const auth = validateTelegramInitData(req.body?.initData || '');
+  if (!auth.valid) {
+    return res.status(401).json({ success: false, message: `Xác thực Telegram thất bại: ${auth.message}` });
+  }
+  const telegramId = String(auth.user.id);
+  const petId = String(req.body?.petId || '').trim();
+  const pet = PET_CATALOG_MAP.get(petId);
+  if (!pet) {
+    return res.status(404).json({ success: false, message: 'Pet này không tồn tại trong cửa hàng.' });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await ensureGameWallet(telegramId, client);
+
+    const existing = await client.query(
+      'SELECT 1 FROM user_pets WHERE telegram_id = $1 AND pet_id = $2 LIMIT 1',
+      [telegramId, petId]
+    );
+    if (existing.rowCount > 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ success: false, message: `Bạn đã sở hữu ${pet.name} rồi!` });
+    }
+
+    const debit = await client.query(`
+      UPDATE game_wallets
+      SET balance = balance - $2, updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1 AND balance >= $2
+      RETURNING balance, matches_won AS "matchesWon"
+    `, [telegramId, pet.price]);
+
+    if (debit.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        success: false,
+        message: `Ví bạn không đủ ${formatCoinVi(pet.price)} Xu để mua ${pet.name}!`
+      });
+    }
+
+    const ownedCountRes = await client.query(
+      'SELECT COUNT(*)::int AS cnt FROM user_pets WHERE telegram_id = $1',
+      [telegramId]
+    );
+    const autoEquip = (Number(ownedCountRes.rows[0]?.cnt) || 0) === 0;
+
+    await client.query(`
+      INSERT INTO user_pets (telegram_id, pet_id, is_equipped)
+      VALUES ($1, $2, $3)
+    `, [telegramId, petId, autoEquip]);
+
+    await client.query('COMMIT');
+
+    const newBalance = Math.max(0, Number(debit.rows[0]?.balance) || 0);
+    io.to(`myplaylist:${telegramId}`).emit('baucua:wallet', {
+      telegramId,
+      balance: newBalance,
+      matchesWon: Number(debit.rows[0]?.matchesWon) || 0
+    });
+
+    const state = await getUserPetShopState(telegramId);
+    return res.json({
+      success: true,
+      message: autoEquip
+        ? `🎉 Đã mua & trang bị ${pet.name} thành công!`
+        : `🎉 Đã mua ${pet.name} thành công!`,
+      ...state,
+    });
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    console.error('❌ Lỗi mua Pet:', error);
+    return res.status(500).json({ success: false, message: 'Không thể mua Pet lúc này.' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/pet-shop/equip', async (req, res) => {
+  const auth = validateTelegramInitData(req.body?.initData || '');
+  if (!auth.valid) {
+    return res.status(401).json({ success: false, message: `Xác thực Telegram thất bại: ${auth.message}` });
+  }
+  const telegramId = String(auth.user.id);
+  const petId = req.body?.petId === null || req.body?.petId === '' ? null : String(req.body?.petId || '').trim();
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    if (petId) {
+      const owned = await client.query(
+        'SELECT 1 FROM user_pets WHERE telegram_id = $1 AND pet_id = $2 LIMIT 1',
+        [telegramId, petId]
+      );
+      if (owned.rowCount === 0) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ success: false, message: 'Bạn chưa sở hữu Pet này!' });
+      }
+    }
+
+    await client.query(
+      'UPDATE user_pets SET is_equipped = FALSE WHERE telegram_id = $1',
+      [telegramId]
+    );
+    if (petId) {
+      await client.query(
+        'UPDATE user_pets SET is_equipped = TRUE WHERE telegram_id = $1 AND pet_id = $2',
+        [telegramId, petId]
+      );
+    }
+    await client.query('COMMIT');
+
+    const state = await getUserPetShopState(telegramId);
+    const petName = petId ? (PET_CATALOG_MAP.get(petId)?.name || 'Pet') : '';
+    return res.json({
+      success: true,
+      message: petId ? `🐾 Đã trang bị ${petName}!` : 'Đã bỏ trang bị Pet.',
+      ...state,
+    });
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    console.error('❌ Lỗi trang bị Pet:', error);
+    return res.status(500).json({ success: false, message: 'Không thể cập nhật trang bị Pet.' });
+  } finally {
+    client.release();
+  }
+});
 
 // ==================== THEME SYSTEM PHASE 3C ====================
 // Telegram ID luôn được lấy từ initData đã xác minh, không nhận ID từ client.

@@ -257,11 +257,21 @@
         } else if (isTurn) {
           stateText = '⚡ Đang đánh';
         }
+        const petAnim =
+          p.finishRank === 1
+            ? 'happy'
+            : table.phase === 'finished' && p.finishRank && p.finishRank === players.length
+              ? 'sad'
+              : 'idle';
+        const petHtml = p.petSpriteUrl
+          ? `<span class="gems-pet-mini" data-anim="${petAnim}" style="background-image:url('${escapeHtml(p.petSpriteUrl)}')" title="Pet đồng hành"></span>`
+          : '';
         return (
           `<div class="tl-opp-card${isTurn ? ' is-turn' : ''}${isWaiting ? ' is-waiting' : ''}${passed ? ' is-passed' : ''}">` +
           `<div class="tl-opp-top">` +
           `<img class="tl-opp-avatar" src="${escapeHtml(safeAvatarUrl(p.avatarUrl))}" alt="" loading="lazy" />` +
           `<div class="tl-opp-name">${escapeHtml(p.name)}${hostTag}</div>` +
+          petHtml +
           `</div>` +
           `<div class="tl-opp-meta">` +
           `<span>${escapeHtml(stateText)}</span>` +

@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>GEMS Radio — Cửa hàng Pet</title>
+  <script src="https://telegram.org/js/telegram-web-app.js?63"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    body {
+      background: linear-gradient(180deg, #161d2f 0%, #0f172a 100%);
+      color: #f8fafc;
+      min-height: 100vh;
+      padding: 14px 14px 28px;
+    }
+    .container { width: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+    .nav a {
+      color: #93c5fd;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    .wallet-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+      font-weight: 800;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    .hero { text-align: center; padding: 4px 0; }
+    .hero h1 { font-size: 22px; font-weight: 900; margin-bottom: 4px; }
+    .hero p { font-size: 12.5px; color: #94a3b8; }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .tab-btn {
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(30, 41, 59, 0.8);
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .tab-btn.is-active {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      border-color: transparent;
+      color: #ffffff;
+    }
+
+    .status-bar {
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: center;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: #cbd5e1;
+    }
+    .status-bar.is-success { background: rgba(22, 163, 74, 0.2); border-color: rgba(74, 222, 128, 0.5); color: #bbf7d0; }
+    .status-bar.is-error { background: rgba(220, 38, 38, 0.2); border-color: rgba(248, 113, 113, 0.5); color: #fecaca; }
+    .hidden { display: none !important; }
+
+    .pet-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .pet-card {
+      background: rgba(30, 41, 59, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+    }
+    .pet-card.is-equipped {
+      border-color: #22c55e;
+      box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.4), 0 8px 24px rgba(0, 0, 0, 0.24);
+    }
+    .pet-top { display: flex; align-items: center; gap: 14px; }
+    .pet-stage {
+      width: 96px;
+      height: 96px;
+      flex: 0 0 96px;
+      border-radius: 14px;
+      background: radial-gradient(circle at 50% 65%, rgba(251, 191, 36, 0.2), rgba(15, 23, 42, 0.85));
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    /* Sprite sheet 4x4 chuẩn */
+    .pet-sprite {
+      width: 84px;
+      height: 84px;
+      background-repeat: no-repeat;
+      background-size: 400% 400%;
+      background-position-y: 0%;
+      animation: petSpriteFrames 0.85s linear infinite;
+      image-rendering: auto;
+    }
+    .pet-sprite[data-anim="idle"] { background-position-y: 0%; animation-duration: 1.05s; }
+    .pet-sprite[data-anim="happy"] { background-position-y: 33.3333%; animation-duration: 0.72s; }
+    .pet-sprite[data-anim="sad"] { background-position-y: 66.6667%; animation-duration: 1.1s; }
+    .pet-sprite[data-anim="walk"] { background-position-y: 100%; animation-duration: 0.65s; }
+
+    @keyframes petSpriteFrames {
+      0%, 24.99% { background-position-x: 0%; }
+      25%, 49.99% { background-position-x: 33.3333%; }
+      50%, 74.99% { background-position-x: 66.6667%; }
+      75%, 100% { background-position-x: 100%; }
+    }
+
+    .pet-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+    .pet-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+    .pet-name { font-size: 16px; font-weight: 800; }
+    .rarity-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    .rarity-common { background: rgba(148, 163, 184, 0.25); color: #e2e8f0; }
+    .rarity-rare { background: rgba(56, 189, 248, 0.22); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45); }
+    .rarity-epic { background: rgba(168, 85, 247, 0.25); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.45); }
+    .rarity-legendary { background: rgba(245, 158, 11, 0.25); color: #fde047; border: 1px solid rgba(251, 191, 36, 0.55); }
+    .pet-desc { font-size: 12px; color: #94a3b8; line-height: 1.4; }
+    .pet-price { font-size: 13px; font-weight: 800; color: #fbbf24; }
+
+    .anim-bar {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .anim-btn {
+      padding: 6px 4px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      background: rgba(15, 23, 42, 0.65);
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .anim-btn.is-active {
+      background: rgba(56, 189, 248, 0.24);
+      border-color: rgba(56, 189, 248, 0.65);
+      color: #ffffff;
+    }
+
+    .pet-actions { display: flex; gap: 8px; }
+    .action-btn {
+      flex: 1;
+      padding: 10px 12px;
+      border: 0;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-buy { background: linear-gradient(135deg, #f59e0b, #ea580c); color: #ffffff; }
+    .btn-equip { background: #16a34a; color: #ffffff; }
+    .btn-unequip { background: rgba(148, 163, 184, 0.22); color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.35); }
+    .empty { text-align: center; padding: 28px 12px; color: #94a3b8; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="nav">
+      <a href="/">← GEMS Radio</a>
+      <div class="wallet-pill">💰 <span id="balanceVal">--</span> Xu</div>
+    </div>
+
+    <div class="hero">
+      <h1>🐾 Cửa hàng Pet</h1>
+      <p>Dùng Xu để sưu tầm Pet Chibi &amp; trang bị đồng hành trong các trò chơi</p>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button id="tabShop" class="tab-btn is-active" type="button" role="tab" aria-selected="true">🛍️ Cửa hàng</button>
+      <button id="tabInventory" class="tab-btn" type="button" role="tab" aria-selected="false">🎒 Kho Pet (<span id="ownedCount">0</span>)</button>
+    </div>
+
+    <div id="statusBar" class="status-bar">⏳ Đang tải Cửa hàng Pet...</div>
+    <div id="petGrid" class="pet-grid"></div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+      const tg = window.Telegram?.WebApp;
+      if (tg) {
+        try { tg.ready(); } catch (_) {}
+        try { tg.expand(); } catch (_) {}
+      }
+
+      const state = {
+        tab: 'shop',
+        balance: 0,
+        catalog: [],
+        ownedPetIds: new Set(),
+        equippedPetId: null,
+        previewAnimByPet: new Map(),
+        busy: false,
+      };
+
+      const el = {
+        balanceVal: document.getElementById('balanceVal'),
+        ownedCount: document.getElementById('ownedCount'),
+        tabShop: document.getElementById('tabShop'),
+        tabInventory: document.getElementById('tabInventory'),
+        statusBar: document.getElementById('statusBar'),
+        petGrid: document.getElementById('petGrid'),
+      };
+
+      const RARITY_LABELS = {
+        common: 'Phổ thông',
+        rare: 'Hiếm',
+        epic: 'Sử thi',
+        legendary: 'Huyền thoại',
+      };
+
+      function getInitData() {
+        return tg?.initData || '';
+      }
+
+      function escapeHtml(text) {
+        return String(text ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatNumber(n) {
+        return Number(n || 0).toLocaleString('vi-VN');
+      }
+
+      function setStatus(msg, type = 'info') {
+        if (!el.statusBar) return;
+        if (!msg) {
+          el.statusBar.classList.add('hidden');
+          return;
+        }
+        el.statusBar.textContent = msg;
+        el.statusBar.className = 'status-bar' + (type === 'success' ? ' is-success' : type === 'error' ? ' is-error' : '');
+      }
+
+      function applyServerState(data) {
+        state.balance = Math.max(0, Number(data.balance) || 0);
+        state.catalog = Array.isArray(data.catalog) ? data.catalog : [];
+        state.ownedPetIds = new Set(Array.isArray(data.ownedPetIds) ? data.ownedPetIds : []);
+        state.equippedPetId = data.equippedPetId || null;
+        render();
+      }
+
+      function render() {
+        if (el.balanceVal) el.balanceVal.textContent = formatNumber(state.balance);
+        if (el.ownedCount) el.ownedCount.textContent = String(state.ownedPetIds.size);
+
+        el.tabShop?.classList.toggle('is-active', state.tab === 'shop');
+        el.tabShop?.setAttribute('aria-selected', state.tab === 'shop' ? 'true' : 'false');
+        el.tabInventory?.classList.toggle('is-active', state.tab === 'inventory');
+        el.tabInventory?.setAttribute('aria-selected', state.tab === 'inventory' ? 'true' : 'false');
+
+        const list = state.tab === 'inventory'
+          ? state.catalog.filter((p) => state.ownedPetIds.has(p.id))
+          : state.catalog;
+
+        if (!list.length) {
+          el.petGrid.innerHTML = state.tab === 'inventory'
+            ? '<div class="empty">Bạn chưa sở hữu Pet nào. Hãy sang tab <strong>Cửa hàng</strong> để mua nhé!</div>'
+            : '<div class="empty">Cửa hàng hiện chưa có Pet nào.</div>';
+          return;
+        }
+
+        el.petGrid.innerHTML = list.map((pet) => {
+          const owned = state.ownedPetIds.has(pet.id);
+          const equipped = state.equippedPetId === pet.id;
+          const anim = state.previewAnimByPet.get(pet.id) || 'idle';
+          const rarityKey = RARITY_LABELS[pet.rarity] ? pet.rarity : 'common';
+          const canAfford = state.balance >= pet.price;
+
+          let actionHtml = '';
+          if (!owned) {
+            actionHtml = `<button type="button" class="action-btn btn-buy" data-buy-pet="${escapeHtml(pet.id)}" ${state.busy || !canAfford ? 'disabled' : ''}>${canAfford ? `🛒 Mua ngay (${formatNumber(pet.price)} Xu)` : `Không đủ ${formatNumber(pet.price)} Xu`}</button>`;
+          } else if (equipped) {
+            actionHtml = `<button type="button" class="action-btn btn-unequip" data-equip-pet="" ${state.busy ? 'disabled' : ''}>✅ Đang trang bị (Bấm để tháo)</button>`;
+          } else {
+            actionHtml = `<button type="button" class="action-btn btn-equip" data-equip-pet="${escapeHtml(pet.id)}" ${state.busy ? 'disabled' : ''}>🐾 Trang bị Pet</button>`;
+          }
+
+          return (
+            `<div class="pet-card${equipped ? ' is-equipped' : ''}">` +
+            `<div class="pet-top">` +
+            `<div class="pet-stage"><div class="pet-sprite" data-anim="${escapeHtml(anim)}" style="background-image:url('${escapeHtml(pet.spriteUrl)}')"></div></div>` +
+            `<div class="pet-info">` +
+            `<div class="pet-head"><span class="pet-name">${escapeHtml(pet.name)}</span><span class="rarity-badge rarity-${rarityKey}">${RARITY_LABELS[rarityKey]}</span></div>` +
+            `<div class="pet-desc">${escapeHtml(pet.description)}</div>` +
+            `<div class="pet-price">${owned ? '✅ Đã sở hữu' : `💰 ${formatNumber(pet.price)} Xu`}</div>` +
+            `</div>` +
+            `</div>` +
+            `<div class="anim-bar">` +
+            `<button type="button" class="anim-btn${anim === 'idle' ? ' is-active' : ''}" data-anim-pet="${escapeHtml(pet.id)}" data-anim-val="idle">Đứng</button>` +
+            `<button type="button" class="anim-btn${anim === 'happy' ? ' is-active' : ''}" data-anim-pet="${escapeHtml(pet.id)}" data-anim-val="happy">Vui</button>` +
+            `<button type="button" class="anim-btn${anim === 'sad' ? ' is-active' : ''}" data-anim-pet="${escapeHtml(pet.id)}" data-anim-val="sad">Buồn</button>` +
+            `<button type="button" class="anim-btn${anim === 'walk' ? ' is-active' : ''}" data-anim-pet="${escapeHtml(pet.id)}" data-anim-val="walk">Chạy</button>` +
+            `</div>` +
+            `<div class="pet-actions">${actionHtml}</div>` +
+            `</div>`
+          );
+        }).join('');
+      }
+
+      async function postJson(url, body) {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ initData: getInitData(), ...body }),
+        });
+        return res.json();
+      }
+
+      async function loadState() {
+        try {
+          const data = await postJson('/api/pet-shop/state', {});
+          if (!data.success) {
+            setStatus(data.message || 'Vui lòng mở trang này từ bên trong Telegram Mini App.', 'error');
+            return;
+          }
+          setStatus('');
+          applyServerState(data);
+        } catch (_) {
+          setStatus('Lỗi kết nối tới server!', 'error');
+        }
+      }
+
+      el.tabShop?.addEventListener('click', () => { state.tab = 'shop'; render(); });
+      el.tabInventory?.addEventListener('click', () => { state.tab = 'inventory'; render(); });
+
+      el.petGrid?.addEventListener('click', async (evt) => {
+        const animBtn = evt.target.closest('[data-anim-pet]');
+        if (animBtn) {
+          state.previewAnimByPet.set(animBtn.dataset.animPet, animBtn.dataset.animVal);
+          render();
+          return;
+        }
+
+        const buyBtn = evt.target.closest('[data-buy-pet]');
+        if (buyBtn && !state.busy) {
+          state.busy = true;
+          render();
+          try {
+            const data = await postJson('/api/pet-shop/buy', { petId: buyBtn.dataset.buyPet });
+            if (!data.success) {
+              setStatus(data.message || 'Không thể mua Pet.', 'error');
+            } else {
+              setStatus(data.message || 'Mua Pet thành công!', 'success');
+              applyServerState(data);
+            }
+          } catch (_) {
+            setStatus('Lỗi kết nối khi mua Pet!', 'error');
+          } finally {
+            state.busy = false;
+            render();
+          }
+          return;
+        }
+
+        const equipBtn = evt.target.closest('[data-equip-pet]');
+        if (equipBtn && !state.busy) {
+          state.busy = true;
+          render();
+          try {
+            const petId = equipBtn.dataset.equipPet || null;
+            const data = await postJson('/api/pet-shop/equip', { petId });
+            if (!data.success) {
+              setStatus(data.message || 'Không thể cập nhật trang bị.', 'error');
+            } else {
+              setStatus(data.message || 'Đã cập nhật!', 'success');
+              applyServerState(data);
+            }
+          } catch (_) {
+            setStatus('Lỗi kết nối khi trang bị Pet!', 'error');
+          } finally {
+            state.busy = false;
+            render();
+          }
+        }
+      });
+
+      loadState();
+    })();
+  </script>
+</body>
+</html>
