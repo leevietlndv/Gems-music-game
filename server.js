@@ -7701,6 +7701,14 @@ const PET_CATALOG = [
     price: 8000,
     rarity: 'legendary',
     spriteUrl: '/img/pets/wukong-monkey.webp',
+  },
+  {
+    id: 'corgi',
+    name: 'Corgi Chibi',
+    description: 'Chú cún Corgi đeo khăn cổ xanh siêu lanh lợi, chạy cực sung và luôn vẫy đuôi cổ vũ bạn.',
+    price: 5500,
+    rarity: 'epic',
+    spriteUrl: '/img/pets/corgi.webp',
   }
 ];
 const PET_CATALOG_MAP = new Map(PET_CATALOG.map(p => [p.id, p]));
@@ -7960,9 +7968,34 @@ app.post('/api/pet-shop/upgrade', async (req, res) => {
 const PETRACE_BET_DURATION_MS = 20 * 1000;
 const PETRACE_TICK_MS = 250;
 const PETRACE_FINISH_HOLD_MS = 7000;
-const PETRACE_PAYOUT_MULTIPLIER = 3.5;
 const PETRACE_OWNER_BONUS_RATE = 0.1; // +10% nếu đang sở hữu & trang bị đúng Pet về Nhất
 const PETRACE_ALLOWED_CHIPS = new Set([50, 100, 200, 500]);
+
+function getPetRacePayoutMultiplier(racerCount) {
+  const n = Math.max(2, Number(racerCount) || 2);
+  if (n === 2) return 1.8;
+  if (n === 3) return 2.6;
+  if (n === 4) return 3.5;
+  return Number((n * 0.875).toFixed(1));
+}
+
+let petRaceEnabledPetIds = PET_CATALOG.map((p) => p.id);
+
+function buildPetRaceRacersList() {
+  const activePets = petRaceEnabledPetIds
+    .map((id) => PET_CATALOG_MAP.get(id))
+    .filter(Boolean);
+  const list = activePets.length >= 2 ? activePets : PET_CATALOG;
+  return list.map((p) => ({
+    petId: p.id,
+    name: p.name,
+    spriteUrl: p.spriteUrl,
+    progress: 0,
+    effect: null, // 'boost' | 'slip' | 'fire' | null
+    effectTicks: 0,
+    finishRank: null,
+  }));
+}
 
 let petRaceMutationQueue = Promise.resolve();
 function enqueuePetRaceMutation(task) {
@@ -7977,15 +8010,7 @@ const petRaceRoom = {
   phaseEndsAt: null,
   timer: null,
   tickInterval: null,
-  racers: PET_CATALOG.map((p) => ({
-    petId: p.id,
-    name: p.name,
-    spriteUrl: p.spriteUrl,
-    progress: 0,
-    effect: null, // 'boost' | 'slip' | 'fire' | null
-    effectTicks: 0,
-    finishRank: null,
-  })),
+  racers: buildPetRaceRacersList(),
   bets: new Map(), // telegramId -> { name, pets: { [petId]: amount } }
   winnerPetId: null,
   history: [], // [{ raceNumber, winnerPetId, winnerName }]
@@ -8038,6 +8063,9 @@ function buildPetRaceStatePayload(forTelegramId = null) {
     phaseEndsAt: petRaceRoom.phaseEndsAt,
     serverNow: Date.now(),
     racers: petRaceRoom.racers.map((r) => ({ ...r })),
+    payoutMultiplier: getPetRacePayoutMultiplier(petRaceRoom.racers.length),
+    enabledPetIds: [...petRaceEnabledPetIds],
+    catalog: PET_CATALOG.map((p) => ({ id: p.id, name: p.name, spriteUrl: p.spriteUrl })),
     poolTotals: getPetRaceTotals(),
     bettorCount: bettors.length,
     bettors,
@@ -8063,15 +8091,7 @@ function resetPetRaceToBetting() {
   petRaceRoom.winnerPetId = null;
   petRaceRoom.lastPayouts = [];
   petRaceRoom.bets.clear();
-  petRaceRoom.racers = PET_CATALOG.map((p) => ({
-    petId: p.id,
-    name: p.name,
-    spriteUrl: p.spriteUrl,
-    progress: 0,
-    effect: null,
-    effectTicks: 0,
-    finishRank: null,
-  }));
+  petRaceRoom.racers = buildPetRaceRacersList();
   broadcastPetRaceState();
 }
 
@@ -8170,11 +8190,12 @@ async function finishPetRace(winnerRacer) {
     for (const row of eqRes.rows) equippedSet.add(String(row.telegramId));
   }
 
+  const payoutMultiplier = getPetRacePayoutMultiplier(petRaceRoom.racers.length);
   const payouts = [];
   for (const [telegramId, entry] of petRaceRoom.bets.entries()) {
     const winStake = Number(entry.pets?.[winnerRacer.petId] || 0);
     if (winStake <= 0) continue;
-    const basePayout = Math.floor(winStake * PETRACE_PAYOUT_MULTIPLIER);
+    const basePayout = Math.floor(winStake * payoutMultiplier);
     const hasBonus = equippedSet.has(telegramId);
     const bonus = hasBonus ? Math.floor(basePayout * PETRACE_OWNER_BONUS_RATE) : 0;
     const totalPayout = basePayout + bonus;
@@ -8229,7 +8250,8 @@ async function handlePetRacePlaceBet(socket, payload = {}) {
 
   const petId = String(payload.petId || '').trim();
   const amount = Number.parseInt(payload.amount, 10);
-  if (!PET_CATALOG_MAP.has(petId) || !PETRACE_ALLOWED_CHIPS.has(amount)) {
+  const isActiveRacer = petRaceRoom.racers.some((r) => r.petId === petId);
+  if (!isActiveRacer || !PETRACE_ALLOWED_CHIPS.has(amount)) {
     socket.emit('baucua:error', { message: 'Lựa chọn Pet hoặc mức chip không hợp lệ.' });
     return;
   }
@@ -11321,6 +11343,44 @@ io.on('connection', (socket) => {
     }
     enqueuePetRaceMutation(() => beginPetRaceRun()).catch(error => {
       console.error('❌ PetRace startNow error:', error);
+    });
+  });
+
+  socket.on('petrace:setRacers', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    if (socket.adminRole !== 'owner') {
+      socket.emit('baucua:error', { message: 'Chỉ Owner mới có quyền thiết lập đội hình Đua Pet!' });
+      return;
+    }
+    enqueuePetRaceMutation(async () => {
+      const rawIds = Array.isArray(payload.petIds) ? payload.petIds : [];
+      const uniqueValid = [];
+      for (const id of rawIds) {
+        const clean = String(id || '').trim();
+        if (PET_CATALOG_MAP.has(clean) && !uniqueValid.includes(clean)) {
+          uniqueValid.push(clean);
+        }
+      }
+      if (uniqueValid.length < 2) {
+        socket.emit('baucua:error', { message: 'Cần chọn ít nhất 2 Pet tham gia đường đua!' });
+        return;
+      }
+      petRaceEnabledPetIds = uniqueValid;
+      const mult = getPetRacePayoutMultiplier(uniqueValid.length);
+      const canApplyNow = petRaceRoom.phase === 'betting' && petRaceRoom.bets.size === 0;
+      if (canApplyNow) {
+        petRaceRoom.racers = buildPetRaceRacersList();
+      }
+      broadcastPetRaceState();
+      socket.emit('baucua:toast', {
+        type: 'success',
+        message: canApplyNow
+          ? `✅ Đã cập nhật đội hình đua (${uniqueValid.length} Pet · ăn x${mult})!`
+          : `✅ Đã lưu đội hình ${uniqueValid.length} Pet (ăn x${mult}), áp dụng từ lượt sau!`
+      });
+    }).catch(error => {
+      console.error('❌ PetRace setRacers error:', error);
+      socket.emit('baucua:error', { message: 'Không thể cập nhật đội hình Đua Pet.' });
     });
   });
 

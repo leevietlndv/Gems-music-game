@@ -19,6 +19,10 @@
     danmakuToggleBtn: document.getElementById('prDanmakuToggleBtn'),
     playersCount: document.getElementById('prPlayersCount'),
     playersList: document.getElementById('prPlayersList'),
+    ownerRosterBox: document.getElementById('prOwnerRosterBox'),
+    rosterPills: document.getElementById('prRosterPills'),
+    rosterMultHint: document.getElementById('prRosterMultHint'),
+    rosterSaveBtn: document.getElementById('prRosterSaveBtn'),
   };
 
   if (!el.view || !el.trackBox || !el.betGrid) return;
@@ -32,7 +36,17 @@
     timerInterval: null,
     danmakuEnabled: true,
     danmakuLaneNextFreeAt: [0, 0],
+    draftRosterIds: null,
+    lastServerRosterKey: '',
   };
+
+  function calcMultiplier(count) {
+    const n = Math.max(2, Number(count) || 2);
+    if (n === 2) return 1.8;
+    if (n === 3) return 2.6;
+    if (n === 4) return 3.5;
+    return Number((n * 0.875).toFixed(1));
+  }
 
   function bridge() {
     return window.GemsGameBridge || null;
@@ -82,8 +96,35 @@
 
     const b = bridge();
     const isAuth = b?.isAuthenticated?.() === true;
-    const isAdminOrOwner = b?.isAdmin?.() === true || b?.isOwner?.() === true;
+    const isOwner = b?.isOwner?.() === true;
+    const isAdminOrOwner = b?.isAdmin?.() === true || isOwner;
     const racers = Array.isArray(race.racers) ? race.racers : [];
+
+    if (el.ownerRosterBox) {
+      el.ownerRosterBox.hidden = !isOwner;
+      if (isOwner && Array.isArray(race.catalog) && race.catalog.length > 0) {
+        const serverIds = Array.isArray(race.enabledPetIds) && race.enabledPetIds.length >= 2
+          ? race.enabledPetIds
+          : race.catalog.map((p) => p.id);
+        const serverKey = serverIds.join(',');
+        if (!state.draftRosterIds || state.lastServerRosterKey !== serverKey) {
+          state.draftRosterIds = new Set(serverIds);
+          state.lastServerRosterKey = serverKey;
+        }
+        if (el.rosterMultHint) {
+          const cnt = state.draftRosterIds.size;
+          el.rosterMultHint.textContent = `${cnt} Pet · ăn x${calcMultiplier(cnt)}`;
+        }
+        if (el.rosterPills) {
+          el.rosterPills.innerHTML = race.catalog
+            .map((p) => {
+              const active = state.draftRosterIds.has(p.id);
+              return `<button type="button" class="petrace-roster-pill${active ? ' is-active' : ''}" data-pr-roster-id="${escapeHtml(p.id)}">${active ? '✓ ' : ''}${escapeHtml(p.name)}</button>`;
+            })
+            .join('');
+        }
+      }
+    }
 
     if (el.raceBadge) {
       const phaseText =
@@ -93,6 +134,8 @@
     if (el.startNowBtn) {
       el.startNowBtn.hidden = !(isAdminOrOwner && race.phase === 'betting');
     }
+
+    const FLIP_IN_RACE = new Set(['lucky_cat', 'axolotl', 'banana_cat', 'corgi']);
 
     el.trackBox.innerHTML = racers
       .map((r) => {
@@ -106,12 +149,13 @@
         const fxIcon =
           r.effect === 'boost' ? '⚡' : r.effect === 'slip' ? '🍌' : r.effect === 'fire' ? '🔥' : '';
         const leftPct = Math.max(2, Math.min(84, (Number(r.progress || 0) / 100) * 82 + 2));
+        const flipClass = FLIP_IN_RACE.has(r.petId) ? ' petrace-flip-x' : '';
         return (
           `<div class="petrace-lane${isWinner ? ' is-winner' : ''}">` +
           `<span class="petrace-lane-label">${escapeHtml(r.name)}${isWinner ? ' 🏆' : ''}</span>` +
           `<div class="petrace-finish-line"></div>` +
           `<div class="petrace-runner" style="left:${leftPct.toFixed(1)}%">` +
-          `<span class="gems-pet-mini" data-anim="${anim}" style="background-image:url('${escapeHtml(r.spriteUrl)}')"></span>` +
+          `<span class="gems-pet-mini${flipClass}" data-anim="${anim}" style="background-image:url('${escapeHtml(r.spriteUrl)}')"></span>` +
           (fxIcon ? `<span class="petrace-fx">${fxIcon}</span>` : '') +
           `</div>` +
           `</div>`
@@ -120,9 +164,10 @@
       .join('');
 
     if (el.resultBanner) {
+      const mult = Number(race.payoutMultiplier) || calcMultiplier(racers.length);
       if (race.phase === 'betting') {
         el.resultBanner.textContent =
-          `Chọn chip (${state.selectedChip} Xu) rồi chạm Pet để đặt cược (ăn x3.5 · +10% nếu đang trang bị Pet đó)!`;
+          `Chọn chip (${state.selectedChip} Xu) rồi chạm Pet để đặt cược (ăn x${mult} · +10% nếu đang trang bị Pet đó)!`;
       } else if (race.phase === 'racing') {
         el.resultBanner.textContent = '🏁 Các Pet đang tăng tốc về đích! Cổ vũ nào!';
       } else if (race.phase === 'finished') {
@@ -284,6 +329,27 @@
 
     el.startNowBtn?.addEventListener('click', () => {
       bridge()?.getSocket?.()?.emit('petrace:startNow');
+    });
+
+    el.rosterPills?.addEventListener('click', (evt) => {
+      const pill = evt.target.closest('[data-pr-roster-id]');
+      if (!pill || !state.draftRosterIds) return;
+      const petId = pill.getAttribute('data-pr-roster-id');
+      if (!petId) return;
+      if (state.draftRosterIds.has(petId)) {
+        if (state.draftRosterIds.size <= 2) return; // Tối thiểu 2 Pet
+        state.draftRosterIds.delete(petId);
+      } else {
+        state.draftRosterIds.add(petId);
+      }
+      renderRace();
+    });
+
+    el.rosterSaveBtn?.addEventListener('click', () => {
+      if (!state.draftRosterIds || state.draftRosterIds.size < 2) return;
+      bridge()?.getSocket?.()?.emit('petrace:setRacers', {
+        petIds: Array.from(state.draftRosterIds),
+      });
     });
 
     function sendDanmaku() {

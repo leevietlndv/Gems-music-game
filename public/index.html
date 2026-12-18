@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Be+Vietnam+Pro:wght@700;800;900&family=Chakra+Petch:wght@600;700&display=swap">
   <!-- Base layout & Default theme -->
-  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/base.css?v=20261218">
   <!-- Theme stylesheets (các theme thế hệ mới đặt sau theme-guards.css để chủ động kiểm soát ưu tiên) -->
   <link rel="stylesheet" href="/css/theme-preview.css">
   <link rel="stylesheet" href="/css/theme-guards.css">
@@ -964,7 +964,16 @@
           <button id="prStartNowBtn" class="bc-mini-btn admin-only" type="button" hidden>🏁 Xuất phát ngay</button>
         </div>
 
-        <div id="prTrackBox" class="petrace-track" aria-label="Đường đua Pet 4 làn"></div>
+        <div id="prOwnerRosterBox" class="petrace-owner-roster" hidden>
+          <div class="petrace-owner-roster-head">
+            <span class="bc-section-label">👑 Đội hình đua (Owner)</span>
+            <span id="prRosterMultHint" class="petrace-roster-mult">ăn x3.5</span>
+            <button id="prRosterSaveBtn" class="bc-mini-btn" type="button">💾 Lưu đội hình</button>
+          </div>
+          <div id="prRosterPills" class="petrace-roster-pills"></div>
+        </div>
+
+        <div id="prTrackBox" class="petrace-track" aria-label="Đường đua Pet"></div>
 
         <div id="prDanmakuStage" class="bc-danmaku-stage" aria-live="polite" aria-label="Bình luận chạy chữ Đua Pet">
           <span id="prDanmakuPlaceholder" class="bc-danmaku-placeholder">💬 Bình luận cổ vũ Đua Pet sẽ lướt ngang tại đây...</span>
@@ -1396,7 +1405,7 @@
   <script defer src="/js/community-game.js"></script>
   <script defer src="/js/caro-game.js"></script>
   <script defer src="/js/tienlen-game.js"></script>
-  <script defer src="/js/pet-race.js"></script>
+  <script defer src="/js/pet-race.js?v=20261218"></script>
   <!-- Logic chính của GEMS Radio -->
   <script type="module" src="/js/app.js"></script>
 </body>
