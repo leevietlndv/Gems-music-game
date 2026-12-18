@@ -13,7 +13,7 @@
       min-height: 100vh;
       padding: 14px 14px 28px;
     }
-    .container { width: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .container { width: 100%; max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
     .nav {
       display: flex;
       align-items: center;
@@ -53,16 +53,16 @@
 
     .tabs {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
     }
     .tab-btn {
-      padding: 10px;
+      padding: 9px 6px;
       border-radius: 10px;
       border: 1px solid rgba(148, 163, 184, 0.25);
       background: rgba(30, 41, 59, 0.8);
       color: #cbd5e1;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 800;
       cursor: pointer;
     }
@@ -192,25 +192,53 @@
     .action-btn:disabled { opacity: 0.5; cursor: not-allowed; }
     .btn-buy { background: linear-gradient(135deg, #f59e0b, #ea580c); color: #ffffff; }
     .btn-equip { background: #16a34a; color: #ffffff; }
+    .btn-rename { background: rgba(56, 189, 248, 0.2); color: #bae6fd; border: 1px solid rgba(56, 189, 248, 0.45); flex: 0 0 auto; padding: 10px 11px; }
+    .btn-heaven { background: linear-gradient(135deg, #10b981, #059669); color: #ffffff; text-decoration: none; text-align: center; display: inline-flex; align-items: center; justify-content: center; }
     .btn-unequip { background: rgba(148, 163, 184, 0.22); color: #f8fafc; border: 1px solid rgba(148, 163, 184, 0.35); }
+    .item-icon-stage {
+      width: 78px;
+      height: 78px;
+      flex: 0 0 78px;
+      border-radius: 14px;
+      background: radial-gradient(circle at 50% 60%, rgba(16, 185, 129, 0.22), rgba(15, 23, 42, 0.85));
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 38px;
+    }
+    .pet-nick-tag {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #7dd3fc;
+      margin-top: 2px;
+    }
+    .nav-links { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .nav a.nav-heaven { background: rgba(16, 185, 129, 0.2); border-color: rgba(52, 211, 153, 0.5); color: #a7f3d0; }
     .empty { text-align: center; padding: 28px 12px; color: #94a3b8; font-size: 13px; }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="nav">
-      <a href="/">← GEMS Radio</a>
+      <div class="nav-links">
+        <a href="/">← GEMS Radio</a>
+        <a href="/petheaven.html" class="nav-heaven">🌿 Pet Heaven</a>
+      </div>
       <div class="wallet-pill">💰 <span id="balanceVal">--</span> Xu</div>
     </div>
 
     <div class="hero">
       <h1>🐾 Cửa hàng Pet</h1>
-      <p>Dùng Xu để sưu tầm Pet Chibi &amp; trang bị đồng hành trong các trò chơi</p>
+      <p>Sưu tầm Pet Chibi, đặt tên riêng, mua thức ăn theo loài &amp; Pet House cho Pet Heaven</p>
     </div>
 
     <div class="tabs" role="tablist">
-      <button id="tabShop" class="tab-btn is-active" type="button" role="tab" aria-selected="true">🛍️ Cửa hàng</button>
-      <button id="tabInventory" class="tab-btn" type="button" role="tab" aria-selected="false">🎒 Kho Pet (<span id="ownedCount">0</span>)</button>
+      <button id="tabShop" class="tab-btn is-active" type="button" role="tab" aria-selected="true">🛍️ Pet</button>
+      <button id="tabInventory" class="tab-btn" type="button" role="tab" aria-selected="false">🎒 Kho (<span id="ownedCount">0</span>)</button>
+      <button id="tabFood" class="tab-btn" type="button" role="tab" aria-selected="false">🍖 Thức ăn</button>
+      <button id="tabHouse" class="tab-btn" type="button" role="tab" aria-selected="false">🏠 Pet House</button>
     </div>
 
     <div id="statusBar" class="status-bar">⏳ Đang tải Cửa hàng Pet...</div>
@@ -232,9 +260,15 @@
         catalog: [],
         ownedPetIds: new Set(),
         petLevels: {},
+        petNicknames: {},
         upgradeCosts: {},
         maxLevel: 5,
         equippedPetId: null,
+        foodCatalog: [],
+        foodInventory: {},
+        houseCatalog: [],
+        ownedHouseIds: new Set(),
+        placedHouse: null,
         previewAnimByPet: new Map(),
         busy: false,
       };
@@ -244,6 +278,8 @@
         ownedCount: document.getElementById('ownedCount'),
         tabShop: document.getElementById('tabShop'),
         tabInventory: document.getElementById('tabInventory'),
+        tabFood: document.getElementById('tabFood'),
+        tabHouse: document.getElementById('tabHouse'),
         statusBar: document.getElementById('statusBar'),
         petGrid: document.getElementById('petGrid'),
       };
@@ -287,9 +323,15 @@
         state.catalog = Array.isArray(data.catalog) ? data.catalog : [];
         state.ownedPetIds = new Set(Array.isArray(data.ownedPetIds) ? data.ownedPetIds : []);
         state.petLevels = data.petLevels && typeof data.petLevels === 'object' ? data.petLevels : {};
+        state.petNicknames = data.petNicknames && typeof data.petNicknames === 'object' ? data.petNicknames : {};
         state.upgradeCosts = data.upgradeCosts && typeof data.upgradeCosts === 'object' ? data.upgradeCosts : {};
         state.maxLevel = Number(data.maxLevel) || 5;
         state.equippedPetId = data.equippedPetId || null;
+        state.foodCatalog = Array.isArray(data.foodCatalog) ? data.foodCatalog : [];
+        state.foodInventory = data.foodInventory && typeof data.foodInventory === 'object' ? data.foodInventory : {};
+        state.houseCatalog = Array.isArray(data.houseCatalog) ? data.houseCatalog : [];
+        state.ownedHouseIds = new Set(Array.isArray(data.ownedHouseIds) ? data.ownedHouseIds : []);
+        state.placedHouse = data.placedHouse || null;
         render();
       }
 
@@ -297,10 +339,69 @@
         if (el.balanceVal) el.balanceVal.textContent = formatNumber(state.balance);
         if (el.ownedCount) el.ownedCount.textContent = String(state.ownedPetIds.size);
 
-        el.tabShop?.classList.toggle('is-active', state.tab === 'shop');
-        el.tabShop?.setAttribute('aria-selected', state.tab === 'shop' ? 'true' : 'false');
-        el.tabInventory?.classList.toggle('is-active', state.tab === 'inventory');
-        el.tabInventory?.setAttribute('aria-selected', state.tab === 'inventory' ? 'true' : 'false');
+        const tabMap = { shop: el.tabShop, inventory: el.tabInventory, food: el.tabFood, house: el.tabHouse };
+        Object.entries(tabMap).forEach(([key, btn]) => {
+          btn?.classList.toggle('is-active', state.tab === key);
+          btn?.setAttribute('aria-selected', state.tab === key ? 'true' : 'false');
+        });
+
+        if (state.tab === 'food') {
+          if (!state.foodCatalog.length) {
+            el.petGrid.innerHTML = '<div class="empty">Chưa có thức ăn nào.</div>';
+            return;
+          }
+          el.petGrid.innerHTML = state.foodCatalog.map((food) => {
+            const qty = Number(state.foodInventory[food.id] || 0);
+            const canBuy1 = state.balance >= food.price;
+            const canBuy5 = state.balance >= food.price * 5;
+            return (
+              `<div class="pet-card">` +
+              `<div class="pet-top">` +
+              `<div class="item-icon-stage">${escapeHtml(food.emoji)}</div>` +
+              `<div class="pet-info">` +
+              `<div class="pet-head"><span class="pet-name">${escapeHtml(food.name)}</span><span class="rarity-badge rarity-rare">${escapeHtml(food.speciesLabel)}</span></div>` +
+              `<div class="pet-desc">${escapeHtml(food.description)}</div>` +
+              `<div class="pet-price">💰 ${formatNumber(food.price)} Xu / gói · 🎒 Đang có: <strong>${qty}</strong></div>` +
+              `</div>` +
+              `</div>` +
+              `<div class="pet-actions">` +
+              `<button type="button" class="action-btn btn-buy" data-buy-food="${escapeHtml(food.id)}" data-buy-qty="1" ${state.busy || !canBuy1 ? 'disabled' : ''}>Mua x1 (${formatNumber(food.price)} Xu)</button>` +
+              `<button type="button" class="action-btn btn-equip" data-buy-food="${escapeHtml(food.id)}" data-buy-qty="5" ${state.busy || !canBuy5 ? 'disabled' : ''}>Mua x5 (${formatNumber(food.price * 5)} Xu)</button>` +
+              `</div>` +
+              `</div>`
+            );
+          }).join('');
+          return;
+        }
+
+        if (state.tab === 'house') {
+          if (!state.houseCatalog.length) {
+            el.petGrid.innerHTML = '<div class="empty">Chưa có mẫu Pet House nào.</div>';
+            return;
+          }
+          el.petGrid.innerHTML = state.houseCatalog.map((h) => {
+            const owned = state.ownedHouseIds.has(h.id);
+            const isPlaced = state.placedHouse && state.placedHouse.houseId === h.id;
+            const canAfford = state.balance >= h.price;
+            const actionHtml = owned
+              ? `<a href="/petheaven.html" class="action-btn btn-heaven">🌿 ${isPlaced ? 'Đang đặt tại Pet Heaven (Di chuyển)' : 'Vào Pet Heaven đặt nhà'}</a>`
+              : `<button type="button" class="action-btn btn-buy" data-buy-house="${escapeHtml(h.id)}" ${state.busy || !canAfford ? 'disabled' : ''}>${canAfford ? `🛒 Mua ngay (${formatNumber(h.price)} Xu)` : `Không đủ ${formatNumber(h.price)} Xu`}</button>`;
+            return (
+              `<div class="pet-card${isPlaced ? ' is-equipped' : ''}">` +
+              `<div class="pet-top">` +
+              `<div class="item-icon-stage">${escapeHtml(h.emoji)}</div>` +
+              `<div class="pet-info">` +
+              `<div class="pet-head"><span class="pet-name">${escapeHtml(h.name)}</span><span class="rarity-badge rarity-epic">${isPlaced ? 'Đang đặt' : owned ? 'Đã sở hữu' : 'Pet House'}</span></div>` +
+              `<div class="pet-desc">${escapeHtml(h.description)}</div>` +
+              `<div class="pet-price">${owned ? '✅ Đã sở hữu · Tối đa 1 nhà trên Pet Heaven' : `💰 ${formatNumber(h.price)} Xu`}</div>` +
+              `</div>` +
+              `</div>` +
+              `<div class="pet-actions">${actionHtml}</div>` +
+              `</div>`
+            );
+          }).join('');
+          return;
+        }
 
         const list = state.tab === 'inventory'
           ? state.catalog.filter((p) => state.ownedPetIds.has(p.id))
@@ -308,7 +409,7 @@
 
         if (!list.length) {
           el.petGrid.innerHTML = state.tab === 'inventory'
-            ? '<div class="empty">Bạn chưa sở hữu Pet nào. Hãy sang tab <strong>Cửa hàng</strong> để mua nhé!</div>'
+            ? '<div class="empty">Bạn chưa sở hữu Pet nào. Hãy sang tab <strong>🛍️ Pet</strong> để mua nhé!</div>'
             : '<div class="empty">Cửa hàng hiện chưa có Pet nào.</div>';
           return;
         }
@@ -317,6 +418,7 @@
           const owned = state.ownedPetIds.has(pet.id);
           const equipped = state.equippedPetId === pet.id;
           const level = owned ? Math.max(1, Number(state.petLevels[pet.id]) || 1) : 1;
+          const nickname = owned ? (state.petNicknames[pet.id] || '') : '';
           const isMaxLv = level >= state.maxLevel;
           const upgradeCost = Number(state.upgradeCosts[level] || 0);
           const canUpgrade = owned && !isMaxLv && state.balance >= upgradeCost;
@@ -334,7 +436,8 @@
             const upgBtn = isMaxLv
               ? `<button type="button" class="action-btn btn-unequip" disabled>⭐ MAX Lv.${state.maxLevel}</button>`
               : `<button type="button" class="action-btn btn-upgrade" data-upgrade-pet="${escapeHtml(pet.id)}" ${state.busy || !canUpgrade ? 'disabled' : ''}>⬆️ Lv.${level + 1} (${formatNumber(upgradeCost)})</button>`;
-            actionHtml = equipBtn + upgBtn;
+            const renameBtn = `<button type="button" class="action-btn btn-rename" data-rename-pet="${escapeHtml(pet.id)}" title="Đặt tên riêng cho Pet" ${state.busy ? 'disabled' : ''}>✏️</button>`;
+            actionHtml = equipBtn + upgBtn + renameBtn;
           }
 
           return (
@@ -343,6 +446,7 @@
             `<div class="pet-stage"><div class="pet-sprite lv-${level}" data-anim="${escapeHtml(anim)}" style="background-image:url('${escapeHtml(pet.spriteUrl)}')"></div></div>` +
             `<div class="pet-info">` +
             `<div class="pet-head"><span class="pet-name">${escapeHtml(pet.name)}${owned ? ` · Lv.${level}` : ''}</span><span class="rarity-badge rarity-${rarityKey}">${RARITY_LABELS[rarityKey]}</span></div>` +
+            (nickname ? `<div class="pet-nick-tag">🏷️ Tên gọi: ${escapeHtml(nickname)}</div>` : '') +
             `<div class="pet-desc">${escapeHtml(pet.description)}</div>` +
             `<div class="pet-price">${owned ? '✅ Đã sở hữu' : `💰 ${formatNumber(pet.price)} Xu`}</div>` +
             `</div>` +
@@ -384,6 +488,8 @@
 
       el.tabShop?.addEventListener('click', () => { state.tab = 'shop'; render(); });
       el.tabInventory?.addEventListener('click', () => { state.tab = 'inventory'; render(); });
+      el.tabFood?.addEventListener('click', () => { state.tab = 'food'; render(); });
+      el.tabHouse?.addEventListener('click', () => { state.tab = 'house'; render(); });
 
       el.petGrid?.addEventListener('click', async (evt) => {
         const animBtn = evt.target.closest('[data-anim-pet]');
@@ -450,6 +556,76 @@
             }
           } catch (_) {
             setStatus('Lỗi kết nối khi trang bị Pet!', 'error');
+          } finally {
+            state.busy = false;
+            render();
+          }
+          return;
+        }
+
+        const renameBtn = evt.target.closest('[data-rename-pet]');
+        if (renameBtn && !state.busy) {
+          const petId = renameBtn.dataset.renamePet;
+          const currentNick = state.petNicknames[petId] || '';
+          const nextNick = window.prompt('Đặt tên riêng cho Pet (tối đa 20 ký tự, để trống để dùng tên mặc định):', currentNick);
+          if (nextNick === null) return;
+          state.busy = true;
+          render();
+          try {
+            const data = await postJson('/api/pet-shop/rename', { petId, nickname: nextNick });
+            if (!data.success) {
+              setStatus(data.message || 'Không thể đặt tên Pet.', 'error');
+            } else {
+              setStatus(data.message || 'Đã đặt tên Pet!', 'success');
+              applyServerState(data);
+            }
+          } catch (_) {
+            setStatus('Lỗi kết nối khi đặt tên Pet!', 'error');
+          } finally {
+            state.busy = false;
+            render();
+          }
+          return;
+        }
+
+        const buyFoodBtn = evt.target.closest('[data-buy-food]');
+        if (buyFoodBtn && !state.busy) {
+          const foodId = buyFoodBtn.dataset.buyFood;
+          const quantity = Number(buyFoodBtn.dataset.buyQty || 1);
+          state.busy = true;
+          render();
+          try {
+            const data = await postJson('/api/pet-shop/buy-food', { foodId, quantity });
+            if (!data.success) {
+              setStatus(data.message || 'Không thể mua thức ăn.', 'error');
+            } else {
+              setStatus(data.message || 'Mua thức ăn thành công!', 'success');
+              applyServerState(data);
+            }
+          } catch (_) {
+            setStatus('Lỗi kết nối khi mua thức ăn!', 'error');
+          } finally {
+            state.busy = false;
+            render();
+          }
+          return;
+        }
+
+        const buyHouseBtn = evt.target.closest('[data-buy-house]');
+        if (buyHouseBtn && !state.busy) {
+          const houseId = buyHouseBtn.dataset.buyHouse;
+          state.busy = true;
+          render();
+          try {
+            const data = await postJson('/api/pet-shop/buy-house', { houseId });
+            if (!data.success) {
+              setStatus(data.message || 'Không thể mua Pet House.', 'error');
+            } else {
+              setStatus(data.message || 'Mua Pet House thành công!', 'success');
+              applyServerState(data);
+            }
+          } catch (_) {
+            setStatus('Lỗi kết nối khi mua Pet House!', 'error');
           } finally {
             state.busy = false;
             render();

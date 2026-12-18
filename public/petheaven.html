@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>GEMS Radio — Pet Heaven (2D Ghibli World)</title>
+  <script src="https://telegram.org/js/telegram-web-app.js?63"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1b2a1e;
+      color: #f8fafc;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    #worldCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      cursor: grab;
+    }
+    #worldCanvas.is-dragging { cursor: grabbing; }
+    #worldCanvas.is-placing { cursor: crosshair; }
+
+    .hud-top {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+    .hud-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(20, 32, 24, 0.82);
+      backdrop-filter: blur(8px);
+      color: #f8fafc;
+      text-decoration: none;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+    }
+    .hud-btn.is-primary {
+      background: linear-gradient(135deg, #10b981, #059669);
+      border-color: rgba(167, 243, 208, 0.6);
+    }
+    .hud-btn.is-warn {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      border-color: rgba(253, 230, 138, 0.6);
+    }
+    .hud-btn.is-danger {
+      background: rgba(220, 38, 38, 0.88);
+      border-color: rgba(254, 202, 202, 0.6);
+    }
+
+    .biome-bar {
+      position: fixed;
+      top: 54px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 5px;
+      padding: 4px 6px;
+      border-radius: 999px;
+      background: rgba(20, 32, 24, 0.78);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      z-index: 18;
+      max-width: calc(100vw - 20px);
+      overflow-x: auto;
+    }
+    .biome-btn {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 0;
+      background: transparent;
+      color: #e2e8f0;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .biome-btn:hover, .biome-btn.is-active {
+      background: rgba(16, 185, 129, 0.35);
+      color: #ffffff;
+    }
+
+    .toast-banner {
+      position: fixed;
+      top: 96px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #f8fafc;
+      font-size: 12.5px;
+      font-weight: 700;
+      z-index: 30;
+      max-width: min(92vw, 460px);
+      text-align: center;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+    .toast-banner.is-success { background: rgba(6, 78, 59, 0.94); border-color: rgba(52, 211, 153, 0.65); color: #d1fae5; }
+    .toast-banner.is-error { background: rgba(127, 29, 29, 0.94); border-color: rgba(248, 113, 113, 0.65); color: #fee2e2; }
+    .hidden { display: none !important; }
+
+    .bottom-sheet {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(94vw, 520px);
+      background: rgba(22, 33, 27, 0.94);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(167, 243, 208, 0.35);
+      border-radius: 16px;
+      padding: 12px 14px;
+      z-index: 25;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .sheet-title { font-size: 15px; font-weight: 900; color: #ecfdf5; }
+    .sheet-sub { font-size: 12px; color: #a7f3d0; }
+    .sheet-close {
+      background: rgba(255, 255, 255, 0.12);
+      border: 0;
+      color: #f8fafc;
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .food-row, .house-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .food-pill, .house-pill {
+      flex: 1 1 110px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 8px 6px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .food-pill.is-match {
+      border-color: rgba(52, 211, 153, 0.75);
+      background: rgba(16, 185, 129, 0.24);
+    }
+    .food-pill.is-wrong {
+      opacity: 0.45;
+      border-style: dashed;
+    }
+    .food-pill:disabled { opacity: 0.35; cursor: not-allowed; }
+    .house-pill.is-selected {
+      border-color: #fbbf24;
+      background: rgba(245, 158, 11, 0.25);
+    }
+    .place-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      z-index: 26;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      max-width: 94vw;
+    }
+    .place-hint { font-size: 12px; font-weight: 700; color: #fde68a; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <canvas id="worldCanvas"></canvas>
+
+  <div class="hud-top">
+    <div class="hud-group">
+      <a href="/" class="hud-btn">← Radio</a>
+      <a href="/petshop.html" class="hud-btn is-warn">🐾 Pet Shop</a>
+    </div>
+    <div class="hud-group">
+      <button id="houseDrawerBtn" type="button" class="hud-btn is-primary">🏠 Đặt nhà</button>
+      <span id="petCountBadge" class="hud-btn" style="cursor:default;">🌿 0 Pet</span>
+    </div>
+  </div>
+
+  <div class="biome-bar" role="navigation" aria-label="4 vùng môi trường">
+    <button type="button" class="biome-btn is-active" data-biome="park">🌳 Công viên</button>
+    <button type="button" class="biome-btn" data-biome="forest">🌲 Rừng cây</button>
+    <button type="button" class="biome-btn" data-biome="desert">🏜️ Sa mạc</button>
+    <button type="button" class="biome-btn" data-biome="swamp">🪷 Đầm lầy</button>
+  </div>
+
+  <div id="toastBanner" class="toast-banner">🌿 Đang tải thế giới Pet Heaven...</div>
+
+  <!-- Pet Interaction Sheet -->
+  <div id="petSheet" class="bottom-sheet hidden">
+    <div class="sheet-head">
+      <div>
+        <div id="petSheetTitle" class="sheet-title">Pet</div>
+        <div id="petSheetSub" class="sheet-sub">Lv.1 · Chủ nhân: ...</div>
+      </div>
+      <button id="petSheetClose" type="button" class="sheet-close">✕</button>
+    </div>
+    <div id="petSheetFoods" class="food-row"></div>
+  </div>
+
+  <!-- Pet House Drawer -->
+  <div id="houseSheet" class="bottom-sheet hidden">
+    <div class="sheet-head">
+      <div>
+        <div class="sheet-title">🏠 Kho Pet House của bạn</div>
+        <div class="sheet-sub">Chọn mẫu nhà rồi kéo thả vào vị trí trống trên bản đồ (tránh mặt nước &amp; vật thể)</div>
+      </div>
+      <button id="houseSheetClose" type="button" class="sheet-close">✕</button>
+    </div>
+    <div id="houseSheetList" class="house-row"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button id="removeHouseBtn" type="button" class="hud-btn is-danger hidden">📦 Thu hồi nhà đang đặt</button>
+    </div>
+  </div>
+
+  <!-- Placement Confirm Bar -->
+  <div id="placeBar" class="place-bar hidden">
+    <span id="placeHint" class="place-hint">Kéo nhà tới ô xanh lá</span>
+    <button id="confirmPlaceBtn" type="button" class="hud-btn is-primary">✓ Đặt tại đây</button>
+    <button id="cancelPlaceBtn" type="button" class="hud-btn is-danger">✕ Hủy</button>
+  </div>
+
+  <script src="/js/pet-heaven.js?v=20261218"></script>
+</body>
+</html>

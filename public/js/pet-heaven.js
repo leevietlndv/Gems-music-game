@@ -1,0 +1,982 @@
+(() => {
+  'use strict';
+
+  const tg = window.Telegram?.WebApp;
+  if (tg) {
+    try { tg.ready(); } catch (_) {}
+    try { tg.expand(); } catch (_) {}
+  }
+
+  const canvas = document.getElementById('worldCanvas');
+  const ctx = canvas.getContext('2d');
+
+  const el = {
+    toast: document.getElementById('toastBanner'),
+    petCountBadge: document.getElementById('petCountBadge'),
+    houseDrawerBtn: document.getElementById('houseDrawerBtn'),
+    petSheet: document.getElementById('petSheet'),
+    petSheetTitle: document.getElementById('petSheetTitle'),
+    petSheetSub: document.getElementById('petSheetSub'),
+    petSheetFoods: document.getElementById('petSheetFoods'),
+    petSheetClose: document.getElementById('petSheetClose'),
+    houseSheet: document.getElementById('houseSheet'),
+    houseSheetList: document.getElementById('houseSheetList'),
+    houseSheetClose: document.getElementById('houseSheetClose'),
+    removeHouseBtn: document.getElementById('removeHouseBtn'),
+    placeBar: document.getElementById('placeBar'),
+    placeHint: document.getElementById('placeHint'),
+    confirmPlaceBtn: document.getElementById('confirmPlaceBtn'),
+    cancelPlaceBtn: document.getElementById('cancelPlaceBtn'),
+  };
+
+  const state = {
+    myTelegramId: null,
+    myName: 'Người chơi',
+    world: { width: 2400, height: 1800, waterZones: [], obstacles: [] },
+    pets: [], // { ...serverPet, x, y, vx, vy, targetX, targetY, dirX, happyUntil, speechText, speechUntil, jumpPhase }
+    houses: [], // { telegramId, ownerName, houseId, name, theme, emoji, posX, posY }
+    foodCatalog: [],
+    houseCatalog: [],
+    myFoodInventory: {},
+    myOwnedHouseIds: [],
+    myPlacedHouse: null,
+    selectedPetKey: null,
+    placingHouseId: null,
+    ghostPos: { x: 600, y: 450 },
+    camera: { x: 600, y: 450 },
+    particles: [], // { x, y, vy, text, life, maxLife }
+    ambientParticles: [], // petals & fireflies
+    spriteCache: new Map(),
+    toastTimer: null,
+    busy: false,
+  };
+
+  // Ambient Ghibli petals & fireflies
+  for (let i = 0; i < 42; i++) {
+    state.ambientParticles.push({
+      x: Math.random() * 2400,
+      y: Math.random() * 1800,
+      r: 2 + Math.random() * 2.5,
+      speedX: (Math.random() - 0.35) * 14,
+      speedY: 4 + Math.random() * 10,
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
+
+  function getInitData() {
+    return tg?.initData || '';
+  }
+
+  function showToast(msg, type = 'info', duration = 3400) {
+    if (!el.toast) return;
+    if (state.toastTimer) clearTimeout(state.toastTimer);
+    if (!msg) {
+      el.toast.classList.add('hidden');
+      return;
+    }
+    el.toast.textContent = msg;
+    el.toast.className = 'toast-banner' + (type === 'success' ? ' is-success' : type === 'error' ? ' is-error' : '');
+    if (duration > 0) {
+      state.toastTimer = setTimeout(() => el.toast.classList.add('hidden'), duration);
+    }
+  }
+
+  function getSpriteImage(url) {
+    if (!url) return null;
+    if (state.spriteCache.has(url)) return state.spriteCache.get(url);
+    const img = new Image();
+    img.src = url;
+    state.spriteCache.set(url, img);
+    return img;
+  }
+
+  function petKey(ownerId, petId) {
+    return `${ownerId}:${petId}`;
+  }
+
+  function petScaleForLevel(level) {
+    const lv = Math.max(1, Math.min(5, Number(level) || 1));
+    return 1 + (lv - 1) * 0.15; // 1.0, 1.15, 1.30, 1.45, 1.60
+  }
+
+  function isPointInWater(x, y, pad = 28) {
+    for (const wz of state.world.waterZones || []) {
+      const dx = (x - wz.cx) / (wz.rx + pad);
+      const dy = (y - wz.cy) / (wz.ry + pad);
+      if (dx * dx + dy * dy <= 1) return true;
+    }
+    return false;
+  }
+
+  function validatePlacementClient(x, y) {
+    const w = state.world.width || 2400;
+    const h = state.world.height || 1800;
+    if (x < 90 || x > w - 90 || y < 100 || y > h - 90) {
+      return { valid: false, reason: 'Sát mép bản đồ' };
+    }
+    if (isPointInWater(x, y, 54)) {
+      return { valid: false, reason: 'Không thể đặt lên mặt nước!' };
+    }
+    for (const obs of state.world.obstacles || []) {
+      if (Math.hypot(x - obs.x, y - obs.y) < obs.r + 54) {
+        return { valid: false, reason: 'Vướng vật thể trên map!' };
+      }
+    }
+    for (const hs of state.houses) {
+      if (String(hs.telegramId) === String(state.myTelegramId)) continue;
+      if (Math.hypot(x - hs.posX, y - hs.posY) < 118) {
+        return { valid: false, reason: 'Quá sát nhà người khác!' };
+      }
+    }
+    return { valid: true, reason: 'Vị trí hợp lệ ✓' };
+  }
+
+  function randomSafePointNear(cx, cy, spread = 240) {
+    for (let i = 0; i < 16; i++) {
+      const x = Math.max(100, Math.min((state.world.width || 2400) - 100, cx + (Math.random() - 0.5) * spread * 2));
+      const y = Math.max(100, Math.min((state.world.height || 1800) - 100, cy + (Math.random() - 0.5) * spread * 2));
+      if (!isPointInWater(x, y, 22)) return { x, y };
+    }
+    return { x: 600, y: 450 };
+  }
+
+  function hydratePets(rawPets) {
+    const existing = new Map(state.pets.map((p) => [petKey(p.ownerId, p.petId), p]));
+    const houseByOwner = new Map(state.houses.map((h) => [String(h.telegramId), h]));
+    const next = [];
+    rawPets.forEach((rp, idx) => {
+      const key = petKey(rp.ownerId, rp.petId);
+      const prev = existing.get(key);
+      getSpriteImage(rp.spriteUrl);
+      if (prev) {
+        Object.assign(prev, rp);
+        next.push(prev);
+      } else {
+        const home = houseByOwner.get(String(rp.ownerId));
+        const anchorX = home ? home.posX : (320 + ((idx * 290) % 1760));
+        const anchorY = home ? home.posY + 75 : (260 + ((idx * 230) % 1280));
+        const pt = randomSafePointNear(anchorX, anchorY, home ? 140 : 180);
+        next.push({
+          ...rp,
+          x: pt.x,
+          y: pt.y,
+          targetX: pt.x,
+          targetY: pt.y,
+          dirX: 1,
+          waitUntil: performance.now() + 1000 + Math.random() * 2500,
+          happyUntil: 0,
+          speechText: '',
+          speechUntil: 0,
+        });
+      }
+    });
+    state.pets = next;
+    if (el.petCountBadge) {
+      el.petCountBadge.textContent = `🌿 ${state.pets.length} Pet`;
+    }
+  }
+
+  function spawnHeartBurst(x, y, emoji = '💖') {
+    for (let i = 0; i < 6; i++) {
+      state.particles.push({
+        x: x + (Math.random() - 0.5) * 34,
+        y: y - 20 - Math.random() * 14,
+        vy: -24 - Math.random() * 20,
+        text: i % 2 === 0 ? emoji : '✨',
+        life: 0,
+        maxLife: 1.5 + Math.random() * 0.7,
+      });
+    }
+  }
+
+  // ==================== NETWORKING ====================
+  async function postJson(url, body) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ initData: getInitData(), ...body }),
+    });
+    return res.json();
+  }
+
+  async function loadWorld() {
+    try {
+      const data = await postJson('/api/pet-heaven/state', {});
+      if (!data.success) {
+        showToast(data.message || 'Vui lòng mở Pet Heaven từ bên trong Telegram Mini App.', 'error', 0);
+        return;
+      }
+      state.myTelegramId = data.myTelegramId || null;
+      state.myName = data.myName || 'Người chơi';
+      if (data.world) state.world = data.world;
+      state.houses = Array.isArray(data.houses) ? data.houses : [];
+      state.foodCatalog = Array.isArray(data.foodCatalog) ? data.foodCatalog : [];
+      state.houseCatalog = Array.isArray(data.houseCatalog) ? data.houseCatalog : [];
+      state.myFoodInventory = data.myFoodInventory || {};
+      state.myOwnedHouseIds = Array.isArray(data.myOwnedHouseIds) ? data.myOwnedHouseIds : [];
+      state.myPlacedHouse = data.myPlacedHouse || null;
+      hydratePets(Array.isArray(data.pets) ? data.pets : []);
+      showToast('🌿 Chào mừng đến Pet Heaven! Chạm vào Pet để cho ăn hoặc kéo map khám phá 4 vùng.', 'success', 4200);
+    } catch (_) {
+      showToast('Không thể kết nối tới server Pet Heaven!', 'error', 0);
+    }
+  }
+
+  // Realtime Socket.IO
+  if (typeof window.io === 'function') {
+    const sock = window.io({ transports: ['websocket', 'polling'] });
+    sock.on('connect', () => {
+      sock.emit('petheaven:join');
+    });
+    sock.on('petheaven:petFed', (evt) => {
+      if (!evt) return;
+      const p = state.pets.find((it) => String(it.ownerId) === String(evt.ownerId) && it.petId === evt.petId);
+      if (p) {
+        p.exp = Number(evt.newExp) || p.exp;
+        p.level = Number(evt.newLevel) || p.level;
+        p.lastFedAt = evt.lastFedAt || new Date().toISOString();
+        p.isHungry = false;
+        p.happyUntil = performance.now() + 5500;
+        p.speechText = evt.leveledUp
+          ? `🎉 Lên Lv.${p.level}! Cảm ơn ${evt.feederName}!`
+          : `💖 Cảm ơn ${evt.feederName}!`;
+        p.speechUntil = performance.now() + 5500;
+        spawnHeartBurst(p.x, p.y - 24, evt.foodEmoji || '💖');
+        if (state.selectedPetKey === petKey(p.ownerId, p.petId)) {
+          renderPetSheet(p);
+        }
+      }
+    });
+    sock.on('petheaven:petUpdated', (evt) => {
+      if (!evt) return;
+      const p = state.pets.find((it) => String(it.ownerId) === String(evt.telegramId) && it.petId === evt.petId);
+      if (p) {
+        p.nickname = evt.nickname || null;
+        p.displayName = evt.nickname || p.defaultName;
+      }
+    });
+    sock.on('petheaven:houseUpdated', (evt) => {
+      if (!evt) return;
+      if (evt.action === 'remove') {
+        state.houses = state.houses.filter((h) => String(h.telegramId) !== String(evt.telegramId));
+        if (String(evt.telegramId) === String(state.myTelegramId)) state.myPlacedHouse = null;
+      } else if (evt.action === 'place' && evt.house) {
+        state.houses = state.houses.filter((h) => String(h.telegramId) !== String(evt.house.telegramId));
+        state.houses.push(evt.house);
+        if (String(evt.house.telegramId) === String(state.myTelegramId)) {
+          state.myPlacedHouse = { houseId: evt.house.houseId, posX: evt.house.posX, posY: evt.house.posY };
+        }
+      }
+    });
+  }
+
+  // ==================== UI SHEETS ====================
+  function renderPetSheet(pet) {
+    if (!pet) {
+      el.petSheet.classList.add('hidden');
+      state.selectedPetKey = null;
+      return;
+    }
+    state.selectedPetKey = petKey(pet.ownerId, pet.petId);
+    el.petSheetTitle.textContent = `${pet.displayName} · Lv.${pet.level}${pet.isHungry ? ' (Đang đói 🥺)' : ''}`;
+    el.petSheetSub.textContent = `Chủ nhân: ${pet.ownerName} · EXP: ${pet.exp} · Nhấp thức ăn đúng loài để cho ăn`;
+    el.petSheetFoods.innerHTML = state.foodCatalog.map((f) => {
+      const qty = Number(state.myFoodInventory[f.id] || 0);
+      const isMatch = f.species === pet.species;
+      return (
+        `<button type="button" class="food-pill ${isMatch ? 'is-match' : 'is-wrong'}" data-feed-food="${f.id}" ${qty <= 0 || state.busy ? 'disabled' : ''}>` +
+        `<span style="font-size:20px;">${f.emoji}</span>` +
+        `<span>${f.name}</span>` +
+        `<span style="font-size:11px;opacity:0.85;">${isMatch ? `Có: ${qty}` : 'Sai loài 🚫'}</span>` +
+        `</button>`
+      );
+    }).join('');
+    el.petSheet.classList.remove('hidden');
+    el.houseSheet.classList.add('hidden');
+  }
+
+  function renderHouseSheet() {
+    el.petSheet.classList.add('hidden');
+    state.selectedPetKey = null;
+    const owned = state.houseCatalog.filter((h) => state.myOwnedHouseIds.includes(h.id));
+    if (!owned.length) {
+      el.houseSheetList.innerHTML = '<div style="font-size:12.5px;color:#cbd5e1;padding:6px 0;">Bạn chưa sở hữu Pet House nào. Hãy vào <strong>🐾 Pet Shop → tab 🏠 Pet House</strong> để mua nhé!</div>';
+    } else {
+      el.houseSheetList.innerHTML = owned.map((h) => {
+        const isPlaced = state.myPlacedHouse && state.myPlacedHouse.houseId === h.id;
+        return (
+          `<button type="button" class="house-pill${isPlaced ? ' is-selected' : ''}" data-pick-house="${h.id}">` +
+          `<span style="font-size:24px;">${h.emoji}</span>` +
+          `<span>${h.name}</span>` +
+          `<span style="font-size:11px;color:#a7f3d0;">${isPlaced ? 'Đang đặt (kéo đổi chỗ)' : 'Chạm để kéo thả'}</span>` +
+          `</button>`
+        );
+      }).join('');
+    }
+    el.removeHouseBtn.classList.toggle('hidden', !state.myPlacedHouse);
+    el.houseSheet.classList.remove('hidden');
+  }
+
+  function enterPlaceMode(houseId) {
+    state.placingHouseId = houseId;
+    state.ghostPos = { x: Math.round(state.camera.x), y: Math.round(state.camera.y) };
+    el.houseSheet.classList.add('hidden');
+    el.placeBar.classList.remove('hidden');
+    canvas.classList.add('is-placing');
+    updatePlaceHint();
+  }
+
+  function exitPlaceMode() {
+    state.placingHouseId = null;
+    el.placeBar.classList.add('hidden');
+    canvas.classList.remove('is-placing');
+  }
+
+  function updatePlaceHint() {
+    if (!state.placingHouseId) return;
+    const check = validatePlacementClient(state.ghostPos.x, state.ghostPos.y);
+    el.placeHint.textContent = check.valid ? '✅ Vị trí hợp lệ — Bấm Đặt' : `🚫 ${check.reason}`;
+    el.confirmPlaceBtn.disabled = !check.valid || state.busy;
+  }
+
+  // ==================== EVENTS ====================
+  el.petSheetClose?.addEventListener('click', () => renderPetSheet(null));
+  el.houseDrawerBtn?.addEventListener('click', () => {
+    if (state.placingHouseId) exitPlaceMode();
+    renderHouseSheet();
+  });
+  el.houseSheetClose?.addEventListener('click', () => el.houseSheet.classList.add('hidden'));
+  el.cancelPlaceBtn?.addEventListener('click', exitPlaceMode);
+
+  el.petSheetFoods?.addEventListener('click', async (evt) => {
+    const btn = evt.target.closest('[data-feed-food]');
+    if (!btn || btn.disabled || state.busy || !state.selectedPetKey) return;
+    const foodId = btn.dataset.feedFood;
+    const pet = state.pets.find((p) => petKey(p.ownerId, p.petId) === state.selectedPetKey);
+    if (!pet) return;
+    state.busy = true;
+    try {
+      const data = await postJson('/api/pet-heaven/feed', {
+        ownerId: pet.ownerId,
+        petId: pet.petId,
+        foodId,
+      });
+      if (!data.success) {
+        showToast(data.message || 'Không thể cho Pet ăn.', 'error');
+      } else {
+        state.myFoodInventory[foodId] = Number(data.remainingQty || 0);
+        showToast(data.message || 'Cho ăn thành công!', 'success');
+        renderPetSheet(pet);
+      }
+    } catch (_) {
+      showToast('Lỗi kết nối khi cho Pet ăn!', 'error');
+    } finally {
+      state.busy = false;
+    }
+  });
+
+  el.houseSheetList?.addEventListener('click', (evt) => {
+    const btn = evt.target.closest('[data-pick-house]');
+    if (!btn) return;
+    enterPlaceMode(btn.dataset.pickHouse);
+  });
+
+  el.confirmPlaceBtn?.addEventListener('click', async () => {
+    if (!state.placingHouseId || state.busy) return;
+    const check = validatePlacementClient(state.ghostPos.x, state.ghostPos.y);
+    if (!check.valid) {
+      showToast(check.reason, 'error');
+      return;
+    }
+    state.busy = true;
+    updatePlaceHint();
+    try {
+      const data = await postJson('/api/pet-heaven/place-house', {
+        houseId: state.placingHouseId,
+        posX: state.ghostPos.x,
+        posY: state.ghostPos.y,
+      });
+      if (!data.success) {
+        showToast(data.message || 'Không thể đặt nhà tại đây.', 'error');
+      } else {
+        state.myPlacedHouse = data.placedHouse || null;
+        showToast(data.message || 'Đặt Pet House thành công!', 'success');
+        exitPlaceMode();
+      }
+    } catch (_) {
+      showToast('Lỗi kết nối khi đặt nhà!', 'error');
+    } finally {
+      state.busy = false;
+      updatePlaceHint();
+    }
+  });
+
+  el.removeHouseBtn?.addEventListener('click', async () => {
+    if (state.busy) return;
+    state.busy = true;
+    try {
+      const data = await postJson('/api/pet-heaven/remove-house', {});
+      if (data.success) {
+        state.myPlacedHouse = null;
+        showToast(data.message || 'Đã thu hồi nhà về kho!', 'success');
+        el.houseSheet.classList.add('hidden');
+      } else {
+        showToast(data.message || 'Không thể thu hồi nhà.', 'error');
+      }
+    } catch (_) {
+      showToast('Lỗi kết nối!', 'error');
+    } finally {
+      state.busy = false;
+    }
+  });
+
+  // Biome quick-jump buttons
+  const BIOME_CENTERS = {
+    park: { x: 600, y: 450 },
+    forest: { x: 1800, y: 450 },
+    desert: { x: 600, y: 1350 },
+    swamp: { x: 1800, y: 1350 },
+  };
+  document.querySelectorAll('[data-biome]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = BIOME_CENTERS[btn.dataset.biome];
+      if (!target) return;
+      state.camera.x = target.x;
+      state.camera.y = target.y;
+      if (state.placingHouseId) {
+        state.ghostPos = { x: target.x, y: target.y };
+        updatePlaceHint();
+      }
+      document.querySelectorAll('[data-biome]').forEach((b) => b.classList.toggle('is-active', b === btn));
+    });
+  });
+
+  // Pointer drag (pan camera OR drag ghost house) + tap pet
+  let pointerDown = false;
+  let draggingGhost = false;
+  let dragStart = { x: 0, y: 0 };
+  let camStart = { x: 0, y: 0 };
+  let movedDist = 0;
+
+  function screenToWorld(sx, sy) {
+    return {
+      x: sx - canvas.width / 2 + state.camera.x,
+      y: sy - canvas.height / 2 + state.camera.y,
+    };
+  }
+
+  canvas.addEventListener('pointerdown', (evt) => {
+    pointerDown = true;
+    movedDist = 0;
+    dragStart = { x: evt.clientX, y: evt.clientY };
+    camStart = { x: state.camera.x, y: state.camera.y };
+    if (state.placingHouseId) {
+      const wp = screenToWorld(evt.clientX, evt.clientY);
+      if (Math.hypot(wp.x - state.ghostPos.x, wp.y - state.ghostPos.y) < 75) {
+        draggingGhost = true;
+      } else {
+        draggingGhost = false;
+      }
+    } else {
+      draggingGhost = false;
+    }
+    canvas.classList.add('is-dragging');
+    canvas.setPointerCapture(evt.pointerId);
+  });
+
+  canvas.addEventListener('pointermove', (evt) => {
+    if (!pointerDown) return;
+    const dx = evt.clientX - dragStart.x;
+    const dy = evt.clientY - dragStart.y;
+    movedDist = Math.max(movedDist, Math.hypot(dx, dy));
+
+    if (state.placingHouseId && draggingGhost) {
+      const wp = screenToWorld(evt.clientX, evt.clientY);
+      state.ghostPos.x = Math.round(Math.max(80, Math.min(state.world.width - 80, wp.x)));
+      state.ghostPos.y = Math.round(Math.max(80, Math.min(state.world.height - 80, wp.y)));
+      updatePlaceHint();
+    } else {
+      state.camera.x = Math.max(0, Math.min(state.world.width, camStart.x - dx));
+      state.camera.y = Math.max(0, Math.min(state.world.height, camStart.y - dy));
+    }
+  });
+
+  canvas.addEventListener('pointerup', (evt) => {
+    if (!pointerDown) return;
+    pointerDown = false;
+    canvas.classList.remove('is-dragging');
+    if (movedDist < 10) {
+      const wp = screenToWorld(evt.clientX, evt.clientY);
+      if (state.placingHouseId) {
+        state.ghostPos.x = Math.round(wp.x);
+        state.ghostPos.y = Math.round(wp.y);
+        updatePlaceHint();
+      } else {
+        // Check if user tapped a Pet
+        let hitPet = null;
+        let bestD = 48;
+        for (const p of state.pets) {
+          const d = Math.hypot(wp.x - p.x, wp.y - (p.y - 16));
+          if (d < bestD) {
+            bestD = d;
+            hitPet = p;
+          }
+        }
+        if (hitPet) {
+          renderPetSheet(hitPet);
+        } else {
+          renderPetSheet(null);
+        }
+      }
+    }
+    draggingGhost = false;
+  });
+
+  // ==================== 2D GHIBLI RENDERER ====================
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  function drawGhibliGround(t) {
+    const W = state.world.width;
+    const H = state.world.height;
+    const halfW = W / 2;
+    const halfH = H / 2;
+
+    // 1. Công viên vui chơi (Top-Left) — Lush warm Ghibli grass
+    ctx.fillStyle = '#7ec850';
+    ctx.fillRect(0, 0, halfW, halfH);
+
+    // 2. Rừng cây cổ thụ (Top-Right) — Deep emerald moss
+    ctx.fillStyle = '#4e944f';
+    ctx.fillRect(halfW, 0, halfW, halfH);
+
+    // 3. Sa mạc hoàng hôn (Bottom-Left) — Warm golden sand
+    ctx.fillStyle = '#e8c47a';
+    ctx.fillRect(0, halfH, halfW, halfH);
+
+    // 4. Đầm lầy huyền bí (Bottom-Right) — Damp olive moss
+    ctx.fillStyle = '#526b4e';
+    ctx.fillRect(halfW, halfH, halfW, halfH);
+
+    // Soft cross-road stone/dirt paths connecting all 4 biomes
+    ctx.fillStyle = '#d9c39e';
+    ctx.fillRect(halfW - 34, 40, 68, H - 80);
+    ctx.fillRect(40, halfH - 34, W - 80, 68);
+    // Central plaza circle
+    ctx.beginPath();
+    ctx.arc(halfW, halfH, 86, 0, Math.PI * 2);
+    ctx.fillStyle = '#e6d5b8';
+    ctx.fill();
+    ctx.strokeStyle = '#bfa67a';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Biome titles painted gently on the ground
+    ctx.save();
+    ctx.font = '800 22px sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.32)';
+    ctx.fillText('🌳 CÔNG VIÊN VUI CHƠI', 70, 75);
+    ctx.fillText('🌲 RỪNG CÂY GHIBLI', halfW + 70, 75);
+    ctx.fillText('🏜️ SA MẠC HOÀNG HÔN', 70, halfH + 75);
+    ctx.fillText('🪷 ĐẦM LẦY HUYỀN BÍ', halfW + 70, halfH + 75);
+    ctx.restore();
+
+    // Water Zones (Swamp lakes + Desert Oasis)
+    for (const wz of state.world.waterZones || []) {
+      // Shore rim
+      ctx.beginPath();
+      ctx.ellipse(wz.cx, wz.cy, wz.rx + 12, wz.ry + 10, 0, 0, Math.PI * 2);
+      ctx.fillStyle = wz.id === 'desert_oasis' ? '#c8a96e' : '#3d523a';
+      ctx.fill();
+
+      // Water surface
+      ctx.beginPath();
+      ctx.ellipse(wz.cx, wz.cy, wz.rx, wz.ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = wz.id === 'desert_oasis' ? '#38bdf8' : '#2c6e63';
+      ctx.fill();
+
+      // Shimmer ripples
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 2;
+      const wave = Math.sin(t * 2.2) * 8;
+      ctx.beginPath();
+      ctx.ellipse(wz.cx + wave, wz.cy - 10, wz.rx * 0.65, wz.ry * 0.55, 0, 0.2, 2.4);
+      ctx.stroke();
+
+      // Lily pads on swamp lakes
+      if (wz.id !== 'desert_oasis') {
+        const pads = [
+          { dx: -110, dy: -30, r: 18 },
+          { dx: 70, dy: 45, r: 22 },
+          { dx: -40, dy: 70, r: 16 },
+          { dx: 130, dy: -40, r: 15 },
+        ];
+        for (const pd of pads) {
+          ctx.beginPath();
+          ctx.arc(wz.cx + pd.dx, wz.cy + pd.dy, pd.r, 0.3, Math.PI * 2 - 0.3);
+          ctx.lineTo(wz.cx + pd.dx, wz.cy + pd.dy);
+          ctx.fillStyle = '#4d9c56';
+          ctx.fill();
+          // Pink lotus blossom
+          ctx.beginPath();
+          ctx.arc(wz.cx + pd.dx - 4, wz.cy + pd.dy - 3, 5, 0, Math.PI * 2);
+          ctx.fillStyle = '#f9a8d4';
+          ctx.fill();
+        }
+      }
+    }
+  }
+
+  function drawObstacle(obs, t) {
+    const { x, y, type } = obs;
+    // Soft ground shadow
+    ctx.beginPath();
+    ctx.ellipse(x, y + 12, obs.r * 0.85, obs.r * 0.42, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.fill();
+
+    if (type === 'park_tree' || type === 'forest_tree' || type === 'swamp_tree') {
+      ctx.fillStyle = '#6b4423';
+      ctx.fillRect(x - 10, y - 20, 20, 34);
+      const sway = Math.sin(t * 1.4 + x * 0.01) * 3;
+      ctx.fillStyle = type === 'forest_tree' ? '#2d6a4f' : type === 'swamp_tree' ? '#3a5a40' : '#40916c';
+      ctx.beginPath();
+      ctx.arc(x + sway, y - 38, obs.r * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = type === 'forest_tree' ? '#52b788' : '#74c69d';
+      ctx.beginPath();
+      ctx.arc(x - 12 + sway, y - 48, obs.r * 0.52, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (type === 'swing') {
+      ctx.strokeStyle = '#7c4d2b';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(x - 32, y + 12);
+      ctx.lineTo(x - 24, y - 34);
+      ctx.lineTo(x + 24, y - 34);
+      ctx.lineTo(x + 32, y + 12);
+      ctx.stroke();
+      ctx.strokeStyle = '#e5e7eb';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - 10, y - 34);
+      ctx.lineTo(x - 10, y - 4);
+      ctx.moveTo(x + 10, y - 34);
+      ctx.lineTo(x + 10, y - 4);
+      ctx.stroke();
+      ctx.fillStyle = '#d97706';
+      ctx.fillRect(x - 16, y - 6, 32, 7);
+    } else if (type === 'bench') {
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(x - 28, y - 10, 56, 16);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(x - 28, y - 20, 56, 8);
+    } else if (type === 'flower_bed') {
+      ctx.fillStyle = '#5c4033';
+      ctx.beginPath();
+      ctx.ellipse(x, y, 36, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const colors = ['#fb7185', '#fbbf24', '#c084fc', '#f472b6', '#fde047'];
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2;
+        ctx.fillStyle = colors[i % colors.length];
+        ctx.beginPath();
+        ctx.arc(x + Math.cos(a) * 18, y + Math.sin(a) * 9, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (type === 'mushroom_cluster') {
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(x - 6, y - 6, 12, 18);
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(x, y - 8, 18, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(x - 6, y - 14, 3, 0, Math.PI * 2);
+      ctx.arc(x + 6, y - 12, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (type === 'cactus') {
+      ctx.fillStyle = '#2f855a';
+      ctx.fillRect(x - 8, y - 34, 16, 46);
+      ctx.fillRect(x - 22, y - 22, 14, 8);
+      ctx.fillRect(x - 22, y - 32, 8, 14);
+      ctx.fillRect(x + 8, y - 18, 14, 8);
+      ctx.fillRect(x + 14, y - 28, 8, 14);
+    } else if (type === 'desert_rock') {
+      ctx.fillStyle = '#b7794a';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 6, 36, 24, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#d69e6c';
+      ctx.beginPath();
+      ctx.ellipse(x - 8, y - 12, 18, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (type === 'palm_tree') {
+      ctx.fillStyle = '#8b5a2b';
+      ctx.fillRect(x - 6, y - 34, 12, 46);
+      ctx.fillStyle = '#38a169';
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.ellipse(x + Math.cos(a) * 20, y - 34 + Math.sin(a) * 10, 22, 7, a, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (type === 'bridge') {
+      ctx.fillStyle = '#8b5a2b';
+      ctx.fillRect(x - 42, y - 18, 84, 36);
+      ctx.strokeStyle = '#5c3a1e';
+      ctx.lineWidth = 3;
+      for (let i = -30; i <= 30; i += 15) {
+        ctx.beginPath();
+        ctx.moveTo(x + i, y - 18);
+        ctx.lineTo(x + i, y + 18);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function drawPetHouse(house, isGhost = false, ghostValid = true) {
+    const x = house.posX;
+    const y = house.posY;
+    ctx.save();
+    if (isGhost) {
+      ctx.beginPath();
+      ctx.arc(x, y, 54, 0, Math.PI * 2);
+      ctx.fillStyle = ghostValid ? 'rgba(34, 197, 94, 0.35)' : 'rgba(239, 68, 68, 0.42)';
+      ctx.fill();
+      ctx.strokeStyle = ghostValid ? '#4ade80' : '#f87171';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.globalAlpha = 0.85;
+    }
+
+    // Shadow
+    ctx.beginPath();
+    ctx.ellipse(x, y + 18, 44, 18, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.26)';
+    ctx.fill();
+
+    // House body
+    const wallColor = house.theme === 'desert' ? '#fde68a' : house.theme === 'forest' ? '#fef3c7' : '#f5ebe0';
+    const roofColor = house.theme === 'park' ? '#2a9d8f' : house.theme === 'forest' ? '#e63946' : house.theme === 'desert' ? '#d97706' : '#457b9d';
+
+    ctx.fillStyle = wallColor;
+    ctx.fillRect(x - 32, y - 20, 64, 38);
+    ctx.strokeStyle = '#5c4033';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x - 32, y - 20, 64, 38);
+
+    // Door & glowing window
+    ctx.fillStyle = '#7c4d2b';
+    ctx.beginPath();
+    ctx.roundRect(x - 10, y - 2, 20, 20, [8, 8, 0, 0]);
+    ctx.fill();
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(x + 14, y - 10, 12, 12);
+
+    // Roof
+    ctx.fillStyle = roofColor;
+    ctx.beginPath();
+    ctx.moveTo(x - 42, y - 18);
+    ctx.lineTo(x, y - 54);
+    ctx.lineTo(x + 42, y - 18);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Label
+    if (!isGhost && house.ownerName) {
+      ctx.font = '700 11px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      const txt = `🏠 Nhà của ${house.ownerName}`;
+      const tw = ctx.measureText(txt).width + 12;
+      ctx.beginPath();
+      ctx.roundRect(x - tw / 2, y + 24, tw, 18, 9);
+      ctx.fill();
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillText(txt, x, y + 37);
+    }
+    ctx.restore();
+  }
+
+  function drawPet(p, nowMs, t) {
+    const img = getSpriteImage(p.spriteUrl);
+    const scale = petScaleForLevel(p.level);
+    const baseSize = 56 * scale;
+    const isHappy = nowMs < p.happyUntil;
+    const isMoving = Math.hypot(p.targetX - p.x, p.targetY - p.y) > 4;
+
+    let row = 0; // idle
+    let bounceY = 0;
+    if (isHappy) {
+      row = 1; // happy
+      bounceY = -Math.abs(Math.sin(t * 9)) * 12;
+    } else if (p.isHungry) {
+      row = 2; // sad
+    } else if (isMoving) {
+      row = 3; // walk
+    }
+
+    const frame = Math.floor(t * (isHappy ? 7 : isMoving ? 6 : 3.5)) % 4;
+
+    ctx.save();
+    // Shadow
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y + 6, 18 * scale, 8 * scale, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.24)';
+    ctx.fill();
+
+    // Level aura
+    if (p.level >= 2) {
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 4, 22 * scale, 10 * scale, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = p.level >= 5 ? '#f472b6' : p.level >= 4 ? '#facc15' : p.level >= 3 ? '#a855f7' : '#38bdf8';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    // Draw sprite frame from 4x4 sheet
+    if (img && img.complete && img.naturalWidth > 0) {
+      const fw = img.naturalWidth / 4;
+      const fh = img.naturalHeight / 4;
+      ctx.translate(p.x, p.y - baseSize * 0.42 + bounceY);
+      const flipLeft = p.dirX > 0 && p.petId !== 'wukong_monkey';
+      if (flipLeft) ctx.scale(-1, 1);
+      ctx.drawImage(img, frame * fw, row * fh, fw, fh, -baseSize / 2, -baseSize / 2, baseSize, baseSize);
+    }
+    ctx.restore();
+
+    // Nameplate
+    ctx.save();
+    ctx.font = '800 11.5px sans-serif';
+    ctx.textAlign = 'center';
+    const label = `${p.displayName} Lv.${p.level}`;
+    const tw = ctx.measureText(label).width + 12;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.beginPath();
+    ctx.roundRect(p.x - tw / 2, p.y + 12, tw, 18, 9);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(label, p.x, p.y + 25);
+
+    // Speech bubble (Thank you / Hungry)
+    if (nowMs < p.speechUntil && p.speechText) {
+      const sw = ctx.measureText(p.speechText).width + 16;
+      const sy = p.y - baseSize - 12 + bounceY;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+      ctx.beginPath();
+      ctx.roundRect(p.x - sw / 2, sy, sw, 22, 10);
+      ctx.fill();
+      ctx.fillStyle = '#065f46';
+      ctx.fillText(p.speechText, p.x, sy + 15);
+    } else if (p.isHungry) {
+      const sy = p.y - baseSize - 6 + Math.sin(t * 3) * 3;
+      ctx.fillStyle = 'rgba(254, 226, 226, 0.95)';
+      ctx.beginPath();
+      ctx.roundRect(p.x - 24, sy, 48, 20, 10);
+      ctx.fill();
+      ctx.fillStyle = '#b91c1c';
+      ctx.fillText('🍖 Đói!', p.x, sy + 14);
+    }
+    ctx.restore();
+  }
+
+  let lastTs = performance.now();
+  function loop(nowMs) {
+    const dt = Math.min(0.05, (nowMs - lastTs) / 1000);
+    lastTs = nowMs;
+    const t = nowMs / 1000;
+
+    // Update roaming pets
+    for (const p of state.pets) {
+      if (nowMs < p.happyUntil) continue; // stand/jump happily while thanking
+      const dx = p.targetX - p.x;
+      const dy = p.targetY - p.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > 4) {
+        const speed = p.isHungry ? 18 : 34;
+        const step = Math.min(dist, speed * dt);
+        p.x += (dx / dist) * step;
+        p.y += (dy / dist) * step;
+        if (Math.abs(dx) > 1) p.dirX = dx >= 0 ? 1 : -1;
+      } else if (nowMs > p.waitUntil) {
+        const home = state.houses.find((h) => String(h.telegramId) === String(p.ownerId));
+        const anchorX = home ? home.posX : p.x;
+        const anchorY = home ? home.posY + 60 : p.y;
+        const nextPt = randomSafePointNear(anchorX, anchorY, home ? 160 : 220);
+        p.targetX = nextPt.x;
+        p.targetY = nextPt.y;
+        p.waitUntil = nowMs + 2200 + Math.random() * 3500;
+      }
+    }
+
+    // Update particles
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const pt = state.particles[i];
+      pt.life += dt;
+      pt.y += pt.vy * dt;
+      if (pt.life >= pt.maxLife) state.particles.splice(i, 1);
+    }
+
+    // Clear & camera transform
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.translate(canvas.width / 2 - state.camera.x, canvas.height / 2 - state.camera.y);
+
+    drawGhibliGround(t);
+
+    // Y-sort obstacles, houses, and pets for Stardew Valley depth
+    const drawables = [];
+    for (const obs of state.world.obstacles || []) {
+      drawables.push({ y: obs.y, draw: () => drawObstacle(obs, t) });
+    }
+    for (const h of state.houses) {
+      drawables.push({ y: h.posY, draw: () => drawPetHouse(h, false) });
+    }
+    for (const p of state.pets) {
+      drawables.push({ y: p.y, draw: () => drawPet(p, nowMs, t) });
+    }
+    drawables.sort((a, b) => a.y - b.y);
+    for (const item of drawables) item.draw();
+
+    // Ghost house in placement mode
+    if (state.placingHouseId) {
+      const hCat = state.houseCatalog.find((h) => h.id === state.placingHouseId) || { theme: 'park' };
+      const check = validatePlacementClient(state.ghostPos.x, state.ghostPos.y);
+      drawPetHouse({ ...hCat, posX: state.ghostPos.x, posY: state.ghostPos.y }, true, check.valid);
+    }
+
+    // Heart burst particles
+    ctx.font = '18px sans-serif';
+    ctx.textAlign = 'center';
+    for (const pt of state.particles) {
+      ctx.globalAlpha = Math.max(0, 1 - pt.life / pt.maxLife);
+      ctx.fillText(pt.text, pt.x, pt.y);
+    }
+    ctx.globalAlpha = 1;
+
+    // Ambient Ghibli fireflies / petals
+    for (const ap of state.ambientParticles) {
+      ap.x = (ap.x + ap.speedX * dt + state.world.width) % state.world.width;
+      ap.y = (ap.y + ap.speedY * dt + state.world.height) % state.world.height;
+      const inSwamp = ap.x > 1200 && ap.y > 900;
+      const glow = 0.45 + 0.5 * Math.sin(t * 3 + ap.phase);
+      ctx.fillStyle = inSwamp ? `rgba(253, 224, 71, ${glow})` : `rgba(255, 255, 255, ${glow * 0.65})`;
+      ctx.beginPath();
+      ctx.arc(ap.x, ap.y, ap.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+    requestAnimationFrame(loop);
+  }
+
+  loadWorld();
+  requestAnimationFrame(loop);
+})();

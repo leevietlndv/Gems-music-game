@@ -512,8 +512,48 @@ async function initDatabase() {
   `);
 
   await pool.query(`
+    ALTER TABLE user_pets
+    ADD COLUMN IF NOT EXISTS nickname TEXT DEFAULT NULL
+  `);
+
+  await pool.query(`
+    ALTER TABLE user_pets
+    ADD COLUMN IF NOT EXISTS exp INTEGER NOT NULL DEFAULT 0
+  `);
+
+  await pool.query(`
+    ALTER TABLE user_pets
+    ADD COLUMN IF NOT EXISTS last_fed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  `);
+
+  await pool.query(`
     CREATE INDEX IF NOT EXISTS idx_user_pets_equipped
     ON user_pets (telegram_id, is_equipped)
+  `);
+
+  // Pet Heaven: Kho thức ăn theo loài & Kho nhà Pet House
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS user_pet_foods (
+      telegram_id TEXT NOT NULL,
+      food_id TEXT NOT NULL,
+      quantity INTEGER NOT NULL DEFAULT 0,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (telegram_id, food_id)
+    )
+  `);
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS user_pet_houses (
+      id SERIAL PRIMARY KEY,
+      telegram_id TEXT NOT NULL,
+      house_id TEXT NOT NULL,
+      pos_x INTEGER,
+      pos_y INTEGER,
+      is_placed BOOLEAN NOT NULL DEFAULT FALSE,
+      purchased_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE (telegram_id, house_id)
+    )
   `);
 
   console.log('🗄️ PostgreSQL: Database ready');
@@ -7673,6 +7713,7 @@ const PET_CATALOG = [
   {
     id: 'lucky_cat',
     name: 'Mèo Thần Tài',
+    species: 'cat',
     description: 'Chú mèo chibi mang lại may mắn trong mọi ván Bầu Cua, Cờ Caro và Tiến Lên.',
     price: 4000,
     rarity: 'rare', // common | rare | epic | legendary
@@ -7681,6 +7722,7 @@ const PET_CATALOG = [
   {
     id: 'axolotl',
     name: 'Kỳ Nhông Hồng',
+    species: 'axolotl',
     description: 'Bé kỳ nhông nước hồng phấn siêu đáng yêu, luôn cười tươi cổ vũ bạn mỗi ván đấu.',
     price: 5000,
     rarity: 'rare',
@@ -7689,6 +7731,7 @@ const PET_CATALOG = [
   {
     id: 'banana_cat',
     name: 'Mèo Chuối',
+    species: 'cat',
     description: 'Mèo mướp mặc áo chuối vàng tinh nghịch, chuyên mang năng lượng vui vẻ tới bàn chơi.',
     price: 6000,
     rarity: 'epic',
@@ -7697,6 +7740,7 @@ const PET_CATALOG = [
   {
     id: 'wukong_monkey',
     name: 'Ngộ Không Mini',
+    species: 'monkey',
     description: 'Đại Thánh nhí đội kim cô lấp lánh, biểu cảm cực lầy và khí chất bất bại.',
     price: 8000,
     rarity: 'legendary',
@@ -7705,6 +7749,7 @@ const PET_CATALOG = [
   {
     id: 'corgi',
     name: 'Corgi Chibi',
+    species: 'dog',
     description: 'Chú cún Corgi đeo khăn cổ xanh siêu lanh lợi, chạy cực sung và luôn vẫy đuôi cổ vũ bạn.',
     price: 5500,
     rarity: 'epic',
@@ -7713,27 +7758,168 @@ const PET_CATALOG = [
 ];
 const PET_CATALOG_MAP = new Map(PET_CATALOG.map(p => [p.id, p]));
 
+const PET_FOOD_CATALOG = [
+  {
+    id: 'food_cat',
+    name: 'Pate Cá Hồi',
+    species: 'cat',
+    speciesLabel: 'Dành riêng cho Mèo',
+    emoji: '🐟',
+    price: 150,
+    expGain: 20,
+    description: 'Thơm lừng vị cá hồi tươi. Chỉ dành cho các bé Mèo (Mèo Thần Tài, Mèo Chuối).',
+  },
+  {
+    id: 'food_dog',
+    name: 'Xương Thịt Corgi',
+    species: 'dog',
+    speciesLabel: 'Dành riêng cho Chó',
+    emoji: '🦴',
+    price: 150,
+    expGain: 20,
+    description: 'Xương thịt nướng giòn rụm giàu dinh dưỡng. Chỉ dành cho các bé Chó (Corgi Chibi).',
+  },
+  {
+    id: 'food_monkey',
+    name: 'Đào Tiên & Chuối Vàng',
+    species: 'monkey',
+    speciesLabel: 'Dành riêng cho Khỉ',
+    emoji: '🍌',
+    price: 150,
+    expGain: 20,
+    description: 'Món khoái khẩu của Đại Thánh nhí. Chỉ dành cho các bé Khỉ (Ngộ Không Mini).',
+  },
+  {
+    id: 'food_axolotl',
+    name: 'Tép Khô Thủy Sinh',
+    species: 'axolotl',
+    speciesLabel: 'Dành riêng cho Kỳ Nhông',
+    emoji: '🦐',
+    price: 150,
+    expGain: 20,
+    description: 'Tép khô giàu đạm cho sinh vật nước. Chỉ dành cho Kỳ Nhông Hồng.',
+  }
+];
+const PET_FOOD_MAP = new Map(PET_FOOD_CATALOG.map(f => [f.id, f]));
+
+const PET_HOUSE_CATALOG = [
+  {
+    id: 'house_park',
+    name: 'Nhà Gỗ Công Viên',
+    theme: 'park',
+    emoji: '🏡',
+    price: 3000,
+    description: 'Ngôi nhà gỗ mái ngói xanh ấm cúng phong cách Ghibli, cực hợp đặt trên bãi cỏ xanh.',
+  },
+  {
+    id: 'house_forest',
+    name: 'Nhà Nấm Rừng Xanh',
+    theme: 'forest',
+    emoji: '🍄',
+    price: 4500,
+    description: 'Căn chòi nấm đỏ chấm bi cổ tích tỏa ánh đèn vàng dịu giữa khu rừng.',
+  },
+  {
+    id: 'house_desert',
+    name: 'Lều Cát Hoàng Hôn',
+    theme: 'desert',
+    emoji: '⛺',
+    price: 4000,
+    description: 'Lều vải thổ cẩm thoáng mát, nổi bật giữa nắng vàng sa mạc.',
+  },
+  {
+    id: 'house_swamp',
+    name: 'Chòi Gỗ Ven Hồ',
+    theme: 'swamp',
+    emoji: '🏯',
+    price: 5000,
+    description: 'Nhà gỗ mộc mạc treo đèn lồng ấm áp, đặt trên bờ ngắm đầm lầy cực chill.',
+  }
+];
+const PET_HOUSE_MAP = new Map(PET_HOUSE_CATALOG.map(h => [h.id, h]));
+
 const PET_MAX_LEVEL = 5;
 const PET_UPGRADE_COSTS = { 1: 2000, 2: 4000, 3: 7000, 4: 12000 };
+const PET_EXP_THRESHOLDS = [0, 100, 300, 600, 1000]; // Lv1..Lv5 (mỗi lần ăn +20 EXP -> 5, 15, 30, 50 lần ăn)
+const PET_HUNGRY_AFTER_MS = 6 * 60 * 60 * 1000; // 6 tiếng không ăn -> sad
+
+function calcPetLevelFromExp(currentLevel, exp) {
+  let lv = Math.max(1, Math.min(PET_MAX_LEVEL, Number(currentLevel) || 1));
+  const e = Math.max(0, Number(exp) || 0);
+  for (let i = PET_EXP_THRESHOLDS.length - 1; i >= 0; i--) {
+    if (e >= PET_EXP_THRESHOLDS[i]) {
+      lv = Math.max(lv, i + 1);
+      break;
+    }
+  }
+  return Math.min(PET_MAX_LEVEL, lv);
+}
 
 async function getUserPetShopState(telegramId) {
   const id = String(telegramId || '').trim();
   const wallet = await ensureGameWallet(id);
-  const ownedRes = await pool.query(`
-    SELECT pet_id AS "petId", is_equipped AS "isEquipped", COALESCE(level, 1) AS level, purchased_at AS "purchasedAt"
-    FROM user_pets
-    WHERE telegram_id = $1
-    ORDER BY purchased_at ASC
-  `, [id]);
+  const [ownedRes, foodRes, houseRes] = await Promise.all([
+    pool.query(`
+      SELECT
+        pet_id AS "petId",
+        is_equipped AS "isEquipped",
+        COALESCE(level, 1) AS level,
+        nickname,
+        COALESCE(exp, 0) AS exp,
+        last_fed_at AS "lastFedAt",
+        purchased_at AS "purchasedAt"
+      FROM user_pets
+      WHERE telegram_id = $1
+      ORDER BY purchased_at ASC
+    `, [id]),
+    pool.query(`
+      SELECT food_id AS "foodId", quantity
+      FROM user_pet_foods
+      WHERE telegram_id = $1 AND quantity > 0
+    `, [id]),
+    pool.query(`
+      SELECT house_id AS "houseId", pos_x AS "posX", pos_y AS "posY", is_placed AS "isPlaced"
+      FROM user_pet_houses
+      WHERE telegram_id = $1
+      ORDER BY purchased_at ASC
+    `, [id]),
+  ]);
 
   const ownedPetIds = [];
   const petLevels = {};
+  const petNicknames = {};
+  const petExps = {};
+  const petLastFedAt = {};
   let equippedPetId = null;
   for (const row of ownedRes.rows) {
     if (!PET_CATALOG_MAP.has(row.petId)) continue;
     ownedPetIds.push(row.petId);
     petLevels[row.petId] = Math.max(1, Math.min(PET_MAX_LEVEL, Number(row.level) || 1));
+    if (row.nickname) petNicknames[row.petId] = row.nickname;
+    petExps[row.petId] = Number(row.exp) || 0;
+    petLastFedAt[row.petId] = row.lastFedAt ? new Date(row.lastFedAt).toISOString() : null;
     if (row.isEquipped) equippedPetId = row.petId;
+  }
+
+  const foodInventory = {};
+  for (const row of foodRes.rows) {
+    if (PET_FOOD_MAP.has(row.foodId)) {
+      foodInventory[row.foodId] = Math.max(0, Number(row.quantity) || 0);
+    }
+  }
+
+  const ownedHouseIds = [];
+  let placedHouse = null;
+  for (const row of houseRes.rows) {
+    if (!PET_HOUSE_MAP.has(row.houseId)) continue;
+    ownedHouseIds.push(row.houseId);
+    if (row.isPlaced && Number.isFinite(Number(row.posX)) && Number.isFinite(Number(row.posY))) {
+      placedHouse = {
+        houseId: row.houseId,
+        posX: Number(row.posX),
+        posY: Number(row.posY),
+      };
+    }
   }
 
   return {
@@ -7741,9 +7927,17 @@ async function getUserPetShopState(telegramId) {
     catalog: PET_CATALOG,
     ownedPetIds,
     petLevels,
+    petNicknames,
+    petExps,
+    petLastFedAt,
     upgradeCosts: PET_UPGRADE_COSTS,
     maxLevel: PET_MAX_LEVEL,
     equippedPetId,
+    foodCatalog: PET_FOOD_CATALOG,
+    foodInventory,
+    houseCatalog: PET_HOUSE_CATALOG,
+    ownedHouseIds,
+    placedHouse,
   };
 }
 
@@ -7961,6 +8155,550 @@ app.post('/api/pet-shop/upgrade', async (req, res) => {
     return res.status(500).json({ success: false, message: 'Không thể nâng cấp Pet lúc này.' });
   } finally {
     client.release();
+  }
+});
+
+app.post('/api/pet-shop/rename', async (req, res) => {
+  const auth = validateTelegramInitData(req.body?.initData || '');
+  if (!auth.valid) {
+    return res.status(401).json({ success: false, message: `Xác thực Telegram thất bại: ${auth.message}` });
+  }
+  const telegramId = String(auth.user.id);
+  const petId = String(req.body?.petId || '').trim();
+  if (!PET_CATALOG_MAP.has(petId)) {
+    return res.status(400).json({ success: false, message: 'Pet không tồn tại.' });
+  }
+  const rawName = String(req.body?.nickname || '').replace(/[\r\n\t]+/g, ' ').trim();
+  if (rawName.length > 20) {
+    return res.status(400).json({ success: false, message: 'Tên Pet tối đa 20 ký tự!' });
+  }
+  const nickname = rawName.length > 0 ? rawName : null;
+
+  try {
+    const upd = await pool.query(
+      'UPDATE user_pets SET nickname = $3 WHERE telegram_id = $1 AND pet_id = $2 RETURNING pet_id',
+      [telegramId, petId, nickname]
+    );
+    if (upd.rowCount === 0) {
+      return res.status(400).json({ success: false, message: 'Bạn chưa sở hữu Pet này!' });
+    }
+    const state = await getUserPetShopState(telegramId);
+    io.to('petheaven:world').emit('petheaven:petUpdated', { telegramId, petId, nickname });
+    return res.json({
+      success: true,
+      message: nickname ? `✏️ Đã đặt tên Pet thành "${nickname}"!` : '✏️ Đã khôi phục tên mặc định cho Pet!',
+      ...state,
+    });
+  } catch (error) {
+    console.error('❌ Lỗi đặt tên Pet:', error);
+    return res.status(500).json({ success: false, message: 'Không thể đặt tên Pet lúc này.' });
+  }
+});
+
+app.post('/api/pet-shop/buy-food', async (req, res) => {
+  const auth = validateTelegramInitData(req.body?.initData || '');
+  if (!auth.valid) {
+    return res.status(401).json({ success: false, message: `Xác thực Telegram thất bại: ${auth.message}` });
+  }
+  const telegramId = String(auth.user.id);
+  const foodId = String(req.body?.foodId || '').trim();
+  const qty = Math.max(1, Math.min(20, Number.parseInt(req.body?.quantity, 10) || 1));
+  const food = PET_FOOD_MAP.get(foodId);
+  if (!food) {
+    return res.status(400).json({ success: false, message: 'Loại thức ăn không tồn tại.' });
+  }
+  const totalCost = food.price * qty;
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await ensureGameWallet(telegramId, client);
+    const debit = await client.query(`
+      UPDATE game_wallets
+      SET balance = balance - $2, updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1 AND balance >= $2
+      RETURNING balance, matches_won AS "matchesWon"
+    `, [telegramId, totalCost]);
+    if (debit.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        success: false,
+        message: `Ví bạn không đủ ${formatCoinVi(totalCost)} Xu để mua ${qty}x ${food.name}!`
+      });
+    }
+    await client.query(`
+      INSERT INTO user_pet_foods (telegram_id, food_id, quantity, updated_at)
+      VALUES ($1, $2, $3, CURRENT_TIMESTAMP)
+      ON CONFLICT (telegram_id, food_id)
+      DO UPDATE SET quantity = user_pet_foods.quantity + EXCLUDED.quantity, updated_at = CURRENT_TIMESTAMP
+    `, [telegramId, foodId, qty]);
+    await client.query('COMMIT');
+
+    const newBalance = Math.max(0, Number(debit.rows[0]?.balance) || 0);
+    io.to(`myplaylist:${telegramId}`).emit('baucua:wallet', {
+      telegramId,
+      balance: newBalance,
+      matchesWon: Number(debit.rows[0]?.matchesWon) || 0
+    });
+
+    const state = await getUserPetShopState(telegramId);
+    return res.json({
+      success: true,
+      message: `${food.emoji} Đã mua ${qty}x ${food.name} (-${formatCoinVi(totalCost)} Xu)!`,
+      ...state,
+    });
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    console.error('❌ Lỗi mua thức ăn Pet:', error);
+    return res.status(500).json({ success: false, message: 'Không thể mua thức ăn lúc này.' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/pet-shop/buy-house', async (req, res) => {
+  const auth = validateTelegramInitData(req.body?.initData || '');
+  if (!auth.valid) {
+    return res.status(401).json({ success: false, message: `Xác thực Telegram thất bại: ${auth.message}` });
+  }
+  const telegramId = String(auth.user.id);
+  const houseId = String(req.body?.houseId || '').trim();
+  const house = PET_HOUSE_MAP.get(houseId);
+  if (!house) {
+    return res.status(400).json({ success: false, message: 'Mẫu Pet House không tồn tại.' });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await ensureGameWallet(telegramId, client);
+    const exists = await client.query(
+      'SELECT 1 FROM user_pet_houses WHERE telegram_id = $1 AND house_id = $2',
+      [telegramId, houseId]
+    );
+    if (exists.rowCount > 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ success: false, message: `Bạn đã sở hữu ${house.name} rồi!` });
+    }
+    const debit = await client.query(`
+      UPDATE game_wallets
+      SET balance = balance - $2, updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1 AND balance >= $2
+      RETURNING balance, matches_won AS "matchesWon"
+    `, [telegramId, house.price]);
+    if (debit.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        success: false,
+        message: `Ví bạn không đủ ${formatCoinVi(house.price)} Xu để mua ${house.name}!`
+      });
+    }
+    await client.query(
+      'INSERT INTO user_pet_houses (telegram_id, house_id, is_placed) VALUES ($1, $2, FALSE)',
+      [telegramId, houseId]
+    );
+    await client.query('COMMIT');
+
+    const newBalance = Math.max(0, Number(debit.rows[0]?.balance) || 0);
+    io.to(`myplaylist:${telegramId}`).emit('baucua:wallet', {
+      telegramId,
+      balance: newBalance,
+      matchesWon: Number(debit.rows[0]?.matchesWon) || 0
+    });
+
+    const state = await getUserPetShopState(telegramId);
+    return res.json({
+      success: true,
+      message: `${house.emoji} Chúc mừng! Bạn đã mua ${house.name}. Vào Pet Heaven để kéo thả đặt nhà nhé!`,
+      ...state,
+    });
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    console.error('❌ Lỗi mua Pet House:', error);
+    return res.status(500).json({ success: false, message: 'Không thể mua Pet House lúc này.' });
+  } finally {
+    client.release();
+  }
+});
+
+// ==================== PET HEAVEN (2D GHIBLI WORLD) ====================
+const PET_HEAVEN_WORLD = {
+  width: 2400,
+  height: 1800,
+  waterZones: [
+    // Mặt nước đầm lầy chính & hồ phụ (cấm đặt nhà)
+    { id: 'swamp_main', cx: 1840, cy: 1370, rx: 360, ry: 220 },
+    { id: 'swamp_sub', cx: 1450, cy: 1540, rx: 145, ry: 95 },
+    // Ốc đảo sa mạc (cấm đặt nhà)
+    { id: 'desert_oasis', cx: 520, cy: 1390, rx: 125, ry: 80 },
+  ],
+  obstacles: [
+    // Công viên vui chơi (0..1200, 0..900)
+    { x: 240, y: 210, r: 46, type: 'park_tree' },
+    { x: 960, y: 200, r: 46, type: 'park_tree' },
+    { x: 210, y: 690, r: 44, type: 'park_tree' },
+    { x: 560, y: 310, r: 52, type: 'swing' },
+    { x: 760, y: 460, r: 34, type: 'bench' },
+    { x: 410, y: 540, r: 36, type: 'flower_bed' },
+    // Rừng cây cổ thụ (1200..2400, 0..900)
+    { x: 1420, y: 200, r: 54, type: 'forest_tree' },
+    { x: 1740, y: 170, r: 56, type: 'forest_tree' },
+    { x: 2110, y: 230, r: 54, type: 'forest_tree' },
+    { x: 1560, y: 470, r: 52, type: 'forest_tree' },
+    { x: 1960, y: 500, r: 54, type: 'forest_tree' },
+    { x: 2210, y: 660, r: 52, type: 'forest_tree' },
+    { x: 1380, y: 700, r: 32, type: 'mushroom_cluster' },
+    { x: 1800, y: 710, r: 34, type: 'mushroom_cluster' },
+    // Sa mạc hoàng hôn (0..1200, 900..1800)
+    { x: 220, y: 1120, r: 32, type: 'cactus' },
+    { x: 880, y: 1090, r: 32, type: 'cactus' },
+    { x: 260, y: 1560, r: 34, type: 'cactus' },
+    { x: 960, y: 1540, r: 44, type: 'desert_rock' },
+    { x: 720, y: 1240, r: 40, type: 'desert_rock' },
+    { x: 370, y: 1330, r: 38, type: 'palm_tree' },
+    { x: 660, y: 1450, r: 38, type: 'palm_tree' },
+    // Đầm lầy huyền bí (1200..2400, 900..1800)
+    { x: 1360, y: 1080, r: 46, type: 'swamp_tree' },
+    { x: 2200, y: 1060, r: 46, type: 'swamp_tree' },
+    { x: 2230, y: 1620, r: 46, type: 'swamp_tree' },
+    { x: 1840, y: 1120, r: 48, type: 'bridge' },
+  ],
+};
+
+function validatePetHousePlacement(posX, posY, ownerTelegramId, placedHouses) {
+  const x = Math.round(Number(posX));
+  const y = Math.round(Number(posY));
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    return { valid: false, message: 'Tọa độ đặt nhà không hợp lệ.' };
+  }
+  if (x < 90 || x > PET_HEAVEN_WORLD.width - 90 || y < 100 || y > PET_HEAVEN_WORLD.height - 90) {
+    return { valid: false, message: 'Không thể đặt nhà sát mép bản đồ!' };
+  }
+  const houseR = 54;
+  for (const wz of PET_HEAVEN_WORLD.waterZones) {
+    const dx = (x - wz.cx) / (wz.rx + houseR);
+    const dy = (y - wz.cy) / (wz.ry + houseR);
+    if (dx * dx + dy * dy <= 1) {
+      return { valid: false, message: '🌊 Không thể đặt Pet House lên mặt nước!' };
+    }
+  }
+  for (const obs of PET_HEAVEN_WORLD.obstacles) {
+    const dist = Math.hypot(x - obs.x, y - obs.y);
+    if (dist < obs.r + houseR) {
+      return { valid: false, message: '🌳 Vị trí này đang vướng vật thể trên bản đồ!' };
+    }
+  }
+  for (const h of placedHouses) {
+    if (String(h.telegramId) === String(ownerTelegramId)) continue;
+    const dist = Math.hypot(x - Number(h.posX), y - Number(h.posY));
+    if (dist < 118) {
+      return { valid: false, message: '🏠 Vị trí này quá sát Pet House của người chơi khác!' };
+    }
+  }
+  return { valid: true, x, y };
+}
+
+async function getPetHeavenWorldSnapshot(viewerTelegramId) {
+  const [petsRes, housesRes, foodRes, myHousesRes] = await Promise.all([
+    pool.query(`
+      SELECT
+        up.telegram_id AS "ownerId",
+        up.pet_id AS "petId",
+        COALESCE(up.level, 1) AS level,
+        up.nickname,
+        COALESCE(up.exp, 0) AS exp,
+        up.last_fed_at AS "lastFedAt",
+        up.is_equipped AS "isEquipped",
+        COALESCE(gw.display_name, '') AS "ownerName"
+      FROM user_pets up
+      LEFT JOIN game_wallets gw ON gw.telegram_id = up.telegram_id
+      ORDER BY up.purchased_at ASC
+      LIMIT 120
+    `),
+    pool.query(`
+      SELECT
+        uh.telegram_id AS "telegramId",
+        uh.house_id AS "houseId",
+        uh.pos_x AS "posX",
+        uh.pos_y AS "posY",
+        COALESCE(gw.display_name, '') AS "ownerName"
+      FROM user_pet_houses uh
+      LEFT JOIN game_wallets gw ON gw.telegram_id = uh.telegram_id
+      WHERE uh.is_placed = TRUE AND uh.pos_x IS NOT NULL AND uh.pos_y IS NOT NULL
+    `),
+    viewerTelegramId ? pool.query(`
+      SELECT food_id AS "foodId", quantity
+      FROM user_pet_foods
+      WHERE telegram_id = $1 AND quantity > 0
+    `, [viewerTelegramId]) : Promise.resolve({ rows: [] }),
+    viewerTelegramId ? pool.query(`
+      SELECT house_id AS "houseId", pos_x AS "posX", pos_y AS "posY", is_placed AS "isPlaced"
+      FROM user_pet_houses
+      WHERE telegram_id = $1
+    `, [viewerTelegramId]) : Promise.resolve({ rows: [] }),
+  ]);
+
+  const nowMs = Date.now();
+  const pets = [];
+  for (const row of petsRes.rows) {
+    const cat = PET_CATALOG_MAP.get(row.petId);
+    if (!cat) continue;
+    const ownerName = row.ownerName || onlineUsers.get(String(row.ownerId))?.name || `User #${String(row.ownerId).slice(-4)}`;
+    const lastFedMs = row.lastFedAt ? new Date(row.lastFedAt).getTime() : nowMs;
+    const isHungry = (nowMs - lastFedMs) >= PET_HUNGRY_AFTER_MS;
+    pets.push({
+      ownerId: String(row.ownerId),
+      ownerName,
+      petId: cat.id,
+      species: cat.species,
+      defaultName: cat.name,
+      nickname: row.nickname || null,
+      displayName: row.nickname || cat.name,
+      spriteUrl: cat.spriteUrl,
+      level: Math.max(1, Math.min(PET_MAX_LEVEL, Number(row.level) || 1)),
+      exp: Number(row.exp) || 0,
+      lastFedAt: new Date(lastFedMs).toISOString(),
+      isHungry,
+    });
+  }
+
+  const houses = [];
+  for (const row of housesRes.rows) {
+    const hCat = PET_HOUSE_MAP.get(row.houseId);
+    if (!hCat) continue;
+    const ownerName = row.ownerName || onlineUsers.get(String(row.telegramId))?.name || `User #${String(row.telegramId).slice(-4)}`;
+    houses.push({
+      telegramId: String(row.telegramId),
+      ownerName,
+      houseId: hCat.id,
+      name: hCat.name,
+      theme: hCat.theme,
+      emoji: hCat.emoji,
+      posX: Number(row.posX),
+      posY: Number(row.posY),
+    });
+  }
+
+  const myFoodInventory = {};
+  for (const row of foodRes.rows) {
+    if (PET_FOOD_MAP.has(row.foodId)) myFoodInventory[row.foodId] = Number(row.quantity) || 0;
+  }
+
+  const myOwnedHouseIds = [];
+  let myPlacedHouse = null;
+  for (const row of myHousesRes.rows) {
+    if (!PET_HOUSE_MAP.has(row.houseId)) continue;
+    myOwnedHouseIds.push(row.houseId);
+    if (row.isPlaced && Number.isFinite(Number(row.posX)) && Number.isFinite(Number(row.posY))) {
+      myPlacedHouse = { houseId: row.houseId, posX: Number(row.posX), posY: Number(row.posY) };
+    }
+  }
+
+  return {
+    world: PET_HEAVEN_WORLD,
+    pets,
+    houses,
+    foodCatalog: PET_FOOD_CATALOG,
+    houseCatalog: PET_HOUSE_CATALOG,
+    myFoodInventory,
+    myOwnedHouseIds,
+    myPlacedHouse,
+    expThresholds: PET_EXP_THRESHOLDS,
+    maxLevel: PET_MAX_LEVEL,
+  };
+}
+
+app.post('/api/pet-heaven/state', async (req, res) => {
+  const auth = validateTelegramInitData(req.body?.initData || '');
+  if (!auth.valid) {
+    return res.status(401).json({ success: false, message: `Xác thực Telegram thất bại: ${auth.message}` });
+  }
+  const telegramId = String(auth.user.id);
+  const displayName = [auth.user.first_name, auth.user.last_name].filter(Boolean).join(' ').trim() || auth.user.username || 'Người chơi';
+  try {
+    const snapshot = await getPetHeavenWorldSnapshot(telegramId);
+    return res.json({ success: true, myTelegramId: telegramId, myName: displayName, ...snapshot });
+  } catch (error) {
+    console.error('❌ Lỗi tải Pet Heaven:', error);
+    return res.status(500).json({ success: false, message: 'Không thể tải bản đồ Pet Heaven lúc này.' });
+  }
+});
+
+app.post('/api/pet-heaven/feed', async (req, res) => {
+  const auth = validateTelegramInitData(req.body?.initData || '');
+  if (!auth.valid) {
+    return res.status(401).json({ success: false, message: `Xác thực Telegram thất bại: ${auth.message}` });
+  }
+  const feederId = String(auth.user.id);
+  const feederName = [auth.user.first_name, auth.user.last_name].filter(Boolean).join(' ').trim() || auth.user.username || 'Người bạn';
+  const ownerId = String(req.body?.ownerId || '').trim();
+  const petId = String(req.body?.petId || '').trim();
+  const foodId = String(req.body?.foodId || '').trim();
+
+  const petCat = PET_CATALOG_MAP.get(petId);
+  const food = PET_FOOD_MAP.get(foodId);
+  if (!petCat || !food || !ownerId) {
+    return res.status(400).json({ success: false, message: 'Thông tin Pet hoặc thức ăn không hợp lệ.' });
+  }
+  if (petCat.species !== food.species) {
+    return res.status(400).json({
+      success: false,
+      message: `🚫 ${food.name} (${food.speciesLabel}) không thể cho ${petCat.name} ăn!`
+    });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const petRes = await client.query(
+      'SELECT COALESCE(level, 1) AS level, COALESCE(exp, 0) AS exp, nickname FROM user_pets WHERE telegram_id = $1 AND pet_id = $2 FOR UPDATE',
+      [ownerId, petId]
+    );
+    if (petRes.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Không tìm thấy bé Pet này trong Pet Heaven!' });
+    }
+    const dec = await client.query(`
+      UPDATE user_pet_foods
+      SET quantity = quantity - 1, updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1 AND food_id = $2 AND quantity >= 1
+      RETURNING quantity
+    `, [feederId, foodId]);
+    if (dec.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ success: false, message: `Bạn đã hết ${food.name}! Hãy ghé Pet Shop để mua thêm nhé.` });
+    }
+
+    const oldLevel = Math.max(1, Number(petRes.rows[0].level) || 1);
+    const newExp = (Number(petRes.rows[0].exp) || 0) + food.expGain;
+    const newLevel = calcPetLevelFromExp(oldLevel, newExp);
+    const leveledUp = newLevel > oldLevel;
+    const nowIso = new Date().toISOString();
+
+    await client.query(
+      'UPDATE user_pets SET exp = $3, level = $4, last_fed_at = CURRENT_TIMESTAMP WHERE telegram_id = $1 AND pet_id = $2',
+      [ownerId, petId, newExp, newLevel]
+    );
+    await client.query('COMMIT');
+
+    const petDisplayName = petRes.rows[0].nickname || petCat.name;
+    const eventPayload = {
+      ownerId,
+      petId,
+      feederId,
+      feederName,
+      foodId,
+      foodEmoji: food.emoji,
+      newExp,
+      newLevel,
+      leveledUp,
+      lastFedAt: nowIso,
+    };
+    io.to('petheaven:world').emit('petheaven:petFed', eventPayload);
+
+    return res.json({
+      success: true,
+      message: leveledUp
+        ? `🎉 ${petDisplayName} ăn ${food.emoji} ngon lành và thăng cấp lên Lv.${newLevel} (to hơn nữa)!`
+        : `💖 ${petDisplayName} rất thích ${food.emoji} và nhảy lên cảm ơn ${feederName}! (+${food.expGain} EXP)`,
+      remainingQty: Number(dec.rows[0].quantity) || 0,
+      ...eventPayload,
+    });
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    console.error('❌ Lỗi cho Pet ăn:', error);
+    return res.status(500).json({ success: false, message: 'Không thể cho Pet ăn lúc này.' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/pet-heaven/place-house', async (req, res) => {
+  const auth = validateTelegramInitData(req.body?.initData || '');
+  if (!auth.valid) {
+    return res.status(401).json({ success: false, message: `Xác thực Telegram thất bại: ${auth.message}` });
+  }
+  const telegramId = String(auth.user.id);
+  const houseId = String(req.body?.houseId || '').trim();
+  const house = PET_HOUSE_MAP.get(houseId);
+  if (!house) {
+    return res.status(400).json({ success: false, message: 'Mẫu Pet House không hợp lệ.' });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const ownCheck = await client.query(
+      'SELECT 1 FROM user_pet_houses WHERE telegram_id = $1 AND house_id = $2',
+      [telegramId, houseId]
+    );
+    if (ownCheck.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ success: false, message: 'Bạn chưa sở hữu mẫu Pet House này!' });
+    }
+    const existingRes = await client.query(
+      'SELECT telegram_id AS "telegramId", pos_x AS "posX", pos_y AS "posY" FROM user_pet_houses WHERE is_placed = TRUE'
+    );
+    const check = validatePetHousePlacement(req.body?.posX, req.body?.posY, telegramId, existingRes.rows);
+    if (!check.valid) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ success: false, message: check.message });
+    }
+
+    // Mỗi user tối đa 1 căn nhà trên map -> thu hồi căn cũ (nếu có) trước khi đặt căn mới
+    await client.query(
+      'UPDATE user_pet_houses SET is_placed = FALSE, updated_at = CURRENT_TIMESTAMP WHERE telegram_id = $1',
+      [telegramId]
+    );
+    await client.query(
+      'UPDATE user_pet_houses SET is_placed = TRUE, pos_x = $3, pos_y = $4, updated_at = CURRENT_TIMESTAMP WHERE telegram_id = $1 AND house_id = $2',
+      [telegramId, houseId, check.x, check.y]
+    );
+    await client.query('COMMIT');
+
+    const ownerName = [auth.user.first_name, auth.user.last_name].filter(Boolean).join(' ').trim() || auth.user.username || 'Người chơi';
+    const houseData = {
+      telegramId,
+      ownerName,
+      houseId: house.id,
+      name: house.name,
+      theme: house.theme,
+      emoji: house.emoji,
+      posX: check.x,
+      posY: check.y,
+    };
+    io.to('petheaven:world').emit('petheaven:houseUpdated', { action: 'place', house: houseData });
+
+    return res.json({
+      success: true,
+      message: `🏠 Đã đặt ${house.name} tại Pet Heaven!`,
+      placedHouse: { houseId: house.id, posX: check.x, posY: check.y },
+    });
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    console.error('❌ Lỗi đặt Pet House:', error);
+    return res.status(500).json({ success: false, message: 'Không thể đặt Pet House lúc này.' });
+  } finally {
+    client.release();
+  }
+});
+
+app.post('/api/pet-heaven/remove-house', async (req, res) => {
+  const auth = validateTelegramInitData(req.body?.initData || '');
+  if (!auth.valid) {
+    return res.status(401).json({ success: false, message: `Xác thực Telegram thất bại: ${auth.message}` });
+  }
+  const telegramId = String(auth.user.id);
+  try {
+    await pool.query(
+      'UPDATE user_pet_houses SET is_placed = FALSE, updated_at = CURRENT_TIMESTAMP WHERE telegram_id = $1',
+      [telegramId]
+    );
+    io.to('petheaven:world').emit('petheaven:houseUpdated', { action: 'remove', telegramId });
+    return res.json({ success: true, message: '📦 Đã thu hồi Pet House về kho!' });
+  } catch (error) {
+    console.error('❌ Lỗi thu hồi Pet House:', error);
+    return res.status(500).json({ success: false, message: 'Không thể thu hồi Pet House lúc này.' });
   }
 });
 
@@ -11382,6 +12120,10 @@ io.on('connection', (socket) => {
       console.error('❌ PetRace setRacers error:', error);
       socket.emit('baucua:error', { message: 'Không thể cập nhật đội hình Đua Pet.' });
     });
+  });
+
+  socket.on('petheaven:join', () => {
+    socket.join('petheaven:world');
   });
 
   socket.on('disconnect', (reason) => {
