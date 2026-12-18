@@ -8019,6 +8019,19 @@ function buildPetRaceStatePayload(forTelegramId = null) {
   const myBets = forTelegramId && petRaceRoom.bets.has(forTelegramId)
     ? { ...petRaceRoom.bets.get(forTelegramId).pets }
     : {};
+  const bettors = [];
+  for (const [telegramId, entry] of petRaceRoom.bets.entries()) {
+    const petsObj = entry.pets || {};
+    const totalBet = Object.values(petsObj).reduce((s, v) => s + (Number(v) || 0), 0);
+    if (totalBet <= 0) continue;
+    bettors.push({
+      telegramId,
+      name: entry.name || 'Người chơi',
+      totalBet,
+      pets: { ...petsObj },
+    });
+  }
+  bettors.sort((a, b) => b.totalBet - a.totalBet);
   return {
     phase: petRaceRoom.phase,
     raceNumber: petRaceRoom.raceNumber,
@@ -8026,7 +8039,8 @@ function buildPetRaceStatePayload(forTelegramId = null) {
     serverNow: Date.now(),
     racers: petRaceRoom.racers.map((r) => ({ ...r })),
     poolTotals: getPetRaceTotals(),
-    bettorCount: petRaceRoom.bets.size,
+    bettorCount: bettors.length,
+    bettors,
     winnerPetId: petRaceRoom.winnerPetId,
     history: [...petRaceRoom.history],
     lastPayouts: [...petRaceRoom.lastPayouts],

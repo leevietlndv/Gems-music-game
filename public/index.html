@@ -966,6 +966,10 @@
 
         <div id="prTrackBox" class="petrace-track" aria-label="Đường đua Pet 4 làn"></div>
 
+        <div id="prDanmakuStage" class="bc-danmaku-stage" aria-live="polite" aria-label="Bình luận chạy chữ Đua Pet">
+          <span id="prDanmakuPlaceholder" class="bc-danmaku-placeholder">💬 Bình luận cổ vũ Đua Pet sẽ lướt ngang tại đây...</span>
+        </div>
+
         <div id="prResultBanner" class="caro-status-text">Chọn chip bên dưới rồi chạm Pet bạn tin sẽ về Nhất (ăn x3.5 · +10% nếu đang trang bị Pet đó)!</div>
 
         <div id="prBetGrid" class="petrace-bet-grid"></div>
@@ -981,6 +985,22 @@
         <div class="bc-history-section">
           <span class="bc-section-label">Quán quân gần nhất:</span>
           <div id="prHistoryRow" class="bc-history-row"><span class="bc-muted">Chưa có lượt đua nào</span></div>
+        </div>
+
+        <div id="prDanmakuCompose" class="bc-danmaku-compose">
+          <input id="prDanmakuInput" class="bc-loan-input bc-danmaku-input" type="text" maxlength="60" placeholder="Cổ vũ chạy chữ (tối đa 60 ký tự)..." autocomplete="off" />
+          <button id="prDanmakuSendBtn" class="bc-primary-btn bc-danmaku-send-btn" type="button" title="Gửi cổ vũ chạy chữ">➤</button>
+          <button id="prDanmakuToggleBtn" class="bc-mini-btn bc-danmaku-toggle-btn" type="button" title="Ẩn/hiện chữ chạy" aria-pressed="true">💬</button>
+        </div>
+
+        <div class="bc-players-section">
+          <div class="bc-players-header">
+            <span class="bc-section-label">Người chơi đặt cược</span>
+            <span id="prPlayersCount" class="bc-players-count">0 người</span>
+          </div>
+          <div id="prPlayersList" class="bc-players-list">
+            <div class="bc-muted">Chưa có ai đặt cược lượt này.</div>
+          </div>
         </div>
       </div>
 

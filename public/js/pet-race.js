@@ -12,6 +12,13 @@
     chipTray: document.getElementById('prChipTray'),
     clearBetsBtn: document.getElementById('prClearBetsBtn'),
     historyRow: document.getElementById('prHistoryRow'),
+    danmakuStage: document.getElementById('prDanmakuStage'),
+    danmakuPlaceholder: document.getElementById('prDanmakuPlaceholder'),
+    danmakuInput: document.getElementById('prDanmakuInput'),
+    danmakuSendBtn: document.getElementById('prDanmakuSendBtn'),
+    danmakuToggleBtn: document.getElementById('prDanmakuToggleBtn'),
+    playersCount: document.getElementById('prPlayersCount'),
+    playersList: document.getElementById('prPlayersList'),
   };
 
   if (!el.view || !el.trackBox || !el.betGrid) return;
@@ -23,6 +30,8 @@
     serverOffsetMs: 0,
     boundSocket: null,
     timerInterval: null,
+    danmakuEnabled: true,
+    danmakuLaneNextFreeAt: [0, 0],
   };
 
   function bridge() {
@@ -154,7 +163,68 @@
         : '<span class="bc-muted">Chưa có lượt đua nào</span>';
     }
 
+    const bettors = Array.isArray(race.bettors) ? race.bettors : [];
+    if (el.playersCount) {
+      el.playersCount.textContent = `${bettors.length} người`;
+    }
+    if (el.playersList) {
+      if (!bettors.length) {
+        el.playersList.innerHTML = '<div class="bc-muted">Chưa có ai đặt cược lượt này.</div>';
+      } else {
+        const myId = b?.getTelegramId?.() || null;
+        const nameMap = Object.fromEntries(racers.map((r) => [r.petId, r.name]));
+        el.playersList.innerHTML = bettors
+          .map((bt) => {
+            const isMe = myId && bt.telegramId === myId;
+            const picked = Object.entries(bt.pets || {})
+              .filter(([, amt]) => Number(amt) > 0)
+              .map(([pid, amt]) => `${nameMap[pid] || pid}: ${formatNumber(amt)}`)
+              .join(' · ');
+            return (
+              `<div class="bc-player-row${isMe ? ' is-me' : ''}">` +
+              `<div class="bc-player-info">` +
+              `<div class="bc-player-name">${escapeHtml(bt.name)}${isMe ? ' (Bạn)' : ''}</div>` +
+              `<div class="bc-player-sub">💰 Tổng: ${formatNumber(bt.totalBet)} Xu${picked ? ` · ${escapeHtml(picked)}` : ''}</div>` +
+              `</div>` +
+              `</div>`
+            );
+          })
+          .join('');
+      }
+    }
+
     syncTimerLoop();
+  }
+
+  function spawnDanmakuBullet(payload) {
+    if (!state.danmakuEnabled || !el.danmakuStage || !payload?.text) return;
+    if (el.view.hidden || document.hidden) return;
+
+    if (el.danmakuPlaceholder) el.danmakuPlaceholder.hidden = true;
+    const now = Date.now();
+    const lane = state.danmakuLaneNextFreeAt[1] < state.danmakuLaneNextFreeAt[0] ? 1 : 0;
+    state.danmakuLaneNextFreeAt[lane] = now + 1800;
+
+    const stageW = Math.max(240, el.danmakuStage.clientWidth || 320);
+    const myId = bridge()?.getTelegramId?.() || null;
+    const isOwn = Boolean(myId && payload.telegramId && String(payload.telegramId) === String(myId));
+
+    const item = document.createElement('span');
+    item.className = `bc-danmaku-item${isOwn ? ' is-own' : ''}`;
+    item.style.top = lane === 0 ? '4px' : '28px';
+    item.style.setProperty('--danmaku-stage-w', `${stageW}px`);
+    const durationSec = Math.min(9, Math.max(5.5, 5.2 + String(payload.text).length * 0.055));
+    item.style.animationDuration = `${durationSec.toFixed(2)}s`;
+    item.innerHTML = `<strong>${escapeHtml(payload.senderName || 'Người chơi')}:</strong> ${escapeHtml(payload.text)}`;
+
+    item.addEventListener('animationend', () => {
+      item.remove();
+      if (el.danmakuStage && el.danmakuStage.querySelectorAll('.bc-danmaku-item').length === 0) {
+        if (el.danmakuPlaceholder) el.danmakuPlaceholder.hidden = false;
+      }
+    });
+
+    el.danmakuStage.appendChild(item);
   }
 
   function bindSocketEvents() {
@@ -179,6 +249,10 @@
     sock.on('petrace:myBets', (payload) => {
       state.myBets = payload?.pets && typeof payload.pets === 'object' ? { ...payload.pets } : {};
       renderRace();
+    });
+
+    sock.on('baucua:danmaku', (payload) => {
+      spawnDanmakuBullet(payload);
     });
   }
 
@@ -210,6 +284,40 @@
 
     el.startNowBtn?.addEventListener('click', () => {
       bridge()?.getSocket?.()?.emit('petrace:startNow');
+    });
+
+    function sendDanmaku() {
+      const sock = bridge()?.getSocket?.();
+      if (!sock?.connected || !el.danmakuInput) return;
+      const text = String(el.danmakuInput.value || '').trim();
+      if (!text) return;
+      sock.emit('baucua:danmaku', { text });
+      el.danmakuInput.value = '';
+    }
+
+    el.danmakuSendBtn?.addEventListener('click', sendDanmaku);
+    el.danmakuInput?.addEventListener('keydown', (evt) => {
+      if (evt.key === 'Enter') {
+        evt.preventDefault();
+        sendDanmaku();
+      }
+    });
+    el.danmakuToggleBtn?.addEventListener('click', () => {
+      state.danmakuEnabled = !state.danmakuEnabled;
+      el.danmakuToggleBtn.textContent = state.danmakuEnabled ? '💬' : '🔇';
+      el.danmakuToggleBtn.setAttribute('aria-pressed', state.danmakuEnabled ? 'true' : 'false');
+      if (el.danmakuStage) {
+        el.danmakuStage.classList.toggle('is-muted', !state.danmakuEnabled);
+        if (!state.danmakuEnabled) {
+          el.danmakuStage.querySelectorAll('.bc-danmaku-item').forEach((n) => n.remove());
+          if (el.danmakuPlaceholder) {
+            el.danmakuPlaceholder.textContent = '🔇 Đã tắt chữ chạy (bấm 💬 để bật lại)';
+            el.danmakuPlaceholder.hidden = false;
+          }
+        } else if (el.danmakuPlaceholder) {
+          el.danmakuPlaceholder.textContent = '💬 Bình luận cổ vũ Đua Pet sẽ lướt ngang tại đây...';
+        }
+      }
     });
 
     window.addEventListener('gems-petrace-tab-active', () => {
