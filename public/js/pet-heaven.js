@@ -49,6 +49,11 @@
     spriteCache: new Map(),
     toastTimer: null,
     busy: false,
+    socket: null,
+    controlledPetId: null,
+    moveMarker: null, // { x, y, until }
+    keysDown: new Set(),
+    lastKeyEmitAt: 0,
   };
 
   // Ambient Ghibli petals & fireflies
@@ -225,8 +230,18 @@
   // Realtime Socket.IO
   if (typeof window.io === 'function') {
     const sock = window.io({ transports: ['websocket', 'polling'] });
+    state.socket = sock;
     sock.on('connect', () => {
       sock.emit('petheaven:join');
+    });
+    sock.on('petheaven:petMoved', (evt) => {
+      if (!evt) return;
+      const p = state.pets.find((it) => String(it.ownerId) === String(evt.ownerId) && it.petId === evt.petId);
+      if (p) {
+        p.targetX = Number(evt.targetX) || p.targetX;
+        p.targetY = Number(evt.targetY) || p.targetY;
+        p.manualUntil = performance.now() + 30000;
+      }
     });
     sock.on('petheaven:petFed', (evt) => {
       if (!evt) return;
@@ -523,13 +538,44 @@
           }
         }
         if (hitPet) {
+          if (String(hitPet.ownerId) === String(state.myTelegramId)) {
+            state.controlledPetId = hitPet.petId;
+          }
           renderPetSheet(hitPet);
         } else {
           renderPetSheet(null);
+          // Nếu user sở hữu Pet -> chạm đất trống để điều khiển Pet chạy tới đó (giữ quyền điều khiển 30s)
+          const myPets = state.pets.filter((p) => String(p.ownerId) === String(state.myTelegramId));
+          const activePet = myPets.find((p) => p.petId === state.controlledPetId) || myPets[0];
+          if (activePet && !isPointInWater(wp.x, wp.y, 18)) {
+            state.controlledPetId = activePet.petId;
+            const tx = Math.round(Math.max(40, Math.min(state.world.width - 40, wp.x)));
+            const ty = Math.round(Math.max(40, Math.min(state.world.height - 40, wp.y)));
+            activePet.targetX = tx;
+            activePet.targetY = ty;
+            activePet.manualUntil = performance.now() + 30000;
+            state.moveMarker = { x: tx, y: ty, until: performance.now() + 1200 };
+            state.socket?.emit('petheaven:movePet', {
+              ownerId: state.myTelegramId,
+              petId: activePet.petId,
+              targetX: tx,
+              targetY: ty,
+            });
+          }
         }
       }
     }
     draggingGhost = false;
+  });
+
+  window.addEventListener('keydown', (evt) => {
+    const k = evt.key.toLowerCase();
+    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+      state.keysDown.add(k);
+    }
+  });
+  window.addEventListener('keyup', (evt) => {
+    state.keysDown.delete(evt.key.toLowerCase());
   });
 
   // ==================== 2D GHIBLI RENDERER ====================
@@ -893,19 +939,58 @@
     lastTs = nowMs;
     const t = nowMs / 1000;
 
+    // Keyboard movement (WASD / Arrow keys) for owner's active Pet
+    if (state.keysDown.size > 0 && state.myTelegramId) {
+      let kx = 0;
+      let ky = 0;
+      if (state.keysDown.has('a') || state.keysDown.has('arrowleft')) kx -= 1;
+      if (state.keysDown.has('d') || state.keysDown.has('arrowright')) kx += 1;
+      if (state.keysDown.has('w') || state.keysDown.has('arrowup')) ky -= 1;
+      if (state.keysDown.has('s') || state.keysDown.has('arrowdown')) ky += 1;
+      if (kx !== 0 || ky !== 0) {
+        const myPets = state.pets.filter((p) => String(p.ownerId) === String(state.myTelegramId));
+        const activePet = myPets.find((p) => p.petId === state.controlledPetId) || myPets[0];
+        if (activePet) {
+          state.controlledPetId = activePet.petId;
+          const len = Math.hypot(kx, ky) || 1;
+          const step = 110 * dt;
+          const nx = Math.max(40, Math.min(state.world.width - 40, activePet.x + (kx / len) * step));
+          const ny = Math.max(40, Math.min(state.world.height - 40, activePet.y + (ky / len) * step));
+          if (!isPointInWater(nx, ny, 16)) {
+            activePet.x = nx;
+            activePet.y = ny;
+            activePet.targetX = nx;
+            activePet.targetY = ny;
+            if (kx !== 0) activePet.dirX = kx > 0 ? 1 : -1;
+            activePet.manualUntil = nowMs + 30000;
+            if (nowMs - state.lastKeyEmitAt > 140) {
+              state.lastKeyEmitAt = nowMs;
+              state.socket?.emit('petheaven:movePet', {
+                ownerId: state.myTelegramId,
+                petId: activePet.petId,
+                targetX: Math.round(nx),
+                targetY: Math.round(ny),
+              });
+            }
+          }
+        }
+      }
+    }
+
     // Update roaming pets
     for (const p of state.pets) {
       if (nowMs < p.happyUntil) continue; // stand/jump happily while thanking
+      const isManual = nowMs < (p.manualUntil || 0);
       const dx = p.targetX - p.x;
       const dy = p.targetY - p.y;
       const dist = Math.hypot(dx, dy);
       if (dist > 4) {
-        const speed = p.isHungry ? 18 : 34;
+        const speed = isManual ? 92 : (p.isHungry ? 18 : 34);
         const step = Math.min(dist, speed * dt);
         p.x += (dx / dist) * step;
         p.y += (dy / dist) * step;
         if (Math.abs(dx) > 1) p.dirX = dx >= 0 ? 1 : -1;
-      } else if (nowMs > p.waitUntil) {
+      } else if (!isManual && nowMs > p.waitUntil) {
         const home = state.houses.find((h) => String(h.telegramId) === String(p.ownerId));
         const anchorX = home ? home.posX : p.x;
         const anchorY = home ? home.posY + 60 : p.y;
@@ -930,6 +1015,18 @@
     ctx.translate(canvas.width / 2 - state.camera.x, canvas.height / 2 - state.camera.y);
 
     drawGhibliGround(t);
+
+    // Tap destination ripple marker
+    if (state.moveMarker && nowMs < state.moveMarker.until) {
+      const prog = 1 - (state.moveMarker.until - nowMs) / 1200;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(state.moveMarker.x, state.moveMarker.y, 10 + prog * 22, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(167, 243, 208, ${(1 - prog) * 0.9})`;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Y-sort obstacles, houses, and pets for Stardew Valley depth
     const drawables = [];

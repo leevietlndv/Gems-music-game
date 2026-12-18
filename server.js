@@ -12122,6 +12122,22 @@ io.on('connection', (socket) => {
     socket.join('petheaven:world');
   });
 
+  socket.on('petheaven:movePet', (payload = {}) => {
+    const ownerId = String(payload.ownerId || socket.telegramId || '').trim();
+    const petId = String(payload.petId || '').trim();
+    const tx = Math.round(Number(payload.targetX));
+    const ty = Math.round(Number(payload.targetY));
+    if (!ownerId || !PET_CATALOG_MAP.has(petId) || !Number.isFinite(tx) || !Number.isFinite(ty)) return;
+    const clampedX = Math.max(40, Math.min(PET_HEAVEN_WORLD.width - 40, tx));
+    const clampedY = Math.max(40, Math.min(PET_HEAVEN_WORLD.height - 40, ty));
+    socket.to('petheaven:world').emit('petheaven:petMoved', {
+      ownerId,
+      petId,
+      targetX: clampedX,
+      targetY: clampedY,
+    });
+  });
+
   socket.on('disconnect', (reason) => {
     console.log(`🔌 Socket disconnected: ${socket.id} | ${reason}`);
 
