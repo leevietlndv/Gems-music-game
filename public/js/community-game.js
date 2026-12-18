@@ -747,8 +747,9 @@
             : room?.phase === 'podium'
               ? net > 0 ? 'happy' : net < 0 ? 'sad' : 'idle'
               : 'idle';
+        const petLv = Math.max(1, Number(p.petLevel) || 1);
         const petHtml = p.petSpriteUrl
-          ? `<span class="gems-pet-mini" data-anim="${petAnim}" style="background-image:url('${escapeHtml(p.petSpriteUrl)}')" title="Pet đồng hành"></span>`
+          ? `<span class="gems-pet-mini lv-${petLv}" data-anim="${petAnim}" style="background-image:url('${escapeHtml(p.petSpriteUrl)}')" title="Pet Lv.${petLv}"></span>`
           : '';
         return (
           `<div class="bc-player-row${isMe ? ' is-me' : ''}">` +
@@ -1008,8 +1009,9 @@
         const topClass = item.rank >= 1 && item.rank <= 3 ? ` is-top-${item.rank}` : '';
         const topTag = item.rank >= 1 && item.rank <= 3 ? `<span class="bc-lb-top-tag">TOP ${item.rank}</span>` : '';
         const rankLabel = medals[item.rank - 1] || `#${item.rank}`;
+        const petLv = Math.max(1, Number(item.petLevel) || 1);
         const petHtml = item.petSpriteUrl
-          ? `<span class="gems-pet-mini" data-anim="idle" style="background-image:url('${escapeHtml(item.petSpriteUrl)}')" title="Pet đồng hành"></span>`
+          ? `<span class="gems-pet-mini lv-${petLv}" data-anim="idle" style="background-image:url('${escapeHtml(item.petSpriteUrl)}')" title="Pet Lv.${petLv}"></span>`
           : '';
         return (
           `<div class="bc-lb-row${topClass}${isMe ? ' is-me' : ''}">` +

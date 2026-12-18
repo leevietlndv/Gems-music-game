@@ -6,10 +6,12 @@
     tabBauCua: document.getElementById('bcTabBauCua'),
     tabCaro: document.getElementById('bcTabCaro'),
     tabTienLen: document.getElementById('bcTabTienLen'),
+    tabPetRace: document.getElementById('bcTabPetRace'),
     lobbyCountBadge: document.getElementById('caroLobbyCountBadge'),
     baucuaView: document.getElementById('baucuaGameView'),
     caroView: document.getElementById('caroGameView'),
     tienLenView: document.getElementById('tienLenGameView'),
+    petRaceView: document.getElementById('petRaceGameView'),
     lobbyView: document.getElementById('caroLobbyView'),
     tableView: document.getElementById('caroTableView'),
     createOpenBtn: document.getElementById('caroCreateOpenBtn'),
@@ -101,9 +103,14 @@
   }
 
   function setActiveGameTab(tab) {
-    state.activeTab = tab === 'caro' ? 'caro' : tab === 'tienlen' ? 'tienlen' : 'baucua';
+    state.activeTab =
+      tab === 'caro' ? 'caro'
+        : tab === 'tienlen' ? 'tienlen'
+          : tab === 'petrace' ? 'petrace'
+            : 'baucua';
     const isCaro = state.activeTab === 'caro';
     const isTienLen = state.activeTab === 'tienlen';
+    const isPetRace = state.activeTab === 'petrace';
     const isBauCua = state.activeTab === 'baucua';
 
     el.tabBauCua?.classList.toggle('is-active', isBauCua);
@@ -112,17 +119,22 @@
     el.tabCaro?.setAttribute('aria-selected', isCaro ? 'true' : 'false');
     el.tabTienLen?.classList.toggle('is-active', isTienLen);
     el.tabTienLen?.setAttribute('aria-selected', isTienLen ? 'true' : 'false');
+    el.tabPetRace?.classList.toggle('is-active', isPetRace);
+    el.tabPetRace?.setAttribute('aria-selected', isPetRace ? 'true' : 'false');
 
     if (el.baucuaView) el.baucuaView.hidden = !isBauCua;
     if (el.caroView) el.caroView.hidden = !isCaro;
     if (el.tienLenView) el.tienLenView.hidden = !isTienLen;
+    if (el.petRaceView) el.petRaceView.hidden = !isPetRace;
 
     if (el.titleLabel) {
       el.titleLabel.textContent = isCaro
         ? '❌⭕ Cờ Caro'
         : isTienLen
           ? '🃏 Tiến Lên Miền Nam'
-          : '🎲 Bầu Cua Đại Chiến';
+          : isPetRace
+            ? '🐾 Đua Pet Đại Chiến'
+            : '🎲 Bầu Cua Đại Chiến';
     }
 
     if (isCaro) {
@@ -131,6 +143,9 @@
         sock.emit('caro:getLobby');
       }
       renderCaro();
+    }
+    if (isPetRace) {
+      window.dispatchEvent(new CustomEvent('gems-petrace-tab-active'));
     }
 
     window.dispatchEvent(new CustomEvent('gems-subgame-tab-changed', {
@@ -499,6 +514,7 @@
     el.tabBauCua?.addEventListener('click', () => setActiveGameTab('baucua'));
     el.tabCaro?.addEventListener('click', () => setActiveGameTab('caro'));
     el.tabTienLen?.addEventListener('click', () => setActiveGameTab('tienlen'));
+    el.tabPetRace?.addEventListener('click', () => setActiveGameTab('petrace'));
 
     el.createOpenBtn?.addEventListener('click', openCreateModal);
     el.createCloseBtn?.addEventListener('click', closeCreateModal);

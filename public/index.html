@@ -647,6 +647,10 @@
           <span>Tiến Lên</span>
           <span id="tlLobbyCountBadge" class="bc-debt-badge" hidden>0</span>
         </button>
+        <button id="bcTabPetRace" class="bc-game-tab" type="button" role="tab" aria-selected="false">
+          <span class="bc-game-tab-icon" aria-hidden="true">🐾</span>
+          <span>Đua Pet</span>
+        </button>
       </div>
 
       <div id="bcToastBox" class="bc-toast-box" hidden role="status" aria-live="polite"></div>
@@ -950,6 +954,33 @@
             <button type="button" id="caroCreateCancelBtn" class="bc-mini-btn">Huỷ</button>
             <button type="button" id="caroCreateSubmitBtn" class="bc-primary-btn">➕ Tạo bàn ngay</button>
           </div>
+        </div>
+      </div>
+
+      <div id="petRaceGameView" class="petrace-view" hidden>
+        <div class="petrace-topbar">
+          <span id="prRaceBadge" class="bc-round-pill">🐾 Lượt đua #1 · Đặt cược</span>
+          <span id="prTimerBadge" class="bc-timer-hero caro-turn-timer" hidden>⏱ 20s</span>
+          <button id="prStartNowBtn" class="bc-mini-btn admin-only" type="button" hidden>🏁 Xuất phát ngay</button>
+        </div>
+
+        <div id="prTrackBox" class="petrace-track" aria-label="Đường đua Pet 4 làn"></div>
+
+        <div id="prResultBanner" class="caro-status-text">Chọn chip bên dưới rồi chạm Pet bạn tin sẽ về Nhất (ăn x3.5 · +10% nếu đang trang bị Pet đó)!</div>
+
+        <div id="prBetGrid" class="petrace-bet-grid"></div>
+
+        <div class="bc-chip-tray" id="prChipTray">
+          <button type="button" class="bc-chip-btn is-selected" data-pr-chip="50">50</button>
+          <button type="button" class="bc-chip-btn" data-pr-chip="100">100</button>
+          <button type="button" class="bc-chip-btn" data-pr-chip="200">200</button>
+          <button type="button" class="bc-chip-btn" data-pr-chip="500">500</button>
+          <button type="button" id="prClearBetsBtn" class="bc-clear-btn" disabled>↩ Hoàn cược</button>
+        </div>
+
+        <div class="bc-history-section">
+          <span class="bc-section-label">Quán quân gần nhất:</span>
+          <div id="prHistoryRow" class="bc-history-row"><span class="bc-muted">Chưa có lượt đua nào</span></div>
         </div>
       </div>
 
@@ -1345,6 +1376,7 @@
   <script defer src="/js/community-game.js"></script>
   <script defer src="/js/caro-game.js"></script>
   <script defer src="/js/tienlen-game.js"></script>
+  <script defer src="/js/pet-race.js"></script>
   <!-- Logic chính của GEMS Radio -->
   <script type="module" src="/js/app.js"></script>
 </body>

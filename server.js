@@ -500,9 +500,15 @@ async function initDatabase() {
       telegram_id TEXT NOT NULL,
       pet_id TEXT NOT NULL,
       is_equipped BOOLEAN NOT NULL DEFAULT FALSE,
+      level INTEGER NOT NULL DEFAULT 1,
       purchased_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
       PRIMARY KEY (telegram_id, pet_id)
     )
+  `);
+
+  await pool.query(`
+    ALTER TABLE user_pets
+    ADD COLUMN IF NOT EXISTS level INTEGER NOT NULL DEFAULT 1
   `);
 
   await pool.query(`
@@ -3695,7 +3701,8 @@ async function fetchTelegramUserProfiles(telegramIds) {
       u.avatar_key AS "avatarKey",
       COALESCE(w.balance, $2) AS balance,
       COALESCE(w.matches_won, 0) AS "matchesWon",
-      up.pet_id AS "equippedPetId"
+      up.pet_id AS "equippedPetId",
+      COALESCE(up.level, 1) AS "equippedPetLevel"
     FROM users u
     LEFT JOIN game_wallets w ON w.telegram_id = u.telegram_id
     LEFT JOIN user_pets up ON up.telegram_id = u.telegram_id AND up.is_equipped = TRUE
@@ -3718,6 +3725,7 @@ async function fetchTelegramUserProfiles(telegramIds) {
       avatarUrl,
       petSpriteUrl: equippedPet?.spriteUrl || null,
       petName: equippedPet?.name || null,
+      petLevel: equippedPet ? Math.max(1, Number(row.equippedPetLevel) || 1) : 1,
       balance: Math.max(0, Number(row.balance) || 0),
       matchesWon: Number(row.matchesWon) || 0
     });
@@ -3764,12 +3772,14 @@ function buildBauCuaPublicRoomPayload(profilesMap) {
       if (profile?.name) p.name = profile.name;
       if (profile?.avatarUrl !== undefined) p.avatarUrl = profile.avatarUrl;
       if (profile?.petSpriteUrl !== undefined) p.petSpriteUrl = profile.petSpriteUrl;
+      if (profile?.petLevel !== undefined) p.petLevel = profile.petLevel;
       return {
         slot: index + 1,
         telegramId: p.telegramId,
         name: p.name,
         avatarUrl: p.avatarUrl || null,
         petSpriteUrl: p.petSpriteUrl || null,
+        petLevel: p.petLevel || 1,
         balance,
         netProfit: Number(p.netProfit) || 0,
         lastRoundNet: Number(p.lastRoundNet) || 0,
@@ -4505,7 +4515,8 @@ async function handleBauCuaGetLeaderboard(socket) {
       u.first_name AS "firstName",
       u.last_name AS "lastName",
       u.avatar_key AS "avatarKey",
-      up.pet_id AS "equippedPetId"
+      up.pet_id AS "equippedPetId",
+      COALESCE(up.level, 1) AS "equippedPetLevel"
     FROM game_wallets w
     LEFT JOIN users u ON u.telegram_id = w.telegram_id
     LEFT JOIN user_pets up ON up.telegram_id = w.telegram_id AND up.is_equipped = TRUE
@@ -4528,6 +4539,7 @@ async function handleBauCuaGetLeaderboard(socket) {
       name,
       avatarUrl,
       petSpriteUrl: equippedPet?.spriteUrl || null,
+      petLevel: equippedPet ? Math.max(1, Number(row.equippedPetLevel) || 1) : 1,
       balance: Math.max(0, Number(row.balance) || 0),
       matchesWon: Number(row.matchesWon) || 0,
     };
@@ -5633,6 +5645,7 @@ async function handleBauCuaSetEnabled(socket, payload = {}) {
 
     await refundAndResetAllCaroTables();
     await refundAndResetTienLenRoom();
+    await refundAndResetPetRaceRoom();
     await broadcastBauCuaRoomState();
   }
 
@@ -7664,25 +7677,54 @@ const PET_CATALOG = [
     price: 4000,
     rarity: 'rare', // common | rare | epic | legendary
     spriteUrl: '/img/pets/lucky-cat.webp',
+  },
+  {
+    id: 'axolotl',
+    name: 'Kỳ Nhông Hồng',
+    description: 'Bé kỳ nhông nước hồng phấn siêu đáng yêu, luôn cười tươi cổ vũ bạn mỗi ván đấu.',
+    price: 5000,
+    rarity: 'rare',
+    spriteUrl: '/img/pets/axolotl.webp',
+  },
+  {
+    id: 'banana_cat',
+    name: 'Mèo Chuối',
+    description: 'Mèo mướp mặc áo chuối vàng tinh nghịch, chuyên mang năng lượng vui vẻ tới bàn chơi.',
+    price: 6000,
+    rarity: 'epic',
+    spriteUrl: '/img/pets/banana-cat.webp',
+  },
+  {
+    id: 'wukong_monkey',
+    name: 'Ngộ Không Mini',
+    description: 'Đại Thánh nhí đội kim cô lấp lánh, biểu cảm cực lầy và khí chất bất bại.',
+    price: 8000,
+    rarity: 'legendary',
+    spriteUrl: '/img/pets/wukong-monkey.webp',
   }
 ];
 const PET_CATALOG_MAP = new Map(PET_CATALOG.map(p => [p.id, p]));
+
+const PET_MAX_LEVEL = 5;
+const PET_UPGRADE_COSTS = { 1: 2000, 2: 4000, 3: 7000, 4: 12000 };
 
 async function getUserPetShopState(telegramId) {
   const id = String(telegramId || '').trim();
   const wallet = await ensureGameWallet(id);
   const ownedRes = await pool.query(`
-    SELECT pet_id AS "petId", is_equipped AS "isEquipped", purchased_at AS "purchasedAt"
+    SELECT pet_id AS "petId", is_equipped AS "isEquipped", COALESCE(level, 1) AS level, purchased_at AS "purchasedAt"
     FROM user_pets
     WHERE telegram_id = $1
     ORDER BY purchased_at ASC
   `, [id]);
 
   const ownedPetIds = [];
+  const petLevels = {};
   let equippedPetId = null;
   for (const row of ownedRes.rows) {
     if (!PET_CATALOG_MAP.has(row.petId)) continue;
     ownedPetIds.push(row.petId);
+    petLevels[row.petId] = Math.max(1, Math.min(PET_MAX_LEVEL, Number(row.level) || 1));
     if (row.isEquipped) equippedPetId = row.petId;
   }
 
@@ -7690,6 +7732,9 @@ async function getUserPetShopState(telegramId) {
     balance: wallet.balance,
     catalog: PET_CATALOG,
     ownedPetIds,
+    petLevels,
+    upgradeCosts: PET_UPGRADE_COSTS,
+    maxLevel: PET_MAX_LEVEL,
     equippedPetId,
   };
 }
@@ -7835,6 +7880,424 @@ app.post('/api/pet-shop/equip', async (req, res) => {
     client.release();
   }
 });
+
+app.post('/api/pet-shop/upgrade', async (req, res) => {
+  const auth = validateTelegramInitData(req.body?.initData || '');
+  if (!auth.valid) {
+    return res.status(401).json({ success: false, message: `Xác thực Telegram thất bại: ${auth.message}` });
+  }
+  const telegramId = String(auth.user.id);
+  const petId = String(req.body?.petId || '').trim();
+  const pet = PET_CATALOG_MAP.get(petId);
+  if (!pet) {
+    return res.status(404).json({ success: false, message: 'Pet không tồn tại.' });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await ensureGameWallet(telegramId, client);
+
+    const petRes = await client.query(
+      'SELECT COALESCE(level, 1) AS level FROM user_pets WHERE telegram_id = $1 AND pet_id = $2 FOR UPDATE',
+      [telegramId, petId]
+    );
+    if (petRes.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ success: false, message: 'Bạn chưa sở hữu Pet này!' });
+    }
+    const currentLevel = Math.max(1, Number(petRes.rows[0].level) || 1);
+    if (currentLevel >= PET_MAX_LEVEL) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ success: false, message: `${pet.name} đã đạt cấp tối đa (Lv.${PET_MAX_LEVEL})!` });
+    }
+    const cost = PET_UPGRADE_COSTS[currentLevel] || 12000;
+    const debit = await client.query(`
+      UPDATE game_wallets
+      SET balance = balance - $2, updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1 AND balance >= $2
+      RETURNING balance, matches_won AS "matchesWon"
+    `, [telegramId, cost]);
+
+    if (debit.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        success: false,
+        message: `Ví bạn không đủ ${formatCoinVi(cost)} Xu để nâng cấp ${pet.name} lên Lv.${currentLevel + 1}!`
+      });
+    }
+
+    const nextLevel = currentLevel + 1;
+    await client.query(
+      'UPDATE user_pets SET level = $3 WHERE telegram_id = $1 AND pet_id = $2',
+      [telegramId, petId, nextLevel]
+    );
+    await client.query('COMMIT');
+
+    const newBalance = Math.max(0, Number(debit.rows[0]?.balance) || 0);
+    io.to(`myplaylist:${telegramId}`).emit('baucua:wallet', {
+      telegramId,
+      balance: newBalance,
+      matchesWon: Number(debit.rows[0]?.matchesWon) || 0
+    });
+
+    const state = await getUserPetShopState(telegramId);
+    return res.json({
+      success: true,
+      message: `✨ Đã nâng cấp ${pet.name} lên Lv.${nextLevel}!`,
+      ...state,
+    });
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    console.error('❌ Lỗi nâng cấp Pet:', error);
+    return res.status(500).json({ success: false, message: 'Không thể nâng cấp Pet lúc này.' });
+  } finally {
+    client.release();
+  }
+});
+
+// ==================== PET RACE PHASE 4 (ĐUA PET CỘNG ĐỒNG) ====================
+const PETRACE_BET_DURATION_MS = 20 * 1000;
+const PETRACE_TICK_MS = 250;
+const PETRACE_FINISH_HOLD_MS = 7000;
+const PETRACE_PAYOUT_MULTIPLIER = 3.5;
+const PETRACE_OWNER_BONUS_RATE = 0.1; // +10% nếu đang sở hữu & trang bị đúng Pet về Nhất
+const PETRACE_ALLOWED_CHIPS = new Set([50, 100, 200, 500]);
+
+let petRaceMutationQueue = Promise.resolve();
+function enqueuePetRaceMutation(task) {
+  const run = petRaceMutationQueue.then(task, task);
+  petRaceMutationQueue = run.catch(() => {});
+  return run;
+}
+
+const petRaceRoom = {
+  phase: 'betting', // betting | racing | finished
+  raceNumber: 1,
+  phaseEndsAt: null,
+  timer: null,
+  tickInterval: null,
+  racers: PET_CATALOG.map((p) => ({
+    petId: p.id,
+    name: p.name,
+    spriteUrl: p.spriteUrl,
+    progress: 0,
+    effect: null, // 'boost' | 'slip' | 'fire' | null
+    effectTicks: 0,
+    finishRank: null,
+  })),
+  bets: new Map(), // telegramId -> { name, pets: { [petId]: amount } }
+  winnerPetId: null,
+  history: [], // [{ raceNumber, winnerPetId, winnerName }]
+  lastPayouts: [], // [{ telegramId, name, payout, bonus }]
+};
+
+function clearPetRaceTimers() {
+  if (petRaceRoom.timer) {
+    clearTimeout(petRaceRoom.timer);
+    petRaceRoom.timer = null;
+  }
+  if (petRaceRoom.tickInterval) {
+    clearInterval(petRaceRoom.tickInterval);
+    petRaceRoom.tickInterval = null;
+  }
+  petRaceRoom.phaseEndsAt = null;
+}
+
+function getPetRaceTotals() {
+  const totals = {};
+  for (const r of petRaceRoom.racers) totals[r.petId] = 0;
+  for (const entry of petRaceRoom.bets.values()) {
+    for (const [petId, amt] of Object.entries(entry.pets || {})) {
+      if (petId in totals) totals[petId] += Number(amt) || 0;
+    }
+  }
+  return totals;
+}
+
+function buildPetRaceStatePayload(forTelegramId = null) {
+  const myBets = forTelegramId && petRaceRoom.bets.has(forTelegramId)
+    ? { ...petRaceRoom.bets.get(forTelegramId).pets }
+    : {};
+  return {
+    phase: petRaceRoom.phase,
+    raceNumber: petRaceRoom.raceNumber,
+    phaseEndsAt: petRaceRoom.phaseEndsAt,
+    serverNow: Date.now(),
+    racers: petRaceRoom.racers.map((r) => ({ ...r })),
+    poolTotals: getPetRaceTotals(),
+    bettorCount: petRaceRoom.bets.size,
+    winnerPetId: petRaceRoom.winnerPetId,
+    history: [...petRaceRoom.history],
+    lastPayouts: [...petRaceRoom.lastPayouts],
+    myBets,
+  };
+}
+
+function broadcastPetRaceState() {
+  io.to(COMMUNITY_CHAT_ROOM).emit('petrace:state', buildPetRaceStatePayload(null));
+  for (const telegramId of petRaceRoom.bets.keys()) {
+    io.to(`myplaylist:${telegramId}`).emit('petrace:myBets', {
+      pets: { ...petRaceRoom.bets.get(telegramId).pets }
+    });
+  }
+}
+
+function resetPetRaceToBetting() {
+  clearPetRaceTimers();
+  petRaceRoom.phase = 'betting';
+  petRaceRoom.winnerPetId = null;
+  petRaceRoom.lastPayouts = [];
+  petRaceRoom.bets.clear();
+  petRaceRoom.racers = PET_CATALOG.map((p) => ({
+    petId: p.id,
+    name: p.name,
+    spriteUrl: p.spriteUrl,
+    progress: 0,
+    effect: null,
+    effectTicks: 0,
+    finishRank: null,
+  }));
+  broadcastPetRaceState();
+}
+
+function startPetRaceCountdownIfNeeded() {
+  if (petRaceRoom.phase !== 'betting' || petRaceRoom.timer) return;
+  petRaceRoom.phaseEndsAt = Date.now() + PETRACE_BET_DURATION_MS;
+  petRaceRoom.timer = setTimeout(() => {
+    petRaceRoom.timer = null;
+    enqueuePetRaceMutation(() => beginPetRaceRun()).catch(err => console.error('❌ PetRace start error:', err));
+  }, PETRACE_BET_DURATION_MS);
+}
+
+async function beginPetRaceRun() {
+  if (petRaceRoom.phase !== 'betting') return;
+  clearPetRaceTimers();
+  petRaceRoom.phase = 'racing';
+  petRaceRoom.winnerPetId = null;
+  petRaceRoom.lastPayouts = [];
+  for (const r of petRaceRoom.racers) {
+    r.progress = 0;
+    r.effect = null;
+    r.effectTicks = 0;
+    r.finishRank = null;
+  }
+  broadcastPetRaceState();
+
+  petRaceRoom.tickInterval = setInterval(() => {
+    enqueuePetRaceMutation(() => stepPetRaceTick()).catch(err => console.error('❌ PetRace tick error:', err));
+  }, PETRACE_TICK_MS);
+}
+
+async function stepPetRaceTick() {
+  if (petRaceRoom.phase !== 'racing') return;
+
+  let winner = null;
+  for (const r of petRaceRoom.racers) {
+    if (r.effectTicks > 0) {
+      r.effectTicks -= 1;
+      if (r.effectTicks === 0) r.effect = null;
+    }
+
+    let step = 1.6 + crypto.randomInt(0, 24) / 10; // 1.6% -> 3.9%
+    const roll = crypto.randomInt(0, 100);
+    if (roll < 7) {
+      r.effect = 'boost';
+      r.effectTicks = 3;
+      step += 3.2;
+    } else if (roll < 12) {
+      r.effect = 'slip';
+      r.effectTicks = 3;
+      step = Math.max(-1.2, step - 3.6);
+    } else if (roll < 16 && r.progress >= 45) {
+      r.effect = 'fire';
+      r.effectTicks = 3;
+      step += 4.5;
+    }
+
+    r.progress = Math.max(0, Math.min(100, Number((r.progress + step).toFixed(1))));
+    if (r.progress >= 100 && (!winner || r.progress > winner.progress)) {
+      winner = r;
+    }
+  }
+
+  if (winner) {
+    await finishPetRace(winner);
+    return;
+  }
+
+  broadcastPetRaceState();
+}
+
+async function finishPetRace(winnerRacer) {
+  clearPetRaceTimers();
+  petRaceRoom.phase = 'finished';
+  petRaceRoom.winnerPetId = winnerRacer.petId;
+
+  const sorted = [...petRaceRoom.racers].sort((a, b) => b.progress - a.progress);
+  sorted.forEach((r, idx) => { r.finishRank = idx + 1; });
+
+  petRaceRoom.history.unshift({
+    raceNumber: petRaceRoom.raceNumber,
+    winnerPetId: winnerRacer.petId,
+    winnerName: winnerRacer.name,
+  });
+  if (petRaceRoom.history.length > 6) petRaceRoom.history.length = 6;
+
+  // Kiểm tra ai đang sở hữu & trang bị đúng Pet về Nhất để cộng bonus +10%
+  const bettorIds = Array.from(petRaceRoom.bets.keys());
+  const equippedSet = new Set();
+  if (bettorIds.length > 0) {
+    const eqRes = await pool.query(`
+      SELECT telegram_id AS "telegramId"
+      FROM user_pets
+      WHERE telegram_id = ANY($1::text[]) AND pet_id = $2 AND is_equipped = TRUE
+    `, [bettorIds, winnerRacer.petId]);
+    for (const row of eqRes.rows) equippedSet.add(String(row.telegramId));
+  }
+
+  const payouts = [];
+  for (const [telegramId, entry] of petRaceRoom.bets.entries()) {
+    const winStake = Number(entry.pets?.[winnerRacer.petId] || 0);
+    if (winStake <= 0) continue;
+    const basePayout = Math.floor(winStake * PETRACE_PAYOUT_MULTIPLIER);
+    const hasBonus = equippedSet.has(telegramId);
+    const bonus = hasBonus ? Math.floor(basePayout * PETRACE_OWNER_BONUS_RATE) : 0;
+    const totalPayout = basePayout + bonus;
+
+    await ensureGameWallet(telegramId);
+    const creditRes = await pool.query(`
+      UPDATE game_wallets
+      SET balance = balance + $2, total_won = total_won + $3, updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1
+      RETURNING balance, matches_won AS "matchesWon"
+    `, [telegramId, totalPayout, Math.max(0, totalPayout - winStake)]);
+
+    const newBal = Math.max(0, Number(creditRes.rows[0]?.balance) || 0);
+    io.to(`myplaylist:${telegramId}`).emit('baucua:wallet', {
+      telegramId,
+      balance: newBal,
+      matchesWon: Number(creditRes.rows[0]?.matchesWon) || 0
+    });
+    io.to(`myplaylist:${telegramId}`).emit('baucua:toast', {
+      type: 'success',
+      message: bonus > 0
+        ? `🏆 ${winnerRacer.name} về Nhất! Nhận +${formatCoinVi(totalPayout)} Xu (gồm +${formatCoinVi(bonus)} Xu thưởng chủ Pet)!`
+        : `🏆 ${winnerRacer.name} về Nhất! Bạn nhận được +${formatCoinVi(totalPayout)} Xu!`
+    });
+
+    payouts.push({ telegramId, name: entry.name, payout: totalPayout, bonus });
+  }
+
+  petRaceRoom.lastPayouts = payouts;
+  broadcastPetRaceState();
+
+  petRaceRoom.timer = setTimeout(() => {
+    petRaceRoom.timer = null;
+    enqueuePetRaceMutation(async () => {
+      petRaceRoom.raceNumber += 1;
+      resetPetRaceToBetting();
+    }).catch(() => {});
+  }, PETRACE_FINISH_HOLD_MS);
+}
+
+async function handlePetRacePlaceBet(socket, payload = {}) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId) return;
+  if (!bauCuaGameEnabled) {
+    socket.emit('baucua:error', { message: '🔒 Game hiện đang tạm khóa bởi Owner.' });
+    return;
+  }
+  if (petRaceRoom.phase !== 'betting') {
+    socket.emit('baucua:error', { message: 'Đang đua rồi, vui lòng chờ lượt sau!' });
+    return;
+  }
+
+  const petId = String(payload.petId || '').trim();
+  const amount = Number.parseInt(payload.amount, 10);
+  if (!PET_CATALOG_MAP.has(petId) || !PETRACE_ALLOWED_CHIPS.has(amount)) {
+    socket.emit('baucua:error', { message: 'Lựa chọn Pet hoặc mức chip không hợp lệ.' });
+    return;
+  }
+
+  await ensureGameWallet(telegramId);
+  const debit = await pool.query(`
+    UPDATE game_wallets
+    SET balance = balance - $2, updated_at = CURRENT_TIMESTAMP
+    WHERE telegram_id = $1 AND balance >= $2
+    RETURNING balance, matches_won AS "matchesWon"
+  `, [telegramId, amount]);
+
+  if (debit.rowCount === 0) {
+    socket.emit('baucua:error', { message: `Không đủ ${formatCoinVi(amount)} Xu để đặt cược!` });
+    return;
+  }
+
+  const newBal = Math.max(0, Number(debit.rows[0]?.balance) || 0);
+  io.to(`myplaylist:${telegramId}`).emit('baucua:wallet', {
+    telegramId,
+    balance: newBal,
+    matchesWon: Number(debit.rows[0]?.matchesWon) || 0
+  });
+
+  if (!petRaceRoom.bets.has(telegramId)) {
+    const name = onlineUsers.get(telegramId)?.name || 'Người chơi';
+    petRaceRoom.bets.set(telegramId, { name, pets: {} });
+  }
+  const entry = petRaceRoom.bets.get(telegramId);
+  entry.pets[petId] = (Number(entry.pets[petId]) || 0) + amount;
+
+  startPetRaceCountdownIfNeeded();
+  broadcastPetRaceState();
+}
+
+async function handlePetRaceClearBets(socket) {
+  const telegramId = String(socket.telegramId || '');
+  if (!telegramId || petRaceRoom.phase !== 'betting') return;
+  const entry = petRaceRoom.bets.get(telegramId);
+  if (!entry) return;
+  const refund = Object.values(entry.pets || {}).reduce((s, v) => s + (Number(v) || 0), 0);
+  petRaceRoom.bets.delete(telegramId);
+
+  if (refund > 0) {
+    const credit = await pool.query(`
+      UPDATE game_wallets
+      SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1
+      RETURNING balance, matches_won AS "matchesWon"
+    `, [telegramId, refund]);
+    io.to(`myplaylist:${telegramId}`).emit('baucua:wallet', {
+      telegramId,
+      balance: Math.max(0, Number(credit.rows[0]?.balance) || 0),
+      matchesWon: Number(credit.rows[0]?.matchesWon) || 0
+    });
+  }
+
+  io.to(`myplaylist:${telegramId}`).emit('petrace:myBets', { pets: {} });
+  broadcastPetRaceState();
+}
+
+async function refundAndResetPetRaceRoom() {
+  clearPetRaceTimers();
+  for (const [telegramId, entry] of petRaceRoom.bets.entries()) {
+    const refund = Object.values(entry.pets || {}).reduce((s, v) => s + (Number(v) || 0), 0);
+    if (refund > 0) {
+      const credit = await pool.query(`
+        UPDATE game_wallets
+        SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP
+        WHERE telegram_id = $1
+        RETURNING balance, matches_won AS "matchesWon"
+      `, [telegramId, refund]);
+      io.to(`myplaylist:${telegramId}`).emit('baucua:wallet', {
+        telegramId,
+        balance: Math.max(0, Number(credit.rows[0]?.balance) || 0),
+        matchesWon: Number(credit.rows[0]?.matchesWon) || 0
+      });
+    }
+    io.to(`myplaylist:${telegramId}`).emit('petrace:myBets', { pets: {} });
+  }
+  resetPetRaceToBetting();
+}
 
 // ==================== THEME SYSTEM PHASE 3C ====================
 // Telegram ID luôn được lấy từ initData đã xác minh, không nhận ID từ client.
@@ -10811,6 +11274,39 @@ io.on('connection', (socket) => {
     enqueueTienLenMutation(() => handleTienLenPass(socket)).catch(error => {
       console.error('❌ Tiến Lên pass error:', error);
       socket.emit('baucua:error', { message: 'Không thể bỏ lượt lúc này.' });
+    });
+  });
+
+  // ==================== PET RACE PHASE 4 ====================
+  socket.on('petrace:getState', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    socket.emit('petrace:state', buildPetRaceStatePayload(String(socket.telegramId)));
+  });
+
+  socket.on('petrace:placeBet', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueuePetRaceMutation(() => handlePetRacePlaceBet(socket, payload)).catch(error => {
+      console.error('❌ PetRace placeBet error:', error);
+      socket.emit('baucua:error', { message: 'Không thể đặt cược Đua Pet lúc này.' });
+    });
+  });
+
+  socket.on('petrace:clearBets', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    enqueuePetRaceMutation(() => handlePetRaceClearBets(socket)).catch(error => {
+      console.error('❌ PetRace clearBets error:', error);
+      socket.emit('baucua:error', { message: 'Không thể hoàn cược Đua Pet lúc này.' });
+    });
+  });
+
+  socket.on('petrace:startNow', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    if (socket.isAdmin !== true && socket.adminRole !== 'owner') {
+      socket.emit('baucua:error', { message: 'Chỉ Admin/Owner mới có thể bấm Xuất phát ngay!' });
+      return;
+    }
+    enqueuePetRaceMutation(() => beginPetRaceRun()).catch(error => {
+      console.error('❌ PetRace startNow error:', error);
     });
   });
 

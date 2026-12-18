@@ -1,0 +1,233 @@
+(() => {
+  'use strict';
+
+  const el = {
+    view: document.getElementById('petRaceGameView'),
+    raceBadge: document.getElementById('prRaceBadge'),
+    timerBadge: document.getElementById('prTimerBadge'),
+    startNowBtn: document.getElementById('prStartNowBtn'),
+    trackBox: document.getElementById('prTrackBox'),
+    resultBanner: document.getElementById('prResultBanner'),
+    betGrid: document.getElementById('prBetGrid'),
+    chipTray: document.getElementById('prChipTray'),
+    clearBetsBtn: document.getElementById('prClearBetsBtn'),
+    historyRow: document.getElementById('prHistoryRow'),
+  };
+
+  if (!el.view || !el.trackBox || !el.betGrid) return;
+
+  const state = {
+    selectedChip: 50,
+    race: null,
+    myBets: {},
+    serverOffsetMs: 0,
+    boundSocket: null,
+    timerInterval: null,
+  };
+
+  function bridge() {
+    return window.GemsGameBridge || null;
+  }
+
+  function escapeHtml(text) {
+    return String(text ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatNumber(n) {
+    const val = Number(n);
+    return Number.isFinite(val) ? val.toLocaleString('vi-VN') : '0';
+  }
+
+  function updateTimer() {
+    if (!el.timerBadge) return;
+    const race = state.race;
+    if (!race || race.phase !== 'betting' || !race.phaseEndsAt) {
+      el.timerBadge.hidden = true;
+      return;
+    }
+    const serverNow = Date.now() + state.serverOffsetMs;
+    const sec = Math.max(0, Math.ceil((Number(race.phaseEndsAt) - serverNow) / 1000));
+    el.timerBadge.textContent = `⏱ ${sec}s`;
+    el.timerBadge.hidden = false;
+  }
+
+  function syncTimerLoop() {
+    if (state.timerInterval) {
+      clearInterval(state.timerInterval);
+      state.timerInterval = null;
+    }
+    updateTimer();
+    if (state.race?.phase === 'betting' && state.race?.phaseEndsAt) {
+      state.timerInterval = setInterval(updateTimer, 250);
+    }
+  }
+
+  function renderRace() {
+    const race = state.race;
+    if (!race) return;
+
+    const b = bridge();
+    const isAuth = b?.isAuthenticated?.() === true;
+    const isAdminOrOwner = b?.isAdmin?.() === true || b?.isOwner?.() === true;
+    const racers = Array.isArray(race.racers) ? race.racers : [];
+
+    if (el.raceBadge) {
+      const phaseText =
+        race.phase === 'racing' ? 'Đang đua!' : race.phase === 'finished' ? 'Về đích!' : 'Đặt cược';
+      el.raceBadge.textContent = `🐾 Lượt đua #${race.raceNumber} · ${phaseText}`;
+    }
+    if (el.startNowBtn) {
+      el.startNowBtn.hidden = !(isAdminOrOwner && race.phase === 'betting');
+    }
+
+    el.trackBox.innerHTML = racers
+      .map((r) => {
+        const isWinner = race.phase === 'finished' && race.winnerPetId === r.petId;
+        let anim = 'idle';
+        if (race.phase === 'racing') {
+          anim = r.effect === 'slip' ? 'sad' : 'walk';
+        } else if (race.phase === 'finished') {
+          anim = isWinner ? 'happy' : 'sad';
+        }
+        const fxIcon =
+          r.effect === 'boost' ? '⚡' : r.effect === 'slip' ? '🍌' : r.effect === 'fire' ? '🔥' : '';
+        const leftPct = Math.max(2, Math.min(84, (Number(r.progress || 0) / 100) * 82 + 2));
+        return (
+          `<div class="petrace-lane${isWinner ? ' is-winner' : ''}">` +
+          `<span class="petrace-lane-label">${escapeHtml(r.name)}${isWinner ? ' 🏆' : ''}</span>` +
+          `<div class="petrace-finish-line"></div>` +
+          `<div class="petrace-runner" style="left:${leftPct.toFixed(1)}%">` +
+          `<span class="gems-pet-mini" data-anim="${anim}" style="background-image:url('${escapeHtml(r.spriteUrl)}')"></span>` +
+          (fxIcon ? `<span class="petrace-fx">${fxIcon}</span>` : '') +
+          `</div>` +
+          `</div>`
+        );
+      })
+      .join('');
+
+    if (el.resultBanner) {
+      if (race.phase === 'betting') {
+        el.resultBanner.textContent =
+          `Chọn chip (${state.selectedChip} Xu) rồi chạm Pet để đặt cược (ăn x3.5 · +10% nếu đang trang bị Pet đó)!`;
+      } else if (race.phase === 'racing') {
+        el.resultBanner.textContent = '🏁 Các Pet đang tăng tốc về đích! Cổ vũ nào!';
+      } else if (race.phase === 'finished') {
+        const winRacer = racers.find((r) => r.petId === race.winnerPetId);
+        el.resultBanner.textContent = winRacer
+          ? `🏆 ${winRacer.name} đã về Nhất lượt #${race.raceNumber}! Chuẩn bị lượt đua mới...`
+          : '🏁 Kết thúc lượt đua!';
+      }
+    }
+
+    const totals = race.poolTotals || {};
+    const canBet = isAuth && race.phase === 'betting';
+    el.betGrid.innerHTML = racers
+      .map((r) => {
+        const myAmt = Number(state.myBets[r.petId] || 0);
+        const totalAmt = Number(totals[r.petId] || 0);
+        return (
+          `<button type="button" class="petrace-bet-card${myAmt > 0 ? ' has-mybet' : ''}" data-pr-pet="${escapeHtml(r.petId)}" ${canBet ? '' : 'disabled'}>` +
+          `<span class="gems-pet-mini" data-anim="idle" style="background-image:url('${escapeHtml(r.spriteUrl)}')"></span>` +
+          `<div class="petrace-bet-info">` +
+          `<div class="petrace-bet-name">${escapeHtml(r.name)}</div>` +
+          `<div class="petrace-bet-sub">Tổng: ${formatNumber(totalAmt)}${myAmt > 0 ? ` · Của bạn: ${formatNumber(myAmt)}` : ''}</div>` +
+          `</div>` +
+          `</button>`
+        );
+      })
+      .join('');
+
+    const totalMyBet = Object.values(state.myBets || {}).reduce((s, v) => s + (Number(v) || 0), 0);
+    if (el.clearBetsBtn) {
+      el.clearBetsBtn.disabled = !(canBet && totalMyBet > 0);
+    }
+
+    if (el.historyRow) {
+      const hist = Array.isArray(race.history) ? race.history : [];
+      el.historyRow.innerHTML = hist.length
+        ? hist.map((h) => `<span class="bc-history-pill">#${h.raceNumber}: ${escapeHtml(h.winnerName)}</span>`).join('')
+        : '<span class="bc-muted">Chưa có lượt đua nào</span>';
+    }
+
+    syncTimerLoop();
+  }
+
+  function bindSocketEvents() {
+    const sock = bridge()?.getSocket?.();
+    if (!sock || state.boundSocket === sock) return;
+    state.boundSocket = sock;
+
+    sock.on('petrace:state', (payload) => {
+      if (!payload) return;
+      state.race = payload;
+      if (Number.isFinite(Number(payload.serverNow))) {
+        state.serverOffsetMs = Number(payload.serverNow) - Date.now();
+      }
+      if (payload.myBets && typeof payload.myBets === 'object' && Object.keys(payload.myBets).length > 0) {
+        state.myBets = { ...payload.myBets };
+      } else if (payload.phase === 'betting' && Number(payload.bettorCount || 0) === 0) {
+        state.myBets = {};
+      }
+      renderRace();
+    });
+
+    sock.on('petrace:myBets', (payload) => {
+      state.myBets = payload?.pets && typeof payload.pets === 'object' ? { ...payload.pets } : {};
+      renderRace();
+    });
+  }
+
+  function wireUIEvents() {
+    el.chipTray?.addEventListener('click', (evt) => {
+      const btn = evt.target.closest('[data-pr-chip]');
+      if (!btn) return;
+      const val = Number(btn.getAttribute('data-pr-chip') || 50);
+      state.selectedChip = val;
+      el.chipTray.querySelectorAll('[data-pr-chip]').forEach((b) => {
+        b.classList.toggle('is-selected', Number(b.getAttribute('data-pr-chip')) === val);
+      });
+      renderRace();
+    });
+
+    el.betGrid?.addEventListener('click', (evt) => {
+      const card = evt.target.closest('[data-pr-pet]');
+      if (!card || card.disabled) return;
+      const petId = card.getAttribute('data-pr-pet');
+      const sock = bridge()?.getSocket?.();
+      if (sock?.connected && petId) {
+        sock.emit('petrace:placeBet', { petId, amount: state.selectedChip });
+      }
+    });
+
+    el.clearBetsBtn?.addEventListener('click', () => {
+      bridge()?.getSocket?.()?.emit('petrace:clearBets');
+    });
+
+    el.startNowBtn?.addEventListener('click', () => {
+      bridge()?.getSocket?.()?.emit('petrace:startNow');
+    });
+
+    window.addEventListener('gems-petrace-tab-active', () => {
+      const sock = bridge()?.getSocket?.();
+      if (sock?.connected && bridge()?.isAuthenticated?.()) {
+        sock.emit('petrace:getState');
+      }
+    });
+
+    window.addEventListener('gems-game-bridge-ready', bindSocketEvents);
+    window.addEventListener('gems-game-auth-updated', (evt) => {
+      bindSocketEvents();
+      if (evt?.detail?.authenticated) {
+        bridge()?.getSocket?.()?.emit('petrace:getState');
+      }
+    });
+  }
+
+  wireUIEvents();
+  bindSocketEvents();
+})();
