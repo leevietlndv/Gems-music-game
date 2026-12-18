@@ -74,6 +74,37 @@
     });
   }
 
+  // Bướm bay quanh các khóm hoa ở Công viên
+  const FLOWER_ANCHORS = [
+    { x: 210, y: 615 },
+    { x: 805, y: 735 },
+    { x: 1045, y: 245 },
+    { x: 1055, y: 565 },
+    { x: 840, y: 215 },
+    { x: 520, y: 310 },
+  ];
+  const BUTTERFLY_COLORS = ['#fde047', '#f9a8d4', '#93c5fd', '#fed7aa', '#c4b5fd'];
+  const butterflies = Array.from({ length: 12 }, (_, idx) => {
+    const anchor = FLOWER_ANCHORS[idx % FLOWER_ANCHORS.length];
+    return {
+      cx: anchor.x + (Math.random() - 0.5) * 50,
+      cy: anchor.y + (Math.random() - 0.5) * 40,
+      rx: 28 + Math.random() * 38,
+      ry: 18 + Math.random() * 26,
+      speed: 0.65 + Math.random() * 0.6,
+      phase: Math.random() * Math.PI * 2,
+      color: BUTTERFLY_COLORS[idx % BUTTERFLY_COLORS.length],
+    };
+  });
+
+  // Ếch đầm lầy có animation nhún nhảy & chớp mắt trên lá sen
+  const swampFrogs = [
+    { x: 1635, y: 1530, phase: 0.2, facing: 1 },
+    { x: 2045, y: 1475, phase: 1.7, facing: -1 },
+    { x: 1990, y: 1270, phase: 3.1, facing: -1 },
+    { x: 1565, y: 1350, phase: 4.5, facing: 1 },
+  ];
+
   function getInitData() {
     return tg?.initData || '';
   }
@@ -119,6 +150,17 @@
     return false;
   }
 
+  function isBlockedForPet(x, y, pad = 12) {
+    if (x < 45 || x > (state.world.width || 2400) - 45 || y < 45 || y > (state.world.height || 1800) - 45) {
+      return true;
+    }
+    if (isPointInWater(x, y, pad + 6)) return true;
+    for (const obs of state.world.obstacles || []) {
+      if (Math.hypot(x - obs.x, y - obs.y) < obs.r + pad) return true;
+    }
+    return false;
+  }
+
   function validatePlacementClient(x, y) {
     const w = state.world.width || 2400;
     const h = state.world.height || 1800;
@@ -143,10 +185,10 @@
   }
 
   function randomSafePointNear(cx, cy, spread = 240) {
-    for (let i = 0; i < 16; i++) {
-      const x = Math.max(100, Math.min((state.world.width || 2400) - 100, cx + (Math.random() - 0.5) * spread * 2));
-      const y = Math.max(100, Math.min((state.world.height || 1800) - 100, cy + (Math.random() - 0.5) * spread * 2));
-      if (!isPointInWater(x, y, 22)) return { x, y };
+    for (let i = 0; i < 24; i++) {
+      const x = Math.max(80, Math.min((state.world.width || 2400) - 80, cx + (Math.random() - 0.5) * spread * 2));
+      const y = Math.max(80, Math.min((state.world.height || 1800) - 80, cy + (Math.random() - 0.5) * spread * 2));
+      if (!isBlockedForPet(x, y, 14)) return { x, y };
     }
     return { x: 600, y: 450 };
   }
@@ -582,10 +624,10 @@
           // Nếu user sở hữu Pet -> chạm đất trống để điều khiển Pet chạy tới đó (giữ quyền điều khiển 30s)
           const myPets = state.pets.filter((p) => String(p.ownerId) === String(state.myTelegramId));
           const activePet = myPets.find((p) => p.petId === state.controlledPetId) || myPets[0];
-          if (activePet && !isPointInWater(wp.x, wp.y, 18)) {
+          if (activePet && !isBlockedForPet(wp.x, wp.y, 12)) {
             state.controlledPetId = activePet.petId;
-            const tx = Math.round(Math.max(40, Math.min(state.world.width - 40, wp.x)));
-            const ty = Math.round(Math.max(40, Math.min(state.world.height - 40, wp.y)));
+            const tx = Math.round(Math.max(45, Math.min(state.world.width - 45, wp.x)));
+            const ty = Math.round(Math.max(45, Math.min(state.world.height - 45, wp.y)));
             activePet.targetX = tx;
             activePet.targetY = ty;
             activePet.manualUntil = performance.now() + 30000;
@@ -649,17 +691,112 @@
       ctx.fillRect(halfW, halfH, halfW, halfH);
     }
 
-    // Nhãn vùng tinh tế (dùng font Be Vietnam Pro chuẩn dấu tiếng Việt)
+    // Nhãn 4 vùng có viền stroke đậm dễ đọc trên mọi nền
     ctx.save();
-    ctx.font = `800 18px ${FONT_FAMILY}`;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-    ctx.shadowBlur = 6;
-    ctx.fillText('🌳 CÔNG VIÊN VUI CHƠI', 64, 72);
-    ctx.fillText('🌲 RỪNG CÂY GHIBLI', halfW + 64, 72);
-    ctx.fillText('🏜️ SA MẠC HOÀNG HÔN', 64, halfH + 72);
-    ctx.fillText('🪷 ĐẦM LẦY HUYỀN BÍ', halfW + 64, halfH + 72);
+    ctx.font = `800 20px ${FONT_FAMILY}`;
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fillStyle = '#ffffff';
+    const labels = [
+      ['🌳 CÔNG VIÊN VUI CHƠI', 64, 72],
+      ['🌲 RỪNG CÂY GHIBLI', halfW + 64, 72],
+      ['🏜️ SA MẠC HOÀNG HÔN', 64, halfH + 72],
+      ['🪷 ĐẦM LẦY HUYỀN BÍ', halfW + 64, halfH + 72],
+    ];
+    for (const [text, lx, ly] of labels) {
+      ctx.strokeText(text, lx, ly);
+      ctx.fillText(text, lx, ly);
+    }
     ctx.restore();
+  }
+
+  function drawSwampFrogs(t) {
+    for (const f of swampFrogs) {
+      const cycle = (t + f.phase) % 4.2;
+      const hop = cycle < 0.45 ? Math.sin((cycle / 0.45) * Math.PI) * 10 : 0;
+      const blink = cycle > 2.2 && cycle < 2.38;
+      const croak = cycle > 3.1 && cycle < 3.65;
+      const fx = f.x;
+      const fy = f.y - hop;
+
+      ctx.save();
+      // Shadow
+      ctx.beginPath();
+      ctx.ellipse(f.x, f.y + 5, 11, 5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.24)';
+      ctx.fill();
+
+      // Body
+      ctx.translate(fx, fy);
+      ctx.scale(f.facing, 1);
+      ctx.fillStyle = '#4ade80';
+      ctx.strokeStyle = '#166534';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 11, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Belly
+      ctx.fillStyle = '#dcfce7';
+      ctx.beginPath();
+      ctx.ellipse(2, 2, 6, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eyes
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.arc(-4, -7, 4, 0, Math.PI * 2);
+      ctx.arc(4, -7, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#0f172a';
+      if (blink) {
+        ctx.fillRect(-6, -7, 4, 1.5);
+        ctx.fillRect(2, -7, 4, 1.5);
+      } else {
+        ctx.beginPath();
+        ctx.arc(-3.5, -7, 1.8, 0, Math.PI * 2);
+        ctx.arc(4.5, -7, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      if (croak) {
+        ctx.save();
+        ctx.font = `700 11px ${FONT_FAMILY}`;
+        ctx.fillStyle = '#fef08a';
+        ctx.strokeStyle = 'rgba(15,23,42,0.8)';
+        ctx.lineWidth = 3;
+        ctx.strokeText('♪', fx + 12, fy - 12);
+        ctx.fillText('♪', fx + 12, fy - 12);
+        ctx.restore();
+      }
+    }
+  }
+
+  function drawButterflies(t) {
+    for (const b of butterflies) {
+      const ang = t * b.speed + b.phase;
+      const bx = b.cx + Math.cos(ang) * b.rx;
+      const by = b.cy + Math.sin(ang * 1.4) * b.ry;
+      const flap = 0.25 + 0.75 * Math.abs(Math.sin(t * 14 + b.phase));
+
+      ctx.save();
+      ctx.translate(bx, by);
+      ctx.rotate(Math.sin(ang) * 0.3);
+      ctx.fillStyle = b.color;
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
+      ctx.lineWidth = 0.9;
+      // Left & Right wings
+      ctx.beginPath();
+      ctx.ellipse(-4 * flap, -1, 5.5 * flap, 3.8, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(4 * flap, -1, 5.5 * flap, 3.8, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function drawObstacle(obs, t) {
@@ -953,7 +1090,7 @@
           const step = 110 * dt;
           const nx = Math.max(40, Math.min(state.world.width - 40, activePet.x + (kx / len) * step));
           const ny = Math.max(40, Math.min(state.world.height - 40, activePet.y + (ky / len) * step));
-          if (!isPointInWater(nx, ny, 16)) {
+          if (!isBlockedForPet(nx, ny, 12)) {
             activePet.x = nx;
             activePet.y = ny;
             activePet.targetX = nx;
@@ -984,9 +1121,18 @@
       if (dist > 4) {
         const speed = isManual ? 92 : (p.isHungry ? 18 : 34);
         const step = Math.min(dist, speed * dt);
-        p.x += (dx / dist) * step;
-        p.y += (dy / dist) * step;
-        if (Math.abs(dx) > 1) p.dirX = dx >= 0 ? 1 : -1;
+        const nextX = p.x + (dx / dist) * step;
+        const nextY = p.y + (dy / dist) * step;
+        if (!isBlockedForPet(nextX, nextY, 10)) {
+          p.x = nextX;
+          p.y = nextY;
+          if (Math.abs(dx) > 1) p.dirX = dx >= 0 ? 1 : -1;
+        } else {
+          // Gặp cây/đá/mặt nước -> dừng lại để không đi xuyên qua
+          p.targetX = p.x;
+          p.targetY = p.y;
+          p.waitUntil = nowMs + 800;
+        }
       } else if (!isManual && nowMs > p.waitUntil) {
         const home = state.houses.find((h) => String(h.telegramId) === String(p.ownerId));
         const anchorX = home ? home.posX : p.x;
@@ -1013,6 +1159,7 @@
     ctx.translate(viewW / 2 - state.camera.x, viewH / 2 - state.camera.y);
 
     drawGhibliGround(t);
+    drawSwampFrogs(t);
 
     // Tap destination ripple marker
     if (state.moveMarker && nowMs < state.moveMarker.until) {
@@ -1041,6 +1188,8 @@
     }
     drawables.sort((a, b) => a.y - b.y);
     for (const item of drawables) item.draw();
+
+    drawButterflies(t);
 
     // Ghost house in placement mode
     if (state.placingHouseId) {

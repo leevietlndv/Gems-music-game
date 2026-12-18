@@ -8326,42 +8326,49 @@ const PET_HEAVEN_WORLD = {
   width: 2400,
   height: 1800,
   waterZones: [
-    // Mặt nước đầm lầy chính & hồ phụ (cấm đặt nhà)
-    { id: 'swamp_main', cx: 1840, cy: 1370, rx: 360, ry: 220 },
-    { id: 'swamp_sub', cx: 1450, cy: 1540, rx: 145, ry: 95 },
-    // Ốc đảo sa mạc (cấm đặt nhà)
-    { id: 'desert_oasis', cx: 520, cy: 1390, rx: 125, ry: 80 },
+    // Mặt nước đầm lầy chính & suối nhỏ (khớp ảnh pet-heaven-map.webp)
+    { id: 'swamp_main', cx: 1850, cy: 1440, rx: 415, ry: 250 },
+    { id: 'swamp_sub', cx: 1640, cy: 1080, rx: 115, ry: 68 },
+    // Ốc đảo sa mạc
+    { id: 'desert_oasis', cx: 740, cy: 1545, rx: 200, ry: 92 },
   ],
   obstacles: [
-    // Công viên vui chơi (0..1200, 0..900)
-    { x: 240, y: 210, r: 46, type: 'park_tree' },
-    { x: 960, y: 200, r: 46, type: 'park_tree' },
-    { x: 210, y: 690, r: 44, type: 'park_tree' },
-    { x: 560, y: 310, r: 52, type: 'swing' },
-    { x: 760, y: 460, r: 34, type: 'bench' },
-    { x: 410, y: 540, r: 36, type: 'flower_bed' },
-    // Rừng cây cổ thụ (1200..2400, 0..900)
-    { x: 1420, y: 200, r: 54, type: 'forest_tree' },
-    { x: 1740, y: 170, r: 56, type: 'forest_tree' },
-    { x: 2110, y: 230, r: 54, type: 'forest_tree' },
-    { x: 1560, y: 470, r: 52, type: 'forest_tree' },
-    { x: 1960, y: 500, r: 54, type: 'forest_tree' },
-    { x: 2210, y: 660, r: 52, type: 'forest_tree' },
-    { x: 1380, y: 700, r: 32, type: 'mushroom_cluster' },
-    { x: 1800, y: 710, r: 34, type: 'mushroom_cluster' },
-    // Sa mạc hoàng hôn (0..1200, 900..1800)
-    { x: 220, y: 1120, r: 32, type: 'cactus' },
-    { x: 880, y: 1090, r: 32, type: 'cactus' },
-    { x: 260, y: 1560, r: 34, type: 'cactus' },
-    { x: 960, y: 1540, r: 44, type: 'desert_rock' },
-    { x: 720, y: 1240, r: 40, type: 'desert_rock' },
-    { x: 370, y: 1330, r: 38, type: 'palm_tree' },
-    { x: 660, y: 1450, r: 38, type: 'palm_tree' },
-    // Đầm lầy huyền bí (1200..2400, 900..1800)
-    { x: 1360, y: 1080, r: 46, type: 'swamp_tree' },
-    { x: 2200, y: 1060, r: 46, type: 'swamp_tree' },
-    { x: 2230, y: 1620, r: 46, type: 'swamp_tree' },
-    { x: 1840, y: 1120, r: 48, type: 'bridge' },
+    // Đài phun nước quảng trường trung tâm
+    { x: 1200, y: 900, r: 68, type: 'fountain' },
+    // Công viên vui chơi (0..1120, 0..840)
+    { x: 95, y: 170, r: 102, type: 'park_tree' },
+    { x: 270, y: 110, r: 90, type: 'park_tree' },
+    { x: 990, y: 80, r: 90, type: 'bush' },
+    { x: 1045, y: 245, r: 62, type: 'flower_bed' },
+    { x: 1055, y: 565, r: 62, type: 'flower_bed' },
+    { x: 805, y: 745, r: 82, type: 'flower_bed' },
+    { x: 115, y: 735, r: 92, type: 'bush' },
+    { x: 345, y: 745, r: 66, type: 'bench' },
+    // Rừng cây cổ thụ (1280..2400, 0..840)
+    { x: 1410, y: 200, r: 150, type: 'forest_tree' },
+    { x: 1680, y: 160, r: 140, type: 'forest_tree' },
+    { x: 1990, y: 165, r: 140, type: 'forest_tree' },
+    { x: 2240, y: 210, r: 160, type: 'forest_tree' },
+    { x: 2300, y: 560, r: 125, type: 'forest_tree' },
+    { x: 2240, y: 745, r: 105, type: 'bush' },
+    { x: 1450, y: 700, r: 110, type: 'bush' },
+    { x: 1580, y: 590, r: 70, type: 'rock' },
+    { x: 2080, y: 600, r: 64, type: 'rock' },
+    // Sa mạc hoàng hôn (0..1120, 960..1800)
+    { x: 185, y: 1215, r: 142, type: 'desert_rock' },
+    { x: 910, y: 1105, r: 92, type: 'desert_rock' },
+    { x: 385, y: 1085, r: 46, type: 'cactus' },
+    { x: 720, y: 1055, r: 46, type: 'cactus' },
+    { x: 145, y: 1610, r: 58, type: 'cactus' },
+    { x: 265, y: 1680, r: 62, type: 'cactus' },
+    { x: 965, y: 1660, r: 62, type: 'cactus' },
+    { x: 900, y: 1330, r: 92, type: 'palm_tree' },
+    { x: 385, y: 1755, r: 105, type: 'desert_rock' },
+    // Đầm lầy huyền bí (1280..2400, 960..1800)
+    { x: 2300, y: 1070, r: 108, type: 'swamp_tree' },
+    { x: 2275, y: 1615, r: 122, type: 'swamp_tree' },
+    { x: 1445, y: 1630, r: 118, type: 'swamp_tree' },
+    { x: 1670, y: 1245, r: 76, type: 'bridge' },
   ],
 };
 
