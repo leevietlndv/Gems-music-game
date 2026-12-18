@@ -12144,6 +12144,19 @@ io.on('connection', (socket) => {
     });
   });
 
+  socket.on('petheaven:petSay', (payload = {}) => {
+    const ownerId = String(payload.ownerId || socket.telegramId || '').trim();
+    const petId = String(payload.petId || '').trim();
+    const text = String(payload.text || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 40);
+    if (!ownerId || !PET_CATALOG_MAP.has(petId) || !text) return;
+    io.to('petheaven:world').emit('petheaven:petSaid', {
+      ownerId,
+      petId,
+      text,
+      sentAt: Date.now(),
+    });
+  });
+
   socket.on('disconnect', (reason) => {
     console.log(`🔌 Socket disconnected: ${socket.id} | ${reason}`);
 

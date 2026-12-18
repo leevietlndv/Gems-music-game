@@ -259,7 +259,8 @@
     item.className = `bc-danmaku-item${isOwn ? ' is-own' : ''}`;
     item.style.top = lane === 0 ? '4px' : '28px';
     item.style.setProperty('--danmaku-stage-w', `${stageW}px`);
-    const durationSec = Math.min(9, Math.max(5.5, 5.2 + String(payload.text).length * 0.055));
+    const estItemW = Math.min(360, 90 + String(payload.text).length * 7);
+    const durationSec = Math.max(11, Math.min(20, (stageW + estItemW) / 68));
     item.style.animationDuration = `${durationSec.toFixed(2)}s`;
     item.innerHTML = `<strong>${escapeHtml(payload.senderName || 'Người chơi')}:</strong> ${escapeHtml(payload.text)}`;
 

@@ -27,7 +27,13 @@
     placeHint: document.getElementById('placeHint'),
     confirmPlaceBtn: document.getElementById('confirmPlaceBtn'),
     cancelPlaceBtn: document.getElementById('cancelPlaceBtn'),
+    petStatusForm: document.getElementById('petStatusForm'),
+    petStatusInput: document.getElementById('petStatusInput'),
   };
+
+  const FONT_FAMILY = '"Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  const mapImage = new Image();
+  mapImage.src = '/img/pet-heaven-map.webp?v=20261218e';
 
   const state = {
     myTelegramId: null,
@@ -179,6 +185,8 @@
     if (el.petCountBadge) {
       el.petCountBadge.textContent = `🌿 ${state.pets.length} Pet`;
     }
+    const hasMyPet = state.pets.some((p) => String(p.ownerId) === String(state.myTelegramId));
+    el.petStatusForm?.classList.toggle('hidden', !hasMyPet);
   }
 
   function spawnHeartBurst(x, y, emoji = '💖') {
@@ -241,6 +249,14 @@
         p.targetX = Number(evt.targetX) || p.targetX;
         p.targetY = Number(evt.targetY) || p.targetY;
         p.manualUntil = performance.now() + 30000;
+      }
+    });
+    sock.on('petheaven:petSaid', (evt) => {
+      if (!evt || !evt.text) return;
+      const p = state.pets.find((it) => String(it.ownerId) === String(evt.ownerId) && it.petId === evt.petId);
+      if (p) {
+        p.speechText = `💬 ${evt.text}`;
+        p.speechUntil = performance.now() + 30000;
       }
     });
     sock.on('petheaven:petFed', (evt) => {
@@ -363,6 +379,25 @@
   el.houseSheetClose?.addEventListener('click', () => el.houseSheet.classList.add('hidden'));
   el.cancelPlaceBtn?.addEventListener('click', exitPlaceMode);
 
+  el.petStatusForm?.addEventListener('submit', (evt) => {
+    evt.preventDefault();
+    const text = String(el.petStatusInput?.value || '').trim();
+    if (!text || !state.myTelegramId) return;
+    const myPets = state.pets.filter((p) => String(p.ownerId) === String(state.myTelegramId));
+    const activePet = myPets.find((p) => p.petId === state.controlledPetId) || myPets[0];
+    if (!activePet) return;
+    state.controlledPetId = activePet.petId;
+    activePet.speechText = `💬 ${text}`;
+    activePet.speechUntil = performance.now() + 30000;
+    state.socket?.emit('petheaven:petSay', {
+      ownerId: state.myTelegramId,
+      petId: activePet.petId,
+      text,
+    });
+    if (el.petStatusInput) el.petStatusInput.value = '';
+    el.petStatusInput?.blur();
+  });
+
   el.petSheetFoods?.addEventListener('click', async (evt) => {
     const btn = evt.target.closest('[data-feed-food]');
     if (!btn || btn.disabled || state.busy || !state.selectedPetKey) return;
@@ -475,8 +510,8 @@
 
   function screenToWorld(sx, sy) {
     return {
-      x: sx - canvas.width / 2 + state.camera.x,
-      y: sy - canvas.height / 2 + state.camera.y,
+      x: sx - viewW / 2 + state.camera.x,
+      y: sy - viewH / 2 + state.camera.y,
     };
   }
 
@@ -569,6 +604,7 @@
   });
 
   window.addEventListener('keydown', (evt) => {
+    if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
     const k = evt.key.toLowerCase();
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
       state.keysDown.add(k);
@@ -579,9 +615,16 @@
   });
 
   // ==================== 2D GHIBLI RENDERER ====================
+  let viewW = window.innerWidth;
+  let viewH = window.innerHeight;
+  let dpr = Math.min(2, window.devicePixelRatio || 1);
   function resizeCanvas() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    viewW = window.innerWidth;
+    viewH = window.innerHeight;
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.floor(viewW * dpr);
+    canvas.height = Math.floor(viewH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   window.addEventListener('resize', resizeCanvas);
   resizeCanvas();
@@ -592,89 +635,31 @@
     const halfW = W / 2;
     const halfH = H / 2;
 
-    // 1. Công viên vui chơi (Top-Left) — Lush warm Ghibli grass
-    ctx.fillStyle = '#7ec850';
-    ctx.fillRect(0, 0, halfW, halfH);
-
-    // 2. Rừng cây cổ thụ (Top-Right) — Deep emerald moss
-    ctx.fillStyle = '#4e944f';
-    ctx.fillRect(halfW, 0, halfW, halfH);
-
-    // 3. Sa mạc hoàng hôn (Bottom-Left) — Warm golden sand
-    ctx.fillStyle = '#e8c47a';
-    ctx.fillRect(0, halfH, halfW, halfH);
-
-    // 4. Đầm lầy huyền bí (Bottom-Right) — Damp olive moss
-    ctx.fillStyle = '#526b4e';
-    ctx.fillRect(halfW, halfH, halfW, halfH);
-
-    // Soft cross-road stone/dirt paths connecting all 4 biomes
-    ctx.fillStyle = '#d9c39e';
-    ctx.fillRect(halfW - 34, 40, 68, H - 80);
-    ctx.fillRect(40, halfH - 34, W - 80, 68);
-    // Central plaza circle
-    ctx.beginPath();
-    ctx.arc(halfW, halfH, 86, 0, Math.PI * 2);
-    ctx.fillStyle = '#e6d5b8';
-    ctx.fill();
-    ctx.strokeStyle = '#bfa67a';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-
-    // Biome titles painted gently on the ground
-    ctx.save();
-    ctx.font = '800 22px sans-serif';
-    ctx.fillStyle = 'rgba(255,255,255,0.32)';
-    ctx.fillText('🌳 CÔNG VIÊN VUI CHƠI', 70, 75);
-    ctx.fillText('🌲 RỪNG CÂY GHIBLI', halfW + 70, 75);
-    ctx.fillText('🏜️ SA MẠC HOÀNG HÔN', 70, halfH + 75);
-    ctx.fillText('🪷 ĐẦM LẦY HUYỀN BÍ', halfW + 70, halfH + 75);
-    ctx.restore();
-
-    // Water Zones (Swamp lakes + Desert Oasis)
-    for (const wz of state.world.waterZones || []) {
-      // Shore rim
-      ctx.beginPath();
-      ctx.ellipse(wz.cx, wz.cy, wz.rx + 12, wz.ry + 10, 0, 0, Math.PI * 2);
-      ctx.fillStyle = wz.id === 'desert_oasis' ? '#c8a96e' : '#3d523a';
-      ctx.fill();
-
-      // Water surface
-      ctx.beginPath();
-      ctx.ellipse(wz.cx, wz.cy, wz.rx, wz.ry, 0, 0, Math.PI * 2);
-      ctx.fillStyle = wz.id === 'desert_oasis' ? '#38bdf8' : '#2c6e63';
-      ctx.fill();
-
-      // Shimmer ripples
-      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-      ctx.lineWidth = 2;
-      const wave = Math.sin(t * 2.2) * 8;
-      ctx.beginPath();
-      ctx.ellipse(wz.cx + wave, wz.cy - 10, wz.rx * 0.65, wz.ry * 0.55, 0, 0.2, 2.4);
-      ctx.stroke();
-
-      // Lily pads on swamp lakes
-      if (wz.id !== 'desert_oasis') {
-        const pads = [
-          { dx: -110, dy: -30, r: 18 },
-          { dx: 70, dy: 45, r: 22 },
-          { dx: -40, dy: 70, r: 16 },
-          { dx: 130, dy: -40, r: 15 },
-        ];
-        for (const pd of pads) {
-          ctx.beginPath();
-          ctx.arc(wz.cx + pd.dx, wz.cy + pd.dy, pd.r, 0.3, Math.PI * 2 - 0.3);
-          ctx.lineTo(wz.cx + pd.dx, wz.cy + pd.dy);
-          ctx.fillStyle = '#4d9c56';
-          ctx.fill();
-          // Pink lotus blossom
-          ctx.beginPath();
-          ctx.arc(wz.cx + pd.dx - 4, wz.cy + pd.dy - 3, 5, 0, Math.PI * 2);
-          ctx.fillStyle = '#f9a8d4';
-          ctx.fill();
-        }
-      }
+    if (mapImage.complete && mapImage.naturalWidth > 0) {
+      ctx.drawImage(mapImage, 0, 0, W, H);
+    } else {
+      // Fallback màu nền mềm trong lúc ảnh .webp đang tải
+      ctx.fillStyle = '#7ec850';
+      ctx.fillRect(0, 0, halfW, halfH);
+      ctx.fillStyle = '#4e944f';
+      ctx.fillRect(halfW, 0, halfW, halfH);
+      ctx.fillStyle = '#e8c47a';
+      ctx.fillRect(0, halfH, halfW, halfH);
+      ctx.fillStyle = '#526b4e';
+      ctx.fillRect(halfW, halfH, halfW, halfH);
     }
+
+    // Nhãn vùng tinh tế (dùng font Be Vietnam Pro chuẩn dấu tiếng Việt)
+    ctx.save();
+    ctx.font = `800 18px ${FONT_FAMILY}`;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+    ctx.shadowBlur = 6;
+    ctx.fillText('🌳 CÔNG VIÊN VUI CHƠI', 64, 72);
+    ctx.fillText('🌲 RỪNG CÂY GHIBLI', halfW + 64, 72);
+    ctx.fillText('🏜️ SA MẠC HOÀNG HÔN', 64, halfH + 72);
+    ctx.fillText('🪷 ĐẦM LẦY HUYỀN BÍ', halfW + 64, halfH + 72);
+    ctx.restore();
   }
 
   function drawObstacle(obs, t) {
@@ -837,7 +822,7 @@
 
     // Label
     if (!isGhost && house.ownerName) {
-      ctx.font = '700 11px sans-serif';
+      ctx.font = `700 11.5px ${FONT_FAMILY}`;
       ctx.textAlign = 'center';
       ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
       const txt = `🏠 Nhà của ${house.ownerName}`;
@@ -900,35 +885,47 @@
 
     // Nameplate
     ctx.save();
-    ctx.font = '800 11.5px sans-serif';
+    ctx.font = `700 12px ${FONT_FAMILY}`;
     ctx.textAlign = 'center';
     const label = `${p.displayName} Lv.${p.level}`;
-    const tw = ctx.measureText(label).width + 12;
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    const tw = ctx.measureText(label).width + 14;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
     ctx.beginPath();
-    ctx.roundRect(p.x - tw / 2, p.y + 12, tw, 18, 9);
+    ctx.roundRect(p.x - tw / 2, p.y + 12, tw, 20, 10);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(label, p.x, p.y + 25);
+    ctx.fillText(label, p.x, p.y + 26);
 
-    // Speech bubble (Thank you / Hungry)
+    // Speech bubble (Status / Thank you / Hungry)
     if (nowMs < p.speechUntil && p.speechText) {
-      const sw = ctx.measureText(p.speechText).width + 16;
-      const sy = p.y - baseSize - 12 + bounceY;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+      ctx.font = `700 12.5px ${FONT_FAMILY}`;
+      const sw = ctx.measureText(p.speechText).width + 20;
+      const sy = p.y - baseSize - 16 + bounceY;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
       ctx.beginPath();
-      ctx.roundRect(p.x - sw / 2, sy, sw, 22, 10);
+      ctx.roundRect(p.x - sw / 2, sy, sw, 24, 12);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      // Little speech tail
+      ctx.beginPath();
+      ctx.moveTo(p.x - 5, sy + 24);
+      ctx.lineTo(p.x, sy + 29);
+      ctx.lineTo(p.x + 5, sy + 24);
+      ctx.closePath();
       ctx.fill();
       ctx.fillStyle = '#065f46';
-      ctx.fillText(p.speechText, p.x, sy + 15);
+      ctx.fillText(p.speechText, p.x, sy + 16.5);
     } else if (p.isHungry) {
-      const sy = p.y - baseSize - 6 + Math.sin(t * 3) * 3;
-      ctx.fillStyle = 'rgba(254, 226, 226, 0.95)';
+      ctx.font = `700 11.5px ${FONT_FAMILY}`;
+      const sy = p.y - baseSize - 8 + Math.sin(t * 3) * 3;
+      ctx.fillStyle = 'rgba(254, 226, 226, 0.96)';
       ctx.beginPath();
-      ctx.roundRect(p.x - 24, sy, 48, 20, 10);
+      ctx.roundRect(p.x - 28, sy, 56, 22, 11);
       ctx.fill();
       ctx.fillStyle = '#b91c1c';
-      ctx.fillText('🍖 Đói!', p.x, sy + 14);
+      ctx.fillText('🍖 Đói!', p.x, sy + 15);
     }
     ctx.restore();
   }
@@ -1009,10 +1006,11 @@
       if (pt.life >= pt.maxLife) state.particles.splice(i, 1);
     }
 
-    // Clear & camera transform
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // Clear & camera transform (HiDPI aware)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, viewW, viewH);
     ctx.save();
-    ctx.translate(canvas.width / 2 - state.camera.x, canvas.height / 2 - state.camera.y);
+    ctx.translate(viewW / 2 - state.camera.x, viewH / 2 - state.camera.y);
 
     drawGhibliGround(t);
 
@@ -1028,10 +1026,12 @@
       ctx.restore();
     }
 
-    // Y-sort obstacles, houses, and pets for Stardew Valley depth
+    // Y-sort houses and pets (chỉ vẽ vật thể hình học fallback nếu ảnh map .webp chưa tải xong)
     const drawables = [];
-    for (const obs of state.world.obstacles || []) {
-      drawables.push({ y: obs.y, draw: () => drawObstacle(obs, t) });
+    if (!(mapImage.complete && mapImage.naturalWidth > 0)) {
+      for (const obs of state.world.obstacles || []) {
+        drawables.push({ y: obs.y, draw: () => drawObstacle(obs, t) });
+      }
     }
     for (const h of state.houses) {
       drawables.push({ y: h.posY, draw: () => drawPetHouse(h, false) });
