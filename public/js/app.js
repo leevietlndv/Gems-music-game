@@ -26,34 +26,18 @@
 
     function gemsPlaylistChoice() {
       return new Promise((resolve) => {
-        if (tg && typeof tg.showPopup === 'function') {
-          try {
-            tg.showPopup(
-              {
-                title: 'Link chứa Playlist',
-                message: 'Bạn muốn gửi chỉ 1 bài hát này hay quét cả Playlist?',
-                buttons: [
-                  { id: 'single', type: 'default', text: '🎵 Chỉ 1 bài này' },
-                  { id: 'playlist', type: 'default', text: '📋 Cả Playlist' },
-                  { id: 'cancel', type: 'cancel' }
-                ]
-              },
-              (buttonId) => resolve(buttonId || 'cancel')
-            );
-            return;
-          } catch (_) {}
-        }
-        // Fallback gọn nhẹ cho trình duyệt desktop
         const overlay = document.createElement('div');
-        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:99999;padding:16px;';
+        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;z-index:99999;padding:16px;';
         overlay.innerHTML =
-          '<div style="background:#1e293b;color:#f8fafc;border:1px solid rgba(148,163,184,0.35);border-radius:14px;padding:16px;width:min(92vw,340px);box-shadow:0 16px 40px rgba(0,0,0,0.45);display:flex;flex-direction:column;gap:12px;">' +
-          '<div style="font-size:15px;font-weight:800;">📋 Link chứa cả bài hát & Playlist</div>' +
+          '<div style="background:#1e293b;color:#f8fafc;border:1px solid rgba(148,163,184,0.35);border-radius:16px;padding:16px 18px;width:min(92vw,370px);box-shadow:0 18px 44px rgba(0,0,0,0.5);display:flex;flex-direction:column;gap:14px;">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+          '<span style="font-size:15px;font-weight:800;">📋 Link chứa Playlist</span>' +
+          '<button type="button" data-pick="cancel" aria-label="Đóng" style="width:28px;height:28px;border:0;border-radius:999px;background:rgba(255,255,255,0.12);color:#e2e8f0;font-weight:800;cursor:pointer;">✕</button>' +
+          '</div>' +
           '<div style="font-size:13px;color:#cbd5e1;line-height:1.45;">Bạn muốn gửi <strong>chỉ 1 bài hát này</strong> hay <strong>quét cả Playlist</strong>?</div>' +
-          '<div style="display:flex;flex-direction:column;gap:8px;">' +
-          '<button type="button" data-pick="single" style="padding:10px;border:0;border-radius:10px;background:#10b981;color:#fff;font-weight:800;cursor:pointer;">🎵 Chỉ gửi 1 bài này</button>' +
-          '<button type="button" data-pick="playlist" style="padding:10px;border:0;border-radius:10px;background:#f59e0b;color:#fff;font-weight:800;cursor:pointer;">📋 Quét cả Playlist</button>' +
-          '<button type="button" data-pick="cancel" style="padding:8px;border:1px solid rgba(148,163,184,0.35);border-radius:10px;background:transparent;color:#cbd5e1;font-weight:700;cursor:pointer;">Hủy</button>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+          '<button type="button" data-pick="single" style="padding:11px 10px;border:0;border-radius:11px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-size:13px;font-weight:800;cursor:pointer;">🎵 Chỉ 1 bài</button>' +
+          '<button type="button" data-pick="playlist" style="padding:11px 10px;border:0;border-radius:11px;background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff;font-size:13px;font-weight:800;cursor:pointer;">📋 Cả Playlist</button>' +
           '</div></div>';
         overlay.addEventListener('click', (evt) => {
           const btn = evt.target.closest('[data-pick]');

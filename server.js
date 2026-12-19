@@ -556,6 +556,11 @@ async function initDatabase() {
     )
   `);
 
+  await pool.query(`
+    ALTER TABLE game_wallets
+    ADD COLUMN IF NOT EXISTS last_pet_income_at TIMESTAMPTZ DEFAULT NULL
+  `);
+
   console.log('🗄️ PostgreSQL: Database ready');
 }
 
@@ -8498,6 +8503,38 @@ async function getPetHeavenWorldSnapshot(viewerTelegramId) {
     if (PET_FOOD_MAP.has(row.foodId)) myFoodInventory[row.foodId] = Number(row.quantity) || 0;
   }
 
+  // Tính thu nhập Xu theo giờ từ Pet sở hữu: 150 Xu/giờ/Pet thường, 200 Xu/giờ/Pet Huyền thoại
+  let petIncome = { hourlyRate: 0, pendingCoins: 0, nextClaimInSec: 0, ownedCount: 0 };
+  if (viewerTelegramId) {
+    const myPets = pets.filter((p) => String(p.ownerId) === String(viewerTelegramId));
+    let hourlyRate = 0;
+    for (const p of myPets) {
+      const cat = PET_CATALOG_MAP.get(p.petId);
+      if (!cat) continue;
+      hourlyRate += cat.rarity === 'legendary' ? 200 : 150;
+    }
+    if (hourlyRate > 0) {
+      const wRes = await pool.query(
+        'SELECT last_pet_income_at AS "lastIncomeAt" FROM game_wallets WHERE telegram_id = $1',
+        [viewerTelegramId]
+      );
+      let baseMs = wRes.rows[0]?.lastIncomeAt ? new Date(wRes.rows[0].lastIncomeAt).getTime() : null;
+      if (!baseMs) {
+        const firstPetRes = await pool.query(
+          'SELECT MIN(purchased_at) AS "firstAt" FROM user_pets WHERE telegram_id = $1',
+          [viewerTelegramId]
+        );
+        baseMs = firstPetRes.rows[0]?.firstAt ? new Date(firstPetRes.rows[0].firstAt).getTime() : nowMs;
+      }
+      const elapsedMs = Math.max(0, nowMs - baseMs);
+      const hourMs = 60 * 60 * 1000;
+      const fullHours = Math.min(24, Math.floor(elapsedMs / hourMs));
+      const pendingCoins = fullHours * hourlyRate;
+      const nextClaimInSec = fullHours >= 1 ? 0 : Math.ceil((hourMs - (elapsedMs % hourMs)) / 1000);
+      petIncome = { hourlyRate, pendingCoins, nextClaimInSec, ownedCount: myPets.length };
+    }
+  }
+
   const myOwnedHouseIds = [];
   let myPlacedHouse = null;
   for (const row of myHousesRes.rows) {
@@ -8517,6 +8554,7 @@ async function getPetHeavenWorldSnapshot(viewerTelegramId) {
     myFoodInventory,
     myOwnedHouseIds,
     myPlacedHouse,
+    petIncome,
     expThresholds: PET_EXP_THRESHOLDS,
     maxLevel: PET_MAX_LEVEL,
   };
@@ -8714,6 +8752,79 @@ app.post('/api/pet-heaven/remove-house', async (req, res) => {
   } catch (error) {
     console.error('❌ Lỗi thu hồi Pet House:', error);
     return res.status(500).json({ success: false, message: 'Không thể thu hồi Pet House lúc này.' });
+  }
+});
+
+app.post('/api/pet-heaven/claim-income', async (req, res) => {
+  const auth = validateTelegramInitData(req.body?.initData || '');
+  if (!auth.valid) {
+    return res.status(401).json({ success: false, message: `Xác thực Telegram thất bại: ${auth.message}` });
+  }
+  const telegramId = String(auth.user.id);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await ensureGameWallet(telegramId, client);
+    const petsRes = await client.query(
+      'SELECT pet_id AS "petId", purchased_at AS "purchasedAt" FROM user_pets WHERE telegram_id = $1',
+      [telegramId]
+    );
+    let hourlyRate = 0;
+    let earliestMs = null;
+    for (const row of petsRes.rows) {
+      const cat = PET_CATALOG_MAP.get(row.petId);
+      if (!cat) continue;
+      hourlyRate += cat.rarity === 'legendary' ? 200 : 150;
+      const pMs = row.purchasedAt ? new Date(row.purchasedAt).getTime() : Date.now();
+      if (earliestMs === null || pMs < earliestMs) earliestMs = pMs;
+    }
+    if (hourlyRate <= 0) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ success: false, message: 'Bạn chưa sở hữu Pet nào để nhận Xu!' });
+    }
+    const wRes = await client.query(
+      'SELECT balance, last_pet_income_at AS "lastIncomeAt" FROM game_wallets WHERE telegram_id = $1 FOR UPDATE',
+      [telegramId]
+    );
+    const nowMs = Date.now();
+    const baseMs = wRes.rows[0]?.lastIncomeAt ? new Date(wRes.rows[0].lastIncomeAt).getTime() : (earliestMs || nowMs);
+    const hourMs = 60 * 60 * 1000;
+    const fullHours = Math.min(24, Math.floor(Math.max(0, nowMs - baseMs) / hourMs));
+    if (fullHours < 1) {
+      await client.query('ROLLBACK');
+      const remMin = Math.max(1, Math.ceil((hourMs - ((nowMs - baseMs) % hourMs)) / 60000));
+      return res.status(400).json({ success: false, message: `⏳ Chưa đủ 1 giờ! Quay lại sau khoảng ${remMin} phút nữa nhé.` });
+    }
+    const reward = fullHours * hourlyRate;
+    const upd = await client.query(`
+      UPDATE game_wallets
+      SET balance = balance + $2, last_pet_income_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1
+      RETURNING balance, matches_won AS "matchesWon"
+    `, [telegramId, reward]);
+    await client.query('COMMIT');
+
+    const newBalance = Math.max(0, Number(upd.rows[0]?.balance) || 0);
+    io.to(`myplaylist:${telegramId}`).emit('baucua:wallet', {
+      telegramId,
+      balance: newBalance,
+      matchesWon: Number(upd.rows[0]?.matchesWon) || 0
+    });
+
+    return res.json({
+      success: true,
+      claimed: reward,
+      hours: fullHours,
+      newBalance,
+      petIncome: { hourlyRate, pendingCoins: 0, nextClaimInSec: 3600, ownedCount: petsRes.rowCount },
+      message: `💰 Đã nhận +${formatCoinVi(reward)} Xu (${fullHours} giờ · ${formatCoinVi(hourlyRate)} Xu/giờ)!`
+    });
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    console.error('❌ Lỗi nhận Xu Pet Heaven:', error);
+    return res.status(500).json({ success: false, message: 'Không thể nhận Xu lúc này.' });
+  } finally {
+    client.release();
   }
 });
 

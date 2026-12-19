@@ -29,6 +29,7 @@
     cancelPlaceBtn: document.getElementById('cancelPlaceBtn'),
     petStatusForm: document.getElementById('petStatusForm'),
     petStatusInput: document.getElementById('petStatusInput'),
+    claimIncomeBtn: document.getElementById('claimIncomeBtn'),
     dayNightBtn: document.getElementById('dayNightBtn'),
     houseActionSheet: document.getElementById('houseActionSheet'),
     houseActionTitle: document.getElementById('houseActionTitle'),
@@ -58,8 +59,8 @@
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       try {
-        const w = 160;
-        const h = 160;
+        const w = 320;
+        const h = 320;
         const off = document.createElement('canvas');
         off.width = w;
         off.height = h;
@@ -124,7 +125,28 @@
     keysDown: new Set(),
     lastKeyEmitAt: 0,
     isNight: isVietnamNightNow(),
+    petIncome: null,
   };
+
+  function renderIncomeBtn() {
+    if (!el.claimIncomeBtn) return;
+    const inc = state.petIncome;
+    if (!inc || inc.hourlyRate <= 0) {
+      el.claimIncomeBtn.classList.add('hidden');
+      return;
+    }
+    el.claimIncomeBtn.classList.remove('hidden');
+    if (inc.pendingCoins > 0) {
+      el.claimIncomeBtn.textContent = `💰 Nhận +${Number(inc.pendingCoins).toLocaleString('vi-VN')} Xu`;
+      el.claimIncomeBtn.disabled = state.busy;
+      el.claimIncomeBtn.classList.add('is-warn');
+    } else {
+      const remMin = Math.max(1, Math.ceil((Number(inc.nextClaimInSec) || 3600) / 60));
+      el.claimIncomeBtn.textContent = `⏳ +${Number(inc.hourlyRate).toLocaleString('vi-VN')} Xu/h (${remMin}p)`;
+      el.claimIncomeBtn.disabled = true;
+      el.claimIncomeBtn.classList.remove('is-warn');
+    }
+  }
 
   function updateDayNightBtn() {
     if (!el.dayNightBtn) return;
@@ -340,6 +362,8 @@
       state.myFoodInventory = data.myFoodInventory || {};
       state.myOwnedHouseIds = Array.isArray(data.myOwnedHouseIds) ? data.myOwnedHouseIds : [];
       state.myPlacedHouse = data.myPlacedHouse || null;
+      state.petIncome = data.petIncome || null;
+      renderIncomeBtn();
       hydratePets(Array.isArray(data.pets) ? data.pets : []);
       showToast('🌿 Chào mừng đến Pet Heaven! Chạm vào Pet để cho ăn hoặc kéo map khám phá 4 vùng.', 'success', 4200);
     } catch (_) {
@@ -538,6 +562,25 @@
   el.dayNightBtn?.addEventListener('click', () => {
     state.isNight = !state.isNight;
     updateDayNightBtn();
+  });
+  el.claimIncomeBtn?.addEventListener('click', async () => {
+    if (state.busy) return;
+    state.busy = true;
+    renderIncomeBtn();
+    try {
+      const data = await postJson('/api/pet-heaven/claim-income', {});
+      if (!data.success) {
+        showToast(data.message || 'Chưa thể nhận Xu lúc này.', 'error');
+      } else {
+        state.petIncome = data.petIncome || state.petIncome;
+        showToast(data.message || 'Đã nhận Xu thành công!', 'success', 4200);
+      }
+    } catch (_) {
+      showToast('Lỗi kết nối khi nhận Xu!', 'error');
+    } finally {
+      state.busy = false;
+      renderIncomeBtn();
+    }
   });
   el.houseActionBtns?.addEventListener('click', (evt) => {
     const restBtn = evt.target.closest('[data-house-rest]');
@@ -764,7 +807,7 @@
           renderPetSheet(hitPet);
         } else {
           // Kiểm tra xem người dùng có bấm vào Pet House nào không
-          const hitHouse = state.houses.find((h) => Math.hypot(wp.x - h.posX, wp.y - (h.posY - 12)) < 56);
+          const hitHouse = state.houses.find((h) => Math.hypot(wp.x - h.posX, wp.y - (h.posY - 35)) < 110);
           if (hitHouse) {
             renderHouseActionSheet(hitHouse);
             draggingGhost = false;
@@ -1077,30 +1120,30 @@
 
     // Shadow
     ctx.beginPath();
-    ctx.ellipse(x, y + 24, 48, 18, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.26)';
+    ctx.ellipse(x, y + 36, 98, 34, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.fill();
 
-    // Vẽ ảnh 2D Ghibli thật của Pet House
+    // Vẽ ảnh 2D Ghibli thật của Pet House (phóng to nổi bật trên map)
     const hCat = state.houseCatalog.find((c) => c.id === house.houseId);
     const imgUrl = house.imageUrl || hCat?.imageUrl || '';
     const sprite = getHouseSpriteCanvas(imgUrl);
     if (sprite && sprite.ready && sprite.canvas) {
-      ctx.drawImage(sprite.canvas, x - 58, y - 76, 116, 116);
+      ctx.drawImage(sprite.canvas, x - 130, y - 185, 260, 260);
     }
 
     // Label
     if (!isGhost && house.ownerName) {
-      ctx.font = `700 11.5px ${FONT_FAMILY}`;
+      ctx.font = `700 12.5px ${FONT_FAMILY}`;
       ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
       const txt = `🏠 Nhà của ${house.ownerName}`;
-      const tw = ctx.measureText(txt).width + 14;
+      const tw = ctx.measureText(txt).width + 16;
       ctx.beginPath();
-      ctx.roundRect(x - tw / 2, y + 32, tw, 20, 10);
+      ctx.roundRect(x - tw / 2, y + 54, tw, 22, 11);
       ctx.fill();
       ctx.fillStyle = '#fef3c7';
-      ctx.fillText(txt, x, y + 46);
+      ctx.fillText(txt, x, y + 69);
     }
     ctx.restore();
   }
@@ -1376,13 +1419,13 @@
       ctx.fillRect(0, 0, state.world.width, state.world.height);
       ctx.globalCompositeOperation = 'lighter';
       for (const h of state.houses) {
-        const grad = ctx.createRadialGradient(h.posX, h.posY - 14, 8, h.posX, h.posY - 14, 130);
-        grad.addColorStop(0, 'rgba(253, 224, 71, 0.36)');
-        grad.addColorStop(0.5, 'rgba(251, 191, 36, 0.14)');
+        const grad = ctx.createRadialGradient(h.posX, h.posY - 40, 14, h.posX, h.posY - 40, 220);
+        grad.addColorStop(0, 'rgba(253, 224, 71, 0.38)');
+        grad.addColorStop(0.5, 'rgba(251, 191, 36, 0.15)');
         grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
         ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(h.posX, h.posY - 14, 130, 0, Math.PI * 2);
+        ctx.arc(h.posX, h.posY - 40, 220, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
