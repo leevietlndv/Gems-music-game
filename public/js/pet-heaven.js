@@ -27,6 +27,9 @@
     placeHint: document.getElementById('placeHint'),
     confirmPlaceBtn: document.getElementById('confirmPlaceBtn'),
     cancelPlaceBtn: document.getElementById('cancelPlaceBtn'),
+    flipHouseBtn: document.getElementById('flipHouseBtn'),
+    petActionPetBtn: document.getElementById('petActionPetBtn'),
+    petActionTeaseBtn: document.getElementById('petActionTeaseBtn'),
     petStatusForm: document.getElementById('petStatusForm'),
     petStatusInput: document.getElementById('petStatusInput'),
     claimIncomeBtn: document.getElementById('claimIncomeBtn'),
@@ -112,6 +115,7 @@
     myPlacedHouse: null,
     selectedPetKey: null,
     placingHouseId: null,
+    placingFlipX: false,
     ghostPos: { x: 600, y: 450 },
     camera: { x: 600, y: 450 },
     particles: [], // { x, y, vy, text, life, maxLife }
@@ -397,18 +401,49 @@
     });
     sock.on('petheaven:petRested', (evt) => {
       if (!evt || !evt.ownerId) return;
+      const mode = evt.mode || (evt.resting ? 'sleep' : 'play');
       const myPets = state.pets.filter((it) => String(it.ownerId) === String(evt.ownerId));
       myPets.forEach((p, idx) => {
-        p.isResting = Boolean(evt.resting);
-        if (p.isResting && Number.isFinite(Number(evt.homeX)) && Number.isFinite(Number(evt.homeY))) {
-          p.targetX = Number(evt.homeX) + (idx - (myPets.length - 1) / 2) * 34;
-          p.targetY = Number(evt.homeY) + 46;
+        p.restMode = mode; // 'play' | 'sleep' | 'inside'
+        p.isResting = mode === 'sleep';
+        p.isInsideHouse = false;
+        if ((mode === 'sleep' || mode === 'inside') && Number.isFinite(Number(evt.homeX)) && Number.isFinite(Number(evt.homeY))) {
+          p.targetX = Number(evt.homeX) + (mode === 'inside' ? 0 : (idx - (myPets.length - 1) / 2) * 38);
+          p.targetY = Number(evt.homeY) + (mode === 'inside' ? 12 : 68);
           p.manualUntil = performance.now() + 3600 * 1000;
         } else {
           p.manualUntil = 0;
           p.waitUntil = performance.now() + 300;
+          if (Number.isFinite(Number(evt.homeX)) && Number.isFinite(Number(evt.homeY))) {
+            p.x = Number(evt.homeX);
+            p.y = Number(evt.homeY) + 56;
+            p.targetX = p.x + (Math.random() - 0.5) * 90;
+            p.targetY = p.y + 45;
+          }
         }
       });
+    });
+    sock.on('petheaven:petInteracted', (evt) => {
+      if (!evt) return;
+      const p = state.pets.find((it) => String(it.ownerId) === String(evt.ownerId) && it.petId === evt.petId);
+      if (!p) return;
+      const now = performance.now();
+      p.isInsideHouse = false;
+      p.isResting = false;
+      p.restMode = 'play';
+      if (evt.action === 'tease') {
+        p.angryUntil = now + 5200;
+        p.happyUntil = 0;
+        p.speechText = `💢 Hừ! Đừng trêu nữa ${evt.actorName}!`;
+        p.speechUntil = now + 5200;
+        spawnHeartBurst(p.x, p.y - 24, '💢');
+      } else {
+        p.happyUntil = now + 5200;
+        p.angryUntil = 0;
+        p.speechText = `💖 Thích quá! Cảm ơn ${evt.actorName}!`;
+        p.speechUntil = now + 5200;
+        spawnHeartBurst(p.x, p.y - 24, '💖');
+      }
     });
     sock.on('petheaven:petFed', (evt) => {
       if (!evt) return;
@@ -511,26 +546,28 @@
 
     const isMine = String(house.telegramId) === String(state.myTelegramId);
     const myPets = state.pets.filter((p) => String(p.ownerId) === String(state.myTelegramId));
-    const anyResting = myPets.some((p) => p.isResting);
+    const anyRestingOrInside = myPets.some((p) => p.isResting || p.isInsideHouse || p.restMode === 'inside');
 
     el.houseActionTitle.textContent = `🏠 ${house.name}`;
     el.houseActionSub.textContent = `Chủ nhân: ${house.ownerName}`;
     if (isMine && myPets.length > 0) {
       el.houseActionBtns.innerHTML =
-        `<button type="button" class="hud-btn is-primary" data-house-rest="${anyResting ? '0' : '1'}" data-hx="${house.posX}" data-hy="${house.posY}">` +
-        `${anyResting ? '☀️ Gọi Pet ra chơi' : '😴 Gọi Pet về nghỉ ngơi'}</button>` +
-        `<button type="button" class="hud-btn is-warn" data-house-move="${house.houseId}">📦 Di chuyển nhà</button>`;
+        `<button type="button" class="hud-btn is-primary" data-house-mode="sleep" data-hx="${house.posX}" data-hy="${house.posY}">😴 Ngủ ngoài sân</button>` +
+        `<button type="button" class="hud-btn is-primary" data-house-mode="inside" data-hx="${house.posX}" data-hy="${house.posY}">🚪 Vào trong nhà</button>` +
+        (anyRestingOrInside ? `<button type="button" class="hud-btn is-warn" data-house-mode="play" data-hx="${house.posX}" data-hy="${house.posY}">☀️ Gọi ra chơi</button>` : '') +
+        `<button type="button" class="hud-btn" data-house-move="${house.houseId}" data-hflip="${house.flipX ? '1' : '0'}">📦 Di chuyển / Xoay</button>`;
     } else if (isMine) {
       el.houseActionBtns.innerHTML =
-        `<button type="button" class="hud-btn is-warn" data-house-move="${house.houseId}">📦 Di chuyển nhà</button>`;
+        `<button type="button" class="hud-btn" data-house-move="${house.houseId}" data-hflip="${house.flipX ? '1' : '0'}">📦 Di chuyển / Xoay</button>`;
     } else {
       el.houseActionBtns.innerHTML = `<span style="font-size:12px;color:#cbd5e1;">Ngôi nhà ấm cúng của ${house.ownerName} 🌿</span>`;
     }
     el.houseActionSheet?.classList.remove('hidden');
   }
 
-  function enterPlaceMode(houseId) {
+  function enterPlaceMode(houseId, initialFlipX = false) {
     state.placingHouseId = houseId;
+    state.placingFlipX = Boolean(initialFlipX);
     state.ghostPos = { x: Math.round(state.camera.x), y: Math.round(state.camera.y) };
     el.houseSheet.classList.add('hidden');
     el.placeBar.classList.remove('hidden');
@@ -583,26 +620,56 @@
     }
   });
   el.houseActionBtns?.addEventListener('click', (evt) => {
-    const restBtn = evt.target.closest('[data-house-rest]');
-    if (restBtn) {
-      const resting = restBtn.dataset.houseRest === '1';
-      const hx = Number(restBtn.dataset.hx);
-      const hy = Number(restBtn.dataset.hy);
+    const modeBtn = evt.target.closest('[data-house-mode]');
+    if (modeBtn) {
+      const mode = modeBtn.dataset.houseMode || 'play';
+      const hx = Number(modeBtn.dataset.hx);
+      const hy = Number(modeBtn.dataset.hy);
       state.socket?.emit('petheaven:petRest', {
         ownerId: state.myTelegramId,
-        resting,
+        mode,
         homeX: hx,
         homeY: hy,
       });
-      showToast(resting ? '😴 Đã gọi Pet về nhà nghỉ ngơi!' : '☀️ Đã gọi Pet ra sân chơi!', 'success');
+      const msg = mode === 'inside'
+        ? '🚪 Đã gọi Pet vào trong nhà nghỉ ngơi!'
+        : mode === 'sleep'
+          ? '😴 Đã gọi Pet ra trước cửa nhà ngủ!'
+          : '☀️ Đã gọi Pet ra sân chơi!';
+      showToast(msg, 'success');
       renderHouseActionSheet(null);
       return;
     }
     const moveBtn = evt.target.closest('[data-house-move]');
     if (moveBtn) {
       renderHouseActionSheet(null);
-      enterPlaceMode(moveBtn.dataset.houseMove);
+      enterPlaceMode(moveBtn.dataset.houseMove, moveBtn.dataset.hflip === '1');
     }
+  });
+  el.flipHouseBtn?.addEventListener('click', () => {
+    state.placingFlipX = !state.placingFlipX;
+  });
+  el.petActionPetBtn?.addEventListener('click', () => {
+    if (!state.selectedPetKey) return;
+    const pet = state.pets.find((p) => petKey(p.ownerId, p.petId) === state.selectedPetKey);
+    if (!pet) return;
+    state.socket?.emit('petheaven:petInteract', {
+      ownerId: pet.ownerId,
+      petId: pet.petId,
+      action: 'pet',
+      actorName: state.myName,
+    });
+  });
+  el.petActionTeaseBtn?.addEventListener('click', () => {
+    if (!state.selectedPetKey) return;
+    const pet = state.pets.find((p) => petKey(p.ownerId, p.petId) === state.selectedPetKey);
+    if (!pet) return;
+    state.socket?.emit('petheaven:petInteract', {
+      ownerId: pet.ownerId,
+      petId: pet.petId,
+      action: 'tease',
+      actorName: state.myName,
+    });
   });
   el.cancelPlaceBtn?.addEventListener('click', exitPlaceMode);
 
@@ -672,6 +739,7 @@
         houseId: state.placingHouseId,
         posX: state.ghostPos.x,
         posY: state.ghostPos.y,
+        flipX: state.placingFlipX,
       });
       if (!data.success) {
         showToast(data.message || 'Không thể đặt nhà tại đây.', 'error');
@@ -1124,12 +1192,33 @@
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.fill();
 
-    // Vẽ ảnh 2D Ghibli thật của Pet House (phóng to nổi bật trên map)
+    // Vẽ ảnh 2D Ghibli thật của Pet House (hỗ trợ xoay Trái/Phải)
     const hCat = state.houseCatalog.find((c) => c.id === house.houseId);
     const imgUrl = house.imageUrl || hCat?.imageUrl || '';
     const sprite = getHouseSpriteCanvas(imgUrl);
     if (sprite && sprite.ready && sprite.canvas) {
-      ctx.drawImage(sprite.canvas, x - 130, y - 185, 260, 260);
+      ctx.save();
+      ctx.translate(x, y - 55);
+      if (house.flipX) ctx.scale(-1, 1);
+      ctx.drawImage(sprite.canvas, -130, -130, 260, 260);
+      ctx.restore();
+    }
+
+    // Nhãn nếu có Pet đang ở bên trong nhà
+    if (!isGhost) {
+      const insideCount = state.pets.filter((p) => String(p.ownerId) === String(house.telegramId) && p.isInsideHouse).length;
+      if (insideCount > 0) {
+        ctx.font = `700 11.5px ${FONT_FAMILY}`;
+        ctx.textAlign = 'center';
+        const bTxt = `🐾 ${insideCount} Pet đang nghỉ trong nhà 💤`;
+        const bw = ctx.measureText(bTxt).width + 16;
+        ctx.fillStyle = 'rgba(30, 41, 59, 0.88)';
+        ctx.beginPath();
+        ctx.roundRect(x - bw / 2, y - 160, bw, 22, 11);
+        ctx.fill();
+        ctx.fillStyle = '#fde68a';
+        ctx.fillText(bTxt, x, y - 145);
+      }
     }
 
     // Label
@@ -1149,33 +1238,34 @@
   }
 
   function drawPet(p, nowMs, t) {
+    if (p.isInsideHouse) return; // Pet đang nghỉ bên trong Pet House
     const img = getSpriteImage(p.spriteUrl);
     const scale = petScaleForLevel(p.level);
     const baseSize = 56 * scale;
-    const isHappy = nowMs < p.happyUntil;
+    const isHappy = nowMs < (p.happyUntil || 0);
+    const isAngry = nowMs < (p.angryUntil || 0);
     const isMoving = Math.hypot(p.targetX - p.x, p.targetY - p.y) > 4;
+    const isSleeping = (p.isResting || nowMs < (p.autoSleepUntil || 0)) && !isMoving && !isHappy && !isAngry;
+
+    const totalRows = (img && img.complete && img.naturalHeight > img.naturalWidth * 1.2) ? 6 : 4;
 
     let row = 0; // idle
     let bounceY = 0;
-    if (isHappy) {
+    if (isAngry) {
+      row = totalRows >= 6 ? 5 : 2; // angry (fallback sad trên 4x4)
+      bounceY = -Math.abs(Math.sin(t * 14)) * 5;
+    } else if (isHappy) {
       row = 1; // happy
       bounceY = -Math.abs(Math.sin(t * 9)) * 12;
-    } else if (p.isResting && !isMoving) {
-      ctx.font = `700 12px ${FONT_FAMILY}`;
-      const sy = p.y - baseSize - 8 + Math.sin(t * 2.2) * 4;
-      ctx.fillStyle = 'rgba(224, 231, 255, 0.96)';
-      ctx.beginPath();
-      ctx.roundRect(p.x - 24, sy, 48, 22, 11);
-      ctx.fill();
-      ctx.fillStyle = '#3730a3';
-      ctx.fillText('💤 Zzz', p.x, sy + 15);
+    } else if (isSleeping) {
+      row = totalRows >= 6 ? 4 : 0; // sleep (fallback idle trên 4x4)
     } else if (p.isHungry) {
       row = 2; // sad
     } else if (isMoving) {
       row = 3; // walk
     }
 
-    const frame = Math.floor(t * (isHappy ? 7 : isMoving ? 6 : 3.5)) % 4;
+    const frame = Math.floor(t * (isAngry ? 8 : isHappy ? 7 : isSleeping ? 2.5 : isMoving ? 6 : 3.5)) % 4;
 
     ctx.save();
     // Shadow
@@ -1193,13 +1283,14 @@
       ctx.stroke();
     }
 
-    // Draw sprite frame from 4x4 sheet
+    // Draw sprite frame from 4x4 or 6x4 sheet (fix hướng xoay chuẩn cho cả Khỉ & các Pet còn lại)
     if (img && img.complete && img.naturalWidth > 0) {
       const fw = img.naturalWidth / 4;
-      const fh = img.naturalHeight / 4;
+      const fh = img.naturalHeight / totalRows;
       ctx.translate(p.x, p.y - baseSize * 0.42 + bounceY);
-      const flipLeft = p.dirX > 0 && p.petId !== 'wukong_monkey';
-      if (flipLeft) ctx.scale(-1, 1);
+      const isRightFacingSprite = p.petId === 'wukong_monkey';
+      const shouldFlip = isRightFacingSprite ? (p.dirX < 0) : (p.dirX > 0);
+      if (shouldFlip) ctx.scale(-1, 1);
       ctx.drawImage(img, frame * fw, row * fh, fw, fh, -baseSize / 2, -baseSize / 2, baseSize, baseSize);
     }
     ctx.restore();
@@ -1304,10 +1395,20 @@
       }
     }
 
-    // Update roaming pets
+    // Update roaming pets (AI tự chủ: tự đi dạo, tự ngủ hoặc tự vào nhà khi không bị điều khiển >30s)
     for (const p of state.pets) {
-      if (nowMs < p.happyUntil) continue; // stand/jump happily while thanking
+      if (nowMs < (p.happyUntil || 0) || nowMs < (p.angryUntil || 0)) continue;
       const isManual = nowMs < (p.manualUntil || 0);
+      if (p.isInsideHouse) {
+        if (!isManual && nowMs > (p.autoInsideUntil || 0)) {
+          p.isInsideHouse = false;
+          p.restMode = 'play';
+          p.waitUntil = nowMs + 600;
+        }
+        continue;
+      }
+      if (!isManual && nowMs < (p.autoSleepUntil || 0)) continue;
+
       const dx = p.targetX - p.x;
       const dy = p.targetY - p.y;
       const dist = Math.hypot(dx, dy);
@@ -1316,24 +1417,41 @@
         const step = Math.min(dist, speed * dt);
         const nextX = p.x + (dx / dist) * step;
         const nextY = p.y + (dy / dist) * step;
-        if (!isBlockedForPet(nextX, nextY, 10)) {
+        if (p.restMode === 'inside' || !isBlockedForPet(nextX, nextY, 10)) {
           p.x = nextX;
           p.y = nextY;
           if (Math.abs(dx) > 1) p.dirX = dx >= 0 ? 1 : -1;
         } else {
-          // Gặp cây/đá/mặt nước -> dừng lại để không đi xuyên qua
           p.targetX = p.x;
           p.targetY = p.y;
           p.waitUntil = nowMs + 800;
         }
-      } else if (!isManual && nowMs > p.waitUntil) {
-        const home = state.houses.find((h) => String(h.telegramId) === String(p.ownerId));
-        const anchorX = home ? home.posX : p.x;
-        const anchorY = home ? home.posY + 60 : p.y;
-        const nextPt = randomSafePointNear(anchorX, anchorY, home ? 160 : 220);
-        p.targetX = nextPt.x;
-        p.targetY = nextPt.y;
-        p.waitUntil = nowMs + 2200 + Math.random() * 3500;
+      } else {
+        if (p.restMode === 'inside') {
+          p.isInsideHouse = true;
+          if (!isManual) p.autoInsideUntil = nowMs + 14000 + Math.random() * 10000;
+          continue;
+        }
+        if (!isManual && nowMs > p.waitUntil) {
+          const home = state.houses.find((h) => String(h.telegramId) === String(p.ownerId));
+          const roll = Math.random();
+          const sleepChance = state.isNight ? 0.28 : 0.12;
+          if (roll < sleepChance) {
+            p.autoSleepUntil = nowMs + 12000 + Math.random() * 10000;
+            p.waitUntil = p.autoSleepUntil + 1200;
+          } else if (home && roll < sleepChance + 0.12) {
+            p.restMode = 'inside';
+            p.targetX = home.posX;
+            p.targetY = home.posY + 12;
+          } else {
+            const anchorX = home ? home.posX : p.x;
+            const anchorY = home ? home.posY + 75 : p.y;
+            const nextPt = randomSafePointNear(anchorX, anchorY, home ? 180 : 220);
+            p.targetX = nextPt.x;
+            p.targetY = nextPt.y;
+            p.waitUntil = nowMs + 2200 + Math.random() * 3500;
+          }
+        }
       }
     }
 
@@ -1388,7 +1506,7 @@
     if (state.placingHouseId) {
       const hCat = state.houseCatalog.find((h) => h.id === state.placingHouseId) || { theme: 'park' };
       const check = validatePlacementClient(state.ghostPos.x, state.ghostPos.y);
-      drawPetHouse({ ...hCat, posX: state.ghostPos.x, posY: state.ghostPos.y }, true, check.valid);
+      drawPetHouse({ ...hCat, posX: state.ghostPos.x, posY: state.ghostPos.y, flipX: state.placingFlipX }, true, check.valid);
     }
 
     // Heart burst particles

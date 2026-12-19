@@ -292,6 +292,10 @@
       </div>
       <button id="petSheetClose" type="button" class="sheet-close">✕</button>
     </div>
+    <div style="display:flex;gap:8px;">
+      <button id="petActionPetBtn" type="button" class="hud-btn is-primary" style="flex:1;justify-content:center;">✋ Vuốt ve</button>
+      <button id="petActionTeaseBtn" type="button" class="hud-btn is-warn" style="flex:1;justify-content:center;">😜 Trêu đùa</button>
+    </div>
     <div id="petSheetFoods" class="food-row"></div>
   </div>
 
@@ -331,10 +335,11 @@
   <!-- Placement Confirm Bar -->
   <div id="placeBar" class="place-bar hidden">
     <span id="placeHint" class="place-hint">Kéo nhà tới ô xanh lá</span>
-    <button id="confirmPlaceBtn" type="button" class="hud-btn is-primary">✓ Đặt tại đây</button>
-    <button id="cancelPlaceBtn" type="button" class="hud-btn is-danger">✕ Hủy</button>
+    <button id="flipHouseBtn" type="button" class="hud-btn is-warn">🔄 Xoay</button>
+    <button id="confirmPlaceBtn" type="button" class="hud-btn is-primary">✓ Đặt</button>
+    <button id="cancelPlaceBtn" type="button" class="hud-btn is-danger">✕</button>
   </div>
 
-  <script src="/js/pet-heaven.js?v=20261219b"></script>
+  <script src="/js/pet-heaven.js?v=20261219c"></script>
 </body>
 </html>

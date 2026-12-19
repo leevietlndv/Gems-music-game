@@ -557,6 +557,11 @@ async function initDatabase() {
   `);
 
   await pool.query(`
+    ALTER TABLE user_pet_houses
+    ADD COLUMN IF NOT EXISTS flip_x BOOLEAN NOT NULL DEFAULT FALSE
+  `);
+
+  await pool.query(`
     ALTER TABLE game_wallets
     ADD COLUMN IF NOT EXISTS last_pet_income_at TIMESTAMPTZ DEFAULT NULL
   `);
@@ -7750,6 +7755,7 @@ const PET_CATALOG = [
     price: 8000,
     rarity: 'legendary',
     spriteUrl: '/img/pets/wukong-monkey.webp',
+    spriteRows: 6,
   },
   {
     id: 'corgi',
@@ -8438,6 +8444,7 @@ async function getPetHeavenWorldSnapshot(viewerTelegramId) {
         uh.house_id AS "houseId",
         uh.pos_x AS "posX",
         uh.pos_y AS "posY",
+        COALESCE(uh.flip_x, FALSE) AS "flipX",
         NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), '') AS "fullName",
         u.username AS "username"
       FROM user_pet_houses uh
@@ -8495,6 +8502,7 @@ async function getPetHeavenWorldSnapshot(viewerTelegramId) {
       imageUrl: hCat.imageUrl,
       posX: Number(row.posX),
       posY: Number(row.posY),
+      flipX: Boolean(row.flipX),
     });
   }
 
@@ -8697,14 +8705,15 @@ app.post('/api/pet-heaven/place-house', async (req, res) => {
       return res.status(400).json({ success: false, message: check.message });
     }
 
+    const flipX = Boolean(req.body?.flipX);
     // Mỗi user tối đa 1 căn nhà trên map -> thu hồi căn cũ (nếu có) trước khi đặt căn mới
     await client.query(
       'UPDATE user_pet_houses SET is_placed = FALSE, updated_at = CURRENT_TIMESTAMP WHERE telegram_id = $1',
       [telegramId]
     );
     await client.query(
-      'UPDATE user_pet_houses SET is_placed = TRUE, pos_x = $3, pos_y = $4, updated_at = CURRENT_TIMESTAMP WHERE telegram_id = $1 AND house_id = $2',
-      [telegramId, houseId, check.x, check.y]
+      'UPDATE user_pet_houses SET is_placed = TRUE, pos_x = $3, pos_y = $4, flip_x = $5, updated_at = CURRENT_TIMESTAMP WHERE telegram_id = $1 AND house_id = $2',
+      [telegramId, houseId, check.x, check.y, flipX]
     );
     await client.query('COMMIT');
 
@@ -8719,13 +8728,14 @@ app.post('/api/pet-heaven/place-house', async (req, res) => {
       imageUrl: house.imageUrl,
       posX: check.x,
       posY: check.y,
+      flipX,
     };
     io.to('petheaven:world').emit('petheaven:houseUpdated', { action: 'place', house: houseData });
 
     return res.json({
       success: true,
       message: `🏠 Đã đặt ${house.name} tại Pet Heaven!`,
-      placedHouse: { houseId: house.id, posX: check.x, posY: check.y },
+      placedHouse: { houseId: house.id, posX: check.x, posY: check.y, flipX },
     });
   } catch (error) {
     try { await client.query('ROLLBACK'); } catch (_) {}
@@ -12284,14 +12294,33 @@ io.on('connection', (socket) => {
   socket.on('petheaven:petRest', (payload = {}) => {
     const ownerId = String(payload.ownerId || socket.telegramId || '').trim();
     if (!ownerId) return;
-    const resting = Boolean(payload.resting);
+    const rawMode = String(payload.mode || '').trim();
+    const mode = ['play', 'sleep', 'inside'].includes(rawMode)
+      ? rawMode
+      : (payload.resting ? 'sleep' : 'play');
     const homeX = Number.isFinite(Number(payload.homeX)) ? Math.round(Number(payload.homeX)) : null;
     const homeY = Number.isFinite(Number(payload.homeY)) ? Math.round(Number(payload.homeY)) : null;
     io.to('petheaven:world').emit('petheaven:petRested', {
       ownerId,
-      resting,
+      mode,
+      resting: mode !== 'play',
       homeX,
       homeY,
+    });
+  });
+
+  socket.on('petheaven:petInteract', (payload = {}) => {
+    const ownerId = String(payload.ownerId || '').trim();
+    const petId = String(payload.petId || '').trim();
+    const action = payload.action === 'tease' ? 'tease' : 'pet';
+    const actorName = String(payload.actorName || 'Người bạn').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 28) || 'Người bạn';
+    if (!ownerId || !PET_CATALOG_MAP.has(petId)) return;
+    io.to('petheaven:world').emit('petheaven:petInteracted', {
+      ownerId,
+      petId,
+      action,
+      actorName,
+      sentAt: Date.now(),
     });
   });
 

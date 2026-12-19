@@ -128,6 +128,13 @@
     .pet-sprite[data-anim="happy"] { background-position-y: 33.3333%; animation-duration: 0.72s; }
     .pet-sprite[data-anim="sad"] { background-position-y: 66.6667%; animation-duration: 1.1s; }
     .pet-sprite[data-anim="walk"] { background-position-y: 100%; animation-duration: 0.65s; }
+    .pet-sprite[data-rows="6"] { background-size: 400% 600%; }
+    .pet-sprite[data-rows="6"][data-anim="idle"] { background-position-y: 0%; }
+    .pet-sprite[data-rows="6"][data-anim="happy"] { background-position-y: 20%; }
+    .pet-sprite[data-rows="6"][data-anim="sad"] { background-position-y: 40%; }
+    .pet-sprite[data-rows="6"][data-anim="walk"] { background-position-y: 60%; }
+    .pet-sprite[data-rows="6"][data-anim="sleep"] { background-position-y: 80%; animation-duration: 1.4s; }
+    .pet-sprite[data-rows="6"][data-anim="angry"] { background-position-y: 100%; animation-duration: 0.75s; }
     .pet-sprite.lv-2 { filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.85)); }
     .pet-sprite.lv-3 { filter: drop-shadow(0 0 6px rgba(168, 85, 247, 0.9)); }
     .pet-sprite.lv-4 { filter: drop-shadow(0 0 7px rgba(250, 204, 21, 0.95)); }
@@ -440,10 +447,16 @@
             actionHtml = equipBtn + upgBtn + renameBtn;
           }
 
+          const rows = Number(pet.spriteRows) === 6 ? 6 : 4;
+          const extraAnims = rows === 6
+            ? `<button type="button" class="anim-btn${anim === 'sleep' ? ' is-active' : ''}" data-anim-pet="${escapeHtml(pet.id)}" data-anim-val="sleep">Ngủ</button>` +
+              `<button type="button" class="anim-btn${anim === 'angry' ? ' is-active' : ''}" data-anim-pet="${escapeHtml(pet.id)}" data-anim-val="angry">Giận</button>`
+            : '';
+
           return (
             `<div class="pet-card${equipped ? ' is-equipped' : ''}">` +
             `<div class="pet-top">` +
-            `<div class="pet-stage"><div class="pet-sprite lv-${level}" data-anim="${escapeHtml(anim)}" style="background-image:url('${escapeHtml(pet.spriteUrl)}')"></div></div>` +
+            `<div class="pet-stage"><div class="pet-sprite lv-${level}" data-rows="${rows}" data-anim="${escapeHtml(anim)}" style="background-image:url('${escapeHtml(pet.spriteUrl)}')"></div></div>` +
             `<div class="pet-info">` +
             `<div class="pet-head"><span class="pet-name">${escapeHtml(pet.name)}${owned ? ` · Lv.${level}` : ''}</span><span class="rarity-badge rarity-${rarityKey}">${RARITY_LABELS[rarityKey]}</span></div>` +
             (nickname ? `<div class="pet-nick-tag">🏷️ Tên gọi: ${escapeHtml(nickname)}</div>` : '') +
@@ -456,6 +469,7 @@
             `<button type="button" class="anim-btn${anim === 'happy' ? ' is-active' : ''}" data-anim-pet="${escapeHtml(pet.id)}" data-anim-val="happy">Vui</button>` +
             `<button type="button" class="anim-btn${anim === 'sad' ? ' is-active' : ''}" data-anim-pet="${escapeHtml(pet.id)}" data-anim-val="sad">Buồn</button>` +
             `<button type="button" class="anim-btn${anim === 'walk' ? ' is-active' : ''}" data-anim-pet="${escapeHtml(pet.id)}" data-anim-val="walk">Chạy</button>` +
+            extraAnims +
             `</div>` +
             `<div class="pet-actions">${actionHtml}</div>` +
             `</div>`
