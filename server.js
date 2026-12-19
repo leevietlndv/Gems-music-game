@@ -7867,7 +7867,7 @@ const PET_FOOD_CATALOG = [
     name: 'Sâu Béo',
     species: 'bird',
     speciesLabel: 'Dành riêng cho Chim',
-    emoji: '🪱',
+    emoji: '🐛',
     price: 150,
     combo5Price: 600,
     expGain: 20,

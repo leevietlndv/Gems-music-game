@@ -11,6 +11,7 @@
     overlayTitle: document.getElementById('flappyOverlayTitle'),
     overlaySub: document.getElementById('flappyOverlaySub'),
     startBtn: document.getElementById('flappyStartBtn'),
+    exitBtn: document.getElementById('flappyExitBtn'),
     bonusNote: document.getElementById('flappyBonusNote'),
     lbList: document.getElementById('flappyLeaderboardList'),
   };
@@ -35,6 +36,8 @@
     startedAt: 0,
     birdY: PLAY_H * 0.45,
     birdVy: 0,
+    flapParity: 1, // Đảo 0 <-> 1 mỗi lần nhảy: 0 dùng frame [0,1], 1 dùng frame [2,3]
+    flapTimer: 0,
     pipes: [], // { x, gapY, gapH, passed }
     spawnDist: 0,
     scrollCloud: 0,
@@ -108,17 +111,35 @@
     state.score = 0;
     state.birdY = PLAY_H * 0.45;
     state.birdVy = 0;
+    state.flapParity = 1;
+    state.flapTimer = 0;
     state.pipes = [];
     state.spawnDist = 0;
     state.popTexts = [];
     updateHUD();
   }
 
+  function returnToMenu() {
+    resetRound();
+    state.phase = 'ready';
+    if (el.overlayTitle) el.overlayTitle.textContent = '🐦 Chim Xanh Ghibli';
+    if (el.overlaySub) {
+      el.overlaySub.textContent = 'Chạm màn hình hoặc nhấn Space để bay qua ống cống. Mỗi 10 ống = +20 Xu!';
+    }
+    if (el.startBtn) el.startBtn.textContent = '▶ Bắt đầu bay';
+    if (el.exitBtn) el.exitBtn.hidden = true;
+    if (el.overlay) el.overlay.hidden = false;
+    startLoop();
+  }
+
   function startRound() {
     resetRound();
     state.phase = 'playing';
     state.startedAt = Date.now();
+    state.flapParity = 0;
+    state.flapTimer = 0.24;
     state.birdVy = -265;
+    if (el.exitBtn) el.exitBtn.hidden = true;
     if (el.overlay) el.overlay.hidden = true;
     startLoop();
   }
@@ -131,12 +152,15 @@
     }
     if (state.phase === 'playing') {
       state.birdVy = -265;
+      state.flapParity = 1 - state.flapParity;
+      state.flapTimer = 0.24;
     }
   }
 
   function triggerGameOver() {
     if (state.phase !== 'playing') return;
     state.phase = 'gameover';
+    state.flapTimer = 0;
     const durationMs = Math.max(0, Date.now() - state.startedAt);
     const estCoins = calcCurrentCoins(state.score);
 
@@ -148,6 +172,7 @@
           : `Bạn cần vượt qua 10 ống cống để nhận +20 Xu (đã đạt ${state.score}/10).`;
     }
     if (el.startBtn) el.startBtn.textContent = '🔄 Bay lại';
+    if (el.exitBtn) el.exitBtn.hidden = false;
     if (el.overlay) el.overlay.hidden = false;
 
     const sock = bridge()?.getSocket?.();
@@ -157,7 +182,7 @@
   }
 
   function spawnPipe() {
-    const gapH = Math.max(106, 134 - Math.min(28, Math.floor(state.score / 5) * 3));
+    const gapH = Math.max(122, 148 - Math.min(26, Math.floor(state.score / 5) * 3));
     const minY = 58 + gapH / 2;
     const maxY = PLAY_H - 58 - gapH / 2;
     const gapY = minY + Math.random() * Math.max(20, maxY - minY);
@@ -298,8 +323,14 @@
 
   function drawBird(t) {
     const birdX = 86;
-    const size = 44;
-    const frame = Math.floor(t * (state.phase === 'playing' ? 10 : 5)) % 4;
+    const size = 64;
+    let frame = 0;
+    if (state.phase === 'playing') {
+      const baseFrame = state.flapParity === 0 ? 0 : 2;
+      frame = state.flapTimer > 0
+        ? (state.flapTimer > 0.12 ? baseFrame : baseFrame + 1)
+        : baseFrame;
+    }
     const rot = state.phase === 'playing'
       ? Math.max(-0.45, Math.min(0.65, state.birdVy / 460))
       : Math.sin(t * 4) * 0.06;
@@ -310,12 +341,12 @@
     if (birdImg.complete && birdImg.naturalWidth > 0) {
       const fw = birdImg.naturalWidth / 4;
       const fh = birdImg.naturalHeight / 6;
-      // Dùng đúng hàng thứ 4 (index 3) của sprite sheet 6x4 Chim Xanh cho animation bay
+      // Dùng hàng thứ 4 (index 3) của sprite sheet 6x4 Chim Xanh theo từng cặp frame khi nhảy
       ctx.drawImage(birdImg, frame * fw, 3 * fh, fw, fh, -size / 2, -size / 2, size, size);
     } else {
       ctx.fillStyle = '#38bdf8';
       ctx.beginPath();
-      ctx.arc(0, 0, 14, 0, Math.PI * 2);
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -343,15 +374,18 @@
 
       state.birdVy += 760 * dt;
       state.birdY += state.birdVy * dt;
+      if (state.flapTimer > 0) {
+        state.flapTimer = Math.max(0, state.flapTimer - dt);
+      }
 
       state.spawnDist += speed * dt;
-      if (state.spawnDist >= 188) {
+      if (state.spawnDist >= 196) {
         state.spawnDist = 0;
         spawnPipe();
       }
 
       const birdX = 86;
-      const hitR = 13;
+      const hitR = 20;
       const pipeW = 50;
 
       for (let i = state.pipes.length - 1; i >= 0; i--) {
@@ -471,6 +505,10 @@
   el.startBtn?.addEventListener('click', (evt) => {
     evt.stopPropagation();
     startRound();
+  });
+  el.exitBtn?.addEventListener('click', (evt) => {
+    evt.stopPropagation();
+    returnToMenu();
   });
   document.addEventListener('keydown', (evt) => {
     if (!state.isTabActive || el.view.hidden) return;

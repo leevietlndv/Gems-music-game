@@ -927,6 +927,10 @@
           // Nếu user sở hữu Pet -> chạm đất trống để điều khiển Pet chạy tới đó (giữ quyền điều khiển 30s)
           const myPets = state.pets.filter((p) => String(p.ownerId) === String(state.myTelegramId));
           const activePet = myPets.find((p) => p.petId === state.controlledPetId) || myPets[0];
+          if (activePet && activePet.isHungry) {
+            showToast(`🍖 ${activePet.displayName} đang đói mệt nên ngồi nghỉ 1 chỗ! Hãy chạm vào bé để cho ăn nhé.`);
+            return;
+          }
           if (activePet && !isBlockedForPet(wp.x, wp.y, 12, activePet)) {
             activePet.isResting = false;
             state.controlledPetId = activePet.petId;
@@ -1006,7 +1010,7 @@
       ['🌳 CÔNG VIÊN VUI CHƠI', 64, 72],
       ['🌲 RỪNG CÂY GHIBLI', halfW + 64, 72],
       ['🏜️ SA MẠC HOÀNG HÔN', 64, halfH + 72],
-      ['🪷 ĐẦM LẦY HUYỀN BÍ', halfW + 64, halfH + 72],
+      ['🐸 ĐẦM LẦY HUYỀN BÍ', halfW + 64, halfH + 72],
     ];
     for (const [text, lx, ly] of labels) {
       ctx.strokeText(text, lx, ly);
@@ -1435,7 +1439,12 @@
       if (kx !== 0 || ky !== 0) {
         const myPets = state.pets.filter((p) => String(p.ownerId) === String(state.myTelegramId));
         const activePet = myPets.find((p) => p.petId === state.controlledPetId) || myPets[0];
-        if (activePet) {
+        if (activePet && activePet.isHungry) {
+          if (nowMs - state.lastKeyEmitAt > 1800) {
+            state.lastKeyEmitAt = nowMs;
+            showToast(`🍖 ${activePet.displayName} đang đói nên không muốn di chuyển, hãy cho bé ăn!`);
+          }
+        } else if (activePet) {
           state.controlledPetId = activePet.petId;
           const len = Math.hypot(kx, ky) || 1;
           const step = 110 * dt;
@@ -1475,6 +1484,14 @@
         continue;
       }
       if (!isManual && nowMs < (p.autoSleepUntil || 0)) continue;
+
+      // Khi Pet bị đói -> ưu tiên ngồi/nằm nghỉ 1 chỗ, không tự di chuyển cho tới khi được cho ăn
+      if (p.isHungry) {
+        p.targetX = p.x;
+        p.targetY = p.y;
+        if (isAerialPet(p)) p.altitude = 0;
+        continue;
+      }
 
       const dx = p.targetX - p.x;
       const dy = p.targetY - p.y;
