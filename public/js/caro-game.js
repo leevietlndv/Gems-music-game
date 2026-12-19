@@ -7,11 +7,13 @@
     tabCaro: document.getElementById('bcTabCaro'),
     tabTienLen: document.getElementById('bcTabTienLen'),
     tabPetRace: document.getElementById('bcTabPetRace'),
+    tabFlappy: document.getElementById('bcTabFlappy'),
     lobbyCountBadge: document.getElementById('caroLobbyCountBadge'),
     baucuaView: document.getElementById('baucuaGameView'),
     caroView: document.getElementById('caroGameView'),
     tienLenView: document.getElementById('tienLenGameView'),
     petRaceView: document.getElementById('petRaceGameView'),
+    flappyView: document.getElementById('flappyGameView'),
     lobbyView: document.getElementById('caroLobbyView'),
     tableView: document.getElementById('caroTableView'),
     createOpenBtn: document.getElementById('caroCreateOpenBtn'),
@@ -107,10 +109,12 @@
       tab === 'caro' ? 'caro'
         : tab === 'tienlen' ? 'tienlen'
           : tab === 'petrace' ? 'petrace'
-            : 'baucua';
+            : tab === 'flappy' ? 'flappy'
+              : 'baucua';
     const isCaro = state.activeTab === 'caro';
     const isTienLen = state.activeTab === 'tienlen';
     const isPetRace = state.activeTab === 'petrace';
+    const isFlappy = state.activeTab === 'flappy';
     const isBauCua = state.activeTab === 'baucua';
 
     el.tabBauCua?.classList.toggle('is-active', isBauCua);
@@ -121,11 +125,14 @@
     el.tabTienLen?.setAttribute('aria-selected', isTienLen ? 'true' : 'false');
     el.tabPetRace?.classList.toggle('is-active', isPetRace);
     el.tabPetRace?.setAttribute('aria-selected', isPetRace ? 'true' : 'false');
+    el.tabFlappy?.classList.toggle('is-active', isFlappy);
+    el.tabFlappy?.setAttribute('aria-selected', isFlappy ? 'true' : 'false');
 
     if (el.baucuaView) el.baucuaView.hidden = !isBauCua;
     if (el.caroView) el.caroView.hidden = !isCaro;
     if (el.tienLenView) el.tienLenView.hidden = !isTienLen;
     if (el.petRaceView) el.petRaceView.hidden = !isPetRace;
+    if (el.flappyView) el.flappyView.hidden = !isFlappy;
 
     if (el.titleLabel) {
       el.titleLabel.textContent = isCaro
@@ -134,8 +141,12 @@
           ? '🃏 Tiến Lên Miền Nam'
           : isPetRace
             ? '🐾 Đua Pet Đại Chiến'
-            : '🎲 Bầu Cua Đại Chiến';
+            : isFlappy
+              ? '🐦 Flappy Chim Xanh'
+              : '🎲 Bầu Cua Đại Chiến';
     }
+
+    window.dispatchEvent(new CustomEvent('gems-flappy-tab-active', { detail: { active: isFlappy } }));
 
     if (isCaro) {
       const sock = bridge()?.getSocket?.();
@@ -515,6 +526,7 @@
     el.tabCaro?.addEventListener('click', () => setActiveGameTab('caro'));
     el.tabTienLen?.addEventListener('click', () => setActiveGameTab('tienlen'));
     el.tabPetRace?.addEventListener('click', () => setActiveGameTab('petrace'));
+    el.tabFlappy?.addEventListener('click', () => setActiveGameTab('flappy'));
 
     el.createOpenBtn?.addEventListener('click', openCreateModal);
     el.createCloseBtn?.addEventListener('click', closeCreateModal);

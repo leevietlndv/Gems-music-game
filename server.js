@@ -566,6 +566,17 @@ async function initDatabase() {
     ADD COLUMN IF NOT EXISTS last_pet_income_at TIMESTAMPTZ DEFAULT NULL
   `);
 
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS flappy_bird_scores (
+      id SERIAL PRIMARY KEY,
+      telegram_id TEXT NOT NULL,
+      player_name TEXT NOT NULL,
+      score INTEGER NOT NULL DEFAULT 0,
+      coins_earned INTEGER NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
   console.log('🗄️ PostgreSQL: Database ready');
 }
 
@@ -7728,6 +7739,7 @@ const PET_CATALOG = [
     price: 4000,
     rarity: 'rare', // common | rare | epic | legendary
     spriteUrl: '/img/pets/lucky-cat.webp',
+    spriteRows: 6,
   },
   {
     id: 'axolotl',
@@ -7737,6 +7749,7 @@ const PET_CATALOG = [
     price: 5000,
     rarity: 'rare',
     spriteUrl: '/img/pets/axolotl.webp',
+    spriteRows: 6,
   },
   {
     id: 'banana_cat',
@@ -7746,6 +7759,7 @@ const PET_CATALOG = [
     price: 6000,
     rarity: 'epic',
     spriteUrl: '/img/pets/banana-cat.webp',
+    spriteRows: 6,
   },
   {
     id: 'wukong_monkey',
@@ -7765,6 +7779,29 @@ const PET_CATALOG = [
     price: 5500,
     rarity: 'epic',
     spriteUrl: '/img/pets/corgi.webp',
+    spriteRows: 6,
+  },
+  {
+    id: 'crocodile',
+    name: 'Cá Sấu Đầm Lầy',
+    species: 'crocodile',
+    habitat: 'swamp',
+    description: 'Chiến binh đầm lầy siêu ngầu, thích bơi lội dưới nước sâu và nhô đầu rình mồi.',
+    price: 6500,
+    rarity: 'epic',
+    spriteUrl: '/img/pets/crocodile.webp',
+    spriteRows: 6,
+  },
+  {
+    id: 'blue_bird',
+    name: 'Chim Xanh',
+    species: 'bird',
+    habitat: 'sky',
+    description: 'Chú chim xanh bay lượn trên bầu trời Ghibli, tăng +20% Xu thưởng khi chơi Flappy Bird.',
+    price: 7000,
+    rarity: 'epic',
+    spriteUrl: '/img/pets/Blue-bird.webp',
+    spriteRows: 6,
   }
 ];
 const PET_CATALOG_MAP = new Map(PET_CATALOG.map(p => [p.id, p]));
@@ -7777,6 +7814,7 @@ const PET_FOOD_CATALOG = [
     speciesLabel: 'Dành riêng cho Mèo',
     emoji: '🐟',
     price: 150,
+    combo5Price: 600,
     expGain: 20,
     description: 'Thơm lừng vị cá hồi tươi. Chỉ dành cho các bé Mèo (Mèo Thần Tài, Mèo Chuối).',
   },
@@ -7787,6 +7825,7 @@ const PET_FOOD_CATALOG = [
     speciesLabel: 'Dành riêng cho Chó',
     emoji: '🦴',
     price: 150,
+    combo5Price: 600,
     expGain: 20,
     description: 'Xương thịt nướng giòn rụm giàu dinh dưỡng. Chỉ dành cho các bé Chó (Corgi Chibi).',
   },
@@ -7797,6 +7836,7 @@ const PET_FOOD_CATALOG = [
     speciesLabel: 'Dành riêng cho Khỉ',
     emoji: '🍌',
     price: 150,
+    combo5Price: 600,
     expGain: 20,
     description: 'Món khoái khẩu của Đại Thánh nhí. Chỉ dành cho các bé Khỉ (Ngộ Không Mini).',
   },
@@ -7807,8 +7847,31 @@ const PET_FOOD_CATALOG = [
     speciesLabel: 'Dành riêng cho Kỳ Nhông',
     emoji: '🦐',
     price: 150,
+    combo5Price: 600,
     expGain: 20,
     description: 'Tép khô giàu đạm cho sinh vật nước. Chỉ dành cho Kỳ Nhông Hồng.',
+  },
+  {
+    id: 'food_crocodile',
+    name: 'Thịt Tươi',
+    species: 'crocodile',
+    speciesLabel: 'Dành riêng cho Cá Sấu',
+    emoji: '🥩',
+    price: 150,
+    combo5Price: 600,
+    expGain: 20,
+    description: 'Thịt tươi hảo hạng giàu năng lượng. Chỉ dành riêng cho Cá Sấu Đầm Lầy.',
+  },
+  {
+    id: 'food_bird',
+    name: 'Sâu Béo',
+    species: 'bird',
+    speciesLabel: 'Dành riêng cho Chim',
+    emoji: '🪱',
+    price: 150,
+    combo5Price: 600,
+    expGain: 20,
+    description: 'Sâu béo tươi ngon giúp giữ sức bay cao. Chỉ dành riêng cho Chim Xanh.',
   }
 ];
 const PET_FOOD_MAP = new Map(PET_FOOD_CATALOG.map(f => [f.id, f]));
@@ -8222,7 +8285,8 @@ app.post('/api/pet-shop/buy-food', async (req, res) => {
   if (!food) {
     return res.status(400).json({ success: false, message: 'Loại thức ăn không tồn tại.' });
   }
-  const totalCost = food.price * qty;
+  const combo5Price = Number(food.combo5Price) || Math.round(food.price * 5 * 0.8);
+  const totalCost = Math.floor(qty / 5) * combo5Price + (qty % 5) * food.price;
 
   const client = await pool.connect();
   try {
@@ -12359,7 +12423,7 @@ io.on('connection', (socket) => {
     });
   });
 
-  socket.on('petheaven:petInteract', (payload = {}) => {
+    socket.on('petheaven:petInteract', (payload = {}) => {
     const ownerId = String(payload.ownerId || '').trim();
     const petId = String(payload.petId || '').trim();
     const action = payload.action === 'tease' ? 'tease' : 'pet';
@@ -12371,6 +12435,117 @@ io.on('connection', (socket) => {
       action,
       actorName,
       sentAt: Date.now(),
+    });
+  });
+
+  // ==================== FLAPPY BIRD GHIBLI (CHIM XANH - TOP 5) ====================
+  async function buildFlappyLeaderboardData(telegramId) {
+    const [topRes, myBestRes, ownBirdRes] = await Promise.all([
+      pool.query(`
+        SELECT id, telegram_id AS "telegramId", player_name AS "playerName", score, coins_earned AS "coinsEarned", created_at AS "createdAt"
+        FROM flappy_bird_scores
+        ORDER BY score DESC, created_at ASC
+        LIMIT 5
+      `),
+      telegramId
+        ? pool.query('SELECT COALESCE(MAX(score), 0) AS best FROM flappy_bird_scores WHERE telegram_id = $1', [telegramId])
+        : Promise.resolve({ rows: [{ best: 0 }] }),
+      telegramId
+        ? pool.query("SELECT 1 FROM user_pets WHERE telegram_id = $1 AND pet_id = 'blue_bird' LIMIT 1", [telegramId])
+        : Promise.resolve({ rowCount: 0 })
+    ]);
+    return {
+      top5: topRes.rows.map((r, idx) => ({
+        rank: idx + 1,
+        telegramId: String(r.telegramId),
+        playerName: r.playerName,
+        score: Number(r.score) || 0,
+        coinsEarned: Number(r.coinsEarned) || 0,
+      })),
+      myBestScore: Number(myBestRes.rows[0]?.best || 0),
+      hasBlueBird: ownBirdRes.rowCount > 0,
+    };
+  }
+
+  socket.on('flappy:getLeaderboard', () => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    buildFlappyLeaderboardData(String(socket.telegramId))
+      .then((data) => socket.emit('flappy:leaderboard', data))
+      .catch((err) => console.error('❌ Flappy getLeaderboard error:', err));
+  });
+
+  socket.on('flappy:submitScore', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    const telegramId = String(socket.telegramId);
+    const rawScore = Number.parseInt(payload.score, 10);
+    const durationMs = Math.max(0, Number.parseInt(payload.durationMs, 10) || 0);
+    if (!Number.isInteger(rawScore) || rawScore < 0 || rawScore > 999) {
+      return socket.emit('baucua:error', { message: 'Điểm Flappy Bird không hợp lệ.' });
+    }
+    const maxPlausibleScore = Math.floor(durationMs / 550) + 3;
+    const score = Math.min(rawScore, maxPlausibleScore);
+
+    enqueueBauCuaMutation(async () => {
+      const ownBirdRes = await pool.query(
+        "SELECT 1 FROM user_pets WHERE telegram_id = $1 AND pet_id = 'blue_bird' LIMIT 1",
+        [telegramId]
+      );
+      const hasBlueBird = ownBirdRes.rowCount > 0;
+      const baseCoins = Math.floor(score / 10) * 20;
+      const coinsEarned = hasBlueBird ? Math.floor(baseCoins * 1.2) : baseCoins;
+
+      const profiles = await fetchTelegramUserProfiles([telegramId]);
+      const playerName = profiles.get(telegramId)?.name || onlineUsers.get(telegramId)?.name || 'Người chơi';
+
+      const client = await pool.connect();
+      let newBalance = null;
+      let matchesWon = 0;
+      try {
+        await client.query('BEGIN');
+        await ensureGameWallet(telegramId, client);
+        if (coinsEarned > 0) {
+          const upd = await client.query(`
+            UPDATE game_wallets
+            SET balance = balance + $2, total_won = total_won + $2, updated_at = CURRENT_TIMESTAMP
+            WHERE telegram_id = $1
+            RETURNING balance, matches_won AS "matchesWon"
+          `, [telegramId, coinsEarned]);
+          newBalance = Math.max(0, Number(upd.rows[0]?.balance) || 0);
+          matchesWon = Number(upd.rows[0]?.matchesWon) || 0;
+        }
+        if (score > 0) {
+          await client.query(`
+            INSERT INTO flappy_bird_scores (telegram_id, player_name, score, coins_earned)
+            VALUES ($1, $2, $3, $4)
+          `, [telegramId, playerName, score, coinsEarned]);
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        try { await client.query('ROLLBACK'); } catch (_) {}
+        throw err;
+      } finally {
+        client.release();
+      }
+
+      if (coinsEarned > 0 && newBalance !== null) {
+        io.to(`myplaylist:${telegramId}`).emit('baucua:wallet', {
+          telegramId,
+          balance: newBalance,
+          matchesWon,
+        });
+      }
+
+      const lbData = await buildFlappyLeaderboardData(telegramId);
+      socket.emit('flappy:result', {
+        score,
+        coinsEarned,
+        hasBlueBird,
+        ...lbData,
+      });
+      io.to(COMMUNITY_CHAT_ROOM).emit('flappy:leaderboard', { top5: lbData.top5 });
+    }).catch((err) => {
+      console.error('❌ Flappy submitScore error:', err);
+      socket.emit('baucua:error', { message: 'Không thể lưu điểm Flappy Bird lúc này.' });
     });
   });
 

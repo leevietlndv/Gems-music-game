@@ -274,13 +274,25 @@
     return false;
   }
 
-  function isBlockedForPet(x, y, pad = 12) {
+  function isAquaticPet(pet) {
+    if (!pet) return false;
+    return pet.petId === 'crocodile' || pet.petId === 'axolotl' || pet.species === 'crocodile' || pet.species === 'axolotl';
+  }
+
+  function isAerialPet(pet) {
+    if (!pet) return false;
+    return pet.petId === 'blue_bird' || pet.species === 'bird';
+  }
+
+  function isBlockedForPet(x, y, pad = 12, pet = null) {
     if (x < 45 || x > (state.world.width || 2400) - 45 || y < 45 || y > (state.world.height || 1800) - 45) {
       return true;
     }
-    if (isPointInWater(x, y, pad + 6)) return true;
-    for (const obs of state.world.obstacles || []) {
-      if (Math.hypot(x - obs.x, y - obs.y) < obs.r + pad) return true;
+    if (!isAquaticPet(pet) && !isAerialPet(pet) && isPointInWater(x, y, pad + 6)) return true;
+    if (!isAerialPet(pet)) {
+      for (const obs of state.world.obstacles || []) {
+        if (Math.hypot(x - obs.x, y - obs.y) < obs.r + pad) return true;
+      }
     }
     return false;
   }
@@ -308,13 +320,13 @@
     return { valid: true, reason: 'Vị trí hợp lệ ✓' };
   }
 
-  function randomSafePointNear(cx, cy, spread = 240) {
+  function randomSafePointNear(cx, cy, spread = 240, pet = null) {
     for (let i = 0; i < 24; i++) {
       const x = Math.max(80, Math.min((state.world.width || 2400) - 80, cx + (Math.random() - 0.5) * spread * 2));
       const y = Math.max(80, Math.min((state.world.height || 1800) - 80, cy + (Math.random() - 0.5) * spread * 2));
-      if (!isBlockedForPet(x, y, 14)) return { x, y };
+      if (!isBlockedForPet(x, y, 14, pet)) return { x, y };
     }
-    return { x: 600, y: 450 };
+    return isAquaticPet(pet) ? { x: 1850, y: 1440 } : { x: 600, y: 450 };
   }
 
   function hydratePets(rawPets) {
@@ -330,9 +342,10 @@
         next.push(prev);
       } else {
         const home = houseByOwner.get(String(rp.ownerId));
-        const anchorX = home ? home.posX : (320 + ((idx * 290) % 1760));
-        const anchorY = home ? home.posY + 75 : (260 + ((idx * 230) % 1280));
-        const pt = randomSafePointNear(anchorX, anchorY, home ? 140 : 180);
+        const swampBias = isAquaticPet(rp);
+        const anchorX = home ? home.posX : (swampBias ? 1850 : (320 + ((idx * 290) % 1760)));
+        const anchorY = home ? home.posY + 75 : (swampBias ? 1440 : (260 + ((idx * 230) % 1280)));
+        const pt = randomSafePointNear(anchorX, anchorY, home ? 140 : (swampBias ? 260 : 180), rp);
         next.push({
           ...rp,
           x: pt.x,
@@ -914,7 +927,7 @@
           // Nếu user sở hữu Pet -> chạm đất trống để điều khiển Pet chạy tới đó (giữ quyền điều khiển 30s)
           const myPets = state.pets.filter((p) => String(p.ownerId) === String(state.myTelegramId));
           const activePet = myPets.find((p) => p.petId === state.controlledPetId) || myPets[0];
-          if (activePet && !isBlockedForPet(wp.x, wp.y, 12)) {
+          if (activePet && !isBlockedForPet(wp.x, wp.y, 12, activePet)) {
             activePet.isResting = false;
             state.controlledPetId = activePet.petId;
             const tx = Math.round(Math.max(45, Math.min(state.world.width - 45, wp.x)));
@@ -1275,18 +1288,18 @@
     const isMoving = Math.hypot(p.targetX - p.x, p.targetY - p.y) > 4;
     const isSleeping = (p.isResting || nowMs < (p.autoSleepUntil || 0)) && !isMoving && !isHappy && !isAngry;
 
-    const totalRows = (img && img.complete && img.naturalHeight > img.naturalWidth * 1.2) ? 6 : 4;
+    const totalRows = 6;
 
     let row = 0; // idle
     let bounceY = 0;
     if (isAngry) {
-      row = totalRows >= 6 ? 5 : 2; // angry (fallback sad trên 4x4)
+      row = 5; // angry
       bounceY = -Math.abs(Math.sin(t * 14)) * 5;
     } else if (isHappy) {
       row = 1; // happy
       bounceY = -Math.abs(Math.sin(t * 9)) * 12;
     } else if (isSleeping) {
-      row = totalRows >= 6 ? 4 : 0; // sleep (fallback idle trên 4x4)
+      row = 4; // sleep
     } else if (p.isHungry) {
       row = 2; // sad
     } else if (isMoving) {
@@ -1295,15 +1308,34 @@
 
     const frame = Math.floor(t * (isAngry ? 8 : isHappy ? 7 : isSleeping ? 2.5 : isMoving ? 6 : 3.5)) % 4;
 
+    const inWater = isAquaticPet(p) && isPointInWater(p.x, p.y, -4);
+    const isBird = isAerialPet(p);
+    const alt = isBird ? (Number(p.altitude) || 8) + (isMoving ? Math.sin(t * 7) * 3.5 : Math.sin(t * 3) * 1.5) : 0;
+
     ctx.save();
-    // Shadow
-    ctx.beginPath();
-    ctx.ellipse(p.x, p.y + 6, 18 * scale, 8 * scale, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.24)';
-    ctx.fill();
+    if (inWater) {
+      // Hiệu ứng sóng nước động xung quanh sinh vật thủy sinh khi lội xuống nước
+      const rippleA = (t * 0.9) % 1;
+      const rippleB = (t * 0.9 + 0.5) % 1;
+      for (const prog of [rippleA, rippleB]) {
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + 2, (16 + prog * 18) * scale, (6 + prog * 7) * scale, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(224, 242, 254, ${(1 - prog) * 0.72})`;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+    } else {
+      // Shadow (thu nhỏ và mờ dần khi Chim Xanh bay lên cao)
+      const shadowScale = isBird ? Math.max(0.5, 1 - alt / 85) : 1;
+      const shadowAlpha = isBird ? Math.max(0.1, 0.24 - alt / 320) : 0.24;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 6, 18 * scale * shadowScale, 8 * scale * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(0,0,0,${shadowAlpha.toFixed(2)})`;
+      ctx.fill();
+    }
 
     // Level aura
-    if (p.level >= 2) {
+    if (p.level >= 2 && !inWater) {
       ctx.beginPath();
       ctx.ellipse(p.x, p.y + 4, 22 * scale, 10 * scale, 0, 0, Math.PI * 2);
       ctx.strokeStyle = p.level >= 5 ? '#f472b6' : p.level >= 4 ? '#facc15' : p.level >= 3 ? '#a855f7' : '#38bdf8';
@@ -1311,15 +1343,22 @@
       ctx.stroke();
     }
 
-    // Draw sprite frame from 4x4 or 6x4 sheet (fix hướng xoay chuẩn cho cả Khỉ & các Pet còn lại)
+    // Draw sprite frame from 6x4 right-facing sheet (lật ngang khi đi sang trái)
     if (img && img.complete && img.naturalWidth > 0) {
       const fw = img.naturalWidth / 4;
       const fh = img.naturalHeight / totalRows;
-      ctx.translate(p.x, p.y - baseSize * 0.42 + bounceY);
-      const isRightFacingSprite = p.petId === 'wukong_monkey';
-      const shouldFlip = isRightFacingSprite ? (p.dirX < 0) : (p.dirX > 0);
-      if (shouldFlip) ctx.scale(-1, 1);
-      ctx.drawImage(img, frame * fw, row * fh, fw, fh, -baseSize / 2, -baseSize / 2, baseSize, baseSize);
+      if (inWater) {
+        const visibleRatio = 0.54;
+        const bob = Math.sin(t * 4.2 + p.x * 0.02) * 1.8;
+        const drawH = baseSize * visibleRatio;
+        ctx.translate(p.x, p.y - drawH * 0.45 + bounceY + bob);
+        if (p.dirX < 0) ctx.scale(-1, 1);
+        ctx.drawImage(img, frame * fw, row * fh, fw, fh * visibleRatio, -baseSize / 2, -drawH / 2, baseSize, drawH);
+      } else {
+        ctx.translate(p.x, p.y - baseSize * 0.42 + bounceY - alt);
+        if (p.dirX < 0) ctx.scale(-1, 1);
+        ctx.drawImage(img, frame * fw, row * fh, fw, fh, -baseSize / 2, -baseSize / 2, baseSize, baseSize);
+      }
     }
     ctx.restore();
 
@@ -1402,7 +1441,7 @@
           const step = 110 * dt;
           const nx = Math.max(40, Math.min(state.world.width - 40, activePet.x + (kx / len) * step));
           const ny = Math.max(40, Math.min(state.world.height - 40, activePet.y + (ky / len) * step));
-          if (!isBlockedForPet(nx, ny, 12)) {
+          if (!isBlockedForPet(nx, ny, 12, activePet)) {
             activePet.x = nx;
             activePet.y = ny;
             activePet.targetX = nx;
@@ -1440,12 +1479,21 @@
       const dx = p.targetX - p.x;
       const dy = p.targetY - p.y;
       const dist = Math.hypot(dx, dy);
-      if (dist > 4) {
+      const isMovingNow = dist > 4;
+
+      // Chim xanh tăng độ cao bay khi di chuyển trong Pet Heaven
+      if (isAerialPet(p)) {
+        const targetAlt = isMovingNow ? 38 : 8;
+        const curAlt = Number(p.altitude) || 8;
+        p.altitude = curAlt + (targetAlt - curAlt) * Math.min(1, dt * 4.5);
+      }
+
+      if (isMovingNow) {
         const speed = isManual ? 92 : (p.isHungry ? 18 : 34);
         const step = Math.min(dist, speed * dt);
         const nextX = p.x + (dx / dist) * step;
         const nextY = p.y + (dy / dist) * step;
-        if (p.restMode === 'inside' || !isBlockedForPet(nextX, nextY, 10)) {
+        if (p.restMode === 'inside' || !isBlockedForPet(nextX, nextY, 10, p)) {
           p.x = nextX;
           p.y = nextY;
           if (Math.abs(dx) > 1) p.dirX = dx >= 0 ? 1 : -1;
@@ -1472,9 +1520,10 @@
             p.targetX = home.posX;
             p.targetY = home.posY + 12;
           } else {
-            const anchorX = home ? home.posX : p.x;
-            const anchorY = home ? home.posY + 75 : p.y;
-            const nextPt = randomSafePointNear(anchorX, anchorY, home ? 180 : 220);
+            const swampBias = isAquaticPet(p);
+            const anchorX = home ? home.posX : (swampBias ? 1850 : p.x);
+            const anchorY = home ? home.posY + 75 : (swampBias ? 1440 : p.y);
+            const nextPt = randomSafePointNear(anchorX, anchorY, home ? 180 : (swampBias ? 280 : 220), p);
             p.targetX = nextPt.x;
             p.targetY = nextPt.y;
             p.waitUntil = nowMs + 2200 + Math.random() * 3500;

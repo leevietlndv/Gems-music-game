@@ -90,8 +90,6 @@
     }
   }
 
-  const FLIP_IN_RACE = new Set(['lucky_cat', 'axolotl', 'banana_cat', 'corgi']);
-
   function renderTrackOnly(race) {
     if (!el.trackBox || !race) return;
     const racers = Array.isArray(race.racers) ? race.racers : [];
@@ -108,14 +106,12 @@
           r.effect === 'boost' ? '⚡' : r.effect === 'slip' ? '🍌' : r.effect === 'fire' ? '🔥' : '';
         const pct = Math.max(0, Math.min(100, Number(r.progress || 0)));
         const leftCss = `calc(${(pct / 100).toFixed(4)} * (100% - 76px) + 8px)`;
-        const flipClass = FLIP_IN_RACE.has(r.petId) ? ' petrace-flip-x' : '';
-        const rowsAttr = r.petId === 'wukong_monkey' ? ' data-rows="6"' : '';
         return (
           `<div class="petrace-lane${isWinner ? ' is-winner' : ''}">` +
           `<span class="petrace-lane-label">${escapeHtml(r.name)}${isWinner ? ' 🏆' : ''}</span>` +
           `<div class="petrace-finish-line"></div>` +
           `<div class="petrace-runner" style="left:${leftCss}">` +
-          `<span class="gems-pet-mini${flipClass}"${rowsAttr} data-anim="${anim}" style="background-image:url('${escapeHtml(r.spriteUrl)}')"></span>` +
+          `<span class="gems-pet-mini" data-anim="${anim}" style="background-image:url('${escapeHtml(r.spriteUrl)}')"></span>` +
           (fxIcon ? `<span class="petrace-fx">${fxIcon}</span>` : '') +
           `</div>` +
           `</div>`
@@ -192,10 +188,9 @@
       .map((r) => {
         const myAmt = Number(state.myBets[r.petId] || 0);
         const totalAmt = Number(totals[r.petId] || 0);
-        const rowsAttr = r.petId === 'wukong_monkey' ? ' data-rows="6"' : '';
         return (
           `<button type="button" class="petrace-bet-card${myAmt > 0 ? ' has-mybet' : ''}" data-pr-pet="${escapeHtml(r.petId)}" ${canBet ? '' : 'disabled'}>` +
-          `<span class="gems-pet-mini"${rowsAttr} data-anim="idle" style="background-image:url('${escapeHtml(r.spriteUrl)}')"></span>` +
+          `<span class="gems-pet-mini" data-anim="idle" style="background-image:url('${escapeHtml(r.spriteUrl)}')"></span>` +
           `<div class="petrace-bet-info">` +
           `<div class="petrace-bet-name">${escapeHtml(r.name)}</div>` +
           `<div class="petrace-bet-sub">Tổng: ${formatNumber(totalAmt)}${myAmt > 0 ? ` · Của bạn: ${formatNumber(myAmt)}` : ''}</div>` +

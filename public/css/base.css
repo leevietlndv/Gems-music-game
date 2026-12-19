@@ -4403,30 +4403,25 @@ body[data-theme="christmas_victorian"] .bc-game-tab.is-active .bc-game-tab-icon 
   font-size: 12px !important;
 }
 
-/* ==================== PET COMPANION SPRITE (PHASE 3 - 4x4 GRID) ==================== */
+/* ==================== PET COMPANION SPRITE (CHUẨN 6x4 QUAY PHẢI) ==================== */
 .gems-pet-mini {
   display: inline-block;
   width: 28px;
   height: 28px;
   flex: 0 0 28px;
   background-repeat: no-repeat;
-  background-size: 400% 400%;
+  background-size: 400% 600%;
   background-position-y: 0%;
   animation: gemsPetFrames 1.05s linear infinite;
   pointer-events: none;
   vertical-align: middle;
 }
 .gems-pet-mini[data-anim="idle"] { background-position-y: 0%; animation-duration: 1.05s; }
-.gems-pet-mini[data-anim="happy"] { background-position-y: 33.3333%; animation-duration: 0.7s; }
-.gems-pet-mini[data-anim="sad"] { background-position-y: 66.6667%; animation-duration: 1.1s; }
-.gems-pet-mini[data-anim="walk"] { background-position-y: 100%; animation-duration: 0.65s; }
-.gems-pet-mini[data-rows="6"] { background-size: 400% 600%; }
-.gems-pet-mini[data-rows="6"][data-anim="idle"] { background-position-y: 0%; }
-.gems-pet-mini[data-rows="6"][data-anim="happy"] { background-position-y: 20%; }
-.gems-pet-mini[data-rows="6"][data-anim="sad"] { background-position-y: 40%; }
-.gems-pet-mini[data-rows="6"][data-anim="walk"] { background-position-y: 60%; }
-.gems-pet-mini[data-rows="6"][data-anim="sleep"] { background-position-y: 80%; animation-duration: 1.4s; }
-.gems-pet-mini[data-rows="6"][data-anim="angry"] { background-position-y: 100%; animation-duration: 0.75s; }
+.gems-pet-mini[data-anim="happy"] { background-position-y: 20%; animation-duration: 0.7s; }
+.gems-pet-mini[data-anim="sad"] { background-position-y: 40%; animation-duration: 1.1s; }
+.gems-pet-mini[data-anim="walk"] { background-position-y: 60%; animation-duration: 0.65s; }
+.gems-pet-mini[data-anim="sleep"] { background-position-y: 80%; animation-duration: 1.4s; }
+.gems-pet-mini[data-anim="angry"] { background-position-y: 100%; animation-duration: 0.75s; }
 .gems-pet-mini.lv-2 { filter: drop-shadow(0 0 3px rgba(56, 189, 248, 0.9)); }
 .gems-pet-mini.lv-3 { filter: drop-shadow(0 0 4px rgba(168, 85, 247, 0.95)); }
 .gems-pet-mini.lv-4 { filter: drop-shadow(0 0 5px rgba(250, 204, 21, 0.95)); }
@@ -4885,4 +4880,121 @@ body[data-theme="christmas_victorian"] .bc-game-tab.is-active .bc-game-tab-icon 
   padding-top: 5px;
   border-top: 1px dashed var(--bc-border);
   font-size: 11px;
+}
+
+/* ==================== FLAPPY BIRD GHIBLI (CHIM XANH - TAB 5) ==================== */
+.flappy-view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.flappy-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.flappy-stage {
+  position: relative;
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1.5px solid var(--bc-border);
+  background: #87ceeb;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#flappyCanvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 360 / 420;
+  cursor: pointer;
+}
+.flappy-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(3px);
+}
+.flappy-overlay[hidden] {
+  display: none !important;
+}
+.flappy-overlay-card {
+  width: 100%;
+  max-width: 270px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.9);
+  color: #f8fafc;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+}
+.flappy-overlay-title {
+  font-size: 15px;
+  font-weight: 900;
+  color: #fde047;
+}
+.flappy-overlay-sub {
+  font-size: 12px;
+  line-height: 1.4;
+  color: #e2e8f0;
+}
+.flappy-start-btn {
+  width: 100% !important;
+  padding: 9px 14px;
+  font-size: 13px;
+}
+.flappy-lb-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.flappy-lb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.flappy-lb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  background: var(--bc-card-bg);
+  border: 1px solid var(--bc-border);
+  font-size: 11.5px;
+}
+.flappy-lb-row.is-me {
+  border-color: var(--bc-accent);
+  background: var(--bc-accent-soft);
+}
+.flappy-lb-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.flappy-lb-name {
+  font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.flappy-lb-score {
+  font-weight: 900;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }

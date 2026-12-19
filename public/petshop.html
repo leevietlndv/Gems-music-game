@@ -114,27 +114,22 @@
       justify-content: center;
       overflow: hidden;
     }
-    /* Sprite sheet 4x4 chuẩn */
+    /* Sprite sheet 6x4 chuẩn quay phải */
     .pet-sprite {
       width: 84px;
       height: 84px;
       background-repeat: no-repeat;
-      background-size: 400% 400%;
+      background-size: 400% 600%;
       background-position-y: 0%;
       animation: petSpriteFrames 0.85s linear infinite;
       image-rendering: auto;
     }
     .pet-sprite[data-anim="idle"] { background-position-y: 0%; animation-duration: 1.05s; }
-    .pet-sprite[data-anim="happy"] { background-position-y: 33.3333%; animation-duration: 0.72s; }
-    .pet-sprite[data-anim="sad"] { background-position-y: 66.6667%; animation-duration: 1.1s; }
-    .pet-sprite[data-anim="walk"] { background-position-y: 100%; animation-duration: 0.65s; }
-    .pet-sprite[data-rows="6"] { background-size: 400% 600%; }
-    .pet-sprite[data-rows="6"][data-anim="idle"] { background-position-y: 0%; }
-    .pet-sprite[data-rows="6"][data-anim="happy"] { background-position-y: 20%; }
-    .pet-sprite[data-rows="6"][data-anim="sad"] { background-position-y: 40%; }
-    .pet-sprite[data-rows="6"][data-anim="walk"] { background-position-y: 60%; }
-    .pet-sprite[data-rows="6"][data-anim="sleep"] { background-position-y: 80%; animation-duration: 1.4s; }
-    .pet-sprite[data-rows="6"][data-anim="angry"] { background-position-y: 100%; animation-duration: 0.75s; }
+    .pet-sprite[data-anim="happy"] { background-position-y: 20%; animation-duration: 0.72s; }
+    .pet-sprite[data-anim="sad"] { background-position-y: 40%; animation-duration: 1.1s; }
+    .pet-sprite[data-anim="walk"] { background-position-y: 60%; animation-duration: 0.65s; }
+    .pet-sprite[data-anim="sleep"] { background-position-y: 80%; animation-duration: 1.4s; }
+    .pet-sprite[data-anim="angry"] { background-position-y: 100%; animation-duration: 0.75s; }
     .pet-sprite.lv-2 { filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.85)); }
     .pet-sprite.lv-3 { filter: drop-shadow(0 0 6px rgba(168, 85, 247, 0.9)); }
     .pet-sprite.lv-4 { filter: drop-shadow(0 0 7px rgba(250, 204, 21, 0.95)); }
@@ -359,8 +354,9 @@
           }
           el.petGrid.innerHTML = state.foodCatalog.map((food) => {
             const qty = Number(state.foodInventory[food.id] || 0);
+            const combo5Price = Number(food.combo5Price) || Math.round(food.price * 5 * 0.8);
             const canBuy1 = state.balance >= food.price;
-            const canBuy5 = state.balance >= food.price * 5;
+            const canBuy5 = state.balance >= combo5Price;
             return (
               `<div class="pet-card">` +
               `<div class="pet-top">` +
@@ -368,12 +364,12 @@
               `<div class="pet-info">` +
               `<div class="pet-head"><span class="pet-name">${escapeHtml(food.name)}</span><span class="rarity-badge rarity-rare">${escapeHtml(food.speciesLabel)}</span></div>` +
               `<div class="pet-desc">${escapeHtml(food.description)}</div>` +
-              `<div class="pet-price">💰 ${formatNumber(food.price)} Xu / gói · 🎒 Đang có: <strong>${qty}</strong></div>` +
+              `<div class="pet-price">💰 ${formatNumber(food.price)} Xu / gói · Combo 5 chỉ ${formatNumber(combo5Price)} Xu · 🎒 Có: <strong>${qty}</strong></div>` +
               `</div>` +
               `</div>` +
               `<div class="pet-actions">` +
               `<button type="button" class="action-btn btn-buy" data-buy-food="${escapeHtml(food.id)}" data-buy-qty="1" ${state.busy || !canBuy1 ? 'disabled' : ''}>Mua x1 (${formatNumber(food.price)} Xu)</button>` +
-              `<button type="button" class="action-btn btn-equip" data-buy-food="${escapeHtml(food.id)}" data-buy-qty="5" ${state.busy || !canBuy5 ? 'disabled' : ''}>Mua x5 (${formatNumber(food.price * 5)} Xu)</button>` +
+              `<button type="button" class="action-btn btn-equip" data-buy-food="${escapeHtml(food.id)}" data-buy-qty="5" ${state.busy || !canBuy5 ? 'disabled' : ''}>Combo x5 (${formatNumber(combo5Price)} Xu · -20%)</button>` +
               `</div>` +
               `</div>`
             );

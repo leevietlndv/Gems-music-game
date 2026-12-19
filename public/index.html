@@ -652,6 +652,10 @@
           <span class="bc-game-tab-icon" aria-hidden="true">🐾</span>
           <span>Đua Pet</span>
         </button>
+        <button id="bcTabFlappy" class="bc-game-tab" type="button" role="tab" aria-selected="false">
+          <span class="bc-game-tab-icon" aria-hidden="true">🐦</span>
+          <span>Flappy Bird</span>
+        </button>
       </div>
 
       <div id="bcToastBox" class="bc-toast-box" hidden role="status" aria-live="polite"></div>
@@ -1010,6 +1014,33 @@
           </div>
           <div id="prPlayersList" class="bc-players-list">
             <div class="bc-muted">Chưa có ai đặt cược lượt này.</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="flappyGameView" class="flappy-view" hidden>
+        <div class="flappy-topbar">
+          <span id="flappyScoreBadge" class="bc-round-pill">🎯 Điểm: 0</span>
+          <span id="flappyCoinsBadge" class="bc-phase-pill">💰 Thưởng: 0 Xu</span>
+          <span id="flappyBestBadge" class="bc-round-pill">🏆 Kỷ lục: 0</span>
+        </div>
+        <div class="flappy-stage">
+          <canvas id="flappyCanvas" width="360" height="420" aria-label="Trò chơi Flappy Bird Chim Xanh"></canvas>
+          <div id="flappyOverlay" class="flappy-overlay">
+            <div class="flappy-overlay-card">
+              <div id="flappyOverlayTitle" class="flappy-overlay-title">🐦 Chim Xanh Ghibli</div>
+              <div id="flappyOverlaySub" class="flappy-overlay-sub">Chạm màn hình hoặc nhấn Space để bay qua ống cống. Mỗi 10 ống = +20 Xu!</div>
+              <button type="button" id="flappyStartBtn" class="bc-primary-btn flappy-start-btn">▶ Bắt đầu bay</button>
+            </div>
+          </div>
+        </div>
+        <div class="flappy-lb-box">
+          <div class="bc-players-header">
+            <span class="bc-section-label">🏆 Top 5 Thành tích Flappy Bird</span>
+            <span id="flappyBonusNote" class="bc-players-count">10 ống = 20 Xu</span>
+          </div>
+          <div id="flappyLeaderboardList" class="flappy-lb-list">
+            <div class="bc-muted">Chưa có kỷ lục nào. Hãy bay mở màn!</div>
           </div>
         </div>
       </div>
@@ -1406,7 +1437,8 @@
   <script defer src="/js/community-game.js"></script>
   <script defer src="/js/caro-game.js"></script>
   <script defer src="/js/tienlen-game.js"></script>
-  <script defer src="/js/pet-race.js?v=20261218e"></script></script>
+  <script defer src="/js/pet-race.js?v=20261218e"></script>
+  <script defer src="/js/flappy-game.js"></script>
   <!-- Logic chính của GEMS Radio -->
   <script type="module" src="/js/app.js"></script>
 </body>
