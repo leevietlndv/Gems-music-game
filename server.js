@@ -7808,6 +7808,7 @@ const PET_HOUSE_CATALOG = [
     name: 'Nhà Gỗ Công Viên',
     theme: 'park',
     emoji: '🏡',
+    imageUrl: '/img/houses/house-park.webp',
     price: 3000,
     description: 'Ngôi nhà gỗ mái ngói xanh ấm cúng phong cách Ghibli, cực hợp đặt trên bãi cỏ xanh.',
   },
@@ -7816,6 +7817,7 @@ const PET_HOUSE_CATALOG = [
     name: 'Nhà Nấm Rừng Xanh',
     theme: 'forest',
     emoji: '🍄',
+    imageUrl: '/img/houses/house-forest.webp',
     price: 4500,
     description: 'Căn chòi nấm đỏ chấm bi cổ tích tỏa ánh đèn vàng dịu giữa khu rừng.',
   },
@@ -7824,6 +7826,7 @@ const PET_HOUSE_CATALOG = [
     name: 'Lều Cát Hoàng Hôn',
     theme: 'desert',
     emoji: '⛺',
+    imageUrl: '/img/houses/house-desert.webp',
     price: 4000,
     description: 'Lều vải thổ cẩm thoáng mát, nổi bật giữa nắng vàng sa mạc.',
   },
@@ -7832,6 +7835,7 @@ const PET_HOUSE_CATALOG = [
     name: 'Chòi Gỗ Ven Hồ',
     theme: 'swamp',
     emoji: '🏯',
+    imageUrl: '/img/houses/house-swamp.webp',
     price: 5000,
     description: 'Nhà gỗ mộc mạc treo đèn lồng ấm áp, đặt trên bờ ngắm đầm lầy cực chill.',
   }
@@ -8483,6 +8487,7 @@ async function getPetHeavenWorldSnapshot(viewerTelegramId) {
       name: hCat.name,
       theme: hCat.theme,
       emoji: hCat.emoji,
+      imageUrl: hCat.imageUrl,
       posX: Number(row.posX),
       posY: Number(row.posY),
     });
@@ -8673,6 +8678,7 @@ app.post('/api/pet-heaven/place-house', async (req, res) => {
       name: house.name,
       theme: house.theme,
       emoji: house.emoji,
+      imageUrl: house.imageUrl,
       posX: check.x,
       posY: check.y,
     };
@@ -12161,6 +12167,20 @@ io.on('connection', (socket) => {
       petId,
       text,
       sentAt: Date.now(),
+    });
+  });
+
+  socket.on('petheaven:petRest', (payload = {}) => {
+    const ownerId = String(payload.ownerId || socket.telegramId || '').trim();
+    if (!ownerId) return;
+    const resting = Boolean(payload.resting);
+    const homeX = Number.isFinite(Number(payload.homeX)) ? Math.round(Number(payload.homeX)) : null;
+    const homeY = Number.isFinite(Number(payload.homeY)) ? Math.round(Number(payload.homeY)) : null;
+    io.to('petheaven:world').emit('petheaven:petRested', {
+      ownerId,
+      resting,
+      homeX,
+      homeY,
     });
   });
 

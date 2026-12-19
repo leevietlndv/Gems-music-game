@@ -24,6 +24,49 @@
       });
     }
 
+    function gemsPlaylistChoice() {
+      return new Promise((resolve) => {
+        if (tg && typeof tg.showPopup === 'function') {
+          try {
+            tg.showPopup(
+              {
+                title: 'Link chứa Playlist',
+                message: 'Bạn muốn gửi chỉ 1 bài hát này hay quét cả Playlist?',
+                buttons: [
+                  { id: 'single', type: 'default', text: '🎵 Chỉ 1 bài này' },
+                  { id: 'playlist', type: 'default', text: '📋 Cả Playlist' },
+                  { id: 'cancel', type: 'cancel' }
+                ]
+              },
+              (buttonId) => resolve(buttonId || 'cancel')
+            );
+            return;
+          } catch (_) {}
+        }
+        // Fallback gọn nhẹ cho trình duyệt desktop
+        const overlay = document.createElement('div');
+        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.72);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:99999;padding:16px;';
+        overlay.innerHTML =
+          '<div style="background:#1e293b;color:#f8fafc;border:1px solid rgba(148,163,184,0.35);border-radius:14px;padding:16px;width:min(92vw,340px);box-shadow:0 16px 40px rgba(0,0,0,0.45);display:flex;flex-direction:column;gap:12px;">' +
+          '<div style="font-size:15px;font-weight:800;">📋 Link chứa cả bài hát & Playlist</div>' +
+          '<div style="font-size:13px;color:#cbd5e1;line-height:1.45;">Bạn muốn gửi <strong>chỉ 1 bài hát này</strong> hay <strong>quét cả Playlist</strong>?</div>' +
+          '<div style="display:flex;flex-direction:column;gap:8px;">' +
+          '<button type="button" data-pick="single" style="padding:10px;border:0;border-radius:10px;background:#10b981;color:#fff;font-weight:800;cursor:pointer;">🎵 Chỉ gửi 1 bài này</button>' +
+          '<button type="button" data-pick="playlist" style="padding:10px;border:0;border-radius:10px;background:#f59e0b;color:#fff;font-weight:800;cursor:pointer;">📋 Quét cả Playlist</button>' +
+          '<button type="button" data-pick="cancel" style="padding:8px;border:1px solid rgba(148,163,184,0.35);border-radius:10px;background:transparent;color:#cbd5e1;font-weight:700;cursor:pointer;">Hủy</button>' +
+          '</div></div>';
+        overlay.addEventListener('click', (evt) => {
+          const btn = evt.target.closest('[data-pick]');
+          if (btn || evt.target === overlay) {
+            const val = btn ? btn.getAttribute('data-pick') : 'cancel';
+            overlay.remove();
+            resolve(val || 'cancel');
+          }
+        });
+        document.body.appendChild(overlay);
+      });
+    }
+
     function gemsAlert(message) {
       return new Promise((resolve) => {
         const text = String(message ?? '');
@@ -6691,6 +6734,7 @@ document.getElementById('playlistPreviewContinue')
       // 3. Xử lý phát video:
       // Chỉ khi video đang PAUSED rõ ràng thì mới dừng lại, còn lại phát tự do như bản cũ
       if (playback?.status === 'paused') {
+        clearIosPlaybackRecovery();
         try {
           youtubeApiPlayer.pauseVideo();
         } catch (e) {}
@@ -6700,12 +6744,49 @@ document.getElementById('playlistPreviewContinue')
         } catch (error) {
           console.warn('⚠️ Không thể tự phát YouTube:', error);
         }
+        scheduleIosPlaybackRecovery(effectiveSound && globalVolume > 0);
       }
 
       updateAudioNotice(effectiveSound && globalVolume > 0);
       updateAudioControls();
       refreshPlaybackDuration();
       updatePlaybackTimelineUi();
+    }
+
+    let iosPlaybackRecoveryTimer = null;
+    const isIOSWebView =
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    function clearIosPlaybackRecovery() {
+      if (iosPlaybackRecoveryTimer) {
+        clearTimeout(iosPlaybackRecoveryTimer);
+        iosPlaybackRecoveryTimer = null;
+      }
+    }
+
+    function scheduleIosPlaybackRecovery(wantsSound) {
+      clearIosPlaybackRecovery();
+      if (!isIOSWebView || !youtubeApiPlayer) return;
+      iosPlaybackRecoveryTimer = setTimeout(() => {
+        iosPlaybackRecoveryTimer = null;
+        if (!youtubeApiPlayer || !currentPlayback || currentPlayback.status !== 'playing') return;
+        let st = -1;
+        try { st = youtubeApiPlayer.getPlayerState?.(); } catch (_) {}
+        const PLAYING = typeof YT !== 'undefined' ? YT.PlayerState.PLAYING : 1;
+        const BUFFERING = typeof YT !== 'undefined' ? YT.PlayerState.BUFFERING : 3;
+        if (st !== PLAYING && st !== BUFFERING) {
+          // iOS WKWebView chặn autoplay có tiếng khi chuyển bài qua socket -> phát muted để không mất bài & hiện nút bật tiếng
+          try { youtubeApiPlayer.mute(); } catch (_) {}
+          try { youtubeApiPlayer.playVideo(); } catch (_) {}
+          if (wantsSound && audioNotice) {
+            audioNotice.textContent = '🔇 iOS tạm tắt tiếng khi chuyển bài — Chạm vào đây để bật âm thanh 🔊';
+            audioNotice.className = 'audio-notice muted';
+            audioNotice.style.display = 'block';
+            autoplayBlockedNoticeShown = true;
+          }
+        }
+      }, 1350);
     }
 
     function clearPlayer() {
@@ -6865,7 +6946,17 @@ document.getElementById('playlistPreviewContinue')
         currentPlayback &&
         currentPlayback.status === 'playing'
       ) {
-        autoplayBlockedNoticeShown = false;
+        clearIosPlaybackRecovery();
+        const wantsSound = getEffectiveSound(true) && globalVolume > 0;
+        let actuallyMuted = false;
+        try { actuallyMuted = Boolean(youtubeApiPlayer?.isMuted?.()); } catch (_) {}
+        if (isIOSWebView && wantsSound && actuallyMuted && audioNotice) {
+          audioNotice.textContent = '🔇 iOS đã tắt tiếng trình phát — Chạm vào đây để bật âm thanh 🔊';
+          audioNotice.className = 'audio-notice muted';
+          audioNotice.style.display = 'block';
+        } else {
+          autoplayBlockedNoticeShown = false;
+        }
         updatePlaybackTimelineUi();
       }
 
@@ -7027,27 +7118,41 @@ document.getElementById('playlistPreviewContinue')
       try {
         const cleanUrl = url.trim();
 
-        // Phase 1: Nếu là Playlist, đọc danh sách Video ID trước.
-        // Không gửi Playlist URL trực tiếp đến /api/submit.
+        // Phase 1: Nếu là Playlist, kiểm tra xem link có kèm Video ID đơn lẻ không.
+        // Nếu có cả 2 -> hỏi người dùng muốn gửi 1 bài hay cả Playlist.
         const playlistId = getYouTubePlaylistId(cleanUrl);
+        let submitUrl = cleanUrl;
 
         if (playlistId) {
-          const result = await scanYouTubePlaylist(playlistId);
-
-          if (result.success) {
-            await loadPlaylistPreview(result.videoIds);
-
-            // Xóa link Playlist khỏi form sau khi tải Preview.
-            songUrlInput.value = '';
-          } else {
-            await gemsAlert('Không thể đọc Playlist. Vui lòng kiểm tra lại đường link.');
-            songUrlInput?.focus();
+          const singleVideoId = extractYouTubeId(cleanUrl);
+          let mode = 'playlist';
+          if (singleVideoId) {
+            mode = await gemsPlaylistChoice();
+            if (mode === 'cancel') {
+              return;
+            }
           }
 
-          return;
+          if (mode === 'single' && singleVideoId) {
+            submitUrl = `https://www.youtube.com/watch?v=${singleVideoId}`;
+          } else {
+            const result = await scanYouTubePlaylist(playlistId);
+
+            if (result.success) {
+              await loadPlaylistPreview(result.videoIds);
+
+              // Xóa link Playlist khỏi form sau khi tải Preview.
+              songUrlInput.value = '';
+            } else {
+              await gemsAlert('Không thể đọc Playlist. Vui lòng kiểm tra lại đường link.');
+              songUrlInput?.focus();
+            }
+
+            return;
+          }
         }
 
-        if (!isYouTubeUrl(cleanUrl)) {
+        if (!isYouTubeUrl(submitUrl)) {
           await gemsAlert('❌ Vui lòng nhập link YouTube hợp lệ!');
           songUrlInput?.focus();
           return;
@@ -7056,7 +7161,7 @@ document.getElementById('playlistPreviewContinue')
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            url: cleanUrl,
+            url: submitUrl,
             initData: telegramInitData
           })
         });

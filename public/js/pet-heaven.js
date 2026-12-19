@@ -29,11 +29,74 @@
     cancelPlaceBtn: document.getElementById('cancelPlaceBtn'),
     petStatusForm: document.getElementById('petStatusForm'),
     petStatusInput: document.getElementById('petStatusInput'),
+    dayNightBtn: document.getElementById('dayNightBtn'),
+    houseActionSheet: document.getElementById('houseActionSheet'),
+    houseActionTitle: document.getElementById('houseActionTitle'),
+    houseActionSub: document.getElementById('houseActionSub'),
+    houseActionBtns: document.getElementById('houseActionBtns'),
+    houseActionClose: document.getElementById('houseActionClose'),
   };
 
   const FONT_FAMILY = '"Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   const mapImage = new Image();
   mapImage.src = '/img/pet-heaven-map.webp?v=20261218e';
+
+  // Tự động xác định Ban ngày / Ban đêm theo giờ VN (UTC+7: 06:00-17:59 là Ngày, 18:00-05:59 là Đêm)
+  function isVietnamNightNow() {
+    const vnHour = (new Date().getUTCHours() + 7) % 24;
+    return vnHour < 6 || vnHour >= 18;
+  }
+
+  // Tách nền trắng (#FFFFFF) của ảnh Pet House sang canvas trong suốt để đặt mượt lên bản đồ Ghibli
+  const houseSpriteCache = new Map();
+  function getHouseSpriteCanvas(url) {
+    if (!url) return null;
+    if (houseSpriteCache.has(url)) return houseSpriteCache.get(url);
+    const entry = { ready: false, canvas: null };
+    houseSpriteCache.set(url, entry);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const w = 160;
+        const h = 160;
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        const octx = off.getContext('2d');
+        octx.drawImage(img, 0, 0, w, h);
+        const imgData = octx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+        // Flood-fill từ 4 góc để chỉ xóa nền trắng bên ngoài (giữ nguyên cửa sổ/đốm trắng bên trong nhà)
+        const visited = new Uint8Array(w * h);
+        const stack = [0, w - 1, (h - 1) * w, h * w - 1];
+        while (stack.length > 0) {
+          const idx = stack.pop();
+          if (idx < 0 || idx >= w * h || visited[idx]) continue;
+          const p = idx * 4;
+          const r = data[p], g = data[p + 1], b = data[p + 2];
+          if (r > 232 && g > 232 && b > 232) {
+            visited[idx] = 1;
+            data[p + 3] = 0;
+            const x = idx % w;
+            const y = (idx - x) / w;
+            if (x > 0) stack.push(idx - 1);
+            if (x < w - 1) stack.push(idx + 1);
+            if (y > 0) stack.push(idx - w);
+            if (y < h - 1) stack.push(idx + w);
+          }
+        }
+        octx.putImageData(imgData, 0, 0);
+        entry.canvas = off;
+        entry.ready = true;
+      } catch (_) {
+        entry.canvas = img;
+        entry.ready = true;
+      }
+    };
+    img.src = url;
+    return entry;
+  }
 
   const state = {
     myTelegramId: null,
@@ -60,7 +123,14 @@
     moveMarker: null, // { x, y, until }
     keysDown: new Set(),
     lastKeyEmitAt: 0,
+    isNight: isVietnamNightNow(),
   };
+
+  function updateDayNightBtn() {
+    if (!el.dayNightBtn) return;
+    el.dayNightBtn.textContent = state.isNight ? '🌙 Ban đêm' : '☀️ Ban ngày';
+  }
+  updateDayNightBtn();
 
   // Ambient Ghibli petals & fireflies
   for (let i = 0; i < 42; i++) {
@@ -301,6 +371,21 @@
         p.speechUntil = performance.now() + 30000;
       }
     });
+    sock.on('petheaven:petRested', (evt) => {
+      if (!evt || !evt.ownerId) return;
+      const myPets = state.pets.filter((it) => String(it.ownerId) === String(evt.ownerId));
+      myPets.forEach((p, idx) => {
+        p.isResting = Boolean(evt.resting);
+        if (p.isResting && Number.isFinite(Number(evt.homeX)) && Number.isFinite(Number(evt.homeY))) {
+          p.targetX = Number(evt.homeX) + (idx - (myPets.length - 1) / 2) * 34;
+          p.targetY = Number(evt.homeY) + 46;
+          p.manualUntil = performance.now() + 3600 * 1000;
+        } else {
+          p.manualUntil = 0;
+          p.waitUntil = performance.now() + 300;
+        }
+      });
+    });
     sock.on('petheaven:petFed', (evt) => {
       if (!evt) return;
       const p = state.pets.find((it) => String(it.ownerId) === String(evt.ownerId) && it.petId === evt.petId);
@@ -379,7 +464,7 @@
         const isPlaced = state.myPlacedHouse && state.myPlacedHouse.houseId === h.id;
         return (
           `<button type="button" class="house-pill${isPlaced ? ' is-selected' : ''}" data-pick-house="${h.id}">` +
-          `<span style="font-size:24px;">${h.emoji}</span>` +
+          `<img src="${h.imageUrl || ''}" alt="${h.name}" style="width:46px;height:46px;object-fit:contain;border-radius:8px;background:#fff;padding:2px;" />` +
           `<span>${h.name}</span>` +
           `<span style="font-size:11px;color:#a7f3d0;">${isPlaced ? 'Đang đặt (kéo đổi chỗ)' : 'Chạm để kéo thả'}</span>` +
           `</button>`
@@ -388,6 +473,36 @@
     }
     el.removeHouseBtn.classList.toggle('hidden', !state.myPlacedHouse);
     el.houseSheet.classList.remove('hidden');
+    el.houseActionSheet?.classList.add('hidden');
+  }
+
+  function renderHouseActionSheet(house) {
+    if (!house) {
+      el.houseActionSheet?.classList.add('hidden');
+      return;
+    }
+    el.petSheet?.classList.add('hidden');
+    el.houseSheet?.classList.add('hidden');
+    state.selectedPetKey = null;
+
+    const isMine = String(house.telegramId) === String(state.myTelegramId);
+    const myPets = state.pets.filter((p) => String(p.ownerId) === String(state.myTelegramId));
+    const anyResting = myPets.some((p) => p.isResting);
+
+    el.houseActionTitle.textContent = `🏠 ${house.name}`;
+    el.houseActionSub.textContent = `Chủ nhân: ${house.ownerName}`;
+    if (isMine && myPets.length > 0) {
+      el.houseActionBtns.innerHTML =
+        `<button type="button" class="hud-btn is-primary" data-house-rest="${anyResting ? '0' : '1'}" data-hx="${house.posX}" data-hy="${house.posY}">` +
+        `${anyResting ? '☀️ Gọi Pet ra chơi' : '😴 Gọi Pet về nghỉ ngơi'}</button>` +
+        `<button type="button" class="hud-btn is-warn" data-house-move="${house.houseId}">📦 Di chuyển nhà</button>`;
+    } else if (isMine) {
+      el.houseActionBtns.innerHTML =
+        `<button type="button" class="hud-btn is-warn" data-house-move="${house.houseId}">📦 Di chuyển nhà</button>`;
+    } else {
+      el.houseActionBtns.innerHTML = `<span style="font-size:12px;color:#cbd5e1;">Ngôi nhà ấm cúng của ${house.ownerName} 🌿</span>`;
+    }
+    el.houseActionSheet?.classList.remove('hidden');
   }
 
   function enterPlaceMode(houseId) {
@@ -419,6 +534,33 @@
     renderHouseSheet();
   });
   el.houseSheetClose?.addEventListener('click', () => el.houseSheet.classList.add('hidden'));
+  el.houseActionClose?.addEventListener('click', () => renderHouseActionSheet(null));
+  el.dayNightBtn?.addEventListener('click', () => {
+    state.isNight = !state.isNight;
+    updateDayNightBtn();
+  });
+  el.houseActionBtns?.addEventListener('click', (evt) => {
+    const restBtn = evt.target.closest('[data-house-rest]');
+    if (restBtn) {
+      const resting = restBtn.dataset.houseRest === '1';
+      const hx = Number(restBtn.dataset.hx);
+      const hy = Number(restBtn.dataset.hy);
+      state.socket?.emit('petheaven:petRest', {
+        ownerId: state.myTelegramId,
+        resting,
+        homeX: hx,
+        homeY: hy,
+      });
+      showToast(resting ? '😴 Đã gọi Pet về nhà nghỉ ngơi!' : '☀️ Đã gọi Pet ra sân chơi!', 'success');
+      renderHouseActionSheet(null);
+      return;
+    }
+    const moveBtn = evt.target.closest('[data-house-move]');
+    if (moveBtn) {
+      renderHouseActionSheet(null);
+      enterPlaceMode(moveBtn.dataset.houseMove);
+    }
+  });
   el.cancelPlaceBtn?.addEventListener('click', exitPlaceMode);
 
   el.petStatusForm?.addEventListener('submit', (evt) => {
@@ -618,13 +760,23 @@
           if (String(hitPet.ownerId) === String(state.myTelegramId)) {
             state.controlledPetId = hitPet.petId;
           }
+          renderHouseActionSheet(null);
           renderPetSheet(hitPet);
         } else {
+          // Kiểm tra xem người dùng có bấm vào Pet House nào không
+          const hitHouse = state.houses.find((h) => Math.hypot(wp.x - h.posX, wp.y - (h.posY - 12)) < 56);
+          if (hitHouse) {
+            renderHouseActionSheet(hitHouse);
+            draggingGhost = false;
+            return;
+          }
+          renderHouseActionSheet(null);
           renderPetSheet(null);
           // Nếu user sở hữu Pet -> chạm đất trống để điều khiển Pet chạy tới đó (giữ quyền điều khiển 30s)
           const myPets = state.pets.filter((p) => String(p.ownerId) === String(state.myTelegramId));
           const activePet = myPets.find((p) => p.petId === state.controlledPetId) || myPets[0];
           if (activePet && !isBlockedForPet(wp.x, wp.y, 12)) {
+            activePet.isResting = false;
             state.controlledPetId = activePet.petId;
             const tx = Math.round(Math.max(45, Math.min(state.world.width - 45, wp.x)));
             const ty = Math.round(Math.max(45, Math.min(state.world.height - 45, wp.y)));
@@ -925,50 +1077,30 @@
 
     // Shadow
     ctx.beginPath();
-    ctx.ellipse(x, y + 18, 44, 18, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y + 24, 48, 18, 0, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(0,0,0,0.26)';
     ctx.fill();
 
-    // House body
-    const wallColor = house.theme === 'desert' ? '#fde68a' : house.theme === 'forest' ? '#fef3c7' : '#f5ebe0';
-    const roofColor = house.theme === 'park' ? '#2a9d8f' : house.theme === 'forest' ? '#e63946' : house.theme === 'desert' ? '#d97706' : '#457b9d';
-
-    ctx.fillStyle = wallColor;
-    ctx.fillRect(x - 32, y - 20, 64, 38);
-    ctx.strokeStyle = '#5c4033';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x - 32, y - 20, 64, 38);
-
-    // Door & glowing window
-    ctx.fillStyle = '#7c4d2b';
-    ctx.beginPath();
-    ctx.roundRect(x - 10, y - 2, 20, 20, [8, 8, 0, 0]);
-    ctx.fill();
-    ctx.fillStyle = '#fde047';
-    ctx.fillRect(x + 14, y - 10, 12, 12);
-
-    // Roof
-    ctx.fillStyle = roofColor;
-    ctx.beginPath();
-    ctx.moveTo(x - 42, y - 18);
-    ctx.lineTo(x, y - 54);
-    ctx.lineTo(x + 42, y - 18);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
+    // Vẽ ảnh 2D Ghibli thật của Pet House
+    const hCat = state.houseCatalog.find((c) => c.id === house.houseId);
+    const imgUrl = house.imageUrl || hCat?.imageUrl || '';
+    const sprite = getHouseSpriteCanvas(imgUrl);
+    if (sprite && sprite.ready && sprite.canvas) {
+      ctx.drawImage(sprite.canvas, x - 58, y - 76, 116, 116);
+    }
 
     // Label
     if (!isGhost && house.ownerName) {
       ctx.font = `700 11.5px ${FONT_FAMILY}`;
       ctx.textAlign = 'center';
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
       const txt = `🏠 Nhà của ${house.ownerName}`;
-      const tw = ctx.measureText(txt).width + 12;
+      const tw = ctx.measureText(txt).width + 14;
       ctx.beginPath();
-      ctx.roundRect(x - tw / 2, y + 24, tw, 18, 9);
+      ctx.roundRect(x - tw / 2, y + 32, tw, 20, 10);
       ctx.fill();
       ctx.fillStyle = '#fef3c7';
-      ctx.fillText(txt, x, y + 37);
+      ctx.fillText(txt, x, y + 46);
     }
     ctx.restore();
   }
@@ -985,6 +1117,15 @@
     if (isHappy) {
       row = 1; // happy
       bounceY = -Math.abs(Math.sin(t * 9)) * 12;
+    } else if (p.isResting && !isMoving) {
+      ctx.font = `700 12px ${FONT_FAMILY}`;
+      const sy = p.y - baseSize - 8 + Math.sin(t * 2.2) * 4;
+      ctx.fillStyle = 'rgba(224, 231, 255, 0.96)';
+      ctx.beginPath();
+      ctx.roundRect(p.x - 24, sy, 48, 22, 11);
+      ctx.fill();
+      ctx.fillStyle = '#3730a3';
+      ctx.fillText('💤 Zzz', p.x, sy + 15);
     } else if (p.isHungry) {
       row = 2; // sad
     } else if (isMoving) {
@@ -1054,6 +1195,15 @@
       ctx.fill();
       ctx.fillStyle = '#065f46';
       ctx.fillText(p.speechText, p.x, sy + 16.5);
+    } else if (p.isResting && !isMoving) {
+      ctx.font = `700 12px ${FONT_FAMILY}`;
+      const sy = p.y - baseSize - 8 + Math.sin(t * 2.2) * 4;
+      ctx.fillStyle = 'rgba(224, 231, 255, 0.96)';
+      ctx.beginPath();
+      ctx.roundRect(p.x - 24, sy, 48, 22, 11);
+      ctx.fill();
+      ctx.fillStyle = '#3730a3';
+      ctx.fillText('💤 Zzz', p.x, sy + 15);
     } else if (p.isHungry) {
       ctx.font = `700 11.5px ${FONT_FAMILY}`;
       const sy = p.y - baseSize - 8 + Math.sin(t * 3) * 3;
@@ -1213,10 +1363,29 @@
       ap.y = (ap.y + ap.speedY * dt + state.world.height) % state.world.height;
       const inSwamp = ap.x > 1200 && ap.y > 900;
       const glow = 0.45 + 0.5 * Math.sin(t * 3 + ap.phase);
-      ctx.fillStyle = inSwamp ? `rgba(253, 224, 71, ${glow})` : `rgba(255, 255, 255, ${glow * 0.65})`;
+      ctx.fillStyle = (inSwamp || state.isNight) ? `rgba(253, 224, 71, ${glow})` : `rgba(255, 255, 255, ${glow * 0.65})`;
       ctx.beginPath();
-      ctx.arc(ap.x, ap.y, ap.r, 0, Math.PI * 2);
+      ctx.arc(ap.x, ap.y, state.isNight ? ap.r * 1.35 : ap.r, 0, Math.PI * 2);
       ctx.fill();
+    }
+
+    // Hiệu ứng Ban đêm phong cách Ghibli (lớp phủ xanh tím dịu + ánh đèn vàng ấm tỏa từ từng Pet House)
+    if (state.isNight) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 52, 0.44)';
+      ctx.fillRect(0, 0, state.world.width, state.world.height);
+      ctx.globalCompositeOperation = 'lighter';
+      for (const h of state.houses) {
+        const grad = ctx.createRadialGradient(h.posX, h.posY - 14, 8, h.posX, h.posY - 14, 130);
+        grad.addColorStop(0, 'rgba(253, 224, 71, 0.36)');
+        grad.addColorStop(0.5, 'rgba(251, 191, 36, 0.14)');
+        grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(h.posX, h.posY - 14, 130, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
     }
 
     ctx.restore();

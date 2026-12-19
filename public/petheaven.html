@@ -267,6 +267,7 @@
       <a href="/petshop.html" class="hud-btn is-warn">🐾 Pet Shop</a>
     </div>
     <div class="hud-group">
+      <button id="dayNightBtn" type="button" class="hud-btn">☀️ Ngày</button>
       <button id="houseDrawerBtn" type="button" class="hud-btn is-primary">🏠 Đặt nhà</button>
       <span id="petCountBadge" class="hud-btn" style="cursor:default;">🌿 0 Pet</span>
     </div>
@@ -308,6 +309,18 @@
     </div>
   </div>
 
+  <!-- House Action Sheet (bấm vào nhà đã đặt trên map) -->
+  <div id="houseActionSheet" class="bottom-sheet hidden">
+    <div class="sheet-head">
+      <div>
+        <div id="houseActionTitle" class="sheet-title">🏠 Pet House</div>
+        <div id="houseActionSub" class="sheet-sub">Chủ nhân: ...</div>
+      </div>
+      <button id="houseActionClose" type="button" class="sheet-close">✕</button>
+    </div>
+    <div id="houseActionBtns" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+  </div>
+
   <!-- Pet Status Bubble Compose Bar (visible when user owns >= 1 Pet) -->
   <form id="petStatusForm" class="status-compose hidden" autocomplete="off">
     <input id="petStatusInput" type="text" maxlength="40" placeholder="💬 Cho Pet nói status (tối đa 40 ký tự)..." />
@@ -321,6 +334,6 @@
     <button id="cancelPlaceBtn" type="button" class="hud-btn is-danger">✕ Hủy</button>
   </div>
 
-  <script src="/js/pet-heaven.js?v=20261218f"></script>
+  <script src="/js/pet-heaven.js?v=20261219"></script>
 </body>
 </html>

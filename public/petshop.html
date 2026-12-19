@@ -389,7 +389,7 @@
             return (
               `<div class="pet-card${isPlaced ? ' is-equipped' : ''}">` +
               `<div class="pet-top">` +
-              `<div class="item-icon-stage">${escapeHtml(h.emoji)}</div>` +
+              `<div class="item-icon-stage" style="background:#ffffff;padding:4px;"><img src="${escapeHtml(h.imageUrl || '')}" alt="${escapeHtml(h.name)}" style="width:100%;height:100%;object-fit:contain;border-radius:10px;" /></div>` +
               `<div class="pet-info">` +
               `<div class="pet-head"><span class="pet-name">${escapeHtml(h.name)}</span><span class="rarity-badge rarity-epic">${isPlaced ? 'Đang đặt' : owned ? 'Đã sở hữu' : 'Pet House'}</span></div>` +
               `<div class="pet-desc">${escapeHtml(h.description)}</div>` +
