@@ -45,6 +45,34 @@
   const mapImage = new Image();
   mapImage.src = '/img/pet-heaven-map.webp?v=20261218e';
 
+  function escapeHtml(text) {
+    return String(text ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  let cachedNightLampCanvas = null;
+  function getNightLampCanvas() {
+    if (cachedNightLampCanvas) return cachedNightLampCanvas;
+    const size = 440;
+    const half = size / 2;
+    const off = document.createElement('canvas');
+    off.width = size;
+    off.height = size;
+    const octx = off.getContext('2d');
+    const grad = octx.createRadialGradient(half, half, 14, half, half, half);
+    grad.addColorStop(0, 'rgba(253, 224, 71, 0.38)');
+    grad.addColorStop(0.5, 'rgba(251, 191, 36, 0.15)');
+    grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    octx.fillStyle = grad;
+    octx.fillRect(0, 0, size, size);
+    cachedNightLampCanvas = off;
+    return off;
+  }
+
   // Tự động xác định Ban ngày / Ban đêm theo giờ VN (UTC+7: 06:00-17:59 là Ngày, 18:00-05:59 là Đêm)
   function isVietnamNightNow() {
     const vnHour = (new Date().getUTCHours() + 7) % 24;
@@ -501,9 +529,9 @@
       const qty = Number(state.myFoodInventory[f.id] || 0);
       const isMatch = f.species === pet.species;
       return (
-        `<button type="button" class="food-pill ${isMatch ? 'is-match' : 'is-wrong'}" data-feed-food="${f.id}" ${qty <= 0 || state.busy ? 'disabled' : ''}>` +
-        `<span style="font-size:20px;">${f.emoji}</span>` +
-        `<span>${f.name}</span>` +
+        `<button type="button" class="food-pill ${isMatch ? 'is-match' : 'is-wrong'}" data-feed-food="${escapeHtml(f.id)}" ${qty <= 0 || state.busy ? 'disabled' : ''}>` +
+        `<span style="font-size:20px;">${escapeHtml(f.emoji)}</span>` +
+        `<span>${escapeHtml(f.name)}</span>` +
         `<span style="font-size:11px;opacity:0.85;">${isMatch ? `Có: ${qty}` : 'Sai loài 🚫'}</span>` +
         `</button>`
       );
@@ -522,9 +550,9 @@
       el.houseSheetList.innerHTML = owned.map((h) => {
         const isPlaced = state.myPlacedHouse && state.myPlacedHouse.houseId === h.id;
         return (
-          `<button type="button" class="house-pill${isPlaced ? ' is-selected' : ''}" data-pick-house="${h.id}">` +
-          `<img src="${h.imageUrl || ''}" alt="${h.name}" style="width:46px;height:46px;object-fit:contain;border-radius:8px;background:#fff;padding:2px;" />` +
-          `<span>${h.name}</span>` +
+          `<button type="button" class="house-pill${isPlaced ? ' is-selected' : ''}" data-pick-house="${escapeHtml(h.id)}">` +
+          `<img src="${escapeHtml(h.imageUrl || '')}" alt="${escapeHtml(h.name)}" style="width:46px;height:46px;object-fit:contain;border-radius:8px;background:#fff;padding:2px;" />` +
+          `<span>${escapeHtml(h.name)}</span>` +
           `<span style="font-size:11px;color:#a7f3d0;">${isPlaced ? 'Đang đặt (kéo đổi chỗ)' : 'Chạm để kéo thả'}</span>` +
           `</button>`
         );
@@ -552,15 +580,15 @@
     el.houseActionSub.textContent = `Chủ nhân: ${house.ownerName}`;
     if (isMine && myPets.length > 0) {
       el.houseActionBtns.innerHTML =
-        `<button type="button" class="hud-btn is-primary" data-house-mode="sleep" data-hx="${house.posX}" data-hy="${house.posY}">😴 Ngủ ngoài sân</button>` +
-        `<button type="button" class="hud-btn is-primary" data-house-mode="inside" data-hx="${house.posX}" data-hy="${house.posY}">🚪 Vào trong nhà</button>` +
-        (anyRestingOrInside ? `<button type="button" class="hud-btn is-warn" data-house-mode="play" data-hx="${house.posX}" data-hy="${house.posY}">☀️ Gọi ra chơi</button>` : '') +
-        `<button type="button" class="hud-btn" data-house-move="${house.houseId}" data-hflip="${house.flipX ? '1' : '0'}">📦 Di chuyển / Xoay</button>`;
+        `<button type="button" class="hud-btn is-primary" data-house-mode="sleep" data-hx="${Number(house.posX)}" data-hy="${Number(house.posY)}">😴 Ngủ ngoài sân</button>` +
+        `<button type="button" class="hud-btn is-primary" data-house-mode="inside" data-hx="${Number(house.posX)}" data-hy="${Number(house.posY)}">🚪 Vào trong nhà</button>` +
+        (anyRestingOrInside ? `<button type="button" class="hud-btn is-warn" data-house-mode="play" data-hx="${Number(house.posX)}" data-hy="${Number(house.posY)}">☀️ Gọi ra chơi</button>` : '') +
+        `<button type="button" class="hud-btn" data-house-move="${escapeHtml(house.houseId)}" data-hflip="${house.flipX ? '1' : '0'}">📦 Di chuyển / Xoay</button>`;
     } else if (isMine) {
       el.houseActionBtns.innerHTML =
-        `<button type="button" class="hud-btn" data-house-move="${house.houseId}" data-hflip="${house.flipX ? '1' : '0'}">📦 Di chuyển / Xoay</button>`;
+        `<button type="button" class="hud-btn" data-house-move="${escapeHtml(house.houseId)}" data-hflip="${house.flipX ? '1' : '0'}">📦 Di chuyển / Xoay</button>`;
     } else {
-      el.houseActionBtns.innerHTML = `<span style="font-size:12px;color:#cbd5e1;">Ngôi nhà ấm cúng của ${house.ownerName} 🌿</span>`;
+      el.houseActionBtns.innerHTML = `<span style="font-size:12px;color:#cbd5e1;">Ngôi nhà ấm cúng của ${escapeHtml(house.ownerName)} 🌿</span>`;
     }
     el.houseActionSheet?.classList.remove('hidden');
   }
@@ -1530,29 +1558,43 @@
       ctx.fill();
     }
 
-    // Hiệu ứng Ban đêm phong cách Ghibli (lớp phủ xanh tím dịu + ánh đèn vàng ấm tỏa từ từng Pet House)
+    // Hiệu ứng Ban đêm phong cách Ghibli (lớp phủ xanh tím dịu + ánh đèn vàng ấm cached từ từng Pet House)
     if (state.isNight) {
       ctx.save();
       ctx.fillStyle = 'rgba(15, 23, 52, 0.44)';
       ctx.fillRect(0, 0, state.world.width, state.world.height);
-      ctx.globalCompositeOperation = 'lighter';
-      for (const h of state.houses) {
-        const grad = ctx.createRadialGradient(h.posX, h.posY - 40, 14, h.posX, h.posY - 40, 220);
-        grad.addColorStop(0, 'rgba(253, 224, 71, 0.38)');
-        grad.addColorStop(0.5, 'rgba(251, 191, 36, 0.15)');
-        grad.addColorStop(1, 'rgba(251, 191, 36, 0)');
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(h.posX, h.posY - 40, 220, 0, Math.PI * 2);
-        ctx.fill();
+      if (state.houses.length > 0) {
+        const lampCanvas = getNightLampCanvas();
+        ctx.globalCompositeOperation = 'lighter';
+        for (const h of state.houses) {
+          ctx.drawImage(lampCanvas, h.posX - 220, h.posY - 260);
+        }
       }
       ctx.restore();
     }
 
     ctx.restore();
-    requestAnimationFrame(loop);
+    rafId = document.hidden ? 0 : requestAnimationFrame(loop);
   }
 
+  let rafId = 0;
+  function startRenderLoop() {
+    if (rafId || document.hidden) return;
+    lastTs = performance.now();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    } else {
+      startRenderLoop();
+    }
+  });
+
   loadWorld();
-  requestAnimationFrame(loop);
+  startRenderLoop();
 })();

@@ -8511,35 +8511,40 @@ async function getPetHeavenWorldSnapshot(viewerTelegramId) {
     if (PET_FOOD_MAP.has(row.foodId)) myFoodInventory[row.foodId] = Number(row.quantity) || 0;
   }
 
-  // Tính thu nhập Xu theo giờ từ Pet sở hữu: 150 Xu/giờ/Pet thường, 200 Xu/giờ/Pet Huyền thoại
+  // Tính thu nhập Xu theo giờ từ Pet sở hữu: truy vấn trực tiếp theo viewerTelegramId
+  // để không bị sai lệch khi tổng Pet toàn server vượt quá LIMIT 120 của bản đồ.
   let petIncome = { hourlyRate: 0, pendingCoins: 0, nextClaimInSec: 0, ownedCount: 0 };
   if (viewerTelegramId) {
-    const myPets = pets.filter((p) => String(p.ownerId) === String(viewerTelegramId));
-    let hourlyRate = 0;
-    for (const p of myPets) {
-      const cat = PET_CATALOG_MAP.get(p.petId);
-      if (!cat) continue;
-      hourlyRate += cat.rarity === 'legendary' ? 200 : 150;
-    }
-    if (hourlyRate > 0) {
-      const wRes = await pool.query(
+    const [myPetsRes, wRes] = await Promise.all([
+      pool.query(
+        'SELECT pet_id AS "petId", purchased_at AS "purchasedAt" FROM user_pets WHERE telegram_id = $1',
+        [viewerTelegramId]
+      ),
+      pool.query(
         'SELECT last_pet_income_at AS "lastIncomeAt" FROM game_wallets WHERE telegram_id = $1',
         [viewerTelegramId]
-      );
-      let baseMs = wRes.rows[0]?.lastIncomeAt ? new Date(wRes.rows[0].lastIncomeAt).getTime() : null;
-      if (!baseMs) {
-        const firstPetRes = await pool.query(
-          'SELECT MIN(purchased_at) AS "firstAt" FROM user_pets WHERE telegram_id = $1',
-          [viewerTelegramId]
-        );
-        baseMs = firstPetRes.rows[0]?.firstAt ? new Date(firstPetRes.rows[0].firstAt).getTime() : nowMs;
-      }
+      )
+    ]);
+
+    let hourlyRate = 0;
+    let earliestMs = null;
+    for (const row of myPetsRes.rows) {
+      const cat = PET_CATALOG_MAP.get(row.petId);
+      if (!cat) continue;
+      hourlyRate += cat.rarity === 'legendary' ? 200 : 150;
+      const pMs = row.purchasedAt ? new Date(row.purchasedAt).getTime() : nowMs;
+      if (earliestMs === null || pMs < earliestMs) earliestMs = pMs;
+    }
+    if (hourlyRate > 0) {
+      const baseMs = wRes.rows[0]?.lastIncomeAt
+        ? new Date(wRes.rows[0].lastIncomeAt).getTime()
+        : (earliestMs || nowMs);
       const elapsedMs = Math.max(0, nowMs - baseMs);
       const hourMs = 60 * 60 * 1000;
       const fullHours = Math.min(24, Math.floor(elapsedMs / hourMs));
       const pendingCoins = fullHours * hourlyRate;
       const nextClaimInSec = fullHours >= 1 ? 0 : Math.ceil((hourMs - (elapsedMs % hourMs)) / 1000);
-      petIncome = { hourlyRate, pendingCoins, nextClaimInSec, ownedCount: myPets.length };
+      petIncome = { hourlyRate, pendingCoins, nextClaimInSec, ownedCount: myPetsRes.rowCount };
     }
   }
 
@@ -9034,7 +9039,13 @@ async function stepPetRaceTick() {
     return;
   }
 
-  broadcastPetRaceState();
+  // Phát payload nhẹ chỉ chứa tiến độ đường đua thay vì toàn bộ catalog/bettors mỗi 250ms
+  io.to(COMMUNITY_CHAT_ROOM).emit('petrace:tick', {
+    phase: petRaceRoom.phase,
+    raceNumber: petRaceRoom.raceNumber,
+    serverNow: Date.now(),
+    racers: petRaceRoom.racers.map((r) => ({ ...r })),
+  });
 }
 
 async function finishPetRace(winnerRacer) {
@@ -9065,7 +9076,7 @@ async function finishPetRace(winnerRacer) {
   }
 
   const payoutMultiplier = getPetRacePayoutMultiplier(petRaceRoom.racers.length);
-  const payouts = [];
+  const pendingCredits = [];
   for (const [telegramId, entry] of petRaceRoom.bets.entries()) {
     const winStake = Number(entry.pets?.[winnerRacer.petId] || 0);
     if (winStake <= 0) continue;
@@ -9073,29 +9084,68 @@ async function finishPetRace(winnerRacer) {
     const hasBonus = equippedSet.has(telegramId);
     const bonus = hasBonus ? Math.floor(basePayout * PETRACE_OWNER_BONUS_RATE) : 0;
     const totalPayout = basePayout + bonus;
-
-    await ensureGameWallet(telegramId);
-    const creditRes = await pool.query(`
-      UPDATE game_wallets
-      SET balance = balance + $2, total_won = total_won + $3, updated_at = CURRENT_TIMESTAMP
-      WHERE telegram_id = $1
-      RETURNING balance, matches_won AS "matchesWon"
-    `, [telegramId, totalPayout, Math.max(0, totalPayout - winStake)]);
-
-    const newBal = Math.max(0, Number(creditRes.rows[0]?.balance) || 0);
-    io.to(`myplaylist:${telegramId}`).emit('baucua:wallet', {
+    pendingCredits.push({
       telegramId,
-      balance: newBal,
-      matchesWon: Number(creditRes.rows[0]?.matchesWon) || 0
+      name: entry.name,
+      winStake,
+      bonus,
+      totalPayout,
     });
-    io.to(`myplaylist:${telegramId}`).emit('baucua:toast', {
-      type: 'success',
-      message: bonus > 0
-        ? `🏆 ${winnerRacer.name} về Nhất! Nhận +${formatCoinVi(totalPayout)} Xu (gồm +${formatCoinVi(bonus)} Xu thưởng chủ Pet)!`
-        : `🏆 ${winnerRacer.name} về Nhất! Bạn nhận được +${formatCoinVi(totalPayout)} Xu!`
-    });
+  }
 
-    payouts.push({ telegramId, name: entry.name, payout: totalPayout, bonus });
+  const payouts = [];
+  const walletEvents = [];
+  if (pendingCredits.length > 0) {
+    pendingCredits.sort((a, b) => a.telegramId.localeCompare(b.telegramId));
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const orderedIds = pendingCredits.map((c) => c.telegramId);
+      for (const id of orderedIds) {
+        await ensureGameWallet(id, client);
+      }
+      await client.query(`
+        SELECT telegram_id
+        FROM game_wallets
+        WHERE telegram_id = ANY($1::text[])
+        ORDER BY telegram_id ASC
+        FOR UPDATE
+      `, [orderedIds]);
+
+      for (const item of pendingCredits) {
+        const creditRes = await client.query(`
+          UPDATE game_wallets
+          SET balance = balance + $2, total_won = total_won + $3, updated_at = CURRENT_TIMESTAMP
+          WHERE telegram_id = $1
+          RETURNING balance, matches_won AS "matchesWon"
+        `, [item.telegramId, item.totalPayout, Math.max(0, item.totalPayout - item.winStake)]);
+
+        const newBal = Math.max(0, Number(creditRes.rows[0]?.balance) || 0);
+        const matchesWon = Number(creditRes.rows[0]?.matchesWon) || 0;
+        walletEvents.push({ ...item, newBal, matchesWon });
+        payouts.push({ telegramId: item.telegramId, name: item.name, payout: item.totalPayout, bonus: item.bonus });
+      }
+      await client.query('COMMIT');
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    for (const ev of walletEvents) {
+      io.to(`myplaylist:${ev.telegramId}`).emit('baucua:wallet', {
+        telegramId: ev.telegramId,
+        balance: ev.newBal,
+        matchesWon: ev.matchesWon
+      });
+      io.to(`myplaylist:${ev.telegramId}`).emit('baucua:toast', {
+        type: 'success',
+        message: ev.bonus > 0
+          ? `🏆 ${winnerRacer.name} về Nhất! Nhận +${formatCoinVi(ev.totalPayout)} Xu (gồm +${formatCoinVi(ev.bonus)} Xu thưởng chủ Pet)!`
+          : `🏆 ${winnerRacer.name} về Nhất! Bạn nhận được +${formatCoinVi(ev.totalPayout)} Xu!`
+      });
+    }
   }
 
   petRaceRoom.lastPayouts = payouts;

@@ -90,6 +90,40 @@
     }
   }
 
+  const FLIP_IN_RACE = new Set(['lucky_cat', 'axolotl', 'banana_cat', 'corgi']);
+
+  function renderTrackOnly(race) {
+    if (!el.trackBox || !race) return;
+    const racers = Array.isArray(race.racers) ? race.racers : [];
+    el.trackBox.innerHTML = racers
+      .map((r) => {
+        const isWinner = race.phase === 'finished' && race.winnerPetId === r.petId;
+        let anim = 'idle';
+        if (race.phase === 'racing') {
+          anim = r.effect === 'slip' ? 'sad' : 'walk';
+        } else if (race.phase === 'finished') {
+          anim = isWinner ? 'happy' : 'sad';
+        }
+        const fxIcon =
+          r.effect === 'boost' ? '⚡' : r.effect === 'slip' ? '🍌' : r.effect === 'fire' ? '🔥' : '';
+        const pct = Math.max(0, Math.min(100, Number(r.progress || 0)));
+        const leftCss = `calc(${(pct / 100).toFixed(4)} * (100% - 76px) + 8px)`;
+        const flipClass = FLIP_IN_RACE.has(r.petId) ? ' petrace-flip-x' : '';
+        const rowsAttr = r.petId === 'wukong_monkey' ? ' data-rows="6"' : '';
+        return (
+          `<div class="petrace-lane${isWinner ? ' is-winner' : ''}">` +
+          `<span class="petrace-lane-label">${escapeHtml(r.name)}${isWinner ? ' 🏆' : ''}</span>` +
+          `<div class="petrace-finish-line"></div>` +
+          `<div class="petrace-runner" style="left:${leftCss}">` +
+          `<span class="gems-pet-mini${flipClass}"${rowsAttr} data-anim="${anim}" style="background-image:url('${escapeHtml(r.spriteUrl)}')"></span>` +
+          (fxIcon ? `<span class="petrace-fx">${fxIcon}</span>` : '') +
+          `</div>` +
+          `</div>`
+        );
+      })
+      .join('');
+  }
+
   function renderRace() {
     const race = state.race;
     if (!race) return;
@@ -135,35 +169,7 @@
       el.startNowBtn.hidden = !(isAdminOrOwner && race.phase === 'betting');
     }
 
-    const FLIP_IN_RACE = new Set(['lucky_cat', 'axolotl', 'banana_cat', 'corgi']);
-
-    el.trackBox.innerHTML = racers
-      .map((r) => {
-        const isWinner = race.phase === 'finished' && race.winnerPetId === r.petId;
-        let anim = 'idle';
-        if (race.phase === 'racing') {
-          anim = r.effect === 'slip' ? 'sad' : 'walk';
-        } else if (race.phase === 'finished') {
-          anim = isWinner ? 'happy' : 'sad';
-        }
-        const fxIcon =
-          r.effect === 'boost' ? '⚡' : r.effect === 'slip' ? '🍌' : r.effect === 'fire' ? '🔥' : '';
-        const pct = Math.max(0, Math.min(100, Number(r.progress || 0)));
-        const leftCss = `calc(${(pct / 100).toFixed(4)} * (100% - 76px) + 8px)`;
-        const flipClass = FLIP_IN_RACE.has(r.petId) ? ' petrace-flip-x' : '';
-        const rowsAttr = r.petId === 'wukong_monkey' ? ' data-rows="6"' : '';
-        return (
-          `<div class="petrace-lane${isWinner ? ' is-winner' : ''}">` +
-          `<span class="petrace-lane-label">${escapeHtml(r.name)}${isWinner ? ' 🏆' : ''}</span>` +
-          `<div class="petrace-finish-line"></div>` +
-          `<div class="petrace-runner" style="left:${leftCss}">` +
-          `<span class="gems-pet-mini${flipClass}"${rowsAttr} data-anim="${anim}" style="background-image:url('${escapeHtml(r.spriteUrl)}')"></span>` +
-          (fxIcon ? `<span class="petrace-fx">${fxIcon}</span>` : '') +
-          `</div>` +
-          `</div>`
-        );
-      })
-      .join('');
+    renderTrackOnly(race);
 
     if (el.resultBanner) {
       const mult = Number(race.payoutMultiplier) || calcMultiplier(racers.length);
@@ -293,6 +299,22 @@
         state.myBets = {};
       }
       renderRace();
+    });
+
+    sock.on('petrace:tick', (tick) => {
+      if (!tick || !Array.isArray(tick.racers)) return;
+      if (!state.race) {
+        state.race = { ...tick, catalog: [], poolTotals: {}, bettors: [], history: [], lastPayouts: [] };
+        renderRace();
+        return;
+      }
+      state.race.phase = tick.phase || 'racing';
+      state.race.raceNumber = tick.raceNumber ?? state.race.raceNumber;
+      state.race.racers = tick.racers;
+      if (Number.isFinite(Number(tick.serverNow))) {
+        state.serverOffsetMs = Number(tick.serverNow) - Date.now();
+      }
+      renderTrackOnly(state.race);
     });
 
     sock.on('petrace:myBets', (payload) => {
