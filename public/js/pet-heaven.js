@@ -34,6 +34,8 @@
     petStatusInput: document.getElementById('petStatusInput'),
     claimIncomeBtn: document.getElementById('claimIncomeBtn'),
     dayNightBtn: document.getElementById('dayNightBtn'),
+    findMyPetBtn: document.getElementById('findMyPetBtn'),
+    visitorCountBadge: document.getElementById('visitorCountBadge'),
     houseActionSheet: document.getElementById('houseActionSheet'),
     houseActionTitle: document.getElementById('houseActionTitle'),
     houseActionSub: document.getElementById('houseActionSub'),
@@ -43,7 +45,7 @@
 
   const FONT_FAMILY = '"Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   const mapImage = new Image();
-  mapImage.src = '/img/pet-heaven-map.webp?v=20261218e';
+  mapImage.src = '/img/pet-heaven-map.webp?v=20261220a';
 
   function escapeHtml(text) {
     return String(text ?? '')
@@ -265,11 +267,50 @@
     return 1 + (lv - 1) * 0.15; // 1.0, 1.15, 1.30, 1.45, 1.60
   }
 
-  function isPointInWater(x, y, pad = 28) {
+  function isPointInPolygon(x, y, poly) {
+    if (!Array.isArray(poly) || poly.length < 3) return true;
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0];
+      const yi = poly[i][1];
+      const xj = poly[j][0];
+      const yj = poly[j][1];
+      const intersect = ((yi > y) !== (yj > y)) && (x < ((xj - xi) * (y - yi)) / ((yj - yi) || 1e-9) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function distPointToSegment(px, py, x1, y1, x2, y2) {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const lenSq = dx * dx + dy * dy;
+    if (lenSq <= 0) return Math.hypot(px - x1, py - y1);
+    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+  }
+
+  function isPointInIsland(x, y, margin = 0) {
+    const poly = state.world.islandPolygon;
+    if (!Array.isArray(poly) || poly.length < 3) return true;
+    if (isPointInPolygon(x, y, poly)) return true;
+    if (margin <= 0) return false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      if (distPointToSegment(x, y, poly[j][0], poly[j][1], poly[i][0], poly[i][1]) <= margin) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  function isPointInWater(x, y, pad = 0) {
     for (const wz of state.world.waterZones || []) {
       const dx = (x - wz.cx) / (wz.rx + pad);
       const dy = (y - wz.cy) / (wz.ry + pad);
       if (dx * dx + dy * dy <= 1) return true;
+    }
+    if (Array.isArray(state.world.islandPolygon) && state.world.islandPolygon.length >= 3) {
+      if (!isPointInPolygon(x, y, state.world.islandPolygon)) return true;
     }
     return false;
   }
@@ -288,11 +329,21 @@
     if (x < 45 || x > (state.world.width || 2400) - 45 || y < 45 || y > (state.world.height || 1800) - 45) {
       return true;
     }
-    if (!isAquaticPet(pet) && !isAerialPet(pet) && isPointInWater(x, y, pad + 6)) return true;
-    if (!isAerialPet(pet)) {
-      for (const obs of state.world.obstacles || []) {
-        if (Math.hypot(x - obs.x, y - obs.y) < obs.r + pad) return true;
-      }
+    const coastalMargin = Number(state.world.coastalWaterMargin) || 110;
+    if (isAerialPet(pet)) {
+      return !isPointInIsland(x, y, coastalMargin);
+    }
+    if (isAquaticPet(pet)) {
+      if (!isPointInIsland(x, y, coastalMargin)) return true;
+    } else {
+      if (!isPointInIsland(x, y, 0)) return true;
+      if (isPointInWater(x, y, pad + 6)) return true;
+    }
+    for (const cz of state.world.cliffZones || []) {
+      if (Math.hypot(x - cz.x, y - cz.y) < cz.r + pad) return true;
+    }
+    for (const obs of state.world.obstacles || []) {
+      if (Math.hypot(x - obs.x, y - obs.y) < obs.r + pad) return true;
     }
     return false;
   }
@@ -303,8 +354,16 @@
     if (x < 90 || x > w - 90 || y < 100 || y > h - 90) {
       return { valid: false, reason: 'Sát mép bản đồ' };
     }
+    if (!isPointInIsland(x, y, 0)) {
+      return { valid: false, reason: 'Phải đặt nhà trên đất liền của đảo!' };
+    }
     if (isPointInWater(x, y, 54)) {
       return { valid: false, reason: 'Không thể đặt lên mặt nước!' };
+    }
+    for (const cz of state.world.cliffZones || []) {
+      if (Math.hypot(x - cz.x, y - cz.y) < cz.r + 40) {
+        return { valid: false, reason: 'Không thể đặt trên vách đá!' };
+      }
     }
     for (const obs of state.world.obstacles || []) {
       if (Math.hypot(x - obs.x, y - obs.y) < obs.r + 54) {
@@ -321,12 +380,12 @@
   }
 
   function randomSafePointNear(cx, cy, spread = 240, pet = null) {
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 28; i++) {
       const x = Math.max(80, Math.min((state.world.width || 2400) - 80, cx + (Math.random() - 0.5) * spread * 2));
       const y = Math.max(80, Math.min((state.world.height || 1800) - 80, cy + (Math.random() - 0.5) * spread * 2));
       if (!isBlockedForPet(x, y, 14, pet)) return { x, y };
     }
-    return isAquaticPet(pet) ? { x: 1850, y: 1440 } : { x: 600, y: 450 };
+    return isAquaticPet(pet) ? { x: 1620, y: 1170 } : { x: 780, y: 620 };
   }
 
   function hydratePets(rawPets) {
@@ -343,8 +402,8 @@
       } else {
         const home = houseByOwner.get(String(rp.ownerId));
         const swampBias = isAquaticPet(rp);
-        const anchorX = home ? home.posX : (swampBias ? 1850 : (320 + ((idx * 290) % 1760)));
-        const anchorY = home ? home.posY + 75 : (swampBias ? 1440 : (260 + ((idx * 230) % 1280)));
+        const anchorX = home ? home.posX : (swampBias ? 1620 : (480 + ((idx * 270) % 1440)));
+        const anchorY = home ? home.posY + 75 : (swampBias ? 1170 : (360 + ((idx * 210) % 1080)));
         const pt = randomSafePointNear(anchorX, anchorY, home ? 140 : (swampBias ? 260 : 180), rp);
         next.push({
           ...rp,
@@ -366,6 +425,7 @@
     }
     const hasMyPet = state.pets.some((p) => String(p.ownerId) === String(state.myTelegramId));
     el.petStatusForm?.classList.toggle('hidden', !hasMyPet);
+    el.findMyPetBtn?.classList.toggle('hidden', !hasMyPet);
   }
 
   function spawnHeartBurst(x, y, emoji = '💖') {
@@ -422,6 +482,11 @@
     state.socket = sock;
     sock.on('connect', () => {
       sock.emit('petheaven:join');
+    });
+    sock.on('petheaven:visitors', (evt) => {
+      if (el.visitorCountBadge && evt && Number.isFinite(Number(evt.count))) {
+        el.visitorCountBadge.textContent = `👥 ${Math.max(1, Number(evt.count))}`;
+      }
     });
     sock.on('petheaven:petMoved', (evt) => {
       if (!evt) return;
@@ -816,19 +881,51 @@
     }
   });
 
+  let panAnimId = 0;
+  function panCameraTo(tx, ty) {
+    if (panAnimId) cancelAnimationFrame(panAnimId);
+    const sx = state.camera.x;
+    const sy = state.camera.y;
+    const start = performance.now();
+    const duration = 380;
+    function step(now) {
+      const p = Math.min(1, (now - start) / duration);
+      const ease = 1 - Math.pow(1 - p, 3);
+      state.camera.x = sx + (tx - sx) * ease;
+      state.camera.y = sy + (ty - sy) * ease;
+      if (p < 1) {
+        panAnimId = requestAnimationFrame(step);
+      } else {
+        panAnimId = 0;
+      }
+    }
+    panAnimId = requestAnimationFrame(step);
+  }
+
+  el.findMyPetBtn?.addEventListener('click', () => {
+    const myPets = state.pets.filter((p) => String(p.ownerId) === String(state.myTelegramId));
+    if (!myPets.length) {
+      showToast('Bạn chưa có Pet nào trên đảo!', 'info', 2500);
+      return;
+    }
+    const target = myPets[0];
+    panCameraTo(target.x, target.y);
+    target.happyUntil = Math.max(target.happyUntil || 0, performance.now() + 1800);
+    showToast(`📍 Đã tìm thấy ${target.petName || 'Pet của bạn'}!`, 'success', 2000);
+  });
+
   // Biome quick-jump buttons
   const BIOME_CENTERS = {
-    park: { x: 600, y: 450 },
-    forest: { x: 1800, y: 450 },
-    desert: { x: 600, y: 1350 },
-    swamp: { x: 1800, y: 1350 },
+    park: { x: 780, y: 620 },
+    forest: { x: 1680, y: 420 },
+    desert: { x: 720, y: 1380 },
+    swamp: { x: 1620, y: 1170 },
   };
   document.querySelectorAll('[data-biome]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const target = BIOME_CENTERS[btn.dataset.biome];
       if (!target) return;
-      state.camera.x = target.x;
-      state.camera.y = target.y;
+      panCameraTo(target.x, target.y);
       if (state.placingHouseId) {
         state.ghostPos = { x: target.x, y: target.y };
         updatePlaceHint();
@@ -998,6 +1095,28 @@
       ctx.fillStyle = '#526b4e';
       ctx.fillRect(halfW, halfH, halfW, halfH);
     }
+
+    // Hiệu ứng lấp lánh nhẹ trên mặt nước hồ đầm lầy & sóng ven đảo
+    ctx.save();
+    for (const wz of state.world.waterZones || []) {
+      const phase = (t * 0.7) % 1;
+      ctx.strokeStyle = `rgba(224, 242, 254, ${0.28 * (1 - phase)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(wz.cx, wz.cy, wz.rx * (0.45 + phase * 0.42), wz.ry * (0.45 + phase * 0.42), 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (let i = 0; i < 4; i++) {
+        const sx = wz.cx + Math.sin(t * 1.1 + i * 1.7) * (wz.rx * 0.55);
+        const sy = wz.cy + Math.cos(t * 0.9 + i * 2.1) * (wz.ry * 0.45);
+        const alpha = 0.25 + 0.35 * Math.abs(Math.sin(t * 2.2 + i));
+        ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+        ctx.beginPath();
+        ctx.ellipse(sx, sy, 6, 2.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
 
     // Nhãn 4 vùng có viền stroke đậm dễ đọc trên mọi nền
     ctx.save();

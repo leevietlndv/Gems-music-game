@@ -8400,56 +8400,76 @@ app.post('/api/pet-shop/buy-house', async (req, res) => {
   }
 });
 
-// ==================== PET HEAVEN (2D GHIBLI WORLD) ====================
+// ==================== PET HEAVEN (2D GHIBLI ISLAND WORLD) ====================
 const PET_HEAVEN_WORLD = {
   width: 2400,
   height: 1800,
+  // Đường bờ biển bao quanh Đảo Thiên Đường mới (khớp ảnh pet-heaven-map.webp 1024x768 -> 2400x1800)
+  islandPolygon: [
+    [340, 210], [670, 185], [965, 290], [1190, 185],
+    [1600, 140], [1985, 175], [2110, 410], [2110, 680],
+    [2035, 880], [2170, 1170], [2100, 1435], [1835, 1525],
+    [1465, 1530], [1155, 1610], [875, 1650], [560, 1620],
+    [385, 1480], [310, 1275], [225, 1020], [275, 765],
+    [265, 445]
+  ],
+  coastalWaterMargin: 110,
   waterZones: [
-    // Mặt nước đầm lầy chính & suối nhỏ (khớp ảnh pet-heaven-map.webp)
-    { id: 'swamp_main', cx: 1850, cy: 1440, rx: 415, ry: 250 },
-    { id: 'swamp_sub', cx: 1640, cy: 1080, rx: 115, ry: 68 },
-    // Ốc đảo sa mạc
-    { id: 'desert_oasis', cx: 740, cy: 1545, rx: 200, ry: 92 },
+    // Hồ Đầm Lầy chính phía Đông Nam đảo
+    { id: 'swamp_main', cx: 1620, cy: 1170, rx: 205, ry: 135 },
+  ],
+  // Vách đá đứng ngăn cách các tầng đảo (chừa lối cầu thang đá tại ~1495, 695 lên rừng)
+  cliffZones: [
+    { x: 1150, y: 585, r: 44 },
+    { x: 1245, y: 630, r: 44 },
+    { x: 1345, y: 668, r: 44 },
+    { x: 1650, y: 745, r: 44 },
+    { x: 1755, y: 758, r: 44 },
+    { x: 1860, y: 762, r: 44 },
+    { x: 1965, y: 760, r: 44 },
+    { x: 2060, y: 748, r: 44 },
+    { x: 315, y: 970, r: 46 },
+    { x: 415, y: 1005, r: 46 },
+    { x: 520, y: 1045, r: 46 },
+    { x: 620, y: 1082, r: 44 },
   ],
   obstacles: [
-    // Đài phun nước quảng trường trung tâm
-    { x: 1200, y: 900, r: 68, type: 'fountain' },
-    // Công viên vui chơi (0..1120, 0..840)
-    { x: 95, y: 170, r: 102, type: 'park_tree' },
-    { x: 270, y: 110, r: 90, type: 'park_tree' },
-    { x: 990, y: 80, r: 90, type: 'bush' },
-    { x: 1045, y: 245, r: 62, type: 'flower_bed' },
-    { x: 1055, y: 565, r: 62, type: 'flower_bed' },
-    { x: 805, y: 745, r: 82, type: 'flower_bed' },
-    { x: 115, y: 735, r: 92, type: 'bush' },
-    { x: 345, y: 745, r: 66, type: 'bench' },
-    // Rừng cây cổ thụ (1280..2400, 0..840)
-    { x: 1410, y: 200, r: 150, type: 'forest_tree' },
-    { x: 1680, y: 160, r: 140, type: 'forest_tree' },
-    { x: 1990, y: 165, r: 140, type: 'forest_tree' },
-    { x: 2240, y: 210, r: 160, type: 'forest_tree' },
-    { x: 2300, y: 560, r: 125, type: 'forest_tree' },
-    { x: 2240, y: 745, r: 105, type: 'bush' },
-    { x: 1450, y: 700, r: 110, type: 'bush' },
-    { x: 1580, y: 590, r: 70, type: 'rock' },
-    { x: 2080, y: 600, r: 64, type: 'rock' },
-    // Sa mạc hoàng hôn (0..1120, 960..1800)
-    { x: 185, y: 1215, r: 142, type: 'desert_rock' },
-    { x: 910, y: 1105, r: 92, type: 'desert_rock' },
-    { x: 385, y: 1085, r: 46, type: 'cactus' },
-    { x: 720, y: 1055, r: 46, type: 'cactus' },
-    { x: 145, y: 1610, r: 58, type: 'cactus' },
-    { x: 265, y: 1680, r: 62, type: 'cactus' },
-    { x: 965, y: 1660, r: 62, type: 'cactus' },
-    { x: 900, y: 1330, r: 92, type: 'palm_tree' },
-    { x: 385, y: 1755, r: 105, type: 'desert_rock' },
-    // Đầm lầy huyền bí (1280..2400, 960..1800)
-    { x: 2300, y: 1070, r: 108, type: 'swamp_tree' },
-    { x: 2275, y: 1615, r: 122, type: 'swamp_tree' },
-    { x: 1445, y: 1630, r: 118, type: 'swamp_tree' },
-    { x: 1670, y: 1245, r: 76, type: 'bridge' },
+    // Bờ Tây Bắc & Bãi Cát Tây
+    { x: 315, y: 215, r: 62, type: 'palm_tree' },
+    { x: 615, y: 155, r: 62, type: 'palm_tree' },
+    { x: 965, y: 245, r: 58, type: 'palm_tree' },
+    { x: 245, y: 495, r: 64, type: 'desert_rock' },
+    { x: 465, y: 760, r: 58, type: 'palm_tree' },
+    { x: 590, y: 915, r: 55, type: 'bush' },
+    // Rừng cây trên đồi Đông Bắc
+    { x: 1055, y: 390, r: 72, type: 'forest_tree' },
+    { x: 1255, y: 220, r: 76, type: 'forest_tree' },
+    { x: 1525, y: 225, r: 76, type: 'forest_tree' },
+    { x: 1795, y: 200, r: 76, type: 'forest_tree' },
+    { x: 2020, y: 270, r: 76, type: 'forest_tree' },
+    { x: 2075, y: 520, r: 72, type: 'forest_tree' },
+    { x: 1920, y: 685, r: 56, type: 'bush' },
+    // Bờ Nam, Xương rồng & Đông Nam
+    { x: 365, y: 1175, r: 72, type: 'palm_tree' },
+    { x: 350, y: 1475, r: 55, type: 'desert_rock' },
+    { x: 895, y: 1445, r: 62, type: 'palm_tree' },
+    { x: 1140, y: 1545, r: 74, type: 'cactus' },
+    { x: 2065, y: 1185, r: 72, type: 'forest_tree' },
+    { x: 1985, y: 1415, r: 64, type: 'bush' },
   ],
 };
+
+function isPointInIslandPolygon(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const xi = poly[i][0], yi = poly[i][1];
+    const xj = poly[j][0], yj = poly[j][1];
+    const intersect = ((yi > y) !== (yj > y)) &&
+      (x < ((xj - xi) * (y - yi)) / ((yj - yi) || 1e-9) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
 
 function validatePetHousePlacement(posX, posY, ownerTelegramId, placedHouses) {
   const x = Math.round(Number(posX));
@@ -8460,6 +8480,9 @@ function validatePetHousePlacement(posX, posY, ownerTelegramId, placedHouses) {
   if (x < 90 || x > PET_HEAVEN_WORLD.width - 90 || y < 100 || y > PET_HEAVEN_WORLD.height - 90) {
     return { valid: false, message: 'Không thể đặt nhà sát mép bản đồ!' };
   }
+  if (!isPointInIslandPolygon(x, y, PET_HEAVEN_WORLD.islandPolygon)) {
+    return { valid: false, message: '🌊 Chỉ được đặt Pet House trên đất liền của đảo!' };
+  }
   const houseR = 54;
   for (const wz of PET_HEAVEN_WORLD.waterZones) {
     const dx = (x - wz.cx) / (wz.rx + houseR);
@@ -8468,10 +8491,15 @@ function validatePetHousePlacement(posX, posY, ownerTelegramId, placedHouses) {
       return { valid: false, message: '🌊 Không thể đặt Pet House lên mặt nước!' };
     }
   }
+  for (const cliff of PET_HEAVEN_WORLD.cliffZones || []) {
+    if (Math.hypot(x - cliff.x, y - cliff.y) < cliff.r + houseR * 0.75) {
+      return { valid: false, message: '⛰️ Không thể đặt Pet House lên vách đá!' };
+    }
+  }
   for (const obs of PET_HEAVEN_WORLD.obstacles) {
     const dist = Math.hypot(x - obs.x, y - obs.y);
     if (dist < obs.r + houseR) {
-      return { valid: false, message: '🌳 Vị trí này đang vướng vật thể trên bản đồ!' };
+      return { valid: false, message: '🌳 Vị trí này đang vướng cây hoặc đá trên đảo!' };
     }
   }
   for (const h of placedHouses) {
@@ -8595,7 +8623,7 @@ async function getPetHeavenWorldSnapshot(viewerTelegramId) {
     for (const row of myPetsRes.rows) {
       const cat = PET_CATALOG_MAP.get(row.petId);
       if (!cat) continue;
-      hourlyRate += cat.rarity === 'legendary' ? 200 : 150;
+      hourlyRate += cat.rarity === 'legendary' ? 100 : 75;
       const pMs = row.purchasedAt ? new Date(row.purchasedAt).getTime() : nowMs;
       if (earliestMs === null || pMs < earliestMs) earliestMs = pMs;
     }
@@ -8853,7 +8881,7 @@ app.post('/api/pet-heaven/claim-income', async (req, res) => {
     for (const row of petsRes.rows) {
       const cat = PET_CATALOG_MAP.get(row.petId);
       if (!cat) continue;
-      hourlyRate += cat.rarity === 'legendary' ? 200 : 150;
+      hourlyRate += cat.rarity === 'legendary' ? 100 : 75;
       const pMs = row.purchasedAt ? new Date(row.purchasedAt).getTime() : Date.now();
       if (earliestMs === null || pMs < earliestMs) earliestMs = pMs;
     }
@@ -12372,8 +12400,14 @@ io.on('connection', (socket) => {
     });
   });
 
+  function broadcastPetHeavenVisitors() {
+    const count = io.sockets.adapter.rooms.get('petheaven:world')?.size || 0;
+    io.to('petheaven:world').emit('petheaven:visitors', { count });
+  }
+
   socket.on('petheaven:join', () => {
     socket.join('petheaven:world');
+    broadcastPetHeavenVisitors();
   });
 
   socket.on('petheaven:movePet', (payload = {}) => {
@@ -12553,6 +12587,7 @@ io.on('connection', (socket) => {
     console.log(`🔌 Socket disconnected: ${socket.id} | ${reason}`);
 
     removeOnlineUser(socket.id, true);
+    setImmediate(broadcastPetHeavenVisitors);
 
     if (socket.id === autoPlayControllerSocketId) {
       syncAutoPlayModeWithSongCount();

@@ -30,17 +30,26 @@
     #worldCanvas.is-dragging { cursor: grabbing; }
     #worldCanvas.is-placing { cursor: crosshair; }
 
-    .hud-top {
+    .hud-stack {
       position: fixed;
       top: 10px;
       left: 10px;
       right: 10px;
       display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .hud-top {
+      width: 100%;
+      display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       pointer-events: none;
-      z-index: 20;
     }
     .hud-group {
       display: flex;
@@ -79,10 +88,6 @@
     }
 
     .biome-bar {
-      position: fixed;
-      top: 54px;
-      left: 50%;
-      transform: translateX(-50%);
       display: flex;
       gap: 5px;
       padding: 4px 6px;
@@ -90,9 +95,9 @@
       background: rgba(20, 32, 24, 0.78);
       backdrop-filter: blur(8px);
       border: 1px solid rgba(255, 255, 255, 0.2);
-      z-index: 18;
-      max-width: calc(100vw - 20px);
+      max-width: 100%;
       overflow-x: auto;
+      pointer-events: auto;
     }
     .biome-btn {
       padding: 5px 10px;
@@ -112,7 +117,7 @@
 
     .toast-banner {
       position: fixed;
-      top: 96px;
+      bottom: 72px;
       left: 50%;
       transform: translateX(-50%);
       padding: 8px 14px;
@@ -261,24 +266,28 @@
 <body>
   <canvas id="worldCanvas"></canvas>
 
-  <div class="hud-top">
-    <div class="hud-group">
-      <a href="/" class="hud-btn">← Radio</a>
-      <a href="/petshop.html" class="hud-btn is-warn">🐾 Pet Shop</a>
+  <div class="hud-stack">
+    <div class="hud-top">
+      <div class="hud-group">
+        <a href="/" class="hud-btn">← Radio</a>
+        <a href="/petshop.html" class="hud-btn is-warn">🐾 Pet Shop</a>
+      </div>
+      <div class="hud-group">
+        <button id="findMyPetBtn" type="button" class="hud-btn hidden">📍 Tìm Pet</button>
+        <button id="claimIncomeBtn" type="button" class="hud-btn is-warn hidden">💰 Nhận Xu</button>
+        <button id="dayNightBtn" type="button" class="hud-btn">☀️ Ngày</button>
+        <button id="houseDrawerBtn" type="button" class="hud-btn is-primary">🏠 Đặt nhà</button>
+        <span id="petCountBadge" class="hud-btn" style="cursor:default;">🌿 0 Pet</span>
+        <span id="visitorCountBadge" class="hud-btn" style="cursor:default;" title="Người đang xem đảo">👥 1</span>
+      </div>
     </div>
-    <div class="hud-group">
-      <button id="claimIncomeBtn" type="button" class="hud-btn is-warn hidden">💰 Nhận Xu</button>
-      <button id="dayNightBtn" type="button" class="hud-btn">☀️ Ngày</button>
-      <button id="houseDrawerBtn" type="button" class="hud-btn is-primary">🏠 Đặt nhà</button>
-      <span id="petCountBadge" class="hud-btn" style="cursor:default;">🌿 0 Pet</span>
-    </div>
-  </div>
 
-  <div class="biome-bar" role="navigation" aria-label="4 vùng môi trường">
-    <button type="button" class="biome-btn is-active" data-biome="park">🌳 Công viên</button>
-    <button type="button" class="biome-btn" data-biome="forest">🌲 Rừng cây</button>
-    <button type="button" class="biome-btn" data-biome="desert">🏜️ Sa mạc</button>
-    <button type="button" class="biome-btn" data-biome="swamp">🪷 Đầm lầy</button>
+    <div class="biome-bar" role="navigation" aria-label="4 vùng môi trường">
+      <button type="button" class="biome-btn is-active" data-biome="park">🌳 Công viên</button>
+      <button type="button" class="biome-btn" data-biome="forest">🌲 Rừng cây</button>
+      <button type="button" class="biome-btn" data-biome="desert">🏜️ Sa mạc</button>
+      <button type="button" class="biome-btn" data-biome="swamp">🐸 Đầm lầy</button>
+    </div>
   </div>
 
   <div id="toastBanner" class="toast-banner">🌿 Đang tải thế giới Pet Heaven...</div>
