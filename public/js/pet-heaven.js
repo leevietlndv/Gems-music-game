@@ -345,6 +345,11 @@
     for (const obs of state.world.obstacles || []) {
       if (Math.hypot(x - obs.x, y - obs.y) < obs.r + pad) return true;
     }
+    for (const hs of state.houses || []) {
+      const dx = (x - hs.posX) / (82 + pad * 0.5);
+      const dy = (y - (hs.posY - 12)) / (46 + pad * 0.4);
+      if (dx * dx + dy * dy <= 1) return true;
+    }
     return false;
   }
 
@@ -1350,10 +1355,10 @@
       ctx.globalAlpha = 0.85;
     }
 
-    // Shadow
+    // Shadow (ôm sát chân đế nhà/lều)
     ctx.beginPath();
-    ctx.ellipse(x, y + 36, 98, 34, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.ellipse(x, y + 24, 88, 24, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.26)';
     ctx.fill();
 
     // Vẽ ảnh 2D Ghibli thật của Pet House (hỗ trợ xoay Trái/Phải)
@@ -1448,11 +1453,11 @@
         ctx.stroke();
       }
     } else {
-      // Shadow (thu nhỏ và mờ dần khi Chim Xanh bay lên cao)
+      // Shadow (ôm sát chân Pet; thu nhỏ và mờ dần khi Chim Xanh bay lên cao)
       const shadowScale = isBird ? Math.max(0.5, 1 - alt / 85) : 1;
       const shadowAlpha = isBird ? Math.max(0.1, 0.24 - alt / 320) : 0.24;
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y + 6, 18 * scale * shadowScale, 8 * scale * shadowScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(p.x, p.y + 1, 16 * scale * shadowScale, 6.5 * scale * shadowScale, 0, 0, Math.PI * 2);
       ctx.fillStyle = `rgba(0,0,0,${shadowAlpha.toFixed(2)})`;
       ctx.fill();
     }
@@ -1460,7 +1465,7 @@
     // Level aura
     if (p.level >= 2 && !inWater) {
       ctx.beginPath();
-      ctx.ellipse(p.x, p.y + 4, 22 * scale, 10 * scale, 0, 0, Math.PI * 2);
+      ctx.ellipse(p.x, p.y + 1, 20 * scale, 8.5 * scale, 0, 0, Math.PI * 2);
       ctx.strokeStyle = p.level >= 5 ? '#f472b6' : p.level >= 4 ? '#facc15' : p.level >= 3 ? '#a855f7' : '#38bdf8';
       ctx.lineWidth = 2.5;
       ctx.stroke();
@@ -1478,31 +1483,35 @@
         if (p.dirX < 0) ctx.scale(-1, 1);
         ctx.drawImage(img, frame * fw, row * fh, fw, fh * visibleRatio, -baseSize / 2, -drawH / 2, baseSize, drawH);
       } else {
-        ctx.translate(p.x, p.y - baseSize * 0.42 + bounceY - alt);
+        ctx.translate(p.x, p.y - baseSize * 0.36 + bounceY - alt);
         if (p.dirX < 0) ctx.scale(-1, 1);
         ctx.drawImage(img, frame * fw, row * fh, fw, fh, -baseSize / 2, -baseSize / 2, baseSize, baseSize);
       }
     }
     ctx.restore();
 
-    // Nameplate
+    // Nameplate (hiển thị trên đầu Pet)
     ctx.save();
     ctx.font = `700 12px ${FONT_FAMILY}`;
     ctx.textAlign = 'center';
     const label = `${p.displayName} Lv.${p.level}`;
     const tw = ctx.measureText(label).width + 14;
+    const headTopY = inWater
+      ? (p.y - baseSize * 0.52 + bounceY)
+      : (p.y - baseSize * 0.84 + bounceY - alt);
+    const nameY = headTopY - 22;
     ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
     ctx.beginPath();
-    ctx.roundRect(p.x - tw / 2, p.y + 12, tw, 20, 10);
+    ctx.roundRect(p.x - tw / 2, nameY, tw, 19, 9.5);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(label, p.x, p.y + 26);
+    ctx.fillText(label, p.x, nameY + 13.5);
 
     // Speech bubble (Status / Thank you / Hungry)
     if (nowMs < p.speechUntil && p.speechText) {
       ctx.font = `700 12.5px ${FONT_FAMILY}`;
       const sw = ctx.measureText(p.speechText).width + 20;
-      const sy = p.y - baseSize - 16 + bounceY;
+      const sy = nameY - 28;
       ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
       ctx.beginPath();
       ctx.roundRect(p.x - sw / 2, sy, sw, 24, 12);
@@ -1521,7 +1530,7 @@
       ctx.fillText(p.speechText, p.x, sy + 16.5);
     } else if (p.isResting && !isMoving) {
       ctx.font = `700 12px ${FONT_FAMILY}`;
-      const sy = p.y - baseSize - 8 + Math.sin(t * 2.2) * 4;
+      const sy = nameY - 8 + Math.sin(t * 2.2) * 4;
       ctx.fillStyle = 'rgba(224, 231, 255, 0.96)';
       ctx.beginPath();
       ctx.roundRect(p.x - 24, sy, 48, 22, 11);
@@ -1657,13 +1666,27 @@
             p.targetY = home.posY + 12;
           } else {
             const swampBias = isAquaticPet(p);
-            const anchorX = home ? home.posX : (swampBias ? 1850 : p.x);
-            const anchorY = home ? home.posY + 75 : (swampBias ? 1440 : p.y);
+            const anchorX = home ? home.posX : (swampBias ? 1620 : p.x);
+            const anchorY = home ? home.posY + 75 : (swampBias ? 1170 : p.y);
             const nextPt = randomSafePointNear(anchorX, anchorY, home ? 180 : (swampBias ? 280 : 220), p);
             p.targetX = nextPt.x;
             p.targetY = nextPt.y;
             p.waitUntil = nowMs + 2200 + Math.random() * 3500;
           }
+        }
+      }
+    }
+
+    // Camera mượt mà bám theo Pet đang được người chơi điều khiển
+    if (!pointerDown && !panAnimId && state.controlledPetId) {
+      const ctrlPet = state.pets.find(
+        (p) => String(p.ownerId) === String(state.myTelegramId) && p.petId === state.controlledPetId
+      );
+      if (ctrlPet && nowMs < (ctrlPet.manualUntil || 0)) {
+        const isMovingCtrl = Math.hypot(ctrlPet.targetX - ctrlPet.x, ctrlPet.targetY - ctrlPet.y) > 4 || state.keysDown.size > 0;
+        if (isMovingCtrl) {
+          state.camera.x += (ctrlPet.x - state.camera.x) * Math.min(1, dt * 6);
+          state.camera.y += (ctrlPet.y - state.camera.y) * Math.min(1, dt * 6);
         }
       }
     }

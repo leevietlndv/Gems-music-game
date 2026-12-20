@@ -8434,28 +8434,29 @@ const PET_HEAVEN_WORLD = {
     { x: 620, y: 1082, r: 44 },
   ],
   obstacles: [
-    // Bờ Tây Bắc & Bãi Cát Tây
-    { x: 315, y: 215, r: 62, type: 'palm_tree' },
-    { x: 615, y: 155, r: 62, type: 'palm_tree' },
-    { x: 965, y: 245, r: 58, type: 'palm_tree' },
-    { x: 245, y: 495, r: 64, type: 'desert_rock' },
-    { x: 465, y: 760, r: 58, type: 'palm_tree' },
-    { x: 590, y: 915, r: 55, type: 'bush' },
-    // Rừng cây trên đồi Đông Bắc
-    { x: 1055, y: 390, r: 72, type: 'forest_tree' },
-    { x: 1255, y: 220, r: 76, type: 'forest_tree' },
-    { x: 1525, y: 225, r: 76, type: 'forest_tree' },
-    { x: 1795, y: 200, r: 76, type: 'forest_tree' },
-    { x: 2020, y: 270, r: 76, type: 'forest_tree' },
-    { x: 2075, y: 520, r: 72, type: 'forest_tree' },
-    { x: 1920, y: 685, r: 56, type: 'bush' },
+    // Bờ Tây Bắc & Bãi Cát Tây (bao phủ cả gốc và tán/ngọn cây)
+    { x: 315, y: 195, r: 78, type: 'palm_tree' },
+    { x: 615, y: 145, r: 78, type: 'palm_tree' },
+    { x: 965, y: 225, r: 72, type: 'palm_tree' },
+    { x: 245, y: 495, r: 68, type: 'desert_rock' },
+    { x: 465, y: 740, r: 72, type: 'palm_tree' },
+    { x: 590, y: 915, r: 58, type: 'bush' },
+    // Rừng cây trên đồi Đông Bắc (bao phủ cả thân & ngọn tán lá)
+    { x: 1055, y: 375, r: 84, type: 'forest_tree' },
+    { x: 1255, y: 205, r: 88, type: 'forest_tree' },
+    { x: 1385, y: 345, r: 76, type: 'forest_tree' },
+    { x: 1525, y: 210, r: 88, type: 'forest_tree' },
+    { x: 1795, y: 190, r: 88, type: 'forest_tree' },
+    { x: 2020, y: 255, r: 88, type: 'forest_tree' },
+    { x: 2075, y: 500, r: 84, type: 'forest_tree' },
+    { x: 1920, y: 685, r: 58, type: 'bush' },
     // Bờ Nam, Xương rồng & Đông Nam
-    { x: 365, y: 1175, r: 72, type: 'palm_tree' },
-    { x: 350, y: 1475, r: 55, type: 'desert_rock' },
-    { x: 895, y: 1445, r: 62, type: 'palm_tree' },
-    { x: 1140, y: 1545, r: 74, type: 'cactus' },
-    { x: 2065, y: 1185, r: 72, type: 'forest_tree' },
-    { x: 1985, y: 1415, r: 64, type: 'bush' },
+    { x: 365, y: 1155, r: 82, type: 'palm_tree' },
+    { x: 350, y: 1475, r: 58, type: 'desert_rock' },
+    { x: 895, y: 1425, r: 76, type: 'palm_tree' },
+    { x: 1140, y: 1545, r: 76, type: 'cactus' },
+    { x: 2065, y: 1165, r: 84, type: 'forest_tree' },
+    { x: 1985, y: 1415, r: 66, type: 'bush' },
   ],
 };
 
@@ -11603,6 +11604,493 @@ function sendInitialState(socket) {
   });
 }
 
+// ==================== PET BUMPER ARENA (ĐẤU TRƯỜNG ĐẨY VÒNG PIXEL) ====================
+const BUMPER_ARENA_ROOM = 'bumper:arena';
+const BUMPER_ARENA_SIZE = 600;
+const BUMPER_ARENA_CENTER = 300;
+const BUMPER_BASE_RADIUS = 235;
+const BUMPER_MIN_RADIUS = 118;
+const BUMPER_MATCH_DURATION_MS = 90000;
+const BUMPER_PET_RADIUS = 20;
+const BUMPER_PUDDLES = [
+  { x: 242, y: 242, r: 24 },
+  { x: 358, y: 242, r: 24 },
+  { x: 242, y: 358, r: 24 },
+  { x: 358, y: 358, r: 24 },
+];
+const BUMPER_PET_TRAITS = {
+  lucky_cat: { dashCdMs: 1550, dashForce: 430, mass: 1.0, label: 'Nhanh nhẹn (Dash 1.55s)' },
+  banana_cat: { dashCdMs: 1550, dashForce: 430, mass: 1.0, label: 'Nhanh nhẹn (Dash 1.55s)' },
+  corgi: { dashCdMs: 1550, dashForce: 435, mass: 1.02, label: 'Lanh lợi (Dash 1.55s)' },
+  wukong_monkey: { dashCdMs: 1850, dashForce: 495, mass: 1.12, label: 'Thiết Bảng (+15% lực húc)' },
+  axolotl: { dashCdMs: 1800, dashForce: 440, mass: 1.06, mudImmune: true, label: 'Thủy sinh (Không trượt bùn)' },
+  crocodile: { dashCdMs: 1850, dashForce: 455, mass: 1.12, mudImmune: true, label: 'Đầm lầy (Không trượt bùn)' },
+  blue_bird: { dashCdMs: 1750, dashForce: 425, mass: 0.96, edgeSaveCdMs: 12000, label: 'Đôi cánh (Cứu mép 12s)' },
+};
+
+const bumperArenaState = {
+  phase: 'lobby', // 'lobby' | 'countdown' | 'playing' | 'finished'
+  hostId: null,
+  entryBet: 0,
+  pot: 0,
+  arenaRadius: BUMPER_BASE_RADIUS,
+  countdownEndAt: 0,
+  matchStartAt: 0,
+  matchEndAt: 0,
+  players: new Map(), // id -> playerObj
+  lastResult: null,
+  tickTimer: null,
+  phaseTimer: null,
+};
+
+function createBumperPlayer({ id, name, petId, isBot = false, ready = false }) {
+  const pet = PET_CATALOG_MAP.get(petId) || PET_CATALOG[0];
+  return {
+    id: String(id),
+    name: String(name || 'Người chơi').slice(0, 24),
+    petId: pet.id,
+    petName: pet.name,
+    spriteUrl: pet.spriteUrl,
+    spriteRows: pet.spriteRows || 6,
+    isBot: Boolean(isBot),
+    ready: Boolean(ready),
+    x: BUMPER_ARENA_CENTER,
+    y: BUMPER_ARENA_CENTER,
+    vx: 0,
+    vy: 0,
+    dirX: 1,
+    inputX: 0,
+    inputY: 0,
+    alive: true,
+    koCount: 0,
+    lastHitById: null,
+    lastHitAt: 0,
+    dashUntil: 0,
+    dashCdUntil: 0,
+    stunUntil: 0,
+    edgeSaveCdUntil: 0,
+    eliminatedAt: 0,
+  };
+}
+
+function getBumperPublicState() {
+  const now = Date.now();
+  const players = Array.from(bumperArenaState.players.values()).map((p) => ({
+    id: p.id,
+    name: p.name,
+    petId: p.petId,
+    petName: p.petName,
+    spriteUrl: p.spriteUrl,
+    spriteRows: p.spriteRows,
+    isBot: p.isBot,
+    ready: p.ready,
+    x: Math.round(p.x * 10) / 10,
+    y: Math.round(p.y * 10) / 10,
+    vx: Math.round(p.vx),
+    vy: Math.round(p.vy),
+    dirX: p.dirX,
+    alive: p.alive,
+    koCount: p.koCount,
+    dashing: now < p.dashUntil,
+    stunned: now < p.stunUntil,
+    dashReadyInMs: Math.max(0, p.dashCdUntil - now),
+  }));
+  return {
+    phase: bumperArenaState.phase,
+    hostId: bumperArenaState.hostId,
+    entryBet: bumperArenaState.entryBet,
+    pot: bumperArenaState.pot,
+    arenaRadius: Math.round(bumperArenaState.arenaRadius),
+    countdownMs: Math.max(0, bumperArenaState.countdownEndAt - now),
+    remainingMs: bumperArenaState.phase === 'playing' ? Math.max(0, bumperArenaState.matchEndAt - now) : 0,
+    puddles: BUMPER_PUDDLES,
+    traits: BUMPER_PET_TRAITS,
+    players,
+    lastResult: bumperArenaState.lastResult,
+  };
+}
+
+function broadcastBumperState() {
+  io.to(BUMPER_ARENA_ROOM).emit('bumper:state', getBumperPublicState());
+}
+
+function removeBumperPlayer(id) {
+  const tid = String(id);
+  const p = bumperArenaState.players.get(tid);
+  if (!p) return;
+  if (bumperArenaState.phase === 'playing') {
+    p.alive = false;
+    p.eliminatedAt = Date.now();
+  } else {
+    bumperArenaState.players.delete(tid);
+  }
+  if (bumperArenaState.hostId === tid) {
+    const nextHuman = Array.from(bumperArenaState.players.values()).find((x) => !x.isBot);
+    bumperArenaState.hostId = nextHuman ? nextHuman.id : null;
+  }
+  broadcastBumperState();
+}
+
+function triggerBumperDash(p, now) {
+  if (!p || !p.alive || now < p.stunUntil || now < p.dashCdUntil) return false;
+  const trait = BUMPER_PET_TRAITS[p.petId] || BUMPER_PET_TRAITS.lucky_cat;
+  let dx = p.inputX;
+  let dy = p.inputY;
+  const len = Math.hypot(dx, dy);
+  if (len > 0.08) {
+    dx /= len;
+    dy /= len;
+  } else {
+    dx = p.dirX >= 0 ? 1 : -1;
+    dy = 0;
+  }
+  p.vx = dx * trait.dashForce;
+  p.vy = dy * trait.dashForce;
+  if (Math.abs(dx) > 0.05) p.dirX = dx >= 0 ? 1 : -1;
+  p.dashUntil = now + 260;
+  p.dashCdUntil = now + trait.dashCdMs;
+  return true;
+}
+
+async function startBumperMatch(socket, requesterId) {
+  if (bumperArenaState.phase !== 'lobby') {
+    return socket.emit('baucua:error', { message: 'Ván đấu chưa kết thúc.' });
+  }
+  if (bumperArenaState.hostId && bumperArenaState.hostId !== requesterId) {
+    return socket.emit('baucua:error', { message: 'Chỉ chủ bàn mới được bấm Bắt đầu.' });
+  }
+  const allPlayers = Array.from(bumperArenaState.players.values());
+  if (allPlayers.length < 2) {
+    return socket.emit('baucua:error', { message: 'Cần ít nhất 2 đấu thủ (bạn có thể bấm Thêm Bot để đấu thử)!' });
+  }
+  const notReady = allPlayers.filter((p) => !p.isBot && p.id !== bumperArenaState.hostId && !p.ready);
+  if (notReady.length > 0) {
+    return socket.emit('baucua:error', { message: 'Vẫn còn người chơi chưa bấm Sẵn sàng!' });
+  }
+
+  const humans = allPlayers.filter((p) => !p.isBot);
+  const bet = Math.max(0, Number(bumperArenaState.entryBet) || 0);
+  let pot = 0;
+
+  if (bet > 0 && humans.length > 0) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      for (const hp of humans) {
+        await ensureWalletRow(client, hp.id, hp.name);
+        const upd = await client.query(
+          'UPDATE baucua_wallets SET balance = balance - $2, updated_at = NOW() WHERE telegram_id = $1 AND balance >= $2 RETURNING balance, matches_won',
+          [hp.id, bet]
+        );
+        if (!upd.rows.length) {
+          throw new Error(`INSUFFICIENT:${hp.name}`);
+        }
+        pot += bet;
+        io.to(`myplaylist:${hp.id}`).emit('baucua:wallet', {
+          telegramId: hp.id,
+          balance: Number(upd.rows[0].balance),
+          matchesWon: Number(upd.rows[0].matches_won || 0),
+        });
+      }
+      await client.query('COMMIT');
+    } catch (err) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      const msg = String(err.message || '');
+      if (msg.startsWith('INSUFFICIENT:')) {
+        return socket.emit('baucua:error', { message: `${msg.slice(13)} không đủ ${bet} Xu để vào đấu trường!` });
+      }
+      console.error('❌ Bumper Arena start bet error:', err);
+      return socket.emit('baucua:error', { message: 'Không thể trừ Xu vào đấu trường.' });
+    } finally {
+      client.release();
+    }
+  }
+
+  bumperArenaState.pot = pot;
+  bumperArenaState.arenaRadius = BUMPER_BASE_RADIUS;
+  bumperArenaState.lastResult = null;
+  const n = allPlayers.length;
+  allPlayers.forEach((p, idx) => {
+    const angle = (idx / n) * Math.PI * 2;
+    const spawnR = 135;
+    p.x = BUMPER_ARENA_CENTER + Math.cos(angle) * spawnR;
+    p.y = BUMPER_ARENA_CENTER + Math.sin(angle) * spawnR;
+    p.vx = 0;
+    p.vy = 0;
+    p.inputX = 0;
+    p.inputY = 0;
+    p.dirX = p.x <= BUMPER_ARENA_CENTER ? 1 : -1;
+    p.alive = true;
+    p.koCount = 0;
+    p.lastHitById = null;
+    p.lastHitAt = 0;
+    p.dashUntil = 0;
+    p.dashCdUntil = 0;
+    p.stunUntil = 0;
+    p.edgeSaveCdUntil = 0;
+    p.eliminatedAt = 0;
+  });
+
+  bumperArenaState.phase = 'countdown';
+  bumperArenaState.countdownEndAt = Date.now() + 3000;
+  broadcastBumperState();
+
+  clearTimeout(bumperArenaState.phaseTimer);
+  bumperArenaState.phaseTimer = setTimeout(() => {
+    bumperArenaState.phase = 'playing';
+    bumperArenaState.matchStartAt = Date.now();
+    bumperArenaState.matchEndAt = bumperArenaState.matchStartAt + BUMPER_MATCH_DURATION_MS;
+    broadcastBumperState();
+    clearInterval(bumperArenaState.tickTimer);
+    bumperArenaState.tickTimer = setInterval(stepBumperPhysics, 50);
+  }, 3000);
+}
+
+function stepBumperPhysics() {
+  if (bumperArenaState.phase !== 'playing') {
+    clearInterval(bumperArenaState.tickTimer);
+    return;
+  }
+  const now = Date.now();
+  const dt = 0.05;
+  const elapsed = Math.max(0, now - bumperArenaState.matchStartAt);
+  const progress = Math.min(1, elapsed / BUMPER_MATCH_DURATION_MS);
+  bumperArenaState.arenaRadius = BUMPER_BASE_RADIUS - (BUMPER_BASE_RADIUS - BUMPER_MIN_RADIUS) * progress;
+
+  const players = Array.from(bumperArenaState.players.values());
+  const aliveList = players.filter((p) => p.alive);
+
+  // Bot AI + movement integration
+  for (const p of aliveList) {
+    const trait = BUMPER_PET_TRAITS[p.petId] || BUMPER_PET_TRAITS.lucky_cat;
+    if (p.isBot && now >= p.stunUntil) {
+      const distCenter = Math.hypot(p.x - BUMPER_ARENA_CENTER, p.y - BUMPER_ARENA_CENTER);
+      if (distCenter > bumperArenaState.arenaRadius - 42) {
+        const toCenterX = (BUMPER_ARENA_CENTER - p.x) / (distCenter || 1);
+        const toCenterY = (BUMPER_ARENA_CENTER - p.y) / (distCenter || 1);
+        p.inputX = toCenterX;
+        p.inputY = toCenterY;
+      } else {
+        let nearest = null;
+        let minD = Infinity;
+        for (const other of aliveList) {
+          if (other.id === p.id) continue;
+          const d = Math.hypot(other.x - p.x, other.y - p.y);
+          if (d < minD) { minD = d; nearest = other; }
+        }
+        if (nearest) {
+          p.inputX = (nearest.x - p.x) / (minD || 1);
+          p.inputY = (nearest.y - p.y) / (minD || 1);
+          if (minD < 105 && Math.random() < 0.14) {
+            triggerBumperDash(p, now);
+          }
+        }
+      }
+    }
+
+    if (now >= p.stunUntil && now >= p.dashUntil) {
+      const ilen = Math.hypot(p.inputX, p.inputY);
+      if (ilen > 0.05) {
+        const accel = 980;
+        const nx = p.inputX / ilen;
+        const ny = p.inputY / ilen;
+        p.vx += nx * accel * dt;
+        p.vy += ny * accel * dt;
+        if (Math.abs(nx) > 0.08) p.dirX = nx >= 0 ? 1 : -1;
+      }
+    }
+
+    const inPuddle = !trait.mudImmune && BUMPER_PUDDLES.some((pd) => Math.hypot(p.x - pd.x, p.y - pd.y) < pd.r);
+    const friction = now < p.dashUntil ? 0.96 : (inPuddle ? 0.955 : 0.86);
+    p.vx *= friction;
+    p.vy *= friction;
+
+    const maxV = now < p.dashUntil ? 520 : 210;
+    const spd = Math.hypot(p.vx, p.vy);
+    if (spd > maxV && now >= p.stunUntil) {
+      p.vx = (p.vx / spd) * maxV;
+      p.vy = (p.vy / spd) * maxV;
+    }
+
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+  }
+
+  // Pairwise elastic + dash knockback collision
+  for (let i = 0; i < aliveList.length; i++) {
+    for (let j = i + 1; j < aliveList.length; j++) {
+      const a = aliveList[i];
+      const b = aliveList[j];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = BUMPER_PET_RADIUS * 2;
+      if (dist < minDist) {
+        const nx = dist > 0.01 ? dx / dist : 1;
+        const ny = dist > 0.01 ? dy / dist : 0;
+        const overlap = (minDist - dist) * 0.5 + 0.5;
+        a.x -= nx * overlap;
+        a.y -= ny * overlap;
+        b.x += nx * overlap;
+        b.y += ny * overlap;
+
+        const aDash = now < a.dashUntil;
+        const bDash = now < b.dashUntil;
+        const ta = BUMPER_PET_TRAITS[a.petId] || BUMPER_PET_TRAITS.lucky_cat;
+        const tb = BUMPER_PET_TRAITS[b.petId] || BUMPER_PET_TRAITS.lucky_cat;
+
+        if (aDash && !bDash) {
+          const knock = 380 * (ta.mass / tb.mass);
+          b.vx = nx * knock;
+          b.vy = ny * knock;
+          b.stunUntil = now + 450;
+          b.lastHitById = a.id;
+          b.lastHitAt = now;
+          a.vx *= -0.25;
+          a.vy *= -0.25;
+        } else if (bDash && !aDash) {
+          const knock = 380 * (tb.mass / ta.mass);
+          a.vx = -nx * knock;
+          a.vy = -ny * knock;
+          a.stunUntil = now + 450;
+          a.lastHitById = b.id;
+          a.lastHitAt = now;
+          b.vx *= -0.25;
+          b.vy *= -0.25;
+        } else {
+          const bounce = 185;
+          a.vx -= nx * bounce;
+          a.vy -= ny * bounce;
+          b.vx += nx * bounce;
+          b.vy += ny * bounce;
+          a.lastHitById = b.id;
+          a.lastHitAt = now;
+          b.lastHitById = a.id;
+          b.lastHitAt = now;
+        }
+      }
+    }
+  }
+
+  // Ring-out & Blue Bird edge save check
+  for (const p of aliveList) {
+    const distCenter = Math.hypot(p.x - BUMPER_ARENA_CENTER, p.y - BUMPER_ARENA_CENTER);
+    const trait = BUMPER_PET_TRAITS[p.petId] || BUMPER_PET_TRAITS.lucky_cat;
+    if (distCenter > bumperArenaState.arenaRadius && trait.edgeSaveCdMs && now >= p.edgeSaveCdUntil) {
+      const toCenterX = (BUMPER_ARENA_CENTER - p.x) / (distCenter || 1);
+      const toCenterY = (BUMPER_ARENA_CENTER - p.y) / (distCenter || 1);
+      p.vx = toCenterX * 290;
+      p.vy = toCenterY * 290;
+      p.x = BUMPER_ARENA_CENTER - toCenterX * (bumperArenaState.arenaRadius - 12);
+      p.y = BUMPER_ARENA_CENTER - toCenterY * (bumperArenaState.arenaRadius - 12);
+      p.edgeSaveCdUntil = now + trait.edgeSaveCdMs;
+      io.to(BUMPER_ARENA_ROOM).emit('bumper:event', { type: 'save', name: p.name });
+      continue;
+    }
+    if (distCenter > bumperArenaState.arenaRadius + 6) {
+      p.alive = false;
+      p.eliminatedAt = now;
+      let killerName = null;
+      if (p.lastHitById && now - p.lastHitAt < 4500) {
+        const killer = bumperArenaState.players.get(p.lastHitById);
+        if (killer) {
+          killer.koCount += 1;
+          killerName = killer.name;
+        }
+      }
+      io.to(BUMPER_ARENA_ROOM).emit('bumper:event', { type: 'ringout', name: p.name, byName: killerName });
+    }
+  }
+
+  const remaining = players.filter((p) => p.alive);
+  if (remaining.length <= 1 || now >= bumperArenaState.matchEndAt) {
+    finishBumperMatch().catch((err) => console.error('❌ finishBumperMatch error:', err));
+  } else {
+    broadcastBumperState();
+  }
+}
+
+async function finishBumperMatch() {
+  if (bumperArenaState.phase !== 'playing') return;
+  clearInterval(bumperArenaState.tickTimer);
+  bumperArenaState.phase = 'finished';
+
+  const ranked = Array.from(bumperArenaState.players.values()).sort((a, b) => {
+    if (a.alive !== b.alive) return a.alive ? -1 : 1;
+    if (b.eliminatedAt !== a.eliminatedAt) return b.eliminatedAt - a.eliminatedAt;
+    return b.koCount - a.koCount;
+  });
+
+  const pot = bumperArenaState.pot;
+  const humanWinners = ranked.filter((p) => !p.isBot);
+  const payouts = new Map();
+  if (pot > 0 && humanWinners.length > 0) {
+    if (humanWinners.length === 1) {
+      payouts.set(humanWinners[0].id, pot);
+    } else {
+      const top1 = Math.floor(pot * 0.7);
+      const top2 = pot - top1;
+      payouts.set(humanWinners[0].id, top1);
+      payouts.set(humanWinners[1].id, top2);
+    }
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      for (const [tid, prize] of payouts.entries()) {
+        if (prize <= 0) continue;
+        const hp = bumperArenaState.players.get(tid);
+        await ensureWalletRow(client, tid, hp?.name || 'Người chơi');
+        const upd = await client.query(
+          'UPDATE baucua_wallets SET balance = balance + $2, matches_won = matches_won + 1, updated_at = NOW() WHERE telegram_id = $1 RETURNING balance, matches_won',
+          [tid, prize]
+        );
+        if (upd.rows.length) {
+          io.to(`myplaylist:${tid}`).emit('baucua:wallet', {
+            telegramId: tid,
+            balance: Number(upd.rows[0].balance),
+            matchesWon: Number(upd.rows[0].matches_won || 0),
+          });
+        }
+      }
+      await client.query('COMMIT');
+    } catch (err) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      console.error('❌ Bumper prize payout error:', err);
+    } finally {
+      client.release();
+    }
+  }
+
+  bumperArenaState.lastResult = {
+    pot,
+    rankings: ranked.slice(0, 5).map((p, idx) => ({
+      rank: idx + 1,
+      id: p.id,
+      name: p.name,
+      petName: p.petName,
+      koCount: p.koCount,
+      alive: p.alive,
+      prize: payouts.get(p.id) || 0,
+    })),
+  };
+
+  broadcastBumperState();
+  io.to(BUMPER_ARENA_ROOM).emit('bumper:result', bumperArenaState.lastResult);
+
+  clearTimeout(bumperArenaState.phaseTimer);
+  bumperArenaState.phaseTimer = setTimeout(() => {
+    bumperArenaState.phase = 'lobby';
+    bumperArenaState.pot = 0;
+    bumperArenaState.arenaRadius = BUMPER_BASE_RADIUS;
+    for (const p of bumperArenaState.players.values()) {
+      p.ready = p.isBot;
+      p.alive = true;
+      p.koCount = 0;
+    }
+    broadcastBumperState();
+  }, 5500);
+}
+
 io.on('connection', (socket) => {
   console.log(`🔌 Socket connected: ${socket.id}`);
 
@@ -12583,11 +13071,151 @@ io.on('connection', (socket) => {
     });
   });
 
+  // ==================== PET BUMPER ARENA (ĐẤU TRƯỜNG ĐẨY VÒNG PIXEL) ====================
+  socket.on('bumper:join', () => {
+    socket.join(BUMPER_ARENA_ROOM);
+    socket.emit('bumper:state', getBumperPublicState());
+  });
+
+  socket.on('bumper:leave', () => {
+    socket.leave(BUMPER_ARENA_ROOM);
+    if (socket.telegramId) {
+      removeBumperPlayer(String(socket.telegramId));
+    }
+  });
+
+  socket.on('bumper:joinTable', async (payload = {}) => {
+    const auth = requireSocketAuth(socket);
+    if (!auth) return;
+    if (!ensureBauCuaGameEnabledForSocket(socket)) return;
+    if (bumperArenaState.phase !== 'lobby') {
+      return socket.emit('baucua:error', { message: 'Trận đấu đang diễn ra, vui lòng chờ ván sau!' });
+    }
+    const tid = String(auth.telegramId);
+    const existing = bumperArenaState.players.get(tid);
+    if (existing) {
+      socket.emit('bumper:state', getBumperPublicState());
+      return;
+    }
+    if (bumperArenaState.players.size >= 8) {
+      return socket.emit('baucua:error', { message: 'Đấu trường đã đủ tối đa 8 đấu thủ!' });
+    }
+    const reqPetId = typeof payload.petId === 'string' ? payload.petId : '';
+    let chosenPet = PET_CATALOG_MAP.get(reqPetId) || PET_CATALOG[0];
+    try {
+      const r = await pool.query('SELECT pet_id FROM user_pets WHERE telegram_id = $1', [tid]);
+      const owned = new Set(r.rows.map(x => x.pet_id));
+      if (reqPetId && owned.has(reqPetId)) {
+        chosenPet = PET_CATALOG_MAP.get(reqPetId) || chosenPet;
+      } else if (r.rows.length > 0) {
+        chosenPet = PET_CATALOG_MAP.get(r.rows[0].pet_id) || chosenPet;
+      }
+    } catch (_) {}
+
+    if (bumperArenaState.players.size === 0) {
+      bumperArenaState.hostId = tid;
+    }
+    bumperArenaState.players.set(tid, createBumperPlayer({
+      id: tid,
+      name: auth.name || 'Người chơi',
+      petId: chosenPet.id,
+      isBot: false,
+      ready: false,
+    }));
+    broadcastBumperState();
+  });
+
+  socket.on('bumper:selectPet', async (payload = {}) => {
+    const auth = requireSocketAuth(socket);
+    if (!auth || bumperArenaState.phase !== 'lobby') return;
+    const p = bumperArenaState.players.get(String(auth.telegramId));
+    if (!p) return;
+    const pet = PET_CATALOG_MAP.get(String(payload.petId || ''));
+    if (!pet) return;
+    p.petId = pet.id;
+    p.petName = pet.name;
+    p.spriteUrl = pet.spriteUrl;
+    p.spriteRows = pet.spriteRows || 6;
+    broadcastBumperState();
+  });
+
+  socket.on('bumper:setBet', (payload = {}) => {
+    const auth = requireSocketAuth(socket);
+    if (!auth || bumperArenaState.phase !== 'lobby') return;
+    const tid = String(auth.telegramId);
+    if (bumperArenaState.hostId && bumperArenaState.hostId !== tid) return;
+    const allowed = [0, 100, 300];
+    const bet = Number(payload.bet);
+    if (allowed.includes(bet)) {
+      bumperArenaState.entryBet = bet;
+      broadcastBumperState();
+    }
+  });
+
+  socket.on('bumper:addBot', () => {
+    const auth = requireSocketAuth(socket);
+    if (!auth || bumperArenaState.phase !== 'lobby') return;
+    if (bumperArenaState.players.size >= 8) return;
+    const botIdx = Array.from(bumperArenaState.players.values()).filter(x => x.isBot).length + 1;
+    const randomPet = PET_CATALOG[Math.floor(Math.random() * PET_CATALOG.length)];
+    const botId = `bot_${Date.now()}_${botIdx}`;
+    bumperArenaState.players.set(botId, createBumperPlayer({
+      id: botId,
+      name: `Bot ${randomPet.name.split(' ')[0]} #${botIdx}`,
+      petId: randomPet.id,
+      isBot: true,
+      ready: true,
+    }));
+    broadcastBumperState();
+  });
+
+  socket.on('bumper:removeBots', () => {
+    const auth = requireSocketAuth(socket);
+    if (!auth || bumperArenaState.phase !== 'lobby') return;
+    for (const [id, p] of bumperArenaState.players.entries()) {
+      if (p.isBot) bumperArenaState.players.delete(id);
+    }
+    broadcastBumperState();
+  });
+
+  socket.on('bumper:ready', () => {
+    const auth = requireSocketAuth(socket);
+    if (!auth || bumperArenaState.phase !== 'lobby') return;
+    const p = bumperArenaState.players.get(String(auth.telegramId));
+    if (!p) return;
+    p.ready = !p.ready;
+    broadcastBumperState();
+  });
+
+  socket.on('bumper:start', () => {
+    const auth = requireSocketAuth(socket);
+    if (!auth) return;
+    if (!ensureBauCuaGameEnabledForSocket(socket)) return;
+    startBumperMatch(socket, String(auth.telegramId));
+  });
+
+  socket.on('bumper:input', (payload = {}) => {
+    const auth = requireSocketAuth(socket);
+    if (!auth || bumperArenaState.phase !== 'playing') return;
+    const p = bumperArenaState.players.get(String(auth.telegramId));
+    if (!p || !p.alive) return;
+    const mx = Math.max(-1, Math.min(1, Number(payload.moveX) || 0));
+    const my = Math.max(-1, Math.min(1, Number(payload.moveY) || 0));
+    p.inputX = mx;
+    p.inputY = my;
+    if (payload.dash) {
+      triggerBumperDash(p, Date.now());
+    }
+  });
+
   socket.on('disconnect', (reason) => {
     console.log(`🔌 Socket disconnected: ${socket.id} | ${reason}`);
 
     removeOnlineUser(socket.id, true);
     setImmediate(broadcastPetHeavenVisitors);
+    if (socket.telegramId) {
+      removeBumperPlayer(String(socket.telegramId));
+    }
 
     if (socket.id === autoPlayControllerSocketId) {
       syncAutoPlayModeWithSongCount();

@@ -656,6 +656,10 @@
           <span class="bc-game-tab-icon" aria-hidden="true">🐦</span>
           <span>Flappy Bird</span>
         </button>
+        <button id="bcTabBumper" class="bc-game-tab" type="button" role="tab" aria-selected="false">
+          <span class="bc-game-tab-icon" aria-hidden="true">🥊</span>
+          <span>Đẩy Vòng</span>
+        </button>
       </div>
 
       <div id="bcToastBox" class="bc-toast-box" hidden role="status" aria-live="polite"></div>
@@ -1044,6 +1048,80 @@
           </div>
           <div id="flappyLeaderboardList" class="flappy-lb-list">
             <div class="bc-muted">Chưa có kỷ lục nào. Hãy bay mở màn!</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="bumperArenaView" class="bumper-view" hidden>
+        <style>
+          .bumper-view { display: flex; flex-direction: column; gap: 8px; }
+          .bumper-topbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+          .bumper-stage { position: relative; width: 100%; max-width: 360px; margin: 0 auto; border-radius: 14px; overflow: hidden; border: 2px solid rgba(56, 189, 248, 0.45); background: #0c4a6e; }
+          #bumperCanvas { display: block; width: 100%; height: auto; image-rendering: pixelated; touch-action: none; }
+          .bumper-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(2px); padding: 14px; text-align: center; }
+          .bumper-overlay[hidden] { display: none; }
+          .bumper-overlay-card { background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 14px 16px; color: #f8fafc; max-width: 280px; }
+          .bumper-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 8px; user-select: none; }
+          .bumper-joystick { position: relative; width: 96px; height: 96px; border-radius: 50%; background: rgba(15, 23, 42, 0.55); border: 2px solid rgba(255,255,255,0.28); touch-action: none; }
+          .bumper-knob { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: linear-gradient(135deg, #38bdf8, #0284c7); border: 2px solid #fff; pointer-events: none; }
+          .bumper-dash-btn { width: 88px; height: 88px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.45); background: linear-gradient(135deg, #f97316, #ea580c); color: #fff; font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 6px 16px rgba(234,88,12,0.45); }
+          .bumper-dash-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+          .bumper-lobby { display: flex; flex-direction: column; gap: 8px; background: rgba(15, 23, 42, 0.45); border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; padding: 10px; }
+          .bumper-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+          .bumper-players { display: flex; flex-wrap: wrap; gap: 6px; }
+          .bumper-pill { font-size: 12px; padding: 4px 8px; border-radius: 999px; background: rgba(30,41,59,0.85); border: 1px solid rgba(255,255,255,0.18); color: #e2e8f0; }
+          .bumper-pill.is-ready { border-color: #4ade80; color: #bbf7d0; }
+        </style>
+        <div class="bumper-topbar">
+          <span id="bumperPhaseBadge" class="bc-round-pill">🥊 Sảnh chờ</span>
+          <span id="bumperPotBadge" class="bc-phase-pill">💰 Quỹ: 0 Xu</span>
+          <span id="bumperTimerBadge" class="bc-round-pill">⏱ 90s</span>
+        </div>
+        <div class="bumper-stage">
+          <canvas id="bumperCanvas" width="360" height="360" aria-label="Đấu trường Pet Bumper Arena Pixel"></canvas>
+          <div id="bumperOverlay" class="bumper-overlay" hidden>
+            <div class="bumper-overlay-card">
+              <div id="bumperOverlayTitle" style="font-weight:800;font-size:16px;margin-bottom:6px;">🥊 Pet Bumper Arena</div>
+              <div id="bumperOverlaySub" style="font-size:12.5px;color:#cbd5e1;line-height:1.45;"></div>
+            </div>
+          </div>
+        </div>
+        <div id="bumperControls" class="bumper-controls">
+          <div id="bumperJoystick" class="bumper-joystick" aria-label="Joystick di chuyển">
+            <div id="bumperKnob" class="bumper-knob"></div>
+          </div>
+          <div style="font-size:11.5px;color:#cbd5e1;text-align:center;flex:1;">
+            Kéo Joystick / WASD để di chuyển<br>Bấm <strong>HÚC</strong> / Space để đẩy văng đối thủ!
+          </div>
+          <button id="bumperDashBtn" type="button" class="bumper-dash-btn">⚡ HÚC</button>
+        </div>
+        <div id="bumperLobbyBox" class="bumper-lobby">
+          <div class="bumper-row">
+            <label for="bumperPetSelect" style="font-size:12px;font-weight:700;">Pet ra trận:</label>
+            <select id="bumperPetSelect" class="bc-loan-input" style="flex:1;min-width:130px;padding:5px 8px;">
+              <option value="lucky_cat">🐱 Mèo Thần Tài (Dash 1.55s)</option>
+              <option value="banana_cat">🍌 Mèo Chuối (Dash 1.55s)</option>
+              <option value="corgi">🐶 Corgi Chibi (Dash 1.55s)</option>
+              <option value="wukong_monkey">🐵 Ngộ Không Mini (+15% lực húc)</option>
+              <option value="axolotl">🦎 Kỳ Nhông Hồng (Không trượt bùn)</option>
+              <option value="crocodile">🐊 Cá Sấu Đầm Lầy (Không trượt bùn)</option>
+              <option value="blue_bird">🐦 Chim Xanh (Cứu mép vực 12s)</option>
+            </select>
+            <select id="bumperBetSelect" class="bc-loan-input" style="width:105px;padding:5px 8px;" title="Mức cược mỗi ván">
+              <option value="0">0 Xu (Vui)</option>
+              <option value="100">100 Xu</option>
+              <option value="300">300 Xu</option>
+            </select>
+          </div>
+          <div id="bumperPlayerList" class="bumper-players">
+            <span class="bc-muted">Chưa có ai vào đấu trường...</span>
+          </div>
+          <div class="bumper-row">
+            <button id="bumperJoinBtn" type="button" class="bc-primary-btn">🥊 Tham gia</button>
+            <button id="bumperAddBotBtn" type="button" class="bc-mini-btn">🤖 +Bot</button>
+            <button id="bumperReadyBtn" type="button" class="bc-mini-btn" hidden>✓ Sẵn sàng</button>
+            <button id="bumperStartBtn" type="button" class="bc-primary-btn" hidden>▶ Bắt đầu</button>
+            <button id="bumperLeaveBtn" type="button" class="bc-mini-btn" hidden>🚪 Rời bàn</button>
           </div>
         </div>
       </div>
@@ -1442,6 +1520,7 @@
   <script defer src="/js/tienlen-game.js"></script>
   <script defer src="/js/pet-race.js?v=20261218e"></script>
   <script defer src="/js/flappy-game.js"></script>
+  <script defer src="/js/pet-bumper-arena.js"></script>
   <!-- Logic chính của GEMS Radio -->
   <script type="module" src="/js/app.js"></script>
 </body>
