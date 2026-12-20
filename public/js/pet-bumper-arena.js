@@ -25,7 +25,7 @@
 
   if (!el.view || !el.canvas) return;
   const ctx = el.canvas.getContext('2d');
-  const CANVAS_SIZE = 360;
+  const CANVAS_SIZE = 600;
   const WORLD_SIZE = 600;
   const SCALE = CANVAS_SIZE / WORLD_SIZE;
 
@@ -294,16 +294,16 @@
 
       // Shadow
       ctx.beginPath();
-      ctx.ellipse(sx, sy + 11, 13, 5, 0, 0, Math.PI * 2);
+      ctx.ellipse(sx, sy + 16, 20, 8, 0, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(0,0,0,0.34)';
       ctx.fill();
 
       // Highlight ring for local player / Dash aura
       if (p.dashing || isMe) {
         ctx.beginPath();
-        ctx.arc(sx, sy, 16, 0, Math.PI * 2);
+        ctx.arc(sx, sy, 25, 0, Math.PI * 2);
         ctx.strokeStyle = p.dashing ? '#f97316' : '#38bdf8';
-        ctx.lineWidth = p.dashing ? 3 : 2;
+        ctx.lineWidth = p.dashing ? 4 : 2.5;
         ctx.stroke();
       }
 
@@ -319,25 +319,25 @@
         const frame = Math.floor(tSec * (p.dashing ? 10 : 6)) % 4;
 
         ctx.save();
-        ctx.translate(sx, sy - 4);
+        ctx.translate(sx, sy - 6);
         if ((p.dirX || 1) < 0) ctx.scale(-1, 1);
-        ctx.drawImage(img, frame * fw, row * fh, fw, fh, -18, -18, 36, 36);
+        ctx.drawImage(img, frame * fw, row * fh, fw, fh, -28, -28, 56, 56);
         ctx.restore();
       }
 
       if (p.stunned) {
-        ctx.font = '700 12px sans-serif';
+        ctx.font = '700 16px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('💫', sx, sy - 22);
+        ctx.fillText('💫', sx, sy - 34);
       }
 
-      ctx.font = '700 10px sans-serif';
+      ctx.font = '700 14px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = isMe ? '#fde047' : '#ffffff';
       ctx.strokeStyle = 'rgba(15,23,42,0.88)';
-      ctx.lineWidth = 3;
-      ctx.strokeText(p.name, sx, sy - 20);
-      ctx.fillText(p.name, sx, sy - 20);
+      ctx.lineWidth = 4;
+      ctx.strokeText(p.name, sx, sy - 32);
+      ctx.fillText(p.name, sx, sy - 32);
     }
 
     ctx.restore();

@@ -11643,6 +11643,18 @@ const bumperArenaState = {
   phaseTimer: null,
 };
 
+function getBumperSocketAuth(socket) {
+  if (!socket || socket.authenticated !== true || !socket.telegramId) {
+    socket?.emit('baucua:error', { message: 'Vui lòng mở trong Telegram Mini App để tham gia!' });
+    return null;
+  }
+  const tid = String(socket.telegramId);
+  const authInfo = socketAuth.get(socket.id);
+  const onlineInfo = onlineUsers.get(tid);
+  const name = (authInfo?.name || onlineInfo?.name || 'Người chơi').trim() || 'Người chơi';
+  return { telegramId: tid, name };
+}
+
 function createBumperPlayer({ id, name, petId, isBot = false, ready = false }) {
   const pet = PET_CATALOG_MAP.get(petId) || PET_CATALOG[0];
   return {
@@ -11777,7 +11789,7 @@ async function startBumperMatch(socket, requesterId) {
     try {
       await client.query('BEGIN');
       for (const hp of humans) {
-        await ensureWalletRow(client, hp.id, hp.name);
+        await ensureGameWallet(hp.id, client);
         const upd = await client.query(
           'UPDATE baucua_wallets SET balance = balance - $2, updated_at = NOW() WHERE telegram_id = $1 AND balance >= $2 RETURNING balance, matches_won',
           [hp.id, bet]
@@ -12039,7 +12051,7 @@ async function finishBumperMatch() {
       for (const [tid, prize] of payouts.entries()) {
         if (prize <= 0) continue;
         const hp = bumperArenaState.players.get(tid);
-        await ensureWalletRow(client, tid, hp?.name || 'Người chơi');
+        await ensureGameWallet(tid, client);
         const upd = await client.query(
           'UPDATE baucua_wallets SET balance = balance + $2, matches_won = matches_won + 1, updated_at = NOW() WHERE telegram_id = $1 RETURNING balance, matches_won',
           [tid, prize]
@@ -13085,9 +13097,11 @@ io.on('connection', (socket) => {
   });
 
   socket.on('bumper:joinTable', async (payload = {}) => {
-    const auth = requireSocketAuth(socket);
+    const auth = getBumperSocketAuth(socket);
     if (!auth) return;
-    if (!ensureBauCuaGameEnabledForSocket(socket)) return;
+    if (!bauCuaGameEnabled) {
+      return socket.emit('baucua:error', { message: 'Game đang tạm khóa bởi Owner.' });
+    }
     if (bumperArenaState.phase !== 'lobby') {
       return socket.emit('baucua:error', { message: 'Trận đấu đang diễn ra, vui lòng chờ ván sau!' });
     }
@@ -13126,7 +13140,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('bumper:selectPet', async (payload = {}) => {
-    const auth = requireSocketAuth(socket);
+    const auth = getBumperSocketAuth(socket);
     if (!auth || bumperArenaState.phase !== 'lobby') return;
     const p = bumperArenaState.players.get(String(auth.telegramId));
     if (!p) return;
@@ -13140,7 +13154,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('bumper:setBet', (payload = {}) => {
-    const auth = requireSocketAuth(socket);
+    const auth = getBumperSocketAuth(socket);
     if (!auth || bumperArenaState.phase !== 'lobby') return;
     const tid = String(auth.telegramId);
     if (bumperArenaState.hostId && bumperArenaState.hostId !== tid) return;
@@ -13153,7 +13167,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('bumper:addBot', () => {
-    const auth = requireSocketAuth(socket);
+    const auth = getBumperSocketAuth(socket);
     if (!auth || bumperArenaState.phase !== 'lobby') return;
     if (bumperArenaState.players.size >= 8) return;
     const botIdx = Array.from(bumperArenaState.players.values()).filter(x => x.isBot).length + 1;
@@ -13170,7 +13184,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('bumper:removeBots', () => {
-    const auth = requireSocketAuth(socket);
+    const auth = getBumperSocketAuth(socket);
     if (!auth || bumperArenaState.phase !== 'lobby') return;
     for (const [id, p] of bumperArenaState.players.entries()) {
       if (p.isBot) bumperArenaState.players.delete(id);
@@ -13179,7 +13193,7 @@ io.on('connection', (socket) => {
   });
 
   socket.on('bumper:ready', () => {
-    const auth = requireSocketAuth(socket);
+    const auth = getBumperSocketAuth(socket);
     if (!auth || bumperArenaState.phase !== 'lobby') return;
     const p = bumperArenaState.players.get(String(auth.telegramId));
     if (!p) return;
@@ -13188,14 +13202,16 @@ io.on('connection', (socket) => {
   });
 
   socket.on('bumper:start', () => {
-    const auth = requireSocketAuth(socket);
+    const auth = getBumperSocketAuth(socket);
     if (!auth) return;
-    if (!ensureBauCuaGameEnabledForSocket(socket)) return;
+    if (!bauCuaGameEnabled) {
+      return socket.emit('baucua:error', { message: 'Game đang tạm khóa bởi Owner.' });
+    }
     startBumperMatch(socket, String(auth.telegramId));
   });
 
   socket.on('bumper:input', (payload = {}) => {
-    const auth = requireSocketAuth(socket);
+    const auth = getBumperSocketAuth(socket);
     if (!auth || bumperArenaState.phase !== 'playing') return;
     const p = bumperArenaState.players.get(String(auth.telegramId));
     if (!p || !p.alive) return;

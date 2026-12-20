@@ -1056,12 +1056,12 @@
         <style>
           .bumper-view { display: flex; flex-direction: column; gap: 8px; }
           .bumper-topbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
-          .bumper-stage { position: relative; width: 100%; max-width: 360px; margin: 0 auto; border-radius: 14px; overflow: hidden; border: 2px solid rgba(56, 189, 248, 0.45); background: #0c4a6e; }
+          .bumper-stage { position: relative; width: 100%; max-width: min(560px, 68vh); margin: 0 auto; border-radius: 14px; overflow: hidden; border: 2px solid rgba(56, 189, 248, 0.45); background: #0c4a6e; }
           #bumperCanvas { display: block; width: 100%; height: auto; image-rendering: pixelated; touch-action: none; }
           .bumper-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(2px); padding: 14px; text-align: center; }
           .bumper-overlay[hidden] { display: none; }
-          .bumper-overlay-card { background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 14px 16px; color: #f8fafc; max-width: 280px; }
-          .bumper-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 8px; user-select: none; }
+          .bumper-overlay-card { background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 14px 16px; color: #f8fafc; max-width: 300px; }
+          .bumper-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 8px; user-select: none; width: 100%; max-width: min(560px, 68vh); margin: 0 auto; }
           .bumper-joystick { position: relative; width: 96px; height: 96px; border-radius: 50%; background: rgba(15, 23, 42, 0.55); border: 2px solid rgba(255,255,255,0.28); touch-action: none; }
           .bumper-knob { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: linear-gradient(135deg, #38bdf8, #0284c7); border: 2px solid #fff; pointer-events: none; }
           .bumper-dash-btn { width: 88px; height: 88px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.45); background: linear-gradient(135deg, #f97316, #ea580c); color: #fff; font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 6px 16px rgba(234,88,12,0.45); }
@@ -1078,7 +1078,7 @@
           <span id="bumperTimerBadge" class="bc-round-pill">⏱ 90s</span>
         </div>
         <div class="bumper-stage">
-          <canvas id="bumperCanvas" width="360" height="360" aria-label="Đấu trường Pet Bumper Arena Pixel"></canvas>
+          <canvas id="bumperCanvas" width="600" height="600" aria-label="Đấu trường Pet Bumper Arena Pixel"></canvas>
           <div id="bumperOverlay" class="bumper-overlay" hidden>
             <div class="bumper-overlay-card">
               <div id="bumperOverlayTitle" style="font-weight:800;font-size:16px;margin-bottom:6px;">🥊 Pet Bumper Arena</div>
