@@ -13126,7 +13126,7 @@ io.on('connection', (socket) => {
       }
     } catch (_) {}
 
-    if (bumperArenaState.players.size === 0) {
+    if (!bumperArenaState.hostId) {
       bumperArenaState.hostId = tid;
     }
     bumperArenaState.players.set(tid, createBumperPlayer({

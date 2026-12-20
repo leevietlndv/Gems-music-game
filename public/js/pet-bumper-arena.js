@@ -18,6 +18,7 @@
     playerList: document.getElementById('bumperPlayerList'),
     joinBtn: document.getElementById('bumperJoinBtn'),
     addBotBtn: document.getElementById('bumperAddBotBtn'),
+    clearBotsBtn: document.getElementById('bumperClearBotsBtn'),
     readyBtn: document.getElementById('bumperReadyBtn'),
     startBtn: document.getElementById('bumperStartBtn'),
     leaveBtn: document.getElementById('bumperLeaveBtn'),
@@ -142,8 +143,10 @@
     }
 
     const inLobby = srv.phase === 'lobby';
+    const hasBots = players.some((p) => p.isBot);
     if (el.joinBtn) el.joinBtn.hidden = !inLobby || Boolean(me);
     if (el.addBotBtn) el.addBotBtn.hidden = !inLobby || players.length >= 8;
+    if (el.clearBotsBtn) el.clearBotsBtn.hidden = !inLobby || !hasBots;
     if (el.readyBtn) {
       el.readyBtn.hidden = !inLobby || !me || isHost;
       el.readyBtn.textContent = me?.ready ? '✓ Đã sẵn sàng' : '✓ Sẵn sàng';
@@ -431,6 +434,10 @@
   el.addBotBtn?.addEventListener('click', () => {
     bindSocket();
     state.boundSocket?.emit('bumper:addBot');
+  });
+  el.clearBotsBtn?.addEventListener('click', () => {
+    bindSocket();
+    state.boundSocket?.emit('bumper:removeBots');
   });
   el.readyBtn?.addEventListener('click', () => {
     state.boundSocket?.emit('bumper:ready');
