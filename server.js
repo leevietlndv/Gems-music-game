@@ -11778,10 +11778,10 @@ function triggerBumperDash(p, now) {
   return true;
 }
 
-function triggerBumperSkillshot(p, now) {
+function triggerBumperSkillshot(p, now, aimX = null, aimY = null) {
   if (!p || !p.alive || now < p.stunUntil || !(Number(p.skillAmmo) > 0)) return false;
-  let dx = p.inputX;
-  let dy = p.inputY;
+  let dx = Number.isFinite(Number(aimX)) ? Number(aimX) : p.inputX;
+  let dy = Number.isFinite(Number(aimY)) ? Number(aimY) : p.inputY;
   const len = Math.hypot(dx, dy);
   if (len > 0.08) {
     dx /= len;
@@ -11897,6 +11897,10 @@ async function startBumperMatch(socket, requesterId) {
     bumperArenaState.nextBuffSpawnAt = bumperArenaState.matchStartAt + 4500;
     for (const pl of bumperArenaState.players.values()) {
       pl.lives = 3;
+      pl.inputX = 0;
+      pl.inputY = 0;
+      pl.vx = 0;
+      pl.vy = 0;
       pl.speedUntil = 0;
       pl.powerUntil = 0;
       pl.cdUntil = 0;
@@ -12127,6 +12131,8 @@ function stepBumperPhysics() {
         p.y = BUMPER_ARENA_CENTER + Math.sin(ang) * spawnR;
         p.vx = 0;
         p.vy = 0;
+        p.inputX = 0;
+        p.inputY = 0;
         p.stunUntil = 0;
         p.dashUntil = 0;
         io.to(BUMPER_ARENA_ROOM).emit('bumper:event', { type: 'ringout', name: p.name, byName: killerName, livesLeft: p.lives });
@@ -13372,7 +13378,7 @@ io.on('connection', (socket) => {
       triggerBumperDash(p, Date.now());
     }
     if (payload.shoot) {
-      triggerBumperSkillshot(p, Date.now());
+      triggerBumperSkillshot(p, Date.now(), payload.aimX, payload.aimY);
     }
   });
 

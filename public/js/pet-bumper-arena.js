@@ -245,7 +245,7 @@
     }
   }
 
-  function sendInput(forceDash = false, forceShoot = false) {
+  function sendInput(forceDash = false, forceShoot = false, aimX = null, aimY = null) {
     const sock = state.boundSocket;
     if (!sock || !state.server || state.server.phase !== 'playing') return;
     let mx = state.joyX;
@@ -257,12 +257,17 @@
     mx = Math.max(-1, Math.min(1, mx));
     my = Math.max(-1, Math.min(1, my));
 
-    sock.emit('bumper:input', {
+    const payload = {
       moveX: mx,
       moveY: my,
       dash: Boolean(forceDash || state.pendingDash),
       shoot: Boolean(forceShoot || state.pendingShoot),
-    });
+    };
+    if (Number.isFinite(aimX) && Number.isFinite(aimY)) {
+      payload.aimX = aimX;
+      payload.aimY = aimY;
+    }
+    sock.emit('bumper:input', payload);
     state.pendingDash = false;
     state.pendingShoot = false;
     state.lastInputSentAt = performance.now();
@@ -555,6 +560,33 @@
     sendInput(false, true);
   });
 
+  // Bấm chuột trái trực tiếp lên sàn đấu để bắn kỹ năng định hướng theo vị trí con trỏ
+  el.canvas?.addEventListener('mousedown', (evt) => {
+    if (evt.button !== 0 || !state.isTabActive || state.server?.phase !== 'playing') return;
+    const myId = String(bridge()?.getTelegramId?.() || '');
+    const me = (state.server?.players || []).find((p) => String(p.id) === myId);
+    if (!me || !me.alive || !(Number(me.skillAmmo) > 0)) return;
+    const rect = el.canvas.getBoundingClientRect();
+    const wx = ((evt.clientX - rect.left) / (rect.width || 1)) * WORLD_SIZE;
+    const wy = ((evt.clientY - rect.top) / (rect.height || 1)) * WORLD_SIZE;
+    const aimX = wx - me.x;
+    const aimY = wy - me.y;
+    state.pendingShoot = true;
+    sendInput(false, true, aimX, aimY);
+  });
+
+  function clearStuckInputs() {
+    state.keysDown.clear();
+    state.joyX = 0;
+    state.joyY = 0;
+    if (el.knob) el.knob.style.transform = 'translate(0px, 0px)';
+    sendInput(false, false);
+  }
+  window.addEventListener('blur', clearStuckInputs);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearStuckInputs();
+  });
+
   window.addEventListener('keydown', (e) => {
     if (!state.isTabActive) return;
     const tag = (e.target?.tagName || '').toLowerCase();
@@ -562,18 +594,18 @@
     const k = e.key.toLowerCase();
     if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
       state.keysDown.add(k);
+      sendInput(false, false);
     } else if (k === ' ') {
       e.preventDefault();
       state.pendingDash = true;
       sendInput(true, false);
-    } else if (k === 'e' || e.key === 'Shift') {
-      e.preventDefault();
-      state.pendingShoot = true;
-      sendInput(false, true);
     }
   });
   window.addEventListener('keyup', (e) => {
-    state.keysDown.delete(e.key.toLowerCase());
+    const k = e.key.toLowerCase();
+    if (state.keysDown.delete(k)) {
+      sendInput(false, false);
+    }
   });
 
   // Lobby buttons
