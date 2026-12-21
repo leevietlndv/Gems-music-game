@@ -82,6 +82,11 @@
     server: null,
     renderPos: new Map(), // id -> { x, y }
     particles: [],
+    trails: new Map(), // id -> [{ x, y, life, color }]
+    shockwaves: [], // { x, y, r, maxR, color, life, maxLife }
+    vfxPopups: [], // { x, y, vx, vy, text, life, maxLife }
+    prevStunned: new Set(),
+    shakeUntil: 0,
     joyX: 0,
     joyY: 0,
     keysDown: new Set(),
@@ -91,6 +96,48 @@
     rafId: 0,
     lastFrameAt: 0,
   };
+
+  const PET_DASH_VFX = {
+    wukong_monkey: { color: '#facc15', secondary: '#f97316', icon: '🔥', arc: true },
+    lucky_cat:     { color: '#ef4444', secondary: '#fbbf24', icon: '💰', arc: false },
+    banana_cat:    { color: '#fde047', secondary: '#f59e0b', icon: '🍌', arc: false },
+    corgi:         { color: '#fb923c', secondary: '#fed7aa', icon: '🐾', arc: false },
+    axolotl:       { color: '#f472b6', secondary: '#67e8f9', icon: '🫧', arc: false },
+    crocodile:     { color: '#22c55e', secondary: '#14b8a6', icon: '🌊', arc: true },
+    blue_bird:     { color: '#38bdf8', secondary: '#bae6fd', icon: '🪶', arc: true },
+  };
+  function getPetVfx(petId) {
+    return PET_DASH_VFX[petId] || PET_DASH_VFX.lucky_cat;
+  }
+  function spawnImpactVfx(wx, wy, vfx, triggerShake = true) {
+    state.shockwaves.push({
+      x: wx,
+      y: wy,
+      r: 12,
+      maxR: 62,
+      color: vfx.color,
+      life: 0.28,
+      maxLife: 0.28,
+    });
+    spawnSplash(wx, wy, vfx.color, 10);
+    spawnSplash(wx, wy, vfx.secondary, 6);
+    for (let i = 0; i < 4; i++) {
+      const ang = (i / 4) * Math.PI * 2 + Math.random() * 0.6;
+      const spd = 48 + Math.random() * 55;
+      state.vfxPopups.push({
+        x: wx,
+        y: wy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 20,
+        text: vfx.icon,
+        life: 0.55,
+        maxLife: 0.55,
+      });
+    }
+    if (triggerShake) {
+      state.shakeUntil = performance.now() + 130;
+    }
+  }
 
   function bridge() {
     return window.GemsGameBridge || null;
@@ -290,6 +337,9 @@
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+    if (ts < state.shakeUntil) {
+      ctx.translate((Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7);
+    }
 
     // Pixel ocean backdrop + island map
     ctx.fillStyle = '#0c4a6e';
@@ -349,6 +399,48 @@
     const players = srv?.players || [];
     const myId = String(bridge()?.getTelegramId?.() || '');
     const tSec = ts / 1000;
+
+    // Cập nhật & vẽ Shockwaves (sóng xung kích khi húc trúng)
+    for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+      const sw = state.shockwaves[i];
+      sw.life -= dt;
+      if (sw.life <= 0) {
+        state.shockwaves.splice(i, 1);
+        continue;
+      }
+      const prog = 1 - sw.life / sw.maxLife;
+      const curR = sw.r + (sw.maxR - sw.r) * prog;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(sw.x * SCALE, sw.y * SCALE, curR * SCALE, 0, Math.PI * 2);
+      ctx.strokeStyle = sw.color;
+      ctx.globalAlpha = (1 - prog) * 0.9;
+      ctx.lineWidth = 5 * (1 - prog * 0.6);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Cập nhật & vẽ Dash Trails (vệt tốc độ phía sau Pet đang Húc)
+    for (const [pid, arr] of state.trails.entries()) {
+      for (let i = arr.length - 1; i >= 0; i--) {
+        arr[i].life -= dt;
+        if (arr[i].life <= 0) arr.splice(i, 1);
+      }
+      if (!arr.length) {
+        state.trails.delete(pid);
+        continue;
+      }
+      for (const tr of arr) {
+        const alpha = Math.max(0, tr.life / 0.22) * 0.42;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(tr.x * SCALE, tr.y * SCALE, 20 * (0.5 + (tr.life / 0.22) * 0.5), 0, Math.PI * 2);
+        ctx.fillStyle = tr.color;
+        ctx.globalAlpha = alpha;
+        ctx.fill();
+        ctx.restore();
+      }
+    }
 
     // Vẽ các quả cầu Buff nổi bật rõ nét tại trung tâm sàn đấu
     const BUFF_META = {
@@ -435,6 +527,43 @@
       const sx = rp.x * SCALE;
       const sy = rp.y * SCALE;
       const isMe = String(p.id) === myId;
+      const vfx = getPetVfx(p.petId);
+
+      // Phát hiện vừa bị húc trúng (stunned: false -> true) để bắn Shockwave + Screen Shake
+      const wasStunned = state.prevStunned.has(p.id);
+      if (p.stunned && !wasStunned) {
+        state.prevStunned.add(p.id);
+        // Tìm kẻ đang húc gần nhất để lấy màu effect của kẻ tấn công
+        let attackerVfx = vfx;
+        let bestD = 120;
+        for (const other of players) {
+          if (other.id === p.id || !other.alive) continue;
+          const d = Math.hypot(other.x - p.x, other.y - p.y);
+          if (d < bestD) { bestD = d; attackerVfx = getPetVfx(other.petId); }
+        }
+        spawnImpactVfx(rp.x, rp.y, attackerVfx, true);
+      } else if (!p.stunned && wasStunned) {
+        state.prevStunned.delete(p.id);
+      }
+
+      // Lưu vệt Dash Trail + sinh hạt đặc trưng khi đang Húc
+      if (p.dashing) {
+        let trArr = state.trails.get(p.id);
+        if (!trArr) { trArr = []; state.trails.set(p.id, trArr); }
+        trArr.push({ x: rp.x, y: rp.y, life: 0.22, color: vfx.color });
+        if (trArr.length > 8) trArr.shift();
+        if (Math.random() < 0.38) {
+          state.vfxPopups.push({
+            x: rp.x + (Math.random() - 0.5) * 18,
+            y: rp.y + (Math.random() - 0.5) * 14,
+            vx: -(p.vx || 0) * 0.12,
+            vy: -(p.vy || 0) * 0.12 - 14,
+            text: vfx.icon,
+            life: 0.35,
+            maxLife: 0.35,
+          });
+        }
+      }
 
       // Shadow
       ctx.beginPath();
@@ -446,9 +575,29 @@
       if (p.dashing || p.slowed || p.powerBuff || p.speedBuff || isMe) {
         ctx.beginPath();
         ctx.arc(sx, sy, 25, 0, Math.PI * 2);
-        ctx.strokeStyle = p.slowed ? '#38bdf8' : p.dashing ? '#f97316' : p.powerBuff ? '#ef4444' : p.speedBuff ? '#facc15' : '#38bdf8';
+        ctx.strokeStyle = p.slowed ? '#38bdf8' : p.dashing ? vfx.color : p.powerBuff ? '#ef4444' : p.speedBuff ? '#facc15' : '#38bdf8';
         ctx.lineWidth = (p.dashing || p.slowed || p.powerBuff || p.speedBuff) ? 4 : 2.5;
         ctx.stroke();
+      }
+
+      // Vòng cung năng lượng phía trước mặt khi đang Húc (cực kỳ có lực cho Khỉ/Cá Sấu/Chim Xanh & mọi Pet)
+      if (p.dashing) {
+        const ang = Math.atan2(p.vy || 0, p.vx || (p.dirX >= 0 ? 1 : -1));
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(ang);
+        ctx.beginPath();
+        ctx.arc(6, 0, vfx.arc ? 32 : 28, -0.85, 0.85);
+        ctx.strokeStyle = vfx.color;
+        ctx.lineWidth = vfx.arc ? 6 : 4;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(11, 0, vfx.arc ? 26 : 22, -0.65, 0.65);
+        ctx.strokeStyle = vfx.secondary;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
       }
 
       const img = getSprite(p.spriteUrl);
@@ -488,6 +637,25 @@
       ctx.lineWidth = 4;
       ctx.strokeText(p.name, sx, sy - 32);
       ctx.fillText(p.name, sx, sy - 32);
+    }
+
+    // Vẽ hạt emoji VFX bay tung tóe khi Húc / Va chạm
+    for (let i = state.vfxPopups.length - 1; i >= 0; i--) {
+      const vp = state.vfxPopups[i];
+      vp.life -= dt;
+      if (vp.life <= 0) {
+        state.vfxPopups.splice(i, 1);
+        continue;
+      }
+      vp.x += vp.vx * dt;
+      vp.y += vp.vy * dt;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, vp.life / vp.maxLife);
+      ctx.font = '700 15px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(vp.text, vp.x * SCALE, vp.y * SCALE);
+      ctx.restore();
     }
 
     ctx.restore();
