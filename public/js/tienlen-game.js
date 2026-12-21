@@ -264,7 +264,7 @@
               ? 'sad'
               : 'idle';
         const petHtml = p.petSpriteUrl
-          ? `<span class="gems-pet-mini" data-anim="${petAnim}" style="background-image:url('${escapeHtml(p.petSpriteUrl)}')" title="Pet đồng hành"></span>`
+          ? `<span class="gems-pet-mini" data-rows="${Number(p.petSpriteRows) || 6}" data-anim="${petAnim}" style="background-image:url('${escapeHtml(p.petSpriteUrl)}')" title="Pet đồng hành"></span>`
           : '';
         return (
           `<div class="tl-opp-card${isTurn ? ' is-turn' : ''}${isWaiting ? ' is-waiting' : ''}${passed ? ' is-passed' : ''}">` +

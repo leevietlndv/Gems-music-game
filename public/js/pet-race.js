@@ -111,7 +111,7 @@
           `<span class="petrace-lane-label">${escapeHtml(r.name)}${isWinner ? ' 🏆' : ''}</span>` +
           `<div class="petrace-finish-line"></div>` +
           `<div class="petrace-runner" style="left:${leftCss}">` +
-          `<span class="gems-pet-mini" data-anim="${anim}" style="background-image:url('${escapeHtml(r.spriteUrl)}')"></span>` +
+          `<span class="gems-pet-mini" data-rows="${Number(r.spriteRows) || 6}" data-anim="${anim}" style="background-image:url('${escapeHtml(r.spriteUrl)}')"></span>` +
           (fxIcon ? `<span class="petrace-fx">${fxIcon}</span>` : '') +
           `</div>` +
           `</div>`
@@ -190,7 +190,7 @@
         const totalAmt = Number(totals[r.petId] || 0);
         return (
           `<button type="button" class="petrace-bet-card${myAmt > 0 ? ' has-mybet' : ''}" data-pr-pet="${escapeHtml(r.petId)}" ${canBet ? '' : 'disabled'}>` +
-          `<span class="gems-pet-mini" data-anim="idle" style="background-image:url('${escapeHtml(r.spriteUrl)}')"></span>` +
+          `<span class="gems-pet-mini" data-rows="${Number(r.spriteRows) || 6}" data-anim="idle" style="background-image:url('${escapeHtml(r.spriteUrl)}')"></span>` +
           `<div class="petrace-bet-info">` +
           `<div class="petrace-bet-name">${escapeHtml(r.name)}</div>` +
           `<div class="petrace-bet-sub">Tổng: ${formatNumber(totalAmt)}${myAmt > 0 ? ` · Của bạn: ${formatNumber(myAmt)}` : ''}</div>` +

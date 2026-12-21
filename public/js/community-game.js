@@ -749,7 +749,7 @@
               : 'idle';
         const petLv = Math.max(1, Number(p.petLevel) || 1);
         const petHtml = p.petSpriteUrl
-          ? `<span class="gems-pet-mini lv-${petLv}" data-anim="${petAnim}" style="background-image:url('${escapeHtml(p.petSpriteUrl)}')" title="Pet Lv.${petLv}"></span>`
+          ? `<span class="gems-pet-mini lv-${petLv}" data-rows="${Number(p.petSpriteRows) || 6}" data-anim="${petAnim}" style="background-image:url('${escapeHtml(p.petSpriteUrl)}')" title="Pet Lv.${petLv}"></span>`
           : '';
         return (
           `<div class="bc-player-row${isMe ? ' is-me' : ''}">` +
@@ -1011,7 +1011,7 @@
         const rankLabel = medals[item.rank - 1] || `#${item.rank}`;
         const petLv = Math.max(1, Number(item.petLevel) || 1);
         const petHtml = item.petSpriteUrl
-          ? `<span class="gems-pet-mini lv-${petLv}" data-anim="idle" style="background-image:url('${escapeHtml(item.petSpriteUrl)}')" title="Pet Lv.${petLv}"></span>`
+          ? `<span class="gems-pet-mini lv-${petLv}" data-rows="${Number(item.petSpriteRows) || 6}" data-anim="idle" style="background-image:url('${escapeHtml(item.petSpriteUrl)}')" title="Pet Lv.${petLv}"></span>`
           : '';
         return (
           `<div class="bc-lb-row${topClass}${isMe ? ' is-me' : ''}">` +

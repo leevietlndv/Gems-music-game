@@ -3785,6 +3785,7 @@ async function fetchTelegramUserProfiles(telegramIds) {
       name: displayName,
       avatarUrl,
       petSpriteUrl: equippedPet?.spriteUrl || null,
+      petSpriteRows: equippedPet?.spriteRows || 6,
       petName: equippedPet?.name || null,
       petLevel: equippedPet ? Math.max(1, Number(row.equippedPetLevel) || 1) : 1,
       balance: Math.max(0, Number(row.balance) || 0),
@@ -3833,6 +3834,7 @@ function buildBauCuaPublicRoomPayload(profilesMap) {
       if (profile?.name) p.name = profile.name;
       if (profile?.avatarUrl !== undefined) p.avatarUrl = profile.avatarUrl;
       if (profile?.petSpriteUrl !== undefined) p.petSpriteUrl = profile.petSpriteUrl;
+      if (profile?.petSpriteRows !== undefined) p.petSpriteRows = profile.petSpriteRows;
       if (profile?.petLevel !== undefined) p.petLevel = profile.petLevel;
       return {
         slot: index + 1,
@@ -3840,6 +3842,7 @@ function buildBauCuaPublicRoomPayload(profilesMap) {
         name: p.name,
         avatarUrl: p.avatarUrl || null,
         petSpriteUrl: p.petSpriteUrl || null,
+        petSpriteRows: p.petSpriteRows || 6,
         petLevel: p.petLevel || 1,
         balance,
         netProfit: Number(p.netProfit) || 0,
@@ -4600,6 +4603,7 @@ async function handleBauCuaGetLeaderboard(socket) {
       name,
       avatarUrl,
       petSpriteUrl: equippedPet?.spriteUrl || null,
+      petSpriteRows: equippedPet?.spriteRows || 6,
       petLevel: equippedPet ? Math.max(1, Number(row.equippedPetLevel) || 1) : 1,
       balance: Math.max(0, Number(row.balance) || 0),
       matchesWon: Number(row.matchesWon) || 0,
@@ -6171,6 +6175,7 @@ async function handleCaroCreateTable(socket, payload = {}) {
         name: profile?.name || 'Người chơi',
         avatarUrl: profile?.avatarUrl || null,
         petSpriteUrl: profile?.petSpriteUrl || null,
+        petSpriteRows: profile?.petSpriteRows || 6,
         balance: wallet.balance,
         ready: true,
         wins: 0
@@ -6234,6 +6239,7 @@ async function handleCaroJoinTable(socket, payload = {}) {
     name: profile?.name || 'Người chơi',
     avatarUrl: profile?.avatarUrl || null,
     petSpriteUrl: profile?.petSpriteUrl || null,
+    petSpriteRows: profile?.petSpriteRows || 6,
     balance: wallet.balance,
     ready: true,
     wins: 0
@@ -6748,6 +6754,7 @@ function buildTienLenTablePayload(table) {
       name: p.name,
       avatarUrl: p.avatarUrl || null,
       petSpriteUrl: p.petSpriteUrl || null,
+      petSpriteRows: p.petSpriteRows || 6,
       balance: Number(p.balance) || 0,
       handCount: Array.isArray(p.hand) ? p.hand.length : 0,
       passed: Boolean(p.passed),
@@ -7267,6 +7274,7 @@ async function handleTienLenCreateTable(socket, payload = {}) {
     name: profile?.name || 'Chủ bàn',
     avatarUrl: profile?.avatarUrl || null,
     petSpriteUrl: profile?.petSpriteUrl || null,
+    petSpriteRows: profile?.petSpriteRows || 6,
     joinedAt: Date.now(),
     balance: wallet.balance,
     hand: [],
@@ -7330,6 +7338,7 @@ async function handleTienLenJoinTable(socket, payload = {}) {
     name: profile?.name || 'Người chơi',
     avatarUrl: profile?.avatarUrl || null,
     petSpriteUrl: profile?.petSpriteUrl || null,
+    petSpriteRows: profile?.petSpriteRows || 6,
     joinedAt: Date.now(),
     balance: wallet.balance,
     hand: [],
@@ -7769,7 +7778,7 @@ const PET_CATALOG = [
     price: 8000,
     rarity: 'legendary',
     spriteUrl: '/img/pets/wukong-monkey.webp',
-    spriteRows: 6,
+    spriteRows: 8,
   },
   {
     id: 'corgi',
@@ -8962,6 +8971,7 @@ function buildPetRaceRacersList() {
     petId: p.id,
     name: p.name,
     spriteUrl: p.spriteUrl,
+    spriteRows: p.spriteRows || 6,
     progress: 0,
     effect: null, // 'boost' | 'slip' | 'fire' | null
     effectTicks: 0,

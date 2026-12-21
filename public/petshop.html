@@ -130,6 +130,15 @@
     .pet-sprite[data-anim="walk"] { background-position-y: 60%; animation-duration: 0.65s; }
     .pet-sprite[data-anim="sleep"] { background-position-y: 80%; animation-duration: 1.4s; }
     .pet-sprite[data-anim="angry"] { background-position-y: 100%; animation-duration: 0.75s; }
+    .pet-sprite[data-rows="8"] { background-size: 400% 800%; }
+    .pet-sprite[data-rows="8"][data-anim="idle"] { background-position-y: 0%; }
+    .pet-sprite[data-rows="8"][data-anim="happy"] { background-position-y: 14.2857%; }
+    .pet-sprite[data-rows="8"][data-anim="sad"] { background-position-y: 28.5714%; }
+    .pet-sprite[data-rows="8"][data-anim="walk"] { background-position-y: 42.8571%; }
+    .pet-sprite[data-rows="8"][data-anim="sleep"] { background-position-y: 57.1429%; animation-duration: 1.4s; }
+    .pet-sprite[data-rows="8"][data-anim="angry"] { background-position-y: 71.4286%; animation-duration: 0.75s; }
+    .pet-sprite[data-rows="8"][data-anim="attack"] { background-position-y: 85.7143%; animation-duration: 0.55s; }
+    .pet-sprite[data-rows="8"][data-anim="hurt"] { background-position-y: 100%; animation-duration: 0.7s; }
     .pet-sprite.lv-2 { filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.85)); }
     .pet-sprite.lv-3 { filter: drop-shadow(0 0 6px rgba(168, 85, 247, 0.9)); }
     .pet-sprite.lv-4 { filter: drop-shadow(0 0 7px rgba(250, 204, 21, 0.95)); }
@@ -443,11 +452,18 @@
             actionHtml = equipBtn + upgBtn + renameBtn;
           }
 
-          const rows = Number(pet.spriteRows) === 6 ? 6 : 4;
-          const extraAnims = rows === 6
-            ? `<button type="button" class="anim-btn${anim === 'sleep' ? ' is-active' : ''}" data-anim-pet="${escapeHtml(pet.id)}" data-anim-val="sleep">Ngủ</button>` +
-              `<button type="button" class="anim-btn${anim === 'angry' ? ' is-active' : ''}" data-anim-pet="${escapeHtml(pet.id)}" data-anim-val="angry">Giận</button>`
-            : '';
+          const rows = Number(pet.spriteRows) >= 8 ? 8 : (Number(pet.spriteRows) === 6 ? 6 : 4);
+          let extraAnims = '';
+          if (rows >= 6) {
+            extraAnims +=
+              `<button type="button" class="anim-btn${anim === 'sleep' ? ' is-active' : ''}" data-anim-pet="${escapeHtml(pet.id)}" data-anim-val="sleep">Ngủ</button>` +
+              `<button type="button" class="anim-btn${anim === 'angry' ? ' is-active' : ''}" data-anim-pet="${escapeHtml(pet.id)}" data-anim-val="angry">Giận</button>`;
+          }
+          if (rows >= 8) {
+            extraAnims +=
+              `<button type="button" class="anim-btn${anim === 'attack' ? ' is-active' : ''}" data-anim-pet="${escapeHtml(pet.id)}" data-anim-val="attack">Tấn công</button>` +
+              `<button type="button" class="anim-btn${anim === 'hurt' ? ' is-active' : ''}" data-anim-pet="${escapeHtml(pet.id)}" data-anim-val="hurt">Trúng đòn</button>`;
+          }
 
           return (
             `<div class="pet-card${equipped ? ' is-equipped' : ''}">` +

@@ -4422,6 +4422,15 @@ body[data-theme="christmas_victorian"] .bc-game-tab.is-active .bc-game-tab-icon 
 .gems-pet-mini[data-anim="walk"] { background-position-y: 60%; animation-duration: 0.65s; }
 .gems-pet-mini[data-anim="sleep"] { background-position-y: 80%; animation-duration: 1.4s; }
 .gems-pet-mini[data-anim="angry"] { background-position-y: 100%; animation-duration: 0.75s; }
+.gems-pet-mini[data-rows="8"] { background-size: 400% 800%; }
+.gems-pet-mini[data-rows="8"][data-anim="idle"] { background-position-y: 0%; }
+.gems-pet-mini[data-rows="8"][data-anim="happy"] { background-position-y: 14.2857%; }
+.gems-pet-mini[data-rows="8"][data-anim="sad"] { background-position-y: 28.5714%; }
+.gems-pet-mini[data-rows="8"][data-anim="walk"] { background-position-y: 42.8571%; }
+.gems-pet-mini[data-rows="8"][data-anim="sleep"] { background-position-y: 57.1429%; animation-duration: 1.4s; }
+.gems-pet-mini[data-rows="8"][data-anim="angry"] { background-position-y: 71.4286%; animation-duration: 0.75s; }
+.gems-pet-mini[data-rows="8"][data-anim="attack"] { background-position-y: 85.7143%; animation-duration: 0.55s; }
+.gems-pet-mini[data-rows="8"][data-anim="hurt"] { background-position-y: 100%; animation-duration: 0.7s; }
 .gems-pet-mini.lv-2 { filter: drop-shadow(0 0 3px rgba(56, 189, 248, 0.9)); }
 .gems-pet-mini.lv-3 { filter: drop-shadow(0 0 4px rgba(168, 85, 247, 0.95)); }
 .gems-pet-mini.lv-4 { filter: drop-shadow(0 0 5px rgba(250, 204, 21, 0.95)); }

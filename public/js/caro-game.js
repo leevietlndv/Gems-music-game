@@ -287,7 +287,7 @@
         ? table.winnerMark === mark ? 'happy' : 'sad'
         : 'idle';
     const petHtml = player.petSpriteUrl
-      ? `<span class="gems-pet-mini" data-anim="${petAnim}" style="background-image:url('${escapeHtml(player.petSpriteUrl)}')" title="Pet đồng hành"></span>`
+      ? `<span class="gems-pet-mini" data-rows="${Number(player.petSpriteRows) || 6}" data-anim="${petAnim}" style="background-image:url('${escapeHtml(player.petSpriteUrl)}')" title="Pet đồng hành"></span>`
       : '';
     container.innerHTML =
       `<span class="caro-player-mark ${mark === 'X' ? 'is-x' : 'is-o'}">${mark}</span>` +

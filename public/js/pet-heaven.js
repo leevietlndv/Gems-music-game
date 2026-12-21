@@ -1410,7 +1410,9 @@
     const isMoving = Math.hypot(p.targetX - p.x, p.targetY - p.y) > 4 || nowMs < (p.keyMovingUntil || 0);
     const isSleeping = (p.isResting || nowMs < (p.autoSleepUntil || 0)) && !isMoving && !isHappy && !isAngry;
 
-    const totalRows = 6;
+    const totalRows = (img && img.complete && img.naturalWidth > 0)
+      ? (img.naturalHeight > img.naturalWidth * 1.7 ? 8 : (img.naturalHeight > img.naturalWidth * 1.2 ? 6 : 4))
+      : 6;
 
     let row = 0; // idle
     let bounceY = 0;
