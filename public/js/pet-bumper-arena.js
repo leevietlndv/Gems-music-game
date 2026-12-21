@@ -23,6 +23,10 @@
     readyBtn: document.getElementById('bumperReadyBtn'),
     startBtn: document.getElementById('bumperStartBtn'),
     leaveBtn: document.getElementById('bumperLeaveBtn'),
+    controlsBox: document.getElementById('bumperControls'),
+    spectatorNotice: document.getElementById('bumperSpectatorNotice'),
+    spectatorsCount: document.getElementById('bumperSpectatorsCount'),
+    spectatorsList: document.getElementById('bumperSpectatorsList'),
   };
 
   if (!el.view || !el.canvas) return;
@@ -200,6 +204,27 @@
       el.shootBtn.textContent = ammo > 0 ? `🎯 BẮN (${ammo})` : '🎯 BẮN';
     }
 
+    // Chế độ Khán giả: ẩn cụm điều khiển khi đang xem trận đấu (không tham gia hoặc đã hết 3 mạng)
+    const isActiveMatch = srv.phase === 'playing' || srv.phase === 'countdown';
+    const isSpectatingMatch = isActiveMatch && (!me || !me.alive);
+    if (el.controlsBox) el.controlsBox.hidden = isSpectatingMatch;
+    if (el.spectatorNotice) {
+      el.spectatorNotice.hidden = !isSpectatingMatch;
+      if (isSpectatingMatch) {
+        el.spectatorNotice.textContent = me && !me.alive
+          ? '💀 Bạn đã hết 3 mạng — Đang theo dõi trận đấu ở chế độ Khán giả!'
+          : '👁️ Bạn đang ở chế độ Khán giả — Theo dõi trận đấu & chờ ván sau để tham gia!';
+      }
+    }
+
+    const specs = Array.isArray(srv.spectators) ? srv.spectators : [];
+    if (el.spectatorsCount) el.spectatorsCount.textContent = String(specs.length);
+    if (el.spectatorsList) {
+      el.spectatorsList.textContent = specs.length
+        ? specs.map((s) => s.name || 'Khán giả').join(', ')
+        : 'Chưa có khán giả';
+    }
+
     if (el.overlay && el.overlayTitle && el.overlaySub) {
       if (srv.phase === 'countdown') {
         el.overlay.hidden = false;
@@ -320,29 +345,56 @@
     const myId = String(bridge()?.getTelegramId?.() || '');
     const tSec = ts / 1000;
 
-    // Vẽ các quả cầu Buff rơi ngẫu nhiên trên sàn đấu
+    // Vẽ các quả cầu Buff nổi bật rõ nét tại trung tâm sàn đấu
     const BUFF_META = {
-      speed: { color: '#facc15', bg: 'rgba(250, 204, 21, 0.28)', icon: '⚡' },
-      power: { color: '#f97316', bg: 'rgba(249, 115, 22, 0.28)', icon: '💪' },
-      cooldown: { color: '#2dd4bf', bg: 'rgba(45, 212, 191, 0.28)', icon: '⏱️' },
-      skillshot: { color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.32)', icon: '❄️' },
+      speed: { color: '#facc15', glow: 'rgba(250, 204, 21, 0.48)', icon: '⚡', label: 'TỐC ĐỘ' },
+      power: { color: '#fb7185', glow: 'rgba(251, 113, 133, 0.5)', icon: '💪', label: 'LỰC HÚC' },
+      cooldown: { color: '#2dd4bf', glow: 'rgba(45, 212, 191, 0.48)', icon: '⏱️', label: 'HỒI CHIÊU' },
+      skillshot: { color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.52)', icon: '❄️', label: 'ĐẠN BĂNG' },
     };
     for (const bf of srv?.buffs || []) {
       const meta = BUFF_META[bf.type] || BUFF_META.speed;
       const bx = bf.x * SCALE;
-      const by = bf.y * SCALE + Math.sin(tSec * 4 + bf.id) * 4;
+      const by = bf.y * SCALE + Math.sin(tSec * 4.5 + bf.id) * 4;
+      const pulse = (tSec * 1.4) % 1;
       ctx.save();
+      // Vòng sóng phát sáng lan tỏa
       ctx.beginPath();
-      ctx.arc(bx, by, 18, 0, Math.PI * 2);
-      ctx.fillStyle = meta.bg;
+      ctx.arc(bx, by, 24 + pulse * 18, 0, Math.PI * 2);
+      ctx.strokeStyle = meta.color;
+      ctx.globalAlpha = (1 - pulse) * 0.75;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+
+      // Vầng sáng mềm xung quanh
+      ctx.beginPath();
+      ctx.arc(bx, by, 30, 0, Math.PI * 2);
+      ctx.fillStyle = meta.glow;
+      ctx.fill();
+
+      // Quả cầu nền tối tương phản cao + viền neon dày
+      ctx.beginPath();
+      ctx.arc(bx, by, 24, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
       ctx.fill();
       ctx.strokeStyle = meta.color;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 3.5;
       ctx.stroke();
-      ctx.font = '700 17px sans-serif';
+
+      // Icon lớn ở giữa
+      ctx.font = '700 22px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(meta.icon, bx, by + 1);
+
+      // Nhãn tên Buff viền đen sắc nét ngay bên dưới
+      ctx.font = '800 11px sans-serif';
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.95)';
+      ctx.fillStyle = meta.color;
+      ctx.strokeText(meta.label, bx, by + 33);
+      ctx.fillText(meta.label, bx, by + 33);
       ctx.restore();
     }
 
@@ -563,9 +615,12 @@
         state.lastFrameAt = performance.now();
         state.rafId = requestAnimationFrame(drawFrame);
       }
-    } else if (state.rafId) {
-      cancelAnimationFrame(state.rafId);
-      state.rafId = 0;
+    } else {
+      state.boundSocket?.emit('bumper:leaveView');
+      if (state.rafId) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = 0;
+      }
     }
   });
 })();

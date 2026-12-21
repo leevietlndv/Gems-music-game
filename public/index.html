@@ -1094,6 +1094,9 @@
             </div>
           </div>
         </div>
+        <div id="bumperSpectatorNotice" class="caro-status-text" hidden style="text-align:center;font-weight:700;">
+          👁️ Bạn đang ở chế độ Khán giả — Theo dõi trận đấu &amp; chờ ván sau để tham gia!
+        </div>
         <div id="bumperControls" class="bumper-controls">
           <div id="bumperJoystick" class="bumper-joystick" aria-label="Joystick di chuyển">
             <div id="bumperKnob" class="bumper-knob"></div>
@@ -1137,6 +1140,10 @@
             <button id="bumperStartBtn" type="button" class="bc-primary-btn" hidden>▶ Bắt đầu</button>
             <button id="bumperLeaveBtn" type="button" class="bc-mini-btn" hidden>🚪 Rời bàn</button>
           </div>
+        </div>
+        <div id="bumperSpectatorsBox" class="caro-spectators-box">
+          👁️ <strong>Khán giả (<span id="bumperSpectatorsCount">0</span>):</strong>
+          <span id="bumperSpectatorsList" class="bc-muted">Chưa có khán giả</span>
         </div>
       </div>
 
@@ -1534,7 +1541,7 @@
   <script defer src="/js/tienlen-game.js"></script>
   <script defer src="/js/pet-race.js?v=20261218e"></script>
   <script defer src="/js/flappy-game.js"></script>
-  <script defer src="/js/pet-bumper-arena.js?v=20261221d"></script>
+  <script defer src="/js/pet-bumper-arena.js?v=20261221e"></script>
   <!-- Logic chính của GEMS Radio -->
   <script type="module" src="/js/app.js?v=20261221b"></script>
 </body>

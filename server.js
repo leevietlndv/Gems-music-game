@@ -11727,6 +11727,9 @@ function getBumperPublicState() {
     projectiles: Array.isArray(bumperArenaState.projectiles) ? bumperArenaState.projectiles.map((pr) => ({
       id: pr.id, ownerId: pr.ownerId, x: Math.round(pr.x), y: Math.round(pr.y), vx: Math.round(pr.vx), vy: Math.round(pr.vy)
     })) : [],
+    spectators: bumperArenaState.spectators
+      ? Array.from(bumperArenaState.spectators.values()).filter((s) => !bumperArenaState.players.has(String(s.id)))
+      : [],
     players,
     lastResult: bumperArenaState.lastResult,
   };
@@ -13207,13 +13210,37 @@ io.on('connection', (socket) => {
   // ==================== PET BUMPER ARENA (ĐẤU TRƯỜNG ĐẨY VÒNG PIXEL) ====================
   socket.on('bumper:join', () => {
     socket.join(BUMPER_ARENA_ROOM);
+    if (!bumperArenaState.spectators) bumperArenaState.spectators = new Map();
+    if (socket.authenticated === true && socket.telegramId) {
+      const tid = String(socket.telegramId);
+      if (!bumperArenaState.players.has(tid)) {
+        const name = onlineUsers.get(socket.id)?.name || 'Khán giả';
+        bumperArenaState.spectators.set(tid, { id: tid, name });
+        broadcastBumperState();
+        return;
+      }
+    }
     socket.emit('bumper:state', getBumperPublicState());
   });
 
-  socket.on('bumper:leave', () => {
+  socket.on('bumper:leaveView', () => {
     socket.leave(BUMPER_ARENA_ROOM);
+    if (socket.telegramId && bumperArenaState.spectators) {
+      const tid = String(socket.telegramId);
+      if (bumperArenaState.spectators.delete(tid)) {
+        broadcastBumperState();
+      }
+    }
+  });
+
+  socket.on('bumper:leave', () => {
     if (socket.telegramId) {
-      removeBumperPlayer(String(socket.telegramId));
+      const tid = String(socket.telegramId);
+      removeBumperPlayer(tid);
+      if (!bumperArenaState.spectators) bumperArenaState.spectators = new Map();
+      const name = onlineUsers.get(socket.id)?.name || 'Khán giả';
+      bumperArenaState.spectators.set(tid, { id: tid, name });
+      broadcastBumperState();
     }
   });
 
@@ -13227,6 +13254,7 @@ io.on('connection', (socket) => {
       return socket.emit('baucua:error', { message: 'Trận đấu đang diễn ra, vui lòng chờ ván sau!' });
     }
     const tid = String(auth.telegramId);
+    if (bumperArenaState.spectators) bumperArenaState.spectators.delete(tid);
     const existing = bumperArenaState.players.get(tid);
     if (existing) {
       socket.emit('bumper:state', getBumperPublicState());
@@ -13352,6 +13380,9 @@ io.on('connection', (socket) => {
     console.log(`🔌 Socket disconnected: ${socket.id} | ${reason}`);
 
     removeOnlineUser(socket.id, true);
+    if (socket.telegramId && bumperArenaState.spectators?.delete(String(socket.telegramId))) {
+      broadcastBumperState();
+    }
     setImmediate(broadcastPetHeavenVisitors);
     if (socket.telegramId) {
       removeBumperPlayer(String(socket.telegramId));
