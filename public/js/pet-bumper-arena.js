@@ -30,6 +30,9 @@
   const CANVAS_SIZE = 600;
   const WORLD_SIZE = 600;
   const SCALE = CANVAS_SIZE / WORLD_SIZE;
+  const DPR = Math.min(2, window.devicePixelRatio || 1);
+  el.canvas.width = Math.round(CANVAS_SIZE * DPR);
+  el.canvas.height = Math.round(CANVAS_SIZE * DPR);
 
   const arenaImg = new Image();
   arenaImg.src = '/img/bumper-arena-pixel.webp?v=20261221c';
@@ -253,7 +256,9 @@
     }
 
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
 
     // Pixel ocean backdrop + island map
