@@ -1355,12 +1355,6 @@
       ctx.globalAlpha = 0.85;
     }
 
-    // Shadow (ôm sát chân đế nhà/lều)
-    ctx.beginPath();
-    ctx.ellipse(x, y + 24, 88, 24, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.26)';
-    ctx.fill();
-
     // Vẽ ảnh 2D Ghibli thật của Pet House (hỗ trợ xoay Trái/Phải)
     const hCat = state.houseCatalog.find((c) => c.id === house.houseId);
     const imgUrl = house.imageUrl || hCat?.imageUrl || '';
@@ -1413,7 +1407,7 @@
     const baseSize = 56 * scale;
     const isHappy = nowMs < (p.happyUntil || 0);
     const isAngry = nowMs < (p.angryUntil || 0);
-    const isMoving = Math.hypot(p.targetX - p.x, p.targetY - p.y) > 4;
+    const isMoving = Math.hypot(p.targetX - p.x, p.targetY - p.y) > 4 || nowMs < (p.keyMovingUntil || 0);
     const isSleeping = (p.isResting || nowMs < (p.autoSleepUntil || 0)) && !isMoving && !isHappy && !isAngry;
 
     const totalRows = 6;
@@ -1583,6 +1577,10 @@
             activePet.y = ny;
             activePet.targetX = nx;
             activePet.targetY = ny;
+            activePet.keyMovingUntil = nowMs + 180;
+            activePet.isResting = false;
+            activePet.isInsideHouse = false;
+            activePet.restMode = 'play';
             if (kx !== 0) activePet.dirX = kx > 0 ? 1 : -1;
             activePet.manualUntil = nowMs + 30000;
             if (nowMs - state.lastKeyEmitAt > 140) {
