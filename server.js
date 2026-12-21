@@ -11702,10 +11702,16 @@ function getBumperPublicState() {
     vy: Math.round(p.vy),
     dirX: p.dirX,
     alive: p.alive,
+    lives: Number(p.lives ?? 3),
     koCount: p.koCount,
     dashing: now < p.dashUntil,
     stunned: now < p.stunUntil,
     dashReadyInMs: Math.max(0, p.dashCdUntil - now),
+    speedBuff: now < (p.speedUntil || 0),
+    powerBuff: now < (p.powerUntil || 0),
+    cdBuff: now < (p.cdUntil || 0),
+    slowed: now < (p.slowUntil || 0),
+    skillAmmo: Number(p.skillAmmo || 0),
   }));
   return {
     phase: bumperArenaState.phase,
@@ -11717,6 +11723,10 @@ function getBumperPublicState() {
     remainingMs: bumperArenaState.phase === 'playing' ? Math.max(0, bumperArenaState.matchEndAt - now) : 0,
     puddles: BUMPER_PUDDLES,
     traits: BUMPER_PET_TRAITS,
+    buffs: Array.isArray(bumperArenaState.buffs) ? bumperArenaState.buffs : [],
+    projectiles: Array.isArray(bumperArenaState.projectiles) ? bumperArenaState.projectiles.map((pr) => ({
+      id: pr.id, ownerId: pr.ownerId, x: Math.round(pr.x), y: Math.round(pr.y), vx: Math.round(pr.vx), vy: Math.round(pr.vy)
+    })) : [],
     players,
     lastResult: bumperArenaState.lastResult,
   };
@@ -11760,7 +11770,34 @@ function triggerBumperDash(p, now) {
   p.vy = dy * trait.dashForce;
   if (Math.abs(dx) > 0.05) p.dirX = dx >= 0 ? 1 : -1;
   p.dashUntil = now + 260;
-  p.dashCdUntil = now + trait.dashCdMs;
+  const cdFactor = now < (p.cdUntil || 0) ? 0.5 : 1;
+  p.dashCdUntil = now + Math.round(trait.dashCdMs * cdFactor);
+  return true;
+}
+
+function triggerBumperSkillshot(p, now) {
+  if (!p || !p.alive || now < p.stunUntil || !(Number(p.skillAmmo) > 0)) return false;
+  let dx = p.inputX;
+  let dy = p.inputY;
+  const len = Math.hypot(dx, dy);
+  if (len > 0.08) {
+    dx /= len;
+    dy /= len;
+  } else {
+    dx = p.dirX >= 0 ? 1 : -1;
+    dy = 0;
+  }
+  p.skillAmmo = Math.max(0, Number(p.skillAmmo || 0) - 1);
+  if (!Array.isArray(bumperArenaState.projectiles)) bumperArenaState.projectiles = [];
+  bumperArenaState.nextEntityId = (bumperArenaState.nextEntityId || 1) + 1;
+  bumperArenaState.projectiles.push({
+    id: bumperArenaState.nextEntityId,
+    ownerId: p.id,
+    x: p.x + dx * 26,
+    y: p.y + dy * 26,
+    vx: dx * 380,
+    vy: dy * 380,
+  });
   return true;
 }
 
@@ -11852,6 +11889,17 @@ async function startBumperMatch(socket, requesterId) {
     bumperArenaState.phase = 'playing';
     bumperArenaState.matchStartAt = Date.now();
     bumperArenaState.matchEndAt = bumperArenaState.matchStartAt + BUMPER_MATCH_DURATION_MS;
+    bumperArenaState.buffs = [];
+    bumperArenaState.projectiles = [];
+    bumperArenaState.nextBuffSpawnAt = bumperArenaState.matchStartAt + 4500;
+    for (const pl of bumperArenaState.players.values()) {
+      pl.lives = 3;
+      pl.speedUntil = 0;
+      pl.powerUntil = 0;
+      pl.cdUntil = 0;
+      pl.slowUntil = 0;
+      pl.skillAmmo = 0;
+    }
     broadcastBumperState();
     clearInterval(bumperArenaState.tickTimer);
     bumperArenaState.tickTimer = setInterval(stepBumperPhysics, 50);
@@ -11871,6 +11919,22 @@ function stepBumperPhysics() {
 
   const players = Array.from(bumperArenaState.players.values());
   const aliveList = players.filter((p) => p.alive);
+
+  // Rơi Buff ngẫu nhiên luôn ở chính giữa trung tâm bản đồ (tối đa 1 buff tại bệ trung tâm)
+  if (!Array.isArray(bumperArenaState.buffs)) bumperArenaState.buffs = [];
+  if (!Array.isArray(bumperArenaState.projectiles)) bumperArenaState.projectiles = [];
+  if (bumperArenaState.buffs.length === 0 && now >= (bumperArenaState.nextBuffSpawnAt || 0)) {
+    const types = ['speed', 'power', 'cooldown', 'skillshot'];
+    const type = types[Math.floor(Math.random() * types.length)];
+    bumperArenaState.nextEntityId = (bumperArenaState.nextEntityId || 1) + 1;
+    bumperArenaState.buffs.push({
+      id: bumperArenaState.nextEntityId,
+      type,
+      x: BUMPER_ARENA_CENTER,
+      y: BUMPER_ARENA_CENTER,
+    });
+    bumperArenaState.nextBuffSpawnAt = now + 6000;
+  }
 
   // Bot AI + movement integration
   for (const p of aliveList) {
@@ -11917,7 +11981,8 @@ function stepBumperPhysics() {
     p.vx *= friction;
     p.vy *= friction;
 
-    const maxV = now < p.dashUntil ? 520 : 210;
+    const speedMult = (now < (p.speedUntil || 0) ? 1.35 : 1) * (now < (p.slowUntil || 0) ? 0.52 : 1);
+    const maxV = now < p.dashUntil ? 520 : Math.round(210 * speedMult);
     const spd = Math.hypot(p.vx, p.vy);
     if (spd > maxV && now >= p.stunUntil) {
       p.vx = (p.vx / spd) * maxV;
@@ -11926,6 +11991,46 @@ function stepBumperPhysics() {
 
     p.x += p.vx * dt;
     p.y += p.vy * dt;
+
+    // Kiểm tra nhặt Buff
+    for (let bi = bumperArenaState.buffs.length - 1; bi >= 0; bi--) {
+      const bf = bumperArenaState.buffs[bi];
+      if (Math.hypot(p.x - bf.x, p.y - bf.y) < 34) {
+        if (bf.type === 'speed') p.speedUntil = now + 6000;
+        else if (bf.type === 'power') p.powerUntil = now + 7000;
+        else if (bf.type === 'cooldown') p.cdUntil = now + 8000;
+        else if (bf.type === 'skillshot') p.skillAmmo = Math.min(2, Number(p.skillAmmo || 0) + 1);
+        bumperArenaState.buffs.splice(bi, 1);
+        bumperArenaState.nextBuffSpawnAt = now + 6000;
+      }
+    }
+  }
+
+  // Cập nhật đạn kỹ năng định hướng (Skillshot): trúng -> làm chậm đối thủ 3.5s, trượt -> tự bị làm chậm 2.5s
+  for (let pi = bumperArenaState.projectiles.length - 1; pi >= 0; pi--) {
+    const pr = bumperArenaState.projectiles[pi];
+    pr.x += pr.vx * dt;
+    pr.y += pr.vy * dt;
+    let hit = false;
+    for (const target of aliveList) {
+      if (target.id === pr.ownerId) continue;
+      if (Math.hypot(target.x - pr.x, target.y - pr.y) < 28) {
+        target.slowUntil = now + 3500;
+        hit = true;
+        break;
+      }
+    }
+    if (hit) {
+      bumperArenaState.projectiles.splice(pi, 1);
+      continue;
+    }
+    if (Math.hypot(pr.x - BUMPER_ARENA_CENTER, pr.y - BUMPER_ARENA_CENTER) > bumperArenaState.arenaRadius + 16) {
+      const shooter = bumperArenaState.players.get(pr.ownerId);
+      if (shooter && shooter.alive) {
+        shooter.slowUntil = now + 2500;
+      }
+      bumperArenaState.projectiles.splice(pi, 1);
+    }
   }
 
   // Pairwise elastic + dash knockback collision
@@ -11952,7 +12057,8 @@ function stepBumperPhysics() {
         const tb = BUMPER_PET_TRAITS[b.petId] || BUMPER_PET_TRAITS.lucky_cat;
 
         if (aDash && !bDash) {
-          const knock = 380 * (ta.mass / tb.mass);
+          const powerMult = now < (a.powerUntil || 0) ? 1.45 : 1;
+          const knock = 380 * (ta.mass / tb.mass) * powerMult;
           b.vx = nx * knock;
           b.vy = ny * knock;
           b.stunUntil = now + 450;
@@ -11961,7 +12067,8 @@ function stepBumperPhysics() {
           a.vx *= -0.25;
           a.vy *= -0.25;
         } else if (bDash && !aDash) {
-          const knock = 380 * (tb.mass / ta.mass);
+          const powerMult = now < (b.powerUntil || 0) ? 1.45 : 1;
+          const knock = 380 * (tb.mass / ta.mass) * powerMult;
           a.vx = -nx * knock;
           a.vy = -ny * knock;
           a.stunUntil = now + 450;
@@ -12000,17 +12107,31 @@ function stepBumperPhysics() {
       continue;
     }
     if (distCenter > bumperArenaState.arenaRadius + 6) {
-      p.alive = false;
-      p.eliminatedAt = now;
+      p.lives = Math.max(0, Number(p.lives ?? 3) - 1);
       let killerName = null;
       if (p.lastHitById && now - p.lastHitAt < 4500) {
         const killer = bumperArenaState.players.get(p.lastHitById);
         if (killer) {
-          killer.koCount += 1;
+          if (p.lives <= 0) killer.koCount += 1;
           killerName = killer.name;
         }
       }
-      io.to(BUMPER_ARENA_ROOM).emit('bumper:event', { type: 'ringout', name: p.name, byName: killerName });
+      if (p.lives > 0) {
+        // Còn mạng -> hồi sinh an toàn gần trung tâm sàn đấu
+        const ang = Math.random() * Math.PI * 2;
+        const spawnR = Math.min(68, Math.max(20, bumperArenaState.arenaRadius * 0.4));
+        p.x = BUMPER_ARENA_CENTER + Math.cos(ang) * spawnR;
+        p.y = BUMPER_ARENA_CENTER + Math.sin(ang) * spawnR;
+        p.vx = 0;
+        p.vy = 0;
+        p.stunUntil = 0;
+        p.dashUntil = 0;
+        io.to(BUMPER_ARENA_ROOM).emit('bumper:event', { type: 'ringout', name: p.name, byName: killerName, livesLeft: p.lives });
+      } else {
+        p.alive = false;
+        p.eliminatedAt = now;
+        io.to(BUMPER_ARENA_ROOM).emit('bumper:event', { type: 'ringout', name: p.name, byName: killerName, livesLeft: 0 });
+      }
     }
   }
 
@@ -13221,6 +13342,9 @@ io.on('connection', (socket) => {
     p.inputY = my;
     if (payload.dash) {
       triggerBumperDash(p, Date.now());
+    }
+    if (payload.shoot) {
+      triggerBumperSkillshot(p, Date.now());
     }
   });
 

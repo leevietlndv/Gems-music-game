@@ -7108,7 +7108,14 @@ document.getElementById('playlistPreviewContinue')
         let submitUrl = cleanUrl;
 
         if (playlistId) {
-          const singleVideoId = extractYouTubeId(cleanUrl);
+          let singleVideoId = extractYouTubeId(cleanUrl);
+          if (!singleVideoId) {
+            try {
+              const u = new URL(cleanUrl);
+              const vParam = u.searchParams.get('v');
+              if (vParam && /^[a-zA-Z0-9_-]{11}$/.test(vParam)) singleVideoId = vParam;
+            } catch (_) {}
+          }
           let mode = 'playlist';
           if (singleVideoId) {
             mode = await gemsPlaylistChoice();

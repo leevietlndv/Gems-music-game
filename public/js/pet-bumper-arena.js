@@ -13,6 +13,7 @@
     joystick: document.getElementById('bumperJoystick'),
     knob: document.getElementById('bumperKnob'),
     dashBtn: document.getElementById('bumperDashBtn'),
+    shootBtn: document.getElementById('bumperShootBtn'),
     petSelect: document.getElementById('bumperPetSelect'),
     betSelect: document.getElementById('bumperBetSelect'),
     playerList: document.getElementById('bumperPlayerList'),
@@ -31,7 +32,31 @@
   const SCALE = CANVAS_SIZE / WORLD_SIZE;
 
   const arenaImg = new Image();
-  arenaImg.src = '/img/bumper-arena-pixel.jpg?v=20261221a';
+  arenaImg.src = '/img/bumper-arena-pixel.webp?v=20261221c';
+
+  // Trái tim pixel 7x6 có viền đen sắc nét
+  const PIXEL_HEART = [
+    '0110110',
+    '1221221',
+    '1222221',
+    '0122210',
+    '0012100',
+    '0001000',
+  ];
+  function drawPixelHeart(cx, cy, filled) {
+    const px = 2; // mỗi ô pixel = 2x2px -> tim 14x12px
+    const startX = Math.round(cx - (7 * px) / 2);
+    const startY = Math.round(cy - (6 * px) / 2);
+    for (let r = 0; r < PIXEL_HEART.length; r++) {
+      const row = PIXEL_HEART[r];
+      for (let c = 0; c < row.length; c++) {
+        const ch = row[c];
+        if (ch === '0') continue;
+        ctx.fillStyle = ch === '1' ? '#0f172a' : (filled ? '#ef4444' : '#475569');
+        ctx.fillRect(startX + c * px, startY + r * px, px, px);
+      }
+    }
+  }
 
   const spriteCache = new Map();
   function getSprite(url) {
@@ -54,6 +79,7 @@
     joyY: 0,
     keysDown: new Set(),
     pendingDash: false,
+    pendingShoot: false,
     lastInputSentAt: 0,
     rafId: 0,
     lastFrameAt: 0,
@@ -164,6 +190,12 @@
         ? `⏳ ${(me.dashReadyInMs / 1000).toFixed(1)}s`
         : '⚡ HÚC';
     }
+    if (el.shootBtn) {
+      const ammo = Number(me?.skillAmmo || 0);
+      const canShoot = srv.phase === 'playing' && me?.alive && ammo > 0;
+      el.shootBtn.disabled = !canShoot;
+      el.shootBtn.textContent = ammo > 0 ? `🎯 BẮN (${ammo})` : '🎯 BẮN';
+    }
 
     if (el.overlay && el.overlayTitle && el.overlaySub) {
       if (srv.phase === 'countdown') {
@@ -185,7 +217,7 @@
     }
   }
 
-  function sendInput(forceDash = false) {
+  function sendInput(forceDash = false, forceShoot = false) {
     const sock = state.boundSocket;
     if (!sock || !state.server || state.server.phase !== 'playing') return;
     let mx = state.joyX;
@@ -201,8 +233,10 @@
       moveX: mx,
       moveY: my,
       dash: Boolean(forceDash || state.pendingDash),
+      shoot: Boolean(forceShoot || state.pendingShoot),
     });
     state.pendingDash = false;
+    state.pendingShoot = false;
     state.lastInputSentAt = performance.now();
   }
 
@@ -280,6 +314,51 @@
     const players = srv?.players || [];
     const myId = String(bridge()?.getTelegramId?.() || '');
     const tSec = ts / 1000;
+
+    // Vẽ các quả cầu Buff rơi ngẫu nhiên trên sàn đấu
+    const BUFF_META = {
+      speed: { color: '#facc15', bg: 'rgba(250, 204, 21, 0.28)', icon: '⚡' },
+      power: { color: '#f97316', bg: 'rgba(249, 115, 22, 0.28)', icon: '💪' },
+      cooldown: { color: '#2dd4bf', bg: 'rgba(45, 212, 191, 0.28)', icon: '⏱️' },
+      skillshot: { color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.32)', icon: '❄️' },
+    };
+    for (const bf of srv?.buffs || []) {
+      const meta = BUFF_META[bf.type] || BUFF_META.speed;
+      const bx = bf.x * SCALE;
+      const by = bf.y * SCALE + Math.sin(tSec * 4 + bf.id) * 4;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(bx, by, 18, 0, Math.PI * 2);
+      ctx.fillStyle = meta.bg;
+      ctx.fill();
+      ctx.strokeStyle = meta.color;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.font = '700 17px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(meta.icon, bx, by + 1);
+      ctx.restore();
+    }
+
+    // Vẽ đạn kỹ năng định hướng (Skillshot) đang bay
+    for (const pr of srv?.projectiles || []) {
+      const px = pr.x * SCALE;
+      const py = pr.y * SCALE;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(px, py, 12, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.9)';
+      ctx.fill();
+      ctx.strokeStyle = '#e0f2fe';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.font = '700 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('❄️', px, py + 1);
+      ctx.restore();
+    }
     for (const p of players) {
       if (!p.alive) continue;
       let rp = state.renderPos.get(p.id);
@@ -301,12 +380,12 @@
       ctx.fillStyle = 'rgba(0,0,0,0.34)';
       ctx.fill();
 
-      // Highlight ring for local player / Dash aura
-      if (p.dashing || isMe) {
+      // Highlight ring for local player / Dash / Buff / Slow aura
+      if (p.dashing || p.slowed || p.powerBuff || p.speedBuff || isMe) {
         ctx.beginPath();
         ctx.arc(sx, sy, 25, 0, Math.PI * 2);
-        ctx.strokeStyle = p.dashing ? '#f97316' : '#38bdf8';
-        ctx.lineWidth = p.dashing ? 4 : 2.5;
+        ctx.strokeStyle = p.slowed ? '#38bdf8' : p.dashing ? '#f97316' : p.powerBuff ? '#ef4444' : p.speedBuff ? '#facc15' : '#38bdf8';
+        ctx.lineWidth = (p.dashing || p.slowed || p.powerBuff || p.speedBuff) ? 4 : 2.5;
         ctx.stroke();
       }
 
@@ -328,10 +407,16 @@
         ctx.restore();
       }
 
-      if (p.stunned) {
+      // Vẽ 3 trái tim đỏ style pixel viền đen phía trên phần tên
+      const lives = Math.max(0, Math.min(3, Number(p.lives ?? 3)));
+      for (let hi = 0; hi < 3; hi++) {
+        drawPixelHeart(sx + (hi - 1) * 16, sy - 50, hi < lives);
+      }
+
+      if (p.stunned || p.slowed) {
         ctx.font = '700 16px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('💫', sx, sy - 34);
+        ctx.fillText(p.stunned ? '💫' : '❄️', sx, sy - 64);
       }
 
       ctx.font = '700 14px sans-serif';
@@ -406,7 +491,11 @@
 
   el.dashBtn?.addEventListener('click', () => {
     state.pendingDash = true;
-    sendInput(true);
+    sendInput(true, false);
+  });
+  el.shootBtn?.addEventListener('click', () => {
+    state.pendingShoot = true;
+    sendInput(false, true);
   });
 
   window.addEventListener('keydown', (e) => {
@@ -419,7 +508,11 @@
     } else if (k === ' ') {
       e.preventDefault();
       state.pendingDash = true;
-      sendInput(true);
+      sendInput(true, false);
+    } else if (k === 'e' || e.key === 'Shift') {
+      e.preventDefault();
+      state.pendingShoot = true;
+      sendInput(false, true);
     }
   });
   window.addEventListener('keyup', (e) => {
