@@ -719,18 +719,25 @@
   el.joystick?.addEventListener('pointerup', resetJoy);
   el.joystick?.addEventListener('pointercancel', resetJoy);
 
-  el.dashBtn?.addEventListener('click', () => {
+  el.dashBtn?.addEventListener('pointerdown', (evt) => {
+    if (el.dashBtn.disabled) return;
+    evt.preventDefault();
+    evt.stopPropagation();
     state.pendingDash = true;
     sendInput(true, false);
   });
-  el.shootBtn?.addEventListener('click', () => {
+  el.shootBtn?.addEventListener('pointerdown', (evt) => {
+    if (el.shootBtn.disabled) return;
+    evt.preventDefault();
+    evt.stopPropagation();
     state.pendingShoot = true;
     sendInput(false, true);
   });
 
-  // Bấm chuột trái trực tiếp lên sàn đấu để bắn kỹ năng định hướng theo vị trí con trỏ
-  el.canvas?.addEventListener('mousedown', (evt) => {
-    if (evt.button !== 0 || !state.isTabActive || state.server?.phase !== 'playing') return;
+  // Bấm chuột trái (hoặc chạm trực tiếp trên điện thoại) lên sàn đấu để bắn kỹ năng định hướng
+  el.canvas?.addEventListener('pointerdown', (evt) => {
+    if (evt.pointerType === 'mouse' && evt.button !== 0) return;
+    if (!state.isTabActive || state.server?.phase !== 'playing') return;
     const myId = String(bridge()?.getTelegramId?.() || '');
     const me = (state.server?.players || []).find((p) => String(p.id) === myId);
     if (!me || !me.alive || !(Number(me.skillAmmo) > 0)) return;

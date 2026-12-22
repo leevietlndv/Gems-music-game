@@ -261,6 +261,42 @@
       cursor: pointer;
       white-space: nowrap;
     }
+    .hud-top { flex-wrap: nowrap !important; }
+    .hud-group { flex-wrap: nowrap !important; }
+    .biome-bar { scrollbar-width: none; -ms-overflow-style: none; }
+    .biome-bar::-webkit-scrollbar { display: none; }
+    .heaven-menu-panel {
+      position: fixed;
+      top: 52px;
+      left: 10px;
+      width: min(86vw, 250px);
+      background: rgba(20, 32, 24, 0.95);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(167, 243, 208, 0.35);
+      border-radius: 14px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      z-index: 35;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48);
+    }
+    .heaven-menu-panel .hud-btn {
+      width: 100%;
+      justify-content: flex-start;
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+    .heaven-menu-stats {
+      display: flex;
+      gap: 6px;
+    }
+    .heaven-menu-stats .hud-btn {
+      flex: 1;
+      justify-content: center;
+      font-size: 12px;
+      padding: 6px 8px;
+    }
   </style>
 </head>
 <body>
@@ -270,13 +306,19 @@
     <div class="hud-top">
       <div class="hud-group">
         <a href="/" class="hud-btn">← Radio</a>
-        <a href="/petshop.html" class="hud-btn is-warn">🐾 Pet Shop</a>
+        <button id="heavenMenuBtn" type="button" class="hud-btn" aria-expanded="false">☰ Menu</button>
       </div>
       <div class="hud-group">
-        <button id="findMyPetBtn" type="button" class="hud-btn hidden">📍 Tìm Pet</button>
         <button id="claimIncomeBtn" type="button" class="hud-btn is-warn hidden">💰 Nhận Xu</button>
-        <button id="dayNightBtn" type="button" class="hud-btn">☀️ Ngày</button>
-        <button id="houseDrawerBtn" type="button" class="hud-btn is-primary">🏠 Đặt nhà</button>
+        <button id="houseDrawerBtn" type="button" class="hud-btn is-primary">🏠 Nhà</button>
+      </div>
+    </div>
+
+    <div id="heavenMenuPanel" class="heaven-menu-panel hidden">
+      <a href="/petshop.html" class="hud-btn is-warn">🐾 Cửa hàng Pet</a>
+      <button id="findMyPetBtn" type="button" class="hud-btn hidden">📍 Tìm Pet của tôi</button>
+      <button id="dayNightBtn" type="button" class="hud-btn">☀️ Ban ngày</button>
+      <div class="heaven-menu-stats">
         <span id="petCountBadge" class="hud-btn" style="cursor:default;">🌿 0 Pet</span>
         <span id="visitorCountBadge" class="hud-btn" style="cursor:default;" title="Người đang xem đảo">👥 1</span>
       </div>
@@ -349,6 +391,30 @@
     <button id="cancelPlaceBtn" type="button" class="hud-btn is-danger">✕</button>
   </div>
 
-  <script src="/js/pet-heaven.js?v=20261221"></script>
+  <script>
+    (() => {
+      const btn = document.getElementById('heavenMenuBtn');
+      const panel = document.getElementById('heavenMenuPanel');
+      if (!btn || !panel) return;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const isHidden = panel.classList.toggle('hidden');
+        btn.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
+      });
+      document.addEventListener('pointerdown', (e) => {
+        if (!panel.classList.contains('hidden') && !panel.contains(e.target) && e.target !== btn) {
+          panel.classList.add('hidden');
+          btn.setAttribute('aria-expanded', 'false');
+        }
+      });
+      panel.addEventListener('click', (e) => {
+        if (e.target.closest('button, a')) {
+          panel.classList.add('hidden');
+          btn.setAttribute('aria-expanded', 'false');
+        }
+      });
+    })();
+  </script>
+  <script src="/js/pet-heaven.js?v=20261222"></script>
 </body>
 </html>

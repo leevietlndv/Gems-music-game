@@ -1061,14 +1061,18 @@
           .bumper-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(2px); padding: 14px; text-align: center; }
           .bumper-overlay[hidden] { display: none; }
           .bumper-overlay-card { background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 14px 16px; color: #f8fafc; max-width: 300px; }
-          .bumper-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 8px; user-select: none; width: 100%; max-width: min(560px, 68vh); margin: 0 auto; }
-          .bumper-joystick { position: relative; width: 96px; height: 96px; border-radius: 50%; background: rgba(15, 23, 42, 0.55); border: 2px solid rgba(255,255,255,0.28); touch-action: none; }
+          .bumper-controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px; user-select: none; width: 100%; max-width: min(560px, 68vh); margin: 0 auto; }
+          .bumper-joystick { position: relative; flex: 0 0 92px; width: 92px; height: 92px; aspect-ratio: 1 / 1; border-radius: 50%; background: rgba(15, 23, 42, 0.55); border: 2px solid rgba(255,255,255,0.28); touch-action: none; }
           .bumper-knob { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; background: linear-gradient(135deg, #38bdf8, #0284c7); border: 2px solid #fff; pointer-events: none; }
-          .bumper-dash-btn { width: 80px; height: 80px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.45); background: linear-gradient(135deg, #f97316, #ea580c); color: #fff; font-weight: 800; font-size: 13px; cursor: pointer; box-shadow: 0 6px 16px rgba(234,88,12,0.45); }
+          .bumper-dash-btn { flex: 0 0 78px; width: 78px; height: 78px; aspect-ratio: 1 / 1; border-radius: 50%; border: 2px solid rgba(255,255,255,0.45); background: linear-gradient(135deg, #f97316, #ea580c); color: #fff; font-weight: 800; font-size: 13px; cursor: pointer; touch-action: manipulation; box-shadow: 0 6px 16px rgba(234,88,12,0.45); }
           .bumper-dash-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-          .bumper-shoot-btn { width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(186,230,253,0.75); background: linear-gradient(135deg, #0ea5e9, #0284c7); color: #fff; font-weight: 800; font-size: 12px; cursor: pointer; box-shadow: 0 5px 14px rgba(2,132,199,0.45); transition: transform 0.12s ease, opacity 0.15s ease; }
+          .bumper-shoot-btn { flex: 0 0 64px; width: 64px; height: 64px; aspect-ratio: 1 / 1; border-radius: 50%; border: 2px solid rgba(186,230,253,0.75); background: linear-gradient(135deg, #0ea5e9, #0284c7); color: #fff; font-weight: 800; font-size: 12px; cursor: pointer; touch-action: manipulation; box-shadow: 0 5px 14px rgba(2,132,199,0.45); transition: transform 0.12s ease, opacity 0.15s ease; }
           .bumper-shoot-btn:disabled { opacity: 0.3; cursor: not-allowed; box-shadow: none; }
-          .bumper-skill-group { display: flex; align-items: center; gap: 8px; }
+          .bumper-skill-group { display: flex; flex: 0 0 auto; align-items: center; gap: 8px; }
+          .bumper-controls-hint { font-size: 11.5px; color: inherit; opacity: 0.78; text-align: center; flex: 1; min-width: 0; }
+          @media (max-width: 520px) {
+            .bumper-controls-hint { display: none; }
+          }
           .bumper-lobby { display: flex; flex-direction: column; gap: 8px; background: rgba(148, 163, 184, 0.14); border: 1px solid rgba(100, 116, 139, 0.35); border-radius: 12px; padding: 10px; color: inherit; }
           .bumper-lobby select.bc-loan-input { background: rgba(15, 23, 42, 0.86) !important; color: #f8fafc !important; border: 1px solid rgba(100, 116, 139, 0.55) !important; }
           .bumper-lobby select.bc-loan-input option { background: #1e293b; color: #f8fafc; }
@@ -1101,7 +1105,7 @@
           <div id="bumperJoystick" class="bumper-joystick" aria-label="Joystick di chuyển">
             <div id="bumperKnob" class="bumper-knob"></div>
           </div>
-          <div style="font-size:11.5px;color:inherit;opacity:0.78;text-align:center;flex:1;">
+          <div class="bumper-controls-hint">
             Joystick / WASD để chạy<br><strong>HÚC</strong> (Space) · <strong>BẮN</strong> (Chuột trái)
           </div>
           <div class="bumper-skill-group">
@@ -1541,7 +1545,7 @@
   <script defer src="/js/tienlen-game.js"></script>
   <script defer src="/js/pet-race.js?v=20261218e"></script>
   <script defer src="/js/flappy-game.js"></script>
-  <script defer src="/js/pet-bumper-arena.js?v=20261221h"></script>
+  <script defer src="/js/pet-bumper-arena.js?v=20261222"></script>
   <!-- Logic chính của GEMS Radio -->
   <script type="module" src="/js/app.js?v=20261221b"></script>
 </body>
