@@ -9,6 +9,7 @@
     tabPetRace: document.getElementById('bcTabPetRace'),
     tabFlappy: document.getElementById('bcTabFlappy'),
     tabBumper: document.getElementById('bcTabBumper'),
+    tabNemDep: document.getElementById('bcTabNemDep'),
     lobbyCountBadge: document.getElementById('caroLobbyCountBadge'),
     baucuaView: document.getElementById('baucuaGameView'),
     caroView: document.getElementById('caroGameView'),
@@ -16,6 +17,7 @@
     petRaceView: document.getElementById('petRaceGameView'),
     flappyView: document.getElementById('flappyGameView'),
     bumperView: document.getElementById('bumperArenaView'),
+    nemDepView: document.getElementById('nemDepGameView'),
     lobbyView: document.getElementById('caroLobbyView'),
     tableView: document.getElementById('caroTableView'),
     createOpenBtn: document.getElementById('caroCreateOpenBtn'),
@@ -113,12 +115,14 @@
           : tab === 'petrace' ? 'petrace'
             : tab === 'flappy' ? 'flappy'
               : tab === 'bumper' ? 'bumper'
-                : 'baucua';
+                : tab === 'nemdep' ? 'nemdep'
+                  : 'baucua';
     const isCaro = state.activeTab === 'caro';
     const isTienLen = state.activeTab === 'tienlen';
     const isPetRace = state.activeTab === 'petrace';
     const isFlappy = state.activeTab === 'flappy';
     const isBumper = state.activeTab === 'bumper';
+    const isNemDep = state.activeTab === 'nemdep';
     const isBauCua = state.activeTab === 'baucua';
 
     el.tabBauCua?.classList.toggle('is-active', isBauCua);
@@ -133,6 +137,8 @@
     el.tabFlappy?.setAttribute('aria-selected', isFlappy ? 'true' : 'false');
     el.tabBumper?.classList.toggle('is-active', isBumper);
     el.tabBumper?.setAttribute('aria-selected', isBumper ? 'true' : 'false');
+    el.tabNemDep?.classList.toggle('is-active', isNemDep);
+    el.tabNemDep?.setAttribute('aria-selected', isNemDep ? 'true' : 'false');
 
     if (el.baucuaView) el.baucuaView.hidden = !isBauCua;
     if (el.caroView) el.caroView.hidden = !isCaro;
@@ -140,6 +146,7 @@
     if (el.petRaceView) el.petRaceView.hidden = !isPetRace;
     if (el.flappyView) el.flappyView.hidden = !isFlappy;
     if (el.bumperView) el.bumperView.hidden = !isBumper;
+    if (el.nemDepView) el.nemDepView.hidden = !isNemDep;
 
     if (el.titleLabel) {
       el.titleLabel.textContent = isCaro
@@ -152,11 +159,14 @@
               ? '🐦 Flappy Chim Xanh'
               : isBumper
                 ? '🥊 Pet Bumper Arena'
-                : '🎲 Bầu Cua Đại Chiến';
+                : isNemDep
+                  ? '🩴 Ghét Nhau Ném Dép'
+                  : '🎲 Bầu Cua Đại Chiến';
     }
 
     window.dispatchEvent(new CustomEvent('gems-flappy-tab-active', { detail: { active: isFlappy } }));
     window.dispatchEvent(new CustomEvent('gems-bumper-tab-active', { detail: { active: isBumper } }));
+    window.dispatchEvent(new CustomEvent('gems-nemdep-tab-active', { detail: { active: isNemDep } }));
 
     if (isCaro) {
       const sock = bridge()?.getSocket?.();
@@ -538,6 +548,7 @@
     el.tabPetRace?.addEventListener('click', () => setActiveGameTab('petrace'));
     el.tabFlappy?.addEventListener('click', () => setActiveGameTab('flappy'));
     el.tabBumper?.addEventListener('click', () => setActiveGameTab('bumper'));
+    el.tabNemDep?.addEventListener('click', () => setActiveGameTab('nemdep'));
 
     el.createOpenBtn?.addEventListener('click', openCreateModal);
     el.createCloseBtn?.addEventListener('click', closeCreateModal);

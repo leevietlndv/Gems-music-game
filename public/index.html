@@ -660,6 +660,10 @@
           <span class="bc-game-tab-icon" aria-hidden="true">🥊</span>
           <span>Đẩy Vòng</span>
         </button>
+        <button id="bcTabNemDep" class="bc-game-tab" type="button" role="tab" aria-selected="false">
+          <span class="bc-game-tab-icon" aria-hidden="true">🩴</span>
+          <span>Ném Dép</span>
+        </button>
       </div>
 
       <div id="bcToastBox" class="bc-toast-box" hidden role="status" aria-live="polite"></div>
@@ -1151,6 +1155,88 @@
         </div>
       </div>
 
+      <div id="nemDepGameView" class="nemdep-view" hidden>
+        <style>
+          .nemdep-view { display: flex; flex-direction: column; gap: 8px; }
+          .nemdep-topbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+          .nemdep-stage { position: relative; width: 100%; border-radius: 14px; overflow: hidden; border: 2px solid rgba(217, 119, 6, 0.55); background: #2c1e16; }
+          #nemDepCanvas { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; }
+          .nemdep-skills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+          .nemdep-skill-btn.is-active { background: linear-gradient(135deg, #f59e0b, #ea580c) !important; color: #fff !important; border-color: transparent !important; }
+          .nemdep-chat-box { display: flex; flex-direction: column; gap: 6px; background: rgba(148, 163, 184, 0.14); border: 1px solid rgba(100, 116, 139, 0.35); border-radius: 12px; padding: 9px; }
+          .nemdep-chat-tabs { display: flex; gap: 6px; }
+          .nemdep-chat-tab { flex: 1; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(100, 116, 139, 0.4); background: transparent; color: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+          .nemdep-chat-tab.is-active { background: #0284c7; color: #fff; border-color: transparent; }
+          .nemdep-chat-log { max-height: 110px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-size: 12px; padding: 4px 2px; }
+          .nemdep-chat-form { display: flex; gap: 6px; }
+          .nemdep-chat-form input { flex: 1; min-width: 0; }
+        </style>
+        <div class="nemdep-topbar">
+          <span id="nemDepTurnBadge" class="bc-round-pill">🩴 Sảnh Ném Dép</span>
+          <span id="nemDepWindBadge" class="bc-phase-pill">💨 Gió: 0</span>
+          <span id="nemDepPotBadge" class="bc-round-pill">💰 Quỹ: 0 Xu</span>
+          <span id="nemDepTimerBadge" class="bc-round-pill">⏱ 18s</span>
+        </div>
+        <div class="nemdep-stage">
+          <canvas id="nemDepCanvas" width="800" height="450" aria-label="Sân đấu Ghét Nhau Ném Dép"></canvas>
+        </div>
+        <div id="nemDepSkillsBar" class="nemdep-skills" hidden>
+          <span style="font-size:12px;font-weight:700;">🎯 Kéo ngược từ Pet để ngắm &amp; thả để ném dép!</span>
+          <div style="display:flex;gap:6px;">
+            <button id="nemDepSkillDouble" type="button" class="bc-mini-btn nemdep-skill-btn">🩴×2 Ném Đôi (1)</button>
+            <button id="nemDepSkillGold" type="button" class="bc-mini-btn nemdep-skill-btn">⚡ Dép Vàng (1)</button>
+          </div>
+        </div>
+        <div id="nemDepLobbyBox" class="bumper-lobby">
+          <div class="bumper-row">
+            <label for="nemDepPetSelect" style="font-size:12px;font-weight:700;">Chọn Pet:</label>
+            <select id="nemDepPetSelect" class="bc-loan-input" style="flex:1;min-width:130px;padding:5px 8px;">
+              <option value="lucky_cat">🐱 Mèo Thần Tài</option>
+              <option value="banana_cat">🍌 Mèo Chuối</option>
+              <option value="corgi">🐶 Corgi Chibi</option>
+              <option value="wukong_monkey">🐵 Ngộ Không Mini</option>
+              <option value="axolotl">🦎 Kỳ Nhông Hồng</option>
+              <option value="crocodile">🐊 Cá Sấu Đầm Lầy</option>
+              <option value="blue_bird">🐦 Chim Xanh</option>
+            </select>
+            <select id="nemDepBetSelect" class="bc-loan-input" style="width:105px;padding:5px 8px;">
+              <option value="0">0 Xu (Vui)</option>
+              <option value="100">100 Xu</option>
+              <option value="300">300 Xu</option>
+              <option value="500">500 Xu</option>
+            </select>
+          </div>
+          <div id="nemDepPlayersRow" class="bumper-players">
+            <span class="bc-muted">Chưa có đấu thủ nào...</span>
+          </div>
+          <div class="bumper-row">
+            <button id="nemDepJoinBtn" type="button" class="bc-primary-btn">🩴 Vào sân</button>
+            <button id="nemDepAddBotBtn" type="button" class="bc-mini-btn">🤖 +Bot</button>
+          </div>
+          <div class="bumper-main-actions">
+            <button id="nemDepStartBtn" type="button" class="bc-primary-btn" hidden>▶ Bắt đầu ném!</button>
+            <button id="nemDepLeaveBtn" type="button" class="bc-mini-btn" hidden>🚪 Rời sân</button>
+          </div>
+        </div>
+        <div class="nemdep-chat-box">
+          <div class="nemdep-chat-tabs">
+            <button id="nemDepChatModePet" type="button" class="nemdep-chat-tab is-active">💬 Khịa đối thủ (Bong bóng Pet)</button>
+            <button id="nemDepChatModePublic" type="button" class="nemdep-chat-tab">📢 Chat chung (Khán giả)</button>
+          </div>
+          <div id="nemDepPublicLog" class="nemdep-chat-log" hidden>
+            <div class="bc-muted">Chưa có tin nhắn nào. Hãy giao lưu cùng khán giả!</div>
+          </div>
+          <form id="nemDepChatForm" class="nemdep-chat-form" autocomplete="off">
+            <input id="nemDepChatInput" class="bc-loan-input" type="text" maxlength="60" placeholder="💬 Nhập lời khịa hiện trên đầu Pet..." />
+            <button type="submit" class="bc-primary-btn" style="padding:6px 14px;">Gửi</button>
+          </form>
+        </div>
+        <div class="caro-spectators-box">
+          👁️ <strong>Khán giả (<span id="nemDepSpecCount">0</span>):</strong>
+          <span id="nemDepSpecList" class="bc-muted">Chưa có khán giả</span>
+        </div>
+      </div>
+
       <div id="bcLoanModal" class="bc-loan-modal" hidden role="dialog" aria-modal="true" aria-labelledby="bcLoanModalTitle">
         <div class="bc-loan-modal-card">
           <div class="bc-loan-modal-head">
@@ -1546,6 +1632,7 @@
   <script defer src="/js/pet-race.js?v=20261218e"></script>
   <script defer src="/js/flappy-game.js"></script>
   <script defer src="/js/pet-bumper-arena.js?v=20261222"></script>
+  <script defer src="/js/nem-dep-game.js?v=20261222"></script>
   <!-- Logic chính của GEMS Radio -->
   <script type="module" src="/js/app.js?v=20261221b"></script>
 </body>

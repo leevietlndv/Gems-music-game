@@ -12162,6 +12162,243 @@ function stepBumperPhysics() {
   }
 }
 
+// ==================== GHÉT NHAU NÉM DÉP (1v1 / BOT PIXEL ART) ====================
+const NEMDEP_ROOM = 'nemdep:arena';
+const NEMDEP_W = 800;
+const NEMDEP_H = 450;
+const NEMDEP_GROUND_Y = 368;
+const NEMDEP_FENCE_X = 400;
+const NEMDEP_FENCE_TOP_Y = 238;
+const NEMDEP_FENCE_HALF_W = 14;
+const NEMDEP_GRAVITY = 560;
+const NEMDEP_SLOTS_X = [135, 665];
+const NEMDEP_TURN_MS = 18000;
+const NEMDEP_ALLOWED_BETS = new Set([0, 100, 300, 500]);
+
+const nemDepRoom = {
+  phase: 'lobby', // lobby | playing | finished
+  players: [null, null], // [left, right]
+  spectators: new Map(),
+  entryBet: 0,
+  pot: 0,
+  turnIndex: 0,
+  turnEndsAt: 0,
+  wind: 0, // -5 .. +5
+  throwLocked: false,
+  turnTimer: null,
+  botTimer: null,
+  resolveTimer: null,
+  chatMessages: [],
+  nextChatId: 1,
+  lastWinner: null,
+};
+
+function clearNemDepTimers() {
+  if (nemDepRoom.turnTimer) { clearTimeout(nemDepRoom.turnTimer); nemDepRoom.turnTimer = null; }
+  if (nemDepRoom.botTimer) { clearTimeout(nemDepRoom.botTimer); nemDepRoom.botTimer = null; }
+  if (nemDepRoom.resolveTimer) { clearTimeout(nemDepRoom.resolveTimer); nemDepRoom.resolveTimer = null; }
+}
+
+function getNemDepPublicState() {
+  const now = Date.now();
+  const playerIds = new Set(nemDepRoom.players.filter(Boolean).map((p) => String(p.id)));
+  return {
+    phase: nemDepRoom.phase,
+    entryBet: nemDepRoom.entryBet,
+    pot: nemDepRoom.pot,
+    turnIndex: nemDepRoom.turnIndex,
+    turnRemainingMs: nemDepRoom.phase === 'playing' ? Math.max(0, nemDepRoom.turnEndsAt - now) : 0,
+    wind: nemDepRoom.wind,
+    throwLocked: nemDepRoom.throwLocked,
+    players: nemDepRoom.players.map((p) => p ? {
+      id: p.id,
+      name: p.name,
+      petId: p.petId,
+      petName: p.petName,
+      spriteUrl: p.spriteUrl,
+      spriteRows: p.spriteRows,
+      isBot: p.isBot,
+      hp: p.hp,
+      maxHp: 100,
+      doubleLeft: p.doubleLeft,
+      goldLeft: p.goldLeft,
+    } : null),
+    spectators: Array.from(nemDepRoom.spectators.values()).filter((s) => !playerIds.has(String(s.id))),
+    chatMessages: nemDepRoom.chatMessages.slice(-25),
+    lastWinner: nemDepRoom.lastWinner,
+  };
+}
+
+function broadcastNemDepState() {
+  io.to(NEMDEP_ROOM).emit('nemdep:state', getNemDepPublicState());
+}
+
+function randomNemDepWind() {
+  return Math.floor(Math.random() * 11) - 5; // -5 .. +5
+}
+
+function simulateNemDepShot(shooterIdx, vx, vy, wind, isGold) {
+  const startX = NEMDEP_SLOTS_X[shooterIdx];
+  const startY = NEMDEP_GROUND_Y - 46;
+  const targetIdx = shooterIdx === 0 ? 1 : 0;
+  const targetX = NEMDEP_SLOTS_X[targetIdx];
+  const headY = NEMDEP_GROUND_Y - 56;
+  const bodyY = NEMDEP_GROUND_Y - 26;
+
+  let x = startX;
+  let y = startY;
+  let cvx = vx;
+  let cvy = vy;
+  const windAccel = wind * 26;
+  const dt = 0.016;
+
+  for (let step = 0; step < 320; step++) {
+    cvx += windAccel * dt;
+    cvy += NEMDEP_GRAVITY * dt;
+    x += cvx * dt;
+    y += cvy * dt;
+
+    if (Math.abs(x - NEMDEP_FENCE_X) < NEMDEP_FENCE_HALF_W && y > NEMDEP_FENCE_TOP_Y && y < NEMDEP_GROUND_Y) {
+      return { vx, vy, wind, hitType: 'fence', hitX: Math.round(x), hitY: Math.round(y), damage: 0, isGold };
+    }
+    if (Math.hypot(x - targetX, y - headY) < 23) {
+      return { vx, vy, wind, hitType: 'headshot', hitX: Math.round(x), hitY: Math.round(y), damage: isGold ? 60 : 40, isGold };
+    }
+    if (Math.hypot(x - targetX, y - bodyY) < 31) {
+      return { vx, vy, wind, hitType: 'body', hitX: Math.round(x), hitY: Math.round(y), damage: isGold ? 38 : 25, isGold };
+    }
+    if (y >= NEMDEP_GROUND_Y || x < -40 || x > NEMDEP_W + 40) {
+      return { vx, vy, wind, hitType: 'miss', hitX: Math.round(x), hitY: Math.min(NEMDEP_GROUND_Y, Math.round(y)), damage: 0, isGold };
+    }
+  }
+  return { vx, vy, wind, hitType: 'miss', hitX: Math.round(x), hitY: NEMDEP_GROUND_Y, damage: 0, isGold };
+}
+
+function scheduleNemDepTurn() {
+  clearNemDepTimers();
+  if (nemDepRoom.phase !== 'playing') return;
+  nemDepRoom.throwLocked = false;
+  nemDepRoom.turnEndsAt = Date.now() + NEMDEP_TURN_MS;
+  broadcastNemDepState();
+
+  const cur = nemDepRoom.players[nemDepRoom.turnIndex];
+  if (cur?.isBot) {
+    nemDepRoom.botTimer = setTimeout(() => {
+      if (nemDepRoom.phase !== 'playing' || nemDepRoom.throwLocked) return;
+      const dir = nemDepRoom.turnIndex === 0 ? 1 : -1;
+      const dist = Math.abs(NEMDEP_SLOTS_X[1] - NEMDEP_SLOTS_X[0]);
+      const flightT = 1.45;
+      const idealVx = (dir * dist - 0.5 * (nemDepRoom.wind * 26) * flightT * flightT) / flightT;
+      const idealVy = -0.5 * NEMDEP_GRAVITY * flightT;
+      const jitterX = (Math.random() - 0.5) * 85;
+      const jitterY = (Math.random() - 0.5) * 55;
+      const useSkill = cur.goldLeft > 0 && Math.random() < 0.25 ? 'gold'
+        : (cur.doubleLeft > 0 && Math.random() < 0.25 ? 'double' : null);
+      executeNemDepThrow(nemDepRoom.turnIndex, idealVx + jitterX, idealVy + jitterY, useSkill);
+    }, 1500);
+  }
+
+  nemDepRoom.turnTimer = setTimeout(() => {
+    if (nemDepRoom.phase !== 'playing' || nemDepRoom.throwLocked) return;
+    nemDepRoom.turnIndex = nemDepRoom.turnIndex === 0 ? 1 : 0;
+    nemDepRoom.wind = randomNemDepWind();
+    scheduleNemDepTurn();
+  }, NEMDEP_TURN_MS);
+}
+
+async function finishNemDepMatch(winnerIdx) {
+  clearNemDepTimers();
+  nemDepRoom.phase = 'finished';
+  nemDepRoom.throwLocked = false;
+  const winner = nemDepRoom.players[winnerIdx];
+  const prize = nemDepRoom.pot;
+  if (winner && !winner.isBot && prize > 0) {
+    try {
+      await ensureGameWallet(winner.id);
+      const upd = await pool.query(`
+        UPDATE game_wallets
+        SET balance = balance + $2, total_won = total_won + $2, matches_won = matches_won + 1, updated_at = CURRENT_TIMESTAMP
+        WHERE telegram_id = $1
+        RETURNING balance, matches_won AS "matchesWon"
+      `, [winner.id, prize]);
+      io.to(`myplaylist:${winner.id}`).emit('baucua:wallet', {
+        telegramId: winner.id,
+        balance: Math.max(0, Number(upd.rows[0]?.balance) || 0),
+        matchesWon: Number(upd.rows[0]?.matchesWon) || 0,
+      });
+    } catch (err) {
+      console.error('❌ NemDep payout error:', err);
+    }
+  }
+  nemDepRoom.lastWinner = winner ? { name: winner.name, petName: winner.petName, prize } : null;
+  broadcastNemDepState();
+
+  nemDepRoom.resolveTimer = setTimeout(() => {
+    nemDepRoom.phase = 'lobby';
+    nemDepRoom.pot = 0;
+    for (let i = 0; i < 2; i++) {
+      if (nemDepRoom.players[i]) {
+        nemDepRoom.players[i].hp = 100;
+        nemDepRoom.players[i].doubleLeft = 1;
+        nemDepRoom.players[i].goldLeft = 1;
+      }
+    }
+    broadcastNemDepState();
+  }, 5500);
+}
+
+function executeNemDepThrow(shooterIdx, rawVx, rawVy, skill) {
+  if (nemDepRoom.phase !== 'playing' || nemDepRoom.throwLocked || shooterIdx !== nemDepRoom.turnIndex) return;
+  const shooter = nemDepRoom.players[shooterIdx];
+  const targetIdx = shooterIdx === 0 ? 1 : 0;
+  const target = nemDepRoom.players[targetIdx];
+  if (!shooter || !target) return;
+
+  clearNemDepTimers();
+  nemDepRoom.throwLocked = true;
+
+  let vx = Number(rawVx) || 0;
+  let vy = Number(rawVy) || 0;
+  const spd = Math.hypot(vx, vy);
+  if (spd > 780) {
+    vx = (vx / spd) * 780;
+    vy = (vy / spd) * 780;
+  }
+
+  const isDouble = skill === 'double' && shooter.doubleLeft > 0;
+  const isGold = skill === 'gold' && shooter.goldLeft > 0;
+  if (isDouble) shooter.doubleLeft -= 1;
+  if (isGold) shooter.goldLeft -= 1;
+
+  const shots = [];
+  shots.push(simulateNemDepShot(shooterIdx, vx, vy, nemDepRoom.wind, isGold));
+  if (isDouble) {
+    shots.push(simulateNemDepShot(shooterIdx, vx * 0.94, vy * 1.04, nemDepRoom.wind, false));
+  }
+
+  let totalDmg = 0;
+  for (const s of shots) totalDmg += s.damage;
+  target.hp = Math.max(0, target.hp - totalDmg);
+
+  io.to(NEMDEP_ROOM).emit('nemdep:throwResult', {
+    shooterIdx,
+    shots,
+    hp0: nemDepRoom.players[0]?.hp ?? 0,
+    hp1: nemDepRoom.players[1]?.hp ?? 0,
+  });
+
+  nemDepRoom.resolveTimer = setTimeout(() => {
+    if (nemDepRoom.phase !== 'playing') return;
+    if (target.hp <= 0) {
+      finishNemDepMatch(shooterIdx);
+    } else {
+      nemDepRoom.turnIndex = targetIdx;
+      nemDepRoom.wind = randomNemDepWind();
+      scheduleNemDepTurn();
+    }
+  }, isDouble ? 2200 : 1750);
+}
+
 async function finishBumperMatch() {
   if (bumperArenaState.phase !== 'playing') return;
   clearInterval(bumperArenaState.tickTimer);
@@ -13390,6 +13627,202 @@ io.on('connection', (socket) => {
     if (payload.shoot) {
       triggerBumperSkillshot(p, Date.now(), payload.aimX, payload.aimY);
     }
+  });
+
+  // ==================== GHÉT NHAU NÉM DÉP SOCKET HANDLERS ====================
+  socket.on('nemdep:join', () => {
+    socket.join(NEMDEP_ROOM);
+    if (socket.authenticated === true && socket.telegramId) {
+      const tid = String(socket.telegramId);
+      const isPlayer = nemDepRoom.players.some((p) => p && String(p.id) === tid);
+      if (!isPlayer) {
+        const name = onlineUsers.get(socket.id)?.name || 'Khán giả';
+        nemDepRoom.spectators.set(tid, { id: tid, name });
+        broadcastNemDepState();
+        return;
+      }
+    }
+    socket.emit('nemdep:state', getNemDepPublicState());
+  });
+
+  socket.on('nemdep:leaveView', () => {
+    socket.leave(NEMDEP_ROOM);
+    if (socket.telegramId && nemDepRoom.spectators.delete(String(socket.telegramId))) {
+      broadcastNemDepState();
+    }
+  });
+
+  socket.on('nemdep:joinTable', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    if (!bauCuaGameEnabled) return socket.emit('baucua:error', { message: 'Game đang tạm khóa bởi Owner.' });
+    if (nemDepRoom.phase !== 'lobby') return socket.emit('baucua:error', { message: 'Ván đấu đang diễn ra, vui lòng chờ ván sau!' });
+    const tid = String(socket.telegramId);
+    if (nemDepRoom.players.some((p) => p && String(p.id) === tid)) return;
+    const emptyIdx = nemDepRoom.players.findIndex((p) => !p);
+    if (emptyIdx === -1) return socket.emit('baucua:error', { message: 'Bàn Ném Dép đã đủ 2 người chơi!' });
+
+    const petCat = PET_CATALOG_MAP.get(String(payload.petId || '')) || PET_CATALOG[0];
+    const name = onlineUsers.get(socket.id)?.name || 'Người chơi';
+    nemDepRoom.spectators.delete(tid);
+    nemDepRoom.players[emptyIdx] = {
+      id: tid,
+      name,
+      petId: petCat.id,
+      petName: petCat.name,
+      spriteUrl: petCat.spriteUrl,
+      spriteRows: petCat.spriteRows || 6,
+      isBot: false,
+      hp: 100,
+      doubleLeft: 1,
+      goldLeft: 1,
+    };
+    broadcastNemDepState();
+  });
+
+  socket.on('nemdep:selectPet', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId || nemDepRoom.phase !== 'lobby') return;
+    const tid = String(socket.telegramId);
+    const p = nemDepRoom.players.find((x) => x && String(x.id) === tid);
+    const petCat = PET_CATALOG_MAP.get(String(payload.petId || ''));
+    if (!p || !petCat) return;
+    p.petId = petCat.id;
+    p.petName = petCat.name;
+    p.spriteUrl = petCat.spriteUrl;
+    p.spriteRows = petCat.spriteRows || 6;
+    broadcastNemDepState();
+  });
+
+  socket.on('nemdep:setBet', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId || nemDepRoom.phase !== 'lobby') return;
+    const bet = Number(payload.bet) || 0;
+    if (!NEMDEP_ALLOWED_BETS.has(bet)) return;
+    nemDepRoom.entryBet = bet;
+    broadcastNemDepState();
+  });
+
+  socket.on('nemdep:addBot', () => {
+    if (socket.authenticated !== true || !socket.telegramId || nemDepRoom.phase !== 'lobby') return;
+    const emptyIdx = nemDepRoom.players.findIndex((p) => !p);
+    if (emptyIdx === -1) return;
+    const petCat = PET_CATALOG[Math.floor(Math.random() * PET_CATALOG.length)];
+    nemDepRoom.players[emptyIdx] = {
+      id: `bot_nemdep_${Date.now()}`,
+      name: `Bot ${petCat.name.split(' ')[0]}`,
+      petId: petCat.id,
+      petName: petCat.name,
+      spriteUrl: petCat.spriteUrl,
+      spriteRows: petCat.spriteRows || 6,
+      isBot: true,
+      hp: 100,
+      doubleLeft: 1,
+      goldLeft: 1,
+    };
+    broadcastNemDepState();
+  });
+
+  socket.on('nemdep:leave', () => {
+    if (!socket.telegramId) return;
+    const tid = String(socket.telegramId);
+    const idx = nemDepRoom.players.findIndex((p) => p && String(p.id) === tid);
+    if (idx !== -1) {
+      if (nemDepRoom.phase === 'playing') {
+        finishNemDepMatch(idx === 0 ? 1 : 0);
+      } else {
+        nemDepRoom.players[idx] = null;
+        if (nemDepRoom.players[0]?.isBot && !nemDepRoom.players[1]) nemDepRoom.players[0] = null;
+        if (nemDepRoom.players[1]?.isBot && !nemDepRoom.players[0]) nemDepRoom.players[1] = null;
+      }
+      const name = onlineUsers.get(socket.id)?.name || 'Khán giả';
+      nemDepRoom.spectators.set(tid, { id: tid, name });
+      broadcastNemDepState();
+    }
+  });
+
+  socket.on('nemdep:start', async () => {
+    if (socket.authenticated !== true || !socket.telegramId || nemDepRoom.phase !== 'lobby') return;
+    if (!nemDepRoom.players[0] || !nemDepRoom.players[1]) {
+      return socket.emit('baucua:error', { message: 'Cần đủ 2 đấu thủ (hoặc thêm Bot) để bắt đầu!' });
+    }
+    const bet = nemDepRoom.entryBet;
+    let pot = 0;
+    if (bet > 0) {
+      const humans = nemDepRoom.players.filter((p) => !p.isBot);
+      const debited = [];
+      for (const h of humans) {
+        await ensureGameWallet(h.id);
+        const res = await pool.query(`
+          UPDATE game_wallets SET balance = balance - $2, updated_at = CURRENT_TIMESTAMP
+          WHERE telegram_id = $1 AND balance >= $2
+          RETURNING balance, matches_won AS "matchesWon"
+        `, [h.id, bet]);
+        if (res.rowCount === 0) {
+          for (const prev of debited) {
+            await pool.query('UPDATE game_wallets SET balance = balance + $2 WHERE telegram_id = $1', [prev.id, bet]);
+          }
+          return socket.emit('baucua:error', { message: `${h.name} không đủ ${formatCoinVi(bet)} Xu để vào ván!` });
+        }
+        debited.push(h);
+        io.to(`myplaylist:${h.id}`).emit('baucua:wallet', {
+          telegramId: h.id,
+          balance: Math.max(0, Number(res.rows[0]?.balance) || 0),
+          matchesWon: Number(res.rows[0]?.matchesWon) || 0,
+        });
+      }
+      pot = bet * 2;
+    }
+    nemDepRoom.pot = pot;
+    nemDepRoom.phase = 'playing';
+    nemDepRoom.lastWinner = null;
+    nemDepRoom.turnIndex = Math.random() < 0.5 ? 0 : 1;
+    nemDepRoom.wind = randomNemDepWind();
+    for (const p of nemDepRoom.players) {
+      p.hp = 100;
+      p.doubleLeft = 1;
+      p.goldLeft = 1;
+    }
+    scheduleNemDepTurn();
+  });
+
+  socket.on('nemdep:throw', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId || nemDepRoom.phase !== 'playing') return;
+    const tid = String(socket.telegramId);
+    const idx = nemDepRoom.players.findIndex((p) => p && String(p.id) === tid);
+    if (idx === -1 || idx !== nemDepRoom.turnIndex) return;
+    executeNemDepThrow(idx, payload.vx, payload.vy, payload.skill || null);
+  });
+
+  socket.on('nemdep:petChat', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    const tid = String(socket.telegramId);
+    const idx = nemDepRoom.players.findIndex((p) => p && String(p.id) === tid);
+    if (idx === -1) return;
+    const text = String(payload.text || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 45);
+    if (!text) return;
+    io.to(NEMDEP_ROOM).emit('nemdep:petBubble', {
+      slotIdx: idx,
+      name: nemDepRoom.players[idx].name,
+      text,
+      sentAt: Date.now(),
+    });
+  });
+
+  socket.on('nemdep:publicChat', (payload = {}) => {
+    if (socket.authenticated !== true || !socket.telegramId) return;
+    const tid = String(socket.telegramId);
+    const text = String(payload.text || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 80);
+    if (!text) return;
+    const isPlayer = nemDepRoom.players.some((p) => p && String(p.id) === tid);
+    const senderName = onlineUsers.get(socket.id)?.name || 'Người chơi';
+    const msg = {
+      id: nemDepRoom.nextChatId++,
+      senderName,
+      text,
+      isPlayer,
+      sentAt: Date.now(),
+    };
+    nemDepRoom.chatMessages.push(msg);
+    if (nemDepRoom.chatMessages.length > 30) nemDepRoom.chatMessages.shift();
+    io.to(NEMDEP_ROOM).emit('nemdep:chatMsg', msg);
   });
 
   socket.on('disconnect', (reason) => {
