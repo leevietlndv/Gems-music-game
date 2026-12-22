@@ -255,9 +255,13 @@
       else if (state.chargePower <= 0.05) { state.chargePower = 0.05; state.chargeDir = 1; }
     }
 
-    // Sân gạch tàu dân gian Việt Nam (full-bleed 16:9)
+    // Sân gạch tàu dân gian Việt Nam (cắt hình chữ nhật nội tiếp 68% để loại bỏ 100% viền elip tối ở 4 góc)
     if (arenaImg.complete && arenaImg.naturalWidth > 0) {
-      ctx.drawImage(arenaImg, 0, 0, W, H);
+      const cropX = arenaImg.naturalWidth * 0.16;
+      const cropY = arenaImg.naturalHeight * 0.17;
+      const cropW = arenaImg.naturalWidth * 0.68;
+      const cropH = arenaImg.naturalHeight * 0.68;
+      ctx.drawImage(arenaImg, cropX, cropY, cropW, cropH, 0, 0, W, H);
     } else {
       ctx.fillStyle = '#fef3c7';
       ctx.fillRect(0, 0, W, H);
@@ -302,9 +306,8 @@
         const frame = Math.floor(tSec * (ts < state.animUntil[i] ? 5 : 4)) % 4;
         ctx.save();
         ctx.translate(px, py - 34);
-        const isRightFacingSprite = p.petId === 'wukong_monkey';
-        const wantFaceRight = i === 0;
-        if (wantFaceRight !== isRightFacingSprite) ctx.scale(-1, 1);
+        // Tất cả sprite 6x4/8x4 đều hướng mặt sang phải mặc định: bên trái (i=0) giữ nguyên, bên phải (i=1) lật sang trái
+        if (i === 1) ctx.scale(-1, 1);
         ctx.drawImage(img, frame * fw, row * fh, fw, fh, -38, -38, 76, 76);
         ctx.restore();
       }
