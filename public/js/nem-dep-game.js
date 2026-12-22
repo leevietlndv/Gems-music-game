@@ -308,8 +308,9 @@
         ctx.restore();
       }
 
-      // Thanh máu HP
-      const hpPct = Math.max(0, Math.min(1, (Number(p.hp) || 0) / 100));
+      // Thanh máu HP (tối đa 200 HP)
+      const maxHp = Number(p.maxHp) || 200;
+      const hpPct = Math.max(0, Math.min(1, (Number(p.hp) || 0) / maxHp));
       ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
       ctx.fillRect(px - 36, py - 92, 72, 10);
       ctx.fillStyle = hpPct > 0.5 ? '#22c55e' : hpPct > 0.25 ? '#facc15' : '#ef4444';

@@ -11941,7 +11941,7 @@ function stepBumperPhysics() {
   if (!Array.isArray(bumperArenaState.buffs)) bumperArenaState.buffs = [];
   if (!Array.isArray(bumperArenaState.projectiles)) bumperArenaState.projectiles = [];
   if (bumperArenaState.buffs.length === 0 && now >= (bumperArenaState.nextBuffSpawnAt || 0)) {
-    const types = ['speed', 'power', 'cooldown', 'skillshot'];
+    const types = ['speed', 'power', 'cooldown', 'skillshot', 'heal'];
     const type = types[Math.floor(Math.random() * types.length)];
     bumperArenaState.nextEntityId = (bumperArenaState.nextEntityId || 1) + 1;
     bumperArenaState.buffs.push({
@@ -12017,6 +12017,7 @@ function stepBumperPhysics() {
         else if (bf.type === 'power') p.powerUntil = now + 7000;
         else if (bf.type === 'cooldown') p.cdUntil = now + 8000;
         else if (bf.type === 'skillshot') p.skillAmmo = Math.min(2, Number(p.skillAmmo || 0) + 1);
+        else if (bf.type === 'heal') p.lives = Math.min(3, Number(p.lives ?? 3) + 1);
         bumperArenaState.buffs.splice(bi, 1);
         bumperArenaState.nextBuffSpawnAt = now + 6000;
       }
@@ -12219,7 +12220,7 @@ function getNemDepPublicState() {
       spriteRows: p.spriteRows,
       isBot: p.isBot,
       hp: p.hp,
-      maxHp: 100,
+      maxHp: 200,
       doubleLeft: p.doubleLeft,
       goldLeft: p.goldLeft,
     } : null),
@@ -12338,7 +12339,7 @@ async function finishNemDepMatch(winnerIdx) {
     nemDepRoom.pot = 0;
     for (let i = 0; i < 2; i++) {
       if (nemDepRoom.players[i]) {
-        nemDepRoom.players[i].hp = 100;
+        nemDepRoom.players[i].hp = 200;
         nemDepRoom.players[i].doubleLeft = 1;
         nemDepRoom.players[i].goldLeft = 1;
       }
@@ -13672,7 +13673,7 @@ io.on('connection', (socket) => {
       spriteUrl: petCat.spriteUrl,
       spriteRows: petCat.spriteRows || 6,
       isBot: false,
-      hp: 100,
+      hp: 200,
       doubleLeft: 1,
       goldLeft: 1,
     };
@@ -13713,7 +13714,7 @@ io.on('connection', (socket) => {
       spriteUrl: petCat.spriteUrl,
       spriteRows: petCat.spriteRows || 6,
       isBot: true,
-      hp: 100,
+      hp: 200,
       doubleLeft: 1,
       goldLeft: 1,
     };
@@ -13776,7 +13777,7 @@ io.on('connection', (socket) => {
     nemDepRoom.turnIndex = Math.random() < 0.5 ? 0 : 1;
     nemDepRoom.wind = randomNemDepWind();
     for (const p of nemDepRoom.players) {
-      p.hp = 100;
+      p.hp = 200;
       p.doubleLeft = 1;
       p.goldLeft = 1;
     }

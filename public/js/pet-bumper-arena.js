@@ -448,6 +448,7 @@
       power: { color: '#fb7185', glow: 'rgba(251, 113, 133, 0.5)', icon: '💪', label: 'LỰC HÚC' },
       cooldown: { color: '#2dd4bf', glow: 'rgba(45, 212, 191, 0.48)', icon: '⏱️', label: 'HỒI CHIÊU' },
       skillshot: { color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.52)', icon: '❄️', label: 'ĐẠN BĂNG' },
+      heal: { color: '#ef4444', glow: 'rgba(239, 68, 68, 0.52)', icon: '❤️', label: 'HỒI MÁU' },
     };
     for (const bf of srv?.buffs || []) {
       const meta = BUFF_META[bf.type] || BUFF_META.speed;
