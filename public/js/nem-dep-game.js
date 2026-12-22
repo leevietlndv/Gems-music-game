@@ -9,6 +9,7 @@
     potBadge: document.getElementById('nemDepPotBadge'),
     timerBadge: document.getElementById('nemDepTimerBadge'),
     skillsBar: document.getElementById('nemDepSkillsBar'),
+    chargeBtn: document.getElementById('nemDepChargeBtn'),
     skillDouble: document.getElementById('nemDepSkillDouble'),
     skillGold: document.getElementById('nemDepSkillGold'),
     petSelect: document.getElementById('nemDepPetSelect'),
@@ -38,6 +39,7 @@
   el.canvas.width = Math.round(W * DPR);
   el.canvas.height = Math.round(H * DPR);
 
+  const FONT_VI = '"Be Vietnam Pro", "Segoe UI", Roboto, Arial, sans-serif';
   const arenaImg = new Image();
   arenaImg.src = '/img/nem-dep-arena.webp?v=20261222';
 
@@ -58,9 +60,11 @@
     server: null,
     chatMode: 'pet', // 'pet' | 'public'
     selectedSkill: null, // null | 'double' | 'gold'
-    dragging: false,
-    dragStart: { x: 0, y: 0 },
-    dragCur: { x: 0, y: 0 },
+    charging: false,
+    chargePower: 0, // 0..1
+    chargeDir: 1,
+    turnEndsAtLocal: 0,
+    lastTimerSec: -1,
     activeShots: [], // { x, y, vx, vy, wind, rot, isGold, hitType, hitX, hitY, damage, delay, done }
     popups: [], // { x, y, text, color, life, maxLife }
     bubbles: [null, null], // [{ text, until }]
@@ -158,6 +162,9 @@
     if (el.skillsBar) {
       el.skillsBar.hidden = !(srv.phase === 'playing' && me);
     }
+    if (el.chargeBtn) {
+      el.chargeBtn.disabled = !isMyTurn();
+    }
     if (el.skillDouble && me) {
       el.skillDouble.textContent = `🩴×2 Ném Đôi (${me.doubleLeft})`;
       el.skillDouble.disabled = me.doubleLeft <= 0 || !isMyTurn();
@@ -177,17 +184,15 @@
     renderChatLog();
   }
 
-  function computeLaunchVelocity() {
-    const dx = state.dragStart.x - state.dragCur.x;
-    const dy = state.dragStart.y - state.dragCur.y;
-    let vx = dx * 4.4;
-    let vy = dy * 4.4;
-    const spd = Math.hypot(vx, vy);
-    if (spd > 780) {
-      vx = (vx / spd) * 780;
-      vy = (vy / spd) * 780;
-    }
-    return { vx, vy, spd: Math.min(780, spd) };
+  function computeChargeVelocity(slotIdx, power01) {
+    const dir = slotIdx === 0 ? 1 : -1;
+    // Góc ném cầu vồng chuẩn ~52 độ vượt hàng rào tre (giống Fleabag vs Mutt / Gunny)
+    const speed = 260 + Math.max(0, Math.min(1, power01)) * 520; // 260 .. 780
+    const angleRad = (52 * Math.PI) / 180;
+    return {
+      vx: dir * Math.cos(angleRad) * speed,
+      vy: -Math.sin(angleRad) * speed,
+    };
   }
 
   function drawSlipper(x, y, rot, isGold) {
@@ -234,9 +239,29 @@
       ctx.translate((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
     }
 
-    // Sân gạch tàu dân gian Việt Nam
+    // Cập nhật đếm ngược thời gian lượt chạy thật từng giây
+    if (state.server?.phase === 'playing' && state.turnEndsAtLocal > 0 && el.timerBadge) {
+      const remSec = Math.max(0, Math.ceil((state.turnEndsAtLocal - Date.now()) / 1000));
+      if (remSec !== state.lastTimerSec) {
+        state.lastTimerSec = remSec;
+        el.timerBadge.textContent = `⏱ ${remSec}s`;
+      }
+    }
+
+    // Gồng lực ping-pong 0% -> 100% -> 0% khi đang giữ nút
+    if (state.charging && isMyTurn()) {
+      state.chargePower += state.chargeDir * dt * 0.92;
+      if (state.chargePower >= 1) { state.chargePower = 1; state.chargeDir = -1; }
+      else if (state.chargePower <= 0.05) { state.chargePower = 0.05; state.chargeDir = 1; }
+    }
+
+    // Sân gạch tàu dân gian Việt Nam (crop phần viền elip tối để tràn khung chữ nhật 100%)
     if (arenaImg.complete && arenaImg.naturalWidth > 0) {
-      ctx.drawImage(arenaImg, 0, 0, W, H);
+      const cropX = arenaImg.naturalWidth * 0.14;
+      const cropY = arenaImg.naturalHeight * 0.14;
+      const cropW = arenaImg.naturalWidth * 0.72;
+      const cropH = arenaImg.naturalHeight * 0.72;
+      ctx.drawImage(arenaImg, cropX, cropY, cropW, cropH, 0, 0, W, H);
     } else {
       ctx.fillStyle = '#fef3c7';
       ctx.fillRect(0, 0, W, H);
@@ -278,7 +303,7 @@
         if (ts < state.animUntil[i]) {
           row = state.animKind[i] === 'attack' ? (autoRows >= 8 ? 6 : 5) : (autoRows >= 8 ? 7 : 2);
         }
-        const frame = Math.floor(tSec * (ts < state.animUntil[i] ? 9 : 4)) % 4;
+        const frame = Math.floor(tSec * (ts < state.animUntil[i] ? 5 : 4)) % 4;
         ctx.save();
         ctx.translate(px, py - 34);
         const isRightFacingSprite = p.petId === 'wukong_monkey';
@@ -295,8 +320,8 @@
       ctx.fillStyle = hpPct > 0.5 ? '#22c55e' : hpPct > 0.25 ? '#facc15' : '#ef4444';
       ctx.fillRect(px - 34, py - 90, Math.round(68 * hpPct), 6);
 
-      // Tên người chơi
-      ctx.font = '800 13px sans-serif';
+      // Tên người chơi (font tiếng Việt chuẩn)
+      ctx.font = `800 13px ${FONT_VI}`;
       ctx.textAlign = 'center';
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(15,23,42,0.9)';
@@ -307,7 +332,7 @@
       // Bong bóng chat khịa đối thủ trên đầu Pet
       const bub = state.bubbles[i];
       if (bub && ts < bub.until) {
-        ctx.font = '700 12.5px sans-serif';
+        ctx.font = `700 12.5px ${FONT_VI}`;
         const tw = ctx.measureText(bub.text).width + 20;
         const bx = Math.max(tw / 2 + 8, Math.min(W - tw / 2 - 8, px));
         const by = py - 134;
@@ -323,43 +348,34 @@
       }
     }
 
-    // Vẽ dây kéo & đường ngắm parabol kiểu Angry Birds khi đang kéo
-    if (state.dragging && isMyTurn()) {
+    // Vẽ thanh gồng lực (Fleabag vs Mutt / Gunny) ngay phía trên Pet khi đang giữ nút
+    if (state.charging && isMyTurn()) {
       const idx = getMySlotIndex();
-      const startX = SLOTS_X[idx];
-      const startY = GROUND_Y - 46;
-      const { vx, vy, spd } = computeLaunchVelocity();
-      const windAccel = (srv?.wind || 0) * 26;
-
-      // Đường kéo ngược
+      const px = SLOTS_X[idx];
+      const py = GROUND_Y - 122;
+      const barW = 110;
+      const barH = 14;
       ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
       ctx.beginPath();
-      ctx.moveTo(startX, startY);
-      ctx.lineTo(state.dragCur.x, state.dragCur.y);
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([6, 4]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // Chấm quỹ đạo dự đoán (nửa đầu đường bay)
-      for (let step = 1; step <= 14; step++) {
-        const ptT = step * 0.055;
-        const px = startX + vx * ptT + 0.5 * windAccel * ptT * ptT;
-        const py = startY + vy * ptT + 0.5 * GRAVITY * ptT * ptT;
-        if (py > GROUND_Y) break;
-        ctx.beginPath();
-        ctx.arc(px, py, Math.max(2.5, 5.5 - step * 0.25), 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(254, 240, 138, ${1 - step * 0.06})`;
-        ctx.fill();
-      }
-      ctx.font = '800 13px sans-serif';
-      ctx.fillStyle = '#fde047';
+      ctx.roundRect(px - barW / 2 - 2, py - 2, barW + 4, barH + 4, 8);
+      ctx.fill();
+      const grad = ctx.createLinearGradient(px - barW / 2, py, px + barW / 2, py);
+      grad.addColorStop(0, '#22c55e');
+      grad.addColorStop(0.55, '#facc15');
+      grad.addColorStop(1, '#ef4444');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(px - barW / 2, py, Math.max(4, barW * state.chargePower), barH, 6);
+      ctx.fill();
+      ctx.font = `800 12.5px ${FONT_VI}`;
+      ctx.textAlign = 'center';
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 3.5;
-      const pct = Math.round((spd / 780) * 100);
-      ctx.strokeText(`Lực: ${pct}%`, startX, startY - 26);
-      ctx.fillText(`Lực: ${pct}%`, startX, startY - 26);
+      ctx.fillStyle = '#fde047';
+      const pct = Math.round(state.chargePower * 100);
+      ctx.strokeText(`⚡ Lực ném: ${pct}%`, px, py - 6);
+      ctx.fillText(`⚡ Lực ném: ${pct}%`, px, py - 6);
       ctx.restore();
     }
 
@@ -407,7 +423,7 @@
       if (pp.life <= 0) { state.popups.splice(i, 1); continue; }
       ctx.save();
       ctx.globalAlpha = Math.max(0, pp.life / pp.maxLife);
-      ctx.font = '900 18px sans-serif';
+      ctx.font = `900 18px ${FONT_VI}`;
       ctx.textAlign = 'center';
       ctx.lineWidth = 4;
       ctx.strokeStyle = '#0f172a';
@@ -421,42 +437,47 @@
     state.rafId = requestAnimationFrame(drawFrame);
   }
 
-  // Kéo thả ngược kiểu Angry Birds trên Canvas
-  function getCanvasCoords(evt) {
-    const rect = el.canvas.getBoundingClientRect();
-    return {
-      x: ((evt.clientX - rect.left) / (rect.width || 1)) * W,
-      y: ((evt.clientY - rect.top) / (rect.height || 1)) * H,
-    };
+  // Giữ nút / giữ Canvas / giữ Space để gồng lực (Fleabag vs Mutt / Gunny)
+  function startCharging(evt) {
+    if (!isMyTurn() || state.charging) return;
+    if (evt) evt.preventDefault();
+    state.charging = true;
+    state.chargePower = 0.08;
+    state.chargeDir = 1;
+    el.canvas.classList.add('is-charging');
   }
 
-  el.canvas.addEventListener('pointerdown', (evt) => {
+  function releaseCharge() {
+    if (!state.charging) return;
+    state.charging = false;
+    el.canvas.classList.remove('is-charging');
     if (!isMyTurn()) return;
-    const pt = getCanvasCoords(evt);
     const idx = getMySlotIndex();
-    state.dragging = true;
-    state.dragStart = { x: SLOTS_X[idx], y: GROUND_Y - 46 };
-    state.dragCur = pt;
-    el.canvas.setPointerCapture(evt.pointerId);
-  });
-
-  el.canvas.addEventListener('pointermove', (evt) => {
-    if (!state.dragging) return;
-    state.dragCur = getCanvasCoords(evt);
-  });
-
-  function finishDrag() {
-    if (!state.dragging) return;
-    state.dragging = false;
-    if (!isMyTurn()) return;
-    const { vx, vy, spd } = computeLaunchVelocity();
-    if (spd < 65) return; // Kéo quá ngắn -> hủy ném
+    const { vx, vy } = computeChargeVelocity(idx, state.chargePower);
     state.boundSocket?.emit('nemdep:throw', { vx, vy, skill: state.selectedSkill });
     state.selectedSkill = null;
     updateUI();
   }
-  el.canvas.addEventListener('pointerup', finishDrag);
-  el.canvas.addEventListener('pointercancel', () => { state.dragging = false; });
+
+  el.canvas.addEventListener('pointerdown', startCharging);
+  el.chargeBtn?.addEventListener('pointerdown', startCharging);
+  window.addEventListener('pointerup', releaseCharge);
+  window.addEventListener('pointercancel', () => {
+    state.charging = false;
+    el.canvas.classList.remove('is-charging');
+  });
+  window.addEventListener('keydown', (e) => {
+    if (!state.isTabActive || e.repeat) return;
+    const tag = (e.target?.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      startCharging();
+    }
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space') releaseCharge();
+  });
 
   function bindSocket() {
     const sock = bridge()?.getSocket?.();
@@ -465,13 +486,15 @@
 
     sock.on('nemdep:state', (srv) => {
       state.server = srv;
+      state.turnEndsAtLocal = srv?.phase === 'playing' ? Date.now() + (Number(srv.turnRemainingMs) || 0) : 0;
+      state.lastTimerSec = -1;
       updateUI();
     });
     sock.on('nemdep:throwResult', (res) => {
       if (!res || !Array.isArray(res.shots)) return;
       const idx = Number(res.shooterIdx) || 0;
       state.animKind[idx] = 'attack';
-      state.animUntil[idx] = performance.now() + 550;
+      state.animUntil[idx] = performance.now() + 850;
       res.shots.forEach((s, si) => {
         state.activeShots.push({
           shooterIdx: idx,

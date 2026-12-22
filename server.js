@@ -11984,7 +11984,7 @@ function stepBumperPhysics() {
     if (now >= p.stunUntil && now >= p.dashUntil) {
       const ilen = Math.hypot(p.inputX, p.inputY);
       if (ilen > 0.05) {
-        const accel = 980;
+        const accel = 1350;
         const nx = p.inputX / ilen;
         const ny = p.inputY / ilen;
         p.vx += nx * accel * dt;
@@ -11994,7 +11994,7 @@ function stepBumperPhysics() {
     }
 
     const inPuddle = !trait.mudImmune && BUMPER_PUDDLES.some((pd) => Math.hypot(p.x - pd.x, p.y - pd.y) < pd.r);
-    const friction = now < p.dashUntil ? 0.96 : (inPuddle ? 0.955 : 0.86);
+    const friction = now < p.dashUntil ? 0.94 : (inPuddle ? 0.92 : 0.72);
     p.vx *= friction;
     p.vy *= friction;
 

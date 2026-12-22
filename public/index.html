@@ -16,6 +16,9 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&family=Be+Vietnam+Pro:wght@700;800;900&family=Chakra+Petch:wght@600;700&display=swap">
   <!-- Base layout & Default theme -->
   <link rel="stylesheet" href="/css/base.css?v=20261221g">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@600;700;800;900&display=swap" rel="stylesheet">
   <!-- Theme stylesheets (các theme thế hệ mới đặt sau theme-guards.css để chủ động kiểm soát ưu tiên) -->
   <link rel="stylesheet" href="/css/theme-preview.css">
   <link rel="stylesheet" href="/css/theme-guards.css">
@@ -1081,6 +1084,8 @@
           .bumper-lobby select.bc-loan-input { background: rgba(15, 23, 42, 0.86) !important; color: #f8fafc !important; border: 1px solid rgba(100, 116, 139, 0.55) !important; }
           .bumper-lobby select.bc-loan-input option { background: #1e293b; color: #f8fafc; }
           .bumper-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+          .bumper-row-nowrap { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; width: 100%; }
+          .bumper-row-nowrap select.bc-loan-input { min-width: 0 !important; }
           .bumper-main-actions { display: flex; gap: 8px; align-items: stretch; width: 100%; }
           .bumper-main-actions .bc-primary-btn { flex: 1; width: auto !important; min-width: 0; }
           .bumper-main-actions .bc-mini-btn { flex: 0 0 auto; white-space: nowrap; }
@@ -1118,9 +1123,9 @@
           </div>
         </div>
         <div id="bumperLobbyBox" class="bumper-lobby">
-          <div class="bumper-row">
-            <label for="bumperPetSelect" style="font-size:12px;font-weight:700;">Pet ra trận:</label>
-            <select id="bumperPetSelect" class="bc-loan-input" style="flex:1;min-width:130px;padding:5px 8px;">
+          <div class="bumper-row-nowrap">
+            <label for="bumperPetSelect" style="font-size:12px;font-weight:700;white-space:nowrap;">Pet:</label>
+            <select id="bumperPetSelect" class="bc-loan-input" style="flex:1;padding:5px 6px;">
               <option value="lucky_cat">🐱 Mèo Thần Tài (Dash 1.55s)</option>
               <option value="banana_cat">🍌 Mèo Chuối (Dash 1.55s)</option>
               <option value="corgi">🐶 Corgi Chibi (Dash 1.55s)</option>
@@ -1129,7 +1134,7 @@
               <option value="crocodile">🐊 Cá Sấu Đầm Lầy (Không trượt bùn)</option>
               <option value="blue_bird">🐦 Chim Xanh (Cứu mép vực 12s)</option>
             </select>
-            <select id="bumperBetSelect" class="bc-loan-input" style="width:105px;padding:5px 8px;" title="Mức cược mỗi ván">
+            <select id="bumperBetSelect" class="bc-loan-input" style="flex:0 0 96px;width:96px;padding:5px 6px;" title="Mức cược mỗi ván">
               <option value="0">0 Xu (Vui)</option>
               <option value="100">100 Xu</option>
               <option value="300">300 Xu</option>
@@ -1160,16 +1165,28 @@
           .nemdep-view { display: flex; flex-direction: column; gap: 8px; }
           .nemdep-topbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
           .nemdep-stage { position: relative; width: 100%; border-radius: 14px; overflow: hidden; border: 2px solid rgba(217, 119, 6, 0.55); background: #2c1e16; }
-          #nemDepCanvas { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; }
+          #nemDepCanvas {
+            display: block;
+            width: 100%;
+            height: auto;
+            touch-action: none;
+            cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%230f172a' d='M4 0h2v4h1V3h2v1h1v1h1v5h-1v1H9v1H4v-1H3v-1H2V7H1V5h2v1h1V0z'/%3E%3Cpath fill='%23fde68a' d='M4 1h1v5H3V5H2v2h1v2h1v1h5V9h1V5H9V4H8v1H7V4H6v2H5V1z'/%3E%3C/svg%3E") 8 2, pointer;
+          }
+          #nemDepCanvas.is-charging {
+            cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill='%230f172a' d='M3 3h6v1h1v5H9v1H3V9H2V4h1V3z'/%3E%3Cpath fill='%23fde68a' d='M3 4h1v2h1V4h1v2h1V4h1v2h1v3H3V4z'/%3E%3C/svg%3E") 12 12, grabbing;
+          }
           .nemdep-skills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
           .nemdep-skill-btn.is-active { background: linear-gradient(135deg, #f59e0b, #ea580c) !important; color: #fff !important; border-color: transparent !important; }
+          .nemdep-charge-btn { width: 100%; padding: 11px 14px; border-radius: 12px; border: 0; background: linear-gradient(135deg, #f97316, #dc2626); color: #fff; font-weight: 900; font-size: 14px; cursor: pointer; touch-action: none; user-select: none; box-shadow: 0 5px 14px rgba(220, 38, 38, 0.35); }
+          .nemdep-charge-btn:disabled { opacity: 0.45; cursor: not-allowed; }
           .nemdep-chat-box { display: flex; flex-direction: column; gap: 6px; background: rgba(148, 163, 184, 0.14); border: 1px solid rgba(100, 116, 139, 0.35); border-radius: 12px; padding: 9px; }
           .nemdep-chat-tabs { display: flex; gap: 6px; }
           .nemdep-chat-tab { flex: 1; padding: 6px 8px; border-radius: 8px; border: 1px solid rgba(100, 116, 139, 0.4); background: transparent; color: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
           .nemdep-chat-tab.is-active { background: #0284c7; color: #fff; border-color: transparent; }
           .nemdep-chat-log { max-height: 110px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-size: 12px; padding: 4px 2px; }
-          .nemdep-chat-form { display: flex; gap: 6px; }
-          .nemdep-chat-form input { flex: 1; min-width: 0; }
+          .nemdep-chat-form { display: flex; gap: 6px; align-items: stretch; width: 100%; }
+          .nemdep-chat-form input { flex: 1 1 auto !important; min-width: 0 !important; width: auto !important; }
+          .nemdep-chat-form button { flex: 0 0 auto !important; width: auto !important; padding: 7px 16px !important; white-space: nowrap; }
         </style>
         <div class="nemdep-topbar">
           <span id="nemDepTurnBadge" class="bc-round-pill">🩴 Sảnh Ném Dép</span>
@@ -1181,16 +1198,16 @@
           <canvas id="nemDepCanvas" width="800" height="450" aria-label="Sân đấu Ghét Nhau Ném Dép"></canvas>
         </div>
         <div id="nemDepSkillsBar" class="nemdep-skills" hidden>
-          <span style="font-size:12px;font-weight:700;">🎯 Kéo ngược từ Pet để ngắm &amp; thả để ném dép!</span>
-          <div style="display:flex;gap:6px;">
+          <button id="nemDepChargeBtn" type="button" class="nemdep-charge-btn">🩴 GIỮ ĐỂ GỒNG LỰC NÉM DÉP (hoặc giữ Space / màn hình)</button>
+          <div style="display:flex;gap:6px;width:100%;justify-content:flex-end;">
             <button id="nemDepSkillDouble" type="button" class="bc-mini-btn nemdep-skill-btn">🩴×2 Ném Đôi (1)</button>
             <button id="nemDepSkillGold" type="button" class="bc-mini-btn nemdep-skill-btn">⚡ Dép Vàng (1)</button>
           </div>
         </div>
         <div id="nemDepLobbyBox" class="bumper-lobby">
-          <div class="bumper-row">
-            <label for="nemDepPetSelect" style="font-size:12px;font-weight:700;">Chọn Pet:</label>
-            <select id="nemDepPetSelect" class="bc-loan-input" style="flex:1;min-width:130px;padding:5px 8px;">
+          <div class="bumper-row-nowrap">
+            <label for="nemDepPetSelect" style="font-size:12px;font-weight:700;white-space:nowrap;">Pet:</label>
+            <select id="nemDepPetSelect" class="bc-loan-input" style="flex:1;padding:5px 6px;">
               <option value="lucky_cat">🐱 Mèo Thần Tài</option>
               <option value="banana_cat">🍌 Mèo Chuối</option>
               <option value="corgi">🐶 Corgi Chibi</option>
@@ -1199,7 +1216,7 @@
               <option value="crocodile">🐊 Cá Sấu Đầm Lầy</option>
               <option value="blue_bird">🐦 Chim Xanh</option>
             </select>
-            <select id="nemDepBetSelect" class="bc-loan-input" style="width:105px;padding:5px 8px;">
+            <select id="nemDepBetSelect" class="bc-loan-input" style="flex:0 0 96px;width:96px;padding:5px 6px;">
               <option value="0">0 Xu (Vui)</option>
               <option value="100">100 Xu</option>
               <option value="300">300 Xu</option>
@@ -1631,8 +1648,8 @@
   <script defer src="/js/tienlen-game.js"></script>
   <script defer src="/js/pet-race.js?v=20261218e"></script>
   <script defer src="/js/flappy-game.js"></script>
-  <script defer src="/js/pet-bumper-arena.js?v=20261222"></script>
-  <script defer src="/js/nem-dep-game.js?v=20261222"></script>
+  <script defer src="/js/pet-bumper-arena.js?v=20261222b"></script>
+  <script defer src="/js/nem-dep-game.js?v=20261222b"></script>
   <!-- Logic chính của GEMS Radio -->
   <script type="module" src="/js/app.js?v=20261221b"></script>
 </body>

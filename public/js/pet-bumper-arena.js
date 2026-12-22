@@ -609,7 +609,7 @@
         if (p.stunned) row = autoRows >= 8 ? 7 : 2;
         else if (p.dashing) row = autoRows >= 8 ? 6 : 5;
         else if (Math.hypot(p.vx || 0, p.vy || 0) > 16) row = 3;
-        const frame = Math.floor(tSec * (p.dashing ? 10 : 6)) % 4;
+        const frame = Math.floor(tSec * (p.dashing || p.stunned ? 5 : 6)) % 4;
 
         ctx.save();
         ctx.translate(sx, sy - 6);
@@ -630,7 +630,7 @@
         ctx.fillText(p.stunned ? '💫' : '❄️', sx, sy - 64);
       }
 
-      ctx.font = '700 14px sans-serif';
+      ctx.font = '700 14px "Be Vietnam Pro", "Segoe UI", Roboto, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = isMe ? '#fde047' : '#ffffff';
       ctx.strokeStyle = 'rgba(15,23,42,0.88)';
