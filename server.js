@@ -12166,7 +12166,7 @@ function stepBumperPhysics() {
 const NEMDEP_ROOM = 'nemdep:arena';
 const NEMDEP_W = 800;
 const NEMDEP_H = 450;
-const NEMDEP_GROUND_Y = 368;
+const NEMDEP_GROUND_Y = 408;
 const NEMDEP_FENCE_X = 400;
 const NEMDEP_FENCE_TOP_Y = 238;
 const NEMDEP_FENCE_HALF_W = 14;

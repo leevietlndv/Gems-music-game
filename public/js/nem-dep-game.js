@@ -32,7 +32,7 @@
   const ctx = el.canvas.getContext('2d');
   const W = 800;
   const H = 450;
-  const GROUND_Y = 368;
+  const GROUND_Y = 408;
   const SLOTS_X = [135, 665];
   const GRAVITY = 560;
   const DPR = Math.min(2, window.devicePixelRatio || 1);
@@ -255,13 +255,9 @@
       else if (state.chargePower <= 0.05) { state.chargePower = 0.05; state.chargeDir = 1; }
     }
 
-    // Sân gạch tàu dân gian Việt Nam (cắt hình chữ nhật nội tiếp 68% để loại bỏ 100% viền elip tối ở 4 góc)
+    // Sân gạch tàu dân gian Việt Nam (vẽ full-bleed 1:1 chuẩn hình chữ nhật)
     if (arenaImg.complete && arenaImg.naturalWidth > 0) {
-      const cropX = arenaImg.naturalWidth * 0.16;
-      const cropY = arenaImg.naturalHeight * 0.17;
-      const cropW = arenaImg.naturalWidth * 0.68;
-      const cropH = arenaImg.naturalHeight * 0.68;
-      ctx.drawImage(arenaImg, cropX, cropY, cropW, cropH, 0, 0, W, H);
+      ctx.drawImage(arenaImg, 0, 0, W, H);
     } else {
       ctx.fillStyle = '#fef3c7';
       ctx.fillRect(0, 0, W, H);
