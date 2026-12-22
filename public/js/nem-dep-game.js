@@ -41,7 +41,7 @@
 
   const FONT_VI = '"Be Vietnam Pro", "Segoe UI", Roboto, Arial, sans-serif';
   const arenaImg = new Image();
-  arenaImg.src = '/img/nem-dep-arena.webp?v=20261222';
+  arenaImg.src = '/img/nem-dep-arena.webp?v=20261222c';
 
   const spriteCache = new Map();
   function getSprite(url) {
@@ -255,13 +255,9 @@
       else if (state.chargePower <= 0.05) { state.chargePower = 0.05; state.chargeDir = 1; }
     }
 
-    // Sân gạch tàu dân gian Việt Nam (crop phần viền elip tối để tràn khung chữ nhật 100%)
+    // Sân gạch tàu dân gian Việt Nam (full-bleed 16:9)
     if (arenaImg.complete && arenaImg.naturalWidth > 0) {
-      const cropX = arenaImg.naturalWidth * 0.14;
-      const cropY = arenaImg.naturalHeight * 0.14;
-      const cropW = arenaImg.naturalWidth * 0.72;
-      const cropH = arenaImg.naturalHeight * 0.72;
-      ctx.drawImage(arenaImg, cropX, cropY, cropW, cropH, 0, 0, W, H);
+      ctx.drawImage(arenaImg, 0, 0, W, H);
     } else {
       ctx.fillStyle = '#fef3c7';
       ctx.fillRect(0, 0, W, H);
