@@ -15,6 +15,7 @@
     leaveBtn: document.getElementById('canguaLeaveBtn'),
     seatsGrid: document.getElementById('canguaSeatsGrid'),
     canvas: document.getElementById('canguaCanvas'),
+    miniDice: document.getElementById('canguaMiniDice'),
     turnText: document.getElementById('canguaTurnText'),
     addBotBtn: document.getElementById('canguaAddBotBtn'),
     readyBtn: document.getElementById('canguaReadyBtn'),
@@ -114,6 +115,8 @@
     table: null,
     activeAnim: null, // { seatIndex, pieceIndex, pathCoords, startMs, stepMs, isKick, victim }
     victimAnim: null, // { seatIndex, pieceIndex, pet, x, y, untilMs }
+    diceAnim: null, // { targetVal, startMs, rollDur, settleDur, lastSwapMs, displayVal }
+    lastDiceSig: '',
     rafId: 0,
   };
 
@@ -223,6 +226,9 @@
 
     const curSeat = tbl.seats[tbl.turnIndex];
     const isMyTurn = tbl.phase === 'playing' && mySeat && curSeat && mySeat.seatIndex === curSeat.seatIndex;
+    const isDiceRolling = Boolean(state.diceAnim && (performance.now() - state.diceAnim.startMs) < state.diceAnim.rollDur);
+
+    renderMiniDice(tbl.diceValue, isDiceRolling);
 
     if (el.turnText) {
       if (tbl.phase === 'waiting') {
@@ -230,8 +236,10 @@
       } else if (tbl.phase === 'finished') {
         const w = tbl.seats[tbl.winnerSeatIndex];
         el.turnText.textContent = w ? `🏆 ${w.playerName} (${w.pet?.name}) chiến thắng!` : '🏆 Ván đấu kết thúc!';
+      } else if (isDiceRolling && curSeat) {
+        el.turnText.textContent = `🎲 ${curSeat.playerName} đang tung xúc xắc...`;
       } else if (curSeat) {
-        const diceTxt = tbl.diceValue > 0 ? ` · 🎲 Ra ${tbl.diceValue}` : '';
+        const diceTxt = tbl.diceValue > 0 ? ` · Ra ${tbl.diceValue}` : '';
         el.turnText.textContent = isMyTurn
           ? (tbl.canRoll ? `⚡ Tới lượt bạn! Hãy đổ xúc xắc` : `👆 Chạm vào Pet phát sáng để đi${diceTxt}`)
           : `⏳ Lượt của ${curSeat.playerName}${diceTxt}`;
@@ -260,19 +268,94 @@
     renderChat(tbl.chatMessages);
   }
 
+  const DICE_PIPS = {
+    1: [4],
+    2: [2, 6],
+    3: [2, 4, 6],
+    4: [0, 2, 6, 8],
+    5: [0, 2, 4, 6, 8],
+    6: [0, 2, 3, 5, 6, 8],
+  };
+
+  function renderMiniDice(val, rolling) {
+    if (!el.miniDice) return;
+    const v = Number(val) || 0;
+    if (v < 1 || v > 6) {
+      el.miniDice.hidden = true;
+      el.miniDice.classList.remove('is-rolling');
+      return;
+    }
+    el.miniDice.hidden = false;
+    el.miniDice.classList.toggle('is-rolling', Boolean(rolling));
+    const shown = rolling ? (Math.floor(performance.now() / 80) % 6) + 1 : v;
+    const onSet = new Set(DICE_PIPS[shown] || []);
+    const isRed = shown === 1 || shown === 4;
+    let html = '';
+    for (let i = 0; i < 9; i++) {
+      html += `<span class="cangua-pip ${onSet.has(i) ? 'is-on' : ''} ${isRed ? 'is-red' : ''}"></span>`;
+    }
+    el.miniDice.innerHTML = html;
+  }
+
+  function drawDie3D(cx, cy, size, val, angle, alpha = 1) {
+    const pips = DICE_PIPS[val] || DICE_PIPS[1];
+    const half = size / 2;
+    const r = size * 0.2;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+
+    // Drop shadow
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.38)';
+    ctx.beginPath();
+    ctx.roundRect(-half + 4, -half + 7, size, size, r);
+    ctx.fill();
+
+    // 3D bevel base
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.roundRect(-half, -half + 3, size, size, r);
+    ctx.fill();
+
+    // Top white/cream face
+    ctx.fillStyle = '#fffdf7';
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = Math.max(1.5, size * 0.04);
+    ctx.beginPath();
+    ctx.roundRect(-half, -half, size, size, r);
+    ctx.fill();
+    ctx.stroke();
+
+    // Pip dots
+    const step = size * 0.26;
+    const pipR = val === 1 ? size * 0.12 : size * 0.085;
+    ctx.fillStyle = val === 1 || val === 4 ? '#dc2626' : '#0f172a';
+    for (const idx of pips) {
+      const col = (idx % 3) - 1;
+      const row = Math.floor(idx / 3) - 1;
+      ctx.beginPath();
+      ctx.arc(col * step, row * step, pipR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function drawPetSprite(pet, x, y, row, dirX, size, isHighlight = false, shakeX = 0) {
     const img = getSprite(pet?.spriteUrl);
     ctx.save();
     if (isHighlight) {
+      const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.08;
       ctx.beginPath();
-      ctx.arc(x, y, size * 0.56, 0, Math.PI * 2);
+      ctx.arc(x, y, size * 0.36 * pulse, 0, Math.PI * 2);
       ctx.strokeStyle = '#fde047';
       ctx.lineWidth = 3.5;
       ctx.stroke();
     }
+    // Bóng đổ đặt chính xác tại tâm hình tròn (x, y) nơi bàn chân Pet chạm đất
     ctx.beginPath();
-    ctx.ellipse(x + shakeX, y + size * 0.32, size * 0.36, size * 0.14, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.ellipse(x + shakeX, y + 3, size * 0.28, size * 0.11, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.36)';
     ctx.fill();
 
     if (img && img.complete && img.naturalWidth > 0) {
@@ -281,7 +364,8 @@
       const fw = img.naturalWidth / 4;
       const fh = img.naturalHeight / totalRows;
       const frame = Math.floor((performance.now() / 150)) % 4;
-      ctx.translate(x + shakeX, y - size * 0.08);
+      // Nâng tâm sprite lên so với (x, y) để chân Pet đứng khít vào bóng đổ ở tâm ô tròn
+      ctx.translate(x + shakeX, y - size * 0.32);
       if (dirX < 0) ctx.scale(-1, 1);
       ctx.drawImage(img, frame * fw, safeRow * fh, fw, fh, -size / 2, -size / 2, size, size);
     }
@@ -323,7 +407,7 @@
           const highlight = isMyMove && seat.seatIndex === mySeat.seatIndex && validIds.has(pc.id);
           const dirX = nx > 0.5 ? -1 : 1;
           const row = tbl.phase === 'finished' && tbl.winnerSeatIndex === seat.seatIndex ? 1 : 0;
-          drawPetSprite(seat.pet, px, py, row, dirX, 38, highlight);
+          drawPetSprite(seat.pet, px, py, row, dirX, 52, highlight);
         }
       }
 
@@ -337,10 +421,10 @@
             : (v.pet?.spriteRows || 6);
           const hitRow = rows >= 8 ? 7 : 2; // Hàng 8 (hit) hoặc hàng 3 (sad/khóc)
           const shake = Math.sin(now * 0.06) * 5;
-          drawPetSprite(v.pet, v.x * SIZE, v.y * SIZE, hitRow, 1, 42, false, shake);
-          ctx.font = '700 18px sans-serif';
+          drawPetSprite(v.pet, v.x * SIZE, v.y * SIZE, hitRow, 1, 56, false, shake);
+          ctx.font = '700 20px sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText('💥', v.x * SIZE, v.y * SIZE - 24);
+          ctx.fillText('💥', v.x * SIZE, v.y * SIZE - 40);
         } else {
           state.victimAnim = null;
         }
@@ -371,8 +455,47 @@
             : (seat?.pet?.spriteRows || 6);
           const atEnd = elapsed >= totalDur;
           const row = (atEnd && anim.isKick) ? (rows >= 8 ? 6 : 5) : 3; // Hàng 4 (walk), đá dùng hàng 7 (attack) hoặc 6 (angry)
-          drawPetSprite(seat?.pet, curX, curY, row, dirX, 42, false);
+          drawPetSprite(seat?.pet, curX, curY, row, dirX, 58, false);
         }
+      }
+
+      // 3D Dice roll animation in center of board -> settles to top-right corner
+      if (state.diceAnim) {
+        const da = state.diceAnim;
+        const elap = now - da.startMs;
+        if (elap < da.rollDur) {
+          if (now - da.lastSwapMs >= 75) {
+            da.lastSwapMs = now;
+            da.displayVal = ((da.displayVal || 1) + Math.floor(Math.random() * 5)) % 6 + 1;
+          }
+          const prog = elap / da.rollDur;
+          const bounce = Math.abs(Math.sin(prog * Math.PI * 3.5)) * 28;
+          const ang = Math.sin(prog * Math.PI * 6) * 0.45;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(SIZE / 2, SIZE / 2, 62, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+          ctx.fill();
+          ctx.restore();
+          drawDie3D(SIZE / 2, SIZE / 2 - bounce, 82, da.displayVal, ang, 1);
+          renderMiniDice(da.targetVal, true);
+        } else if (elap < da.rollDur + da.settleDur) {
+          const p = (elap - da.rollDur) / da.settleDur;
+          const ease = 1 - Math.pow(1 - p, 3);
+          const cx = SIZE / 2 + (SIZE - 44 - SIZE / 2) * ease;
+          const cy = SIZE / 2 + (44 - SIZE / 2) * ease;
+          const sz = 82 + (48 - 82) * ease;
+          drawDie3D(cx, cy, sz, da.targetVal, 0, 1);
+          if (p > 0.85 && !da.hudSynced) {
+            da.hudSynced = true;
+            renderTableUI();
+          }
+        } else {
+          state.diceAnim = null;
+          renderTableUI();
+        }
+      } else if (tbl.phase === 'playing' && tbl.diceValue > 0) {
+        drawDie3D(SIZE - 44, 44, 48, tbl.diceValue, 0, 0.96);
       }
     }
 
@@ -392,12 +515,12 @@
     const cy = ((evt.clientY - rect.top) / rect.height) * SIZE;
 
     let bestPiece = null;
-    let bestDist = 34;
+    let bestDist = 44;
     for (const mv of tbl.validMoves || []) {
       const pc = mySeat.pieces.find((p) => p.id === mv.pieceIndex);
       if (!pc) continue;
       const [nx, ny] = getPieceNormPos(mySeat, pc);
-      const d = Math.hypot(cx - nx * SIZE, cy - ny * SIZE);
+      const d = Math.hypot(cx - nx * SIZE, cy - (ny * SIZE - 14));
       if (d < bestDist) {
         bestDist = d;
         bestPiece = pc.id;
@@ -418,7 +541,25 @@
       if (!state.table) renderLobby();
     });
     sock.on('cangua:tableState', (tbl) => {
+      const prevSig = state.lastDiceSig;
       state.table = tbl;
+      if (tbl && tbl.phase === 'playing' && tbl.diceValue > 0 && tbl.canMove) {
+        const sig = `${tbl.turnIndex}_${tbl.diceValue}_${tbl.consecutiveSixes}_${(tbl.validMoves || []).length}`;
+        if (sig !== prevSig) {
+          state.lastDiceSig = sig;
+          state.diceAnim = {
+            targetVal: tbl.diceValue,
+            startMs: performance.now(),
+            rollDur: 900,
+            settleDur: 300,
+            lastSwapMs: 0,
+            displayVal: (tbl.diceValue % 6) + 1,
+            hudSynced: false,
+          };
+        }
+      } else if (!tbl || tbl.diceValue === 0) {
+        state.lastDiceSig = '';
+      }
       renderTableUI();
     });
     sock.on('cangua:chatMessage', (msg) => {
@@ -430,6 +571,18 @@
     });
     sock.on('cangua:action', (act) => {
       if (!act || !state.table) return;
+      if (act.type === 'no_move' || act.type === 'triple_six') {
+        state.diceAnim = {
+          targetVal: act.dice || 1,
+          startMs: performance.now(),
+          rollDur: 850,
+          settleDur: 280,
+          lastSwapMs: 0,
+          displayVal: ((act.dice || 1) % 6) + 1,
+          hudSynced: false,
+        };
+        return;
+      }
       if (act.type === 'move' || act.type === 'kick') {
         const path = [];
         const startOuter = START_INDEX[act.color];
