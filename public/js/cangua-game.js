@@ -241,7 +241,9 @@
       } else if (curSeat) {
         const diceTxt = tbl.diceValue > 0 ? ` · Ra ${tbl.diceValue}` : '';
         el.turnText.textContent = isMyTurn
-          ? (tbl.canRoll ? `⚡ Tới lượt bạn! Hãy đổ xúc xắc` : `👆 Chạm vào Pet phát sáng để đi${diceTxt}`)
+          ? (tbl.canRoll
+            ? '⚡ Tới lượt bạn! Hãy đổ xúc xắc'
+            : (tbl.canMove ? `👆 Chạm vào Pet phát sáng để đi${diceTxt}` : `🚫 Không có nước đi hợp lệ${diceTxt}`))
           : `⏳ Lượt của ${curSeat.playerName}${diceTxt}`;
       }
     }
@@ -669,9 +671,9 @@
           state.diceAnim = {
             targetVal: tbl.diceValue,
             startMs: performance.now(),
-            rollDur: 3000,
-            holdDur: 3000,
-            settleDur: 400,
+            rollDur: 1500,
+            holdDur: 2000,
+            settleDur: 350,
             lastSwapMs: 0,
             displayVal: (tbl.diceValue % 6) + 1,
             rollDoneSynced: false,
@@ -695,9 +697,9 @@
         state.diceAnim = {
           targetVal: act.dice || 1,
           startMs: performance.now(),
-          rollDur: 3000,
-          holdDur: 3000,
-          settleDur: 400,
+          rollDur: 1500,
+          holdDur: 2000,
+          settleDur: 350,
           lastSwapMs: 0,
           displayVal: ((act.dice || 1) % 6) + 1,
           rollDoneSynced: false,

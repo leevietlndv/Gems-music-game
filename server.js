@@ -12757,7 +12757,7 @@ function scheduleCanGuaTurn(table) {
   if (!seat || !seat.playerId) return;
 
   if (seat.isBot) {
-    table.turnTimer = setTimeout(() => runCanGuaBotTurn(table), 1200);
+    table.turnTimer = setTimeout(() => runCanGuaBotTurn(table), 700);
   } else {
     table.turnTimer = setTimeout(() => {
       if (table.phase !== 'playing') return;
@@ -12769,7 +12769,7 @@ function scheduleCanGuaTurn(table) {
         advanceCanGuaTurn(table);
         broadcastCanGuaTable(table);
       }
-    }, 32000);
+    }, 30000);
   }
 }
 
@@ -12782,7 +12782,7 @@ function runCanGuaBotTurn(table) {
     performCanGuaRoll(table, seat.seatIndex);
     if (table.phase === 'playing' && table.canMove && table.validMoves.length > 0) {
       clearTimeout(table.turnTimer);
-      // Chờ đủ 3s lăn + 3s giữ kết quả ở giữa + 0.5s đệm để người chơi theo dõi kịp
+      // Chờ 3.25s (1.5s lăn + giữ kết quả ở giữa) rồi Bot mới đi quân
       table.turnTimer = setTimeout(() => {
         if (table.phase !== 'playing') return;
         const ranked = [...table.validMoves].sort((a, b) => {
@@ -12790,7 +12790,7 @@ function runCanGuaBotTurn(table) {
           return score(b) - score(a);
         });
         performCanGuaMove(table, seat.seatIndex, ranked[0].pieceIndex);
-      }, 6500);
+      }, 3250);
     }
   }
 }
@@ -12811,7 +12811,7 @@ function performCanGuaRoll(table, seatIndex) {
           advanceCanGuaTurn(table);
           broadcastCanGuaTable(table);
         }
-      }, 6200);
+      }, 3100);
       return;
     }
   }
@@ -12823,7 +12823,9 @@ function performCanGuaRoll(table, seatIndex) {
     broadcastCanGuaTable(table);
     clearTimeout(table.turnTimer);
     table.turnTimer = setTimeout(() => {
-      if (table.phase !== 'playing' || table.turnIndex !== seatIndex) return;
+      if (table.phase === 'playing' || table.turnIndex !== seatIndex) {
+        if (table.phase !== 'playing' || table.turnIndex !== seatIndex) return;
+      }
       if (dice === 6) {
         table.canRoll = true;
         table.canMove = false;
@@ -12832,7 +12834,7 @@ function performCanGuaRoll(table, seatIndex) {
         advanceCanGuaTurn(table);
       }
       broadcastCanGuaTable(table);
-    }, 6200);
+    }, 3100);
     return;
   }
 
@@ -12968,6 +12970,53 @@ function performCanGuaMove(table, seatIndex, pieceIndex) {
   }
 }
 
+function surrenderAndLeaveCanGua(telegramId) {
+  const tid = String(telegramId);
+  for (const [tableId, table] of canguaTables.entries()) {
+    if (table.spectators.has(tid)) {
+      table.spectators.delete(tid);
+      broadcastCanGuaTable(table);
+      continue;
+    }
+    const seat = table.seats.find((s) => s.playerId === tid || s.disconnectedPlayerId === tid);
+    if (!seat) continue;
+
+    const wasCurrentTurn = table.phase === 'playing' && table.turnIndex === seat.seatIndex;
+    seat.playerId = null;
+    seat.playerName = null;
+    seat.isBot = false;
+    seat.ready = false;
+    seat.pieces = [];
+    delete seat.disconnectedPlayerId;
+    delete seat.disconnectedName;
+
+    const remainingActive = table.seats.filter((s) => s.playerId);
+    const remainingHumans = remainingActive.filter((s) => !s.isBot);
+
+    if (remainingHumans.length === 0) {
+      clearTimeout(table.turnTimer);
+      canguaTables.delete(tableId);
+      broadcastCanGuaLobby();
+      continue;
+    }
+
+    if (table.hostId === tid) {
+      table.hostId = remainingHumans[0].playerId;
+      table.hostName = remainingHumans[0].playerName;
+    }
+
+    if (table.phase === 'playing' && remainingActive.length === 1) {
+      finishCanGuaMatch(table, remainingActive[0].seatIndex).catch((err) => console.error('❌ surrender finishCanGuaMatch error:', err));
+      continue;
+    }
+
+    if (wasCurrentTurn) {
+      advanceCanGuaTurn(table);
+    }
+    broadcastCanGuaTable(table);
+  }
+}
+
 function removeUserFromCanGua(telegramId) {
   const tid = String(telegramId);
   const table = findCanGuaTableByUser(tid);
@@ -12979,12 +13028,16 @@ function removeUserFromCanGua(telegramId) {
     return;
   }
 
-  const seat = table.seats.find((s) => s.playerId === tid);
+  const seat = table.seats.find((s) => s.playerId === tid && !s.isBot);
   if (!seat) return;
 
   if (table.phase === 'playing') {
+    seat.disconnectedPlayerId = tid;
+    seat.disconnectedName = seat.playerName;
+    seat.playerId = `bot_dc_${table.id}_${seat.seatIndex}`;
     seat.isBot = true;
-    seat.playerName = `${seat.playerName} (Bot)`;
+    const baseName = String(seat.playerName || 'Người chơi').replace(/(\s*\(Bot\))+$/g, '').trim();
+    seat.playerName = `${baseName} (Bot)`;
     scheduleCanGuaTurn(table);
   } else {
     seat.playerId = null;
@@ -14358,7 +14411,24 @@ io.on('connection', (socket) => {
     socket.join(CANGUA_LOBBY_ROOM);
     socket.emit('cangua:lobby', buildCanGuaLobbyPayload());
     if (socket.telegramId) {
-      const cur = findCanGuaTableByUser(socket.telegramId);
+      const tid = String(socket.telegramId);
+      // Nếu người chơi vừa reconnect vào ván đang chơi mà ghế bị chuyển sang Bot tạm thời -> khôi phục quyền điều khiển
+      for (const tbl of canguaTables.values()) {
+        if (tbl.phase === 'playing') {
+          const dcSeat = tbl.seats.find((s) => s.disconnectedPlayerId === tid);
+          if (dcSeat) {
+            dcSeat.playerId = tid;
+            dcSeat.playerName = dcSeat.disconnectedName || String(dcSeat.playerName || '').replace(/(\s*\(Bot\))+$/g, '').trim();
+            dcSeat.isBot = false;
+            delete dcSeat.disconnectedPlayerId;
+            delete dcSeat.disconnectedName;
+            socket.join(getCanGuaTableRoom(tbl.id));
+            broadcastCanGuaTable(tbl);
+            return;
+          }
+        }
+      }
+      const cur = findCanGuaTableByUser(tid);
       if (cur) {
         socket.join(getCanGuaTableRoom(cur.id));
         socket.emit('cangua:tableState', buildCanGuaTablePayload(cur));
@@ -14445,7 +14515,7 @@ io.on('connection', (socket) => {
     if (!auth) return;
     const cur = findCanGuaTableByUser(auth.telegramId);
     if (cur) socket.leave(getCanGuaTableRoom(cur.id));
-    removeUserFromCanGua(auth.telegramId);
+    surrenderAndLeaveCanGua(auth.telegramId);
   });
 
   socket.on('cangua:addBot', () => {
