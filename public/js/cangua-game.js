@@ -30,6 +30,9 @@
   if (!el.view || !el.canvas) return;
   const ctx = el.canvas.getContext('2d');
   const SIZE = 640;
+  const DPR = Math.min(2, window.devicePixelRatio || 1);
+  el.canvas.width = SIZE * DPR;
+  el.canvas.height = SIZE * DPR;
 
   const boardImg = new Image();
   boardImg.src = '/img/cangua-board-pixel.webp?v=20261225a';
@@ -156,7 +159,7 @@
         <div class="cangua-table-card">
           <div>
             <div style="font-weight:700;font-size:13px;">🐎 Bàn #${escapeHtml(t.id)} · ${escapeHtml(t.hostName)}</div>
-            <div style="font-size:11.5px;color:#cbd5e1;">${modeLabel} · 💰 ${formatNumber(t.bet)} Xu · 👥 ${t.playerCount}/4 · 👁️ ${t.spectatorCount} · ${statusLabel}</div>
+            <div class="cangua-seat-sub">${modeLabel} · 💰 ${formatNumber(t.bet)} Xu · 👥 ${t.playerCount}/4 · 👁️ ${t.spectatorCount} · ${statusLabel}</div>
           </div>
           <div style="display:flex;gap:6px;">
             ${t.phase === 'waiting' && t.playerCount < 4 ? `<button type="button" class="bc-primary-btn" data-cg-join="${escapeHtml(t.id)}">Vào chơi</button>` : ''}
@@ -175,7 +178,7 @@
     }
     el.chatMessages.innerHTML = messages.map((m) => {
       const tag = m.isSpectator ? '👁️ ' : '';
-      return `<div><strong style="color:#fde047;">${tag}${escapeHtml(m.senderName)}:</strong> ${escapeHtml(m.text)}</div>`;
+      return `<div class="caro-chat-line"><span class="cangua-chat-sender">${tag}${escapeHtml(m.senderName)}:</span> ${escapeHtml(m.text)}</div>`;
     }).join('');
     el.chatMessages.scrollTop = el.chatMessages.scrollHeight;
   }
@@ -211,7 +214,7 @@
             ${dot}
             <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
               <div style="font-weight:700;">${pname}${rMark}</div>
-              <div style="font-size:10.5px;color:#94a3b8;">🐾 ${escapeHtml(s.pet?.name || '')}</div>
+              <div class="cangua-seat-sub">🐾 ${escapeHtml(s.pet?.name || '')}</div>
             </div>
           </div>
         `;
@@ -291,7 +294,9 @@
       return;
     }
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
     ctx.clearRect(0, 0, SIZE, SIZE);
     if (boardImg.complete && boardImg.naturalWidth > 0) {
       ctx.drawImage(boardImg, 0, 0, SIZE, SIZE);

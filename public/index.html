@@ -1261,36 +1261,48 @@
 
       <div id="canguaGameView" class="cangua-view" hidden>
         <style>
-          .cangua-view { display: flex; flex-direction: column; gap: 10px; }
+          .cangua-view[hidden],
+          #canguaLobbyView[hidden],
+          #canguaTableView[hidden] { display: none !important; }
+          .cangua-view,
+          #canguaLobbyView,
+          #canguaTableView { display: flex; flex-direction: column; gap: 10px; }
           .cangua-lobby-head, .cangua-table-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+          .cangua-create-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--bc-card-bg); border: 1px solid var(--bc-border); }
+          .cangua-create-bar select,
+          .cangua-create-bar input { background: var(--bc-card-bg) !important; color: inherit !important; border: 1px solid var(--bc-border) !important; border-radius: 8px; padding: 7px 10px; font-size: 12.5px; }
+          .cangua-create-bar .bc-primary-btn { flex: 0 0 auto !important; width: auto !important; padding: 8px 14px; }
           .cangua-table-list { display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto; }
-          .cangua-table-card { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 12px; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(255,255,255,0.14); }
-          .cangua-stage-wrap { position: relative; width: 100%; max-width: min(520px, 74vh); margin: 0 auto; border-radius: 14px; overflow: hidden; border: 2px solid rgba(250, 204, 21, 0.45); background: #1e293b; }
-          #canguaCanvas { display: block; width: 100%; height: auto; image-rendering: pixelated; cursor: pointer; touch-action: manipulation; }
-          .cangua-action-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 12px; background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(255,255,255,0.14); }
-          .cangua-seats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-          .cangua-seat-pill { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px; background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(255,255,255,0.15); font-size: 12px; }
-          .cangua-seat-pill.is-turn { border-color: #facc15; box-shadow: 0 0 0 1px rgba(250,204,21,0.5); }
-          .cangua-chat-box { display: flex; flex-direction: column; gap: 6px; background: rgba(15, 23, 42, 0.45); border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; padding: 8px 10px; }
-          .cangua-chat-msgs { max-height: 110px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
-          .cangua-chat-form { display: flex; gap: 6px; }
+          .cangua-table-card { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 12px; background: var(--bc-card-bg); border: 1px solid var(--bc-border); color: inherit; }
+          .cangua-table-card .bc-primary-btn,
+          .cangua-table-card .bc-mini-btn { flex: 0 0 auto !important; width: auto !important; padding: 6px 12px; }
+          .cangua-stage-wrap { position: relative; width: 100%; max-width: min(520px, 74vh); margin: 0 auto; border-radius: 12px; overflow: hidden; border: 1px solid var(--bc-border); background: var(--bc-card-bg); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14); }
+          #canguaCanvas { display: block; width: 100% !important; height: auto !important; border-radius: 0 !important; box-shadow: none !important; image-rendering: auto !important; cursor: pointer; touch-action: manipulation; }
+          .cangua-action-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 9px 12px; border-radius: 12px; background: var(--bc-card-bg); border: 1px solid var(--bc-border); color: inherit; }
+          .cangua-action-bar .bc-primary-btn,
+          .cangua-action-bar .bc-mini-btn { flex: 0 0 auto !important; width: auto !important; padding: 7px 14px; }
+          .cangua-turn-text { font-size: 13px; font-weight: 700; color: inherit; }
+          .cangua-seats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+          .cangua-seat-pill { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 10px; background: var(--bc-card-bg); border: 1px solid var(--bc-border); font-size: 12px; color: inherit; }
+          .cangua-seat-pill.is-turn { border-color: var(--bc-accent); background: var(--bc-accent-soft); box-shadow: 0 0 0 1px var(--bc-accent); }
+          .cangua-seat-sub { font-size: 11px; opacity: 0.78; }
+          .cangua-spectators-row { font-size: 12px; opacity: 0.85; padding: 2px 4px; }
+          .cangua-chat-sender { color: var(--bc-accent); font-weight: 700; }
         </style>
 
         <div id="canguaLobbyView">
           <div class="cangua-lobby-head">
             <span class="bc-section-label">🐎 Sảnh Cờ Cá Ngựa Pet</span>
           </div>
-          <div class="cangua-table-card" style="margin-top:8px;">
-            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%;">
-              <select id="canguaCreateModeSelect" class="bc-loan-input" style="flex:1;min-width:130px;padding:6px 8px;">
-                <option value="classic">🏆 Chuẩn (4 quân về chuồng)</option>
-                <option value="fast">⚡ Đấu nhanh (2 quân)</option>
-              </select>
-              <input id="canguaCreateBetInput" class="bc-loan-input" type="number" min="0" max="2000" step="50" value="100" style="width:110px;padding:6px 8px;" placeholder="Cược Xu" />
-              <button id="canguaCreateSubmitBtn" type="button" class="bc-primary-btn">+ Tạo bàn</button>
-            </div>
+          <div class="cangua-create-bar">
+            <select id="canguaCreateModeSelect" style="flex:1;min-width:150px;">
+              <option value="classic">🏆 Chuẩn (4 quân về chuồng)</option>
+              <option value="fast">⚡ Đấu nhanh (2 quân)</option>
+            </select>
+            <input id="canguaCreateBetInput" type="number" min="0" max="2000" step="50" value="100" style="width:105px;" placeholder="Cược Xu" />
+            <button id="canguaCreateSubmitBtn" type="button" class="bc-primary-btn">+ Tạo bàn</button>
           </div>
-          <div id="canguaTableList" class="cangua-table-list" style="margin-top:8px;">
+          <div id="canguaTableList" class="cangua-table-list">
             <div class="bc-muted">Chưa có bàn nào đang mở. Hãy tạo bàn đầu tiên!</div>
           </div>
         </div>
@@ -1299,17 +1311,17 @@
           <div class="cangua-table-head">
             <span id="canguaTableBadge" class="bc-round-pill">🐎 Bàn #1</span>
             <span id="canguaPotBadge" class="bc-phase-pill">💰 Quỹ: 0 Xu</span>
-            <button id="canguaLeaveBtn" type="button" class="bc-mini-btn">🚪 Rời bàn</button>
+            <button id="canguaLeaveBtn" type="button" class="bc-mini-btn bc-leave-btn">🚪 Rời bàn</button>
           </div>
 
           <div id="canguaSeatsGrid" class="cangua-seats-grid"></div>
 
           <div class="cangua-stage-wrap">
-            <canvas id="canguaCanvas" width="640" height="640" aria-label="Bàn cờ Cá Ngựa Pet Pixel"></canvas>
+            <canvas id="canguaCanvas" width="640" height="640" aria-label="Bàn cờ Cá Ngựa Pet"></canvas>
           </div>
 
           <div class="cangua-action-bar">
-            <div id="canguaTurnText" style="font-size:12.5px;font-weight:700;color:#fde047;">Đang chờ người chơi...</div>
+            <div id="canguaTurnText" class="cangua-turn-text">Đang chờ người chơi...</div>
             <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
               <button id="canguaAddBotBtn" type="button" class="bc-mini-btn" hidden>🤖 +Bot</button>
               <button id="canguaReadyBtn" type="button" class="bc-mini-btn" hidden>✓ Sẵn sàng</button>
@@ -1318,15 +1330,15 @@
             </div>
           </div>
 
-          <div id="canguaSpectatorsRow" style="font-size:11.5px;color:#cbd5e1;" hidden>👁️ Khán giả: <span id="canguaSpectatorsText"></span></div>
+          <div id="canguaSpectatorsRow" class="cangua-spectators-row" hidden>👁️ Khán giả: <span id="canguaSpectatorsText"></span></div>
 
-          <div class="cangua-chat-box">
-            <div id="canguaChatMessages" class="cangua-chat-msgs">
+          <div class="caro-chat-box">
+            <div id="canguaChatMessages" class="caro-chat-messages">
               <div class="bc-muted">Chưa có tin nhắn nào trong bàn.</div>
             </div>
-            <form id="canguaChatForm" class="cangua-chat-form">
-              <input id="canguaChatInput" class="bc-loan-input" type="text" maxlength="160" placeholder="Nhắn tin cổ vũ trong bàn..." style="flex:1;padding:6px 10px;" />
-              <button id="canguaChatSendBtn" type="submit" class="bc-primary-btn">Gửi</button>
+            <form id="canguaChatForm" class="caro-chat-input-row">
+              <input id="canguaChatInput" class="bc-loan-input caro-chat-input" type="text" maxlength="160" placeholder="Nhắn tin cổ vũ trong bàn..." />
+              <button id="canguaChatSendBtn" type="submit" class="bc-primary-btn caro-chat-send-btn">Gửi</button>
             </form>
           </div>
         </div>
