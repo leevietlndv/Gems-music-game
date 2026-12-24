@@ -36,7 +36,7 @@
   el.canvas.height = SIZE * DPR;
 
   const boardImg = new Image();
-  boardImg.src = '/img/cangua-board-pixel.webp?v=20261225a';
+  boardImg.src = '/img/cangua-board-pixel.webp?v=20261225b';
 
   const spriteCache = new Map();
   function getSprite(url) {
@@ -49,30 +49,30 @@
     return spriteCache.get(url);
   }
 
-  // Exact 56-tile outer ring coordinates (normalized 0..1) matching cangua-board-pixel.webp
-  // Quadrant 0: Blue arrow (0.553, 0.068) -> counter-clockwise to Red top-left
+  // Exact 56-tile CLOCKWISE outer ring coordinates (normalized 0..1) matching cangua-board-pixel.webp
+  // Quadrant 0: Blue arrow → (0.553, 0.068) -> clockwise to Green ↓
   const Q0 = [
     [0.553, 0.068],
-    [0.445, 0.068],
-    [0.396, 0.072],
-    [0.396, 0.132],
-    [0.396, 0.190],
-    [0.396, 0.248],
-    [0.396, 0.306],
-    [0.396, 0.364],
-    [0.356, 0.398],
-    [0.302, 0.398],
-    [0.248, 0.398],
-    [0.194, 0.398],
-    [0.140, 0.398],
-    [0.088, 0.402],
+    [0.604, 0.072],
+    [0.604, 0.132],
+    [0.604, 0.190],
+    [0.604, 0.248],
+    [0.604, 0.306],
+    [0.604, 0.364],
+    [0.646, 0.398],
+    [0.700, 0.398],
+    [0.754, 0.398],
+    [0.808, 0.398],
+    [0.862, 0.398],
+    [0.916, 0.402],
+    [0.932, 0.455],
   ];
-  function rotCCW([x, y]) {
-    return [y, 1 - x];
+  function rotCW([x, y]) {
+    return [1 - y, x];
   }
-  const Q1 = Q0.map(rotCCW); // Red (14..27)
-  const Q2 = Q1.map(rotCCW); // Yellow (28..41)
-  const Q3 = Q2.map(rotCCW); // Green (42..55)
+  const Q1 = Q0.map(rotCW); // Green (14..27)
+  const Q2 = Q1.map(rotCW); // Yellow (28..41)
+  const Q3 = Q2.map(rotCW); // Red (42..55)
   const OUTER_RING = [...Q0, ...Q1, ...Q2, ...Q3];
 
   const BLUE_HOME = [
@@ -83,14 +83,14 @@
     [0.500, 0.334],
     [0.500, 0.388],
   ];
-  const RED_HOME = BLUE_HOME.map(rotCCW);
-  const YELLOW_HOME = RED_HOME.map(rotCCW);
-  const GREEN_HOME = YELLOW_HOME.map(rotCCW);
+  const GREEN_HOME = BLUE_HOME.map(rotCW);
+  const YELLOW_HOME = GREEN_HOME.map(rotCW);
+  const RED_HOME = YELLOW_HOME.map(rotCW);
   const HOME_LANES = {
     blue: BLUE_HOME,
-    red: RED_HOME,
-    yellow: YELLOW_HOME,
     green: GREEN_HOME,
+    yellow: YELLOW_HOME,
+    red: RED_HOME,
   };
 
   const YARD_SLOTS = {
@@ -106,7 +106,7 @@
     yellow: '#eab308',
     green: '#22c55e',
   };
-  const START_INDEX = { blue: 0, red: 14, yellow: 28, green: 42 };
+  const START_INDEX = { blue: 0, green: 14, yellow: 28, red: 42 };
 
   const state = {
     isTabActive: false,
@@ -341,6 +341,33 @@
     ctx.restore();
   }
 
+  function drawTargetMarker(x, y, colorHex, isKick = false, now = performance.now()) {
+    const pulse = 1 + Math.sin(now * 0.01) * 0.14;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.beginPath();
+    ctx.arc(0, 0, 15 * pulse, 0, Math.PI * 2);
+    ctx.fillStyle = isKick ? 'rgba(239, 68, 68, 0.25)' : 'rgba(255, 255, 255, 0.22)';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = isKick ? '#ef4444' : colorHex;
+    ctx.setLineDash([5, 4]);
+    ctx.lineDashOffset = -(now * 0.025);
+    ctx.stroke();
+
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = isKick ? '#ef4444' : colorHex;
+    ctx.fill();
+    if (isKick) {
+      ctx.font = '700 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚔️', 0, -14);
+    }
+    ctx.restore();
+  }
+
   function drawPetSprite(pet, x, y, row, dirX, size, isHighlight = false, shakeX = 0) {
     const img = getSprite(pet?.spriteUrl);
     ctx.save();
@@ -372,6 +399,65 @@
     ctx.restore();
   }
 
+  const BUTTERFLIES = [
+    { cx: 0.28, cy: 0.14, color: '#fbbf24', phase: 0.2 },
+    { cx: 0.72, cy: 0.26, color: '#38bdf8', phase: 1.9 },
+    { cx: 0.27, cy: 0.85, color: '#f472b6', phase: 3.4 },
+    { cx: 0.73, cy: 0.73, color: '#a78bfa', phase: 5.1 },
+  ];
+
+  function drawAmbientNatureFX(now) {
+    const t = now / 1000;
+    ctx.save();
+    // Hiệu ứng thác nước & dòng chảy nhẹ ở suối Đông Bắc và thác Tây Nam
+    for (let i = 0; i < 6; i++) {
+      const p1 = ((t * 0.65 + i * 0.17) % 1);
+      ctx.fillStyle = `rgba(224, 242, 254, ${(0.55 * (1 - p1)).toFixed(2)})`;
+      const wx1 = (0.675 + Math.sin(i * 1.9) * 0.014) * SIZE;
+      const wy1 = (0.06 + p1 * 0.11) * SIZE;
+      ctx.beginPath();
+      ctx.ellipse(wx1, wy1, 3.2, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const p2 = ((t * 0.55 + i * 0.19) % 1);
+      ctx.fillStyle = `rgba(224, 242, 254, ${(0.5 * (1 - p2)).toFixed(2)})`;
+      const wx2 = (0.18 + Math.sin(i * 2.1) * 0.012) * SIZE;
+      const wy2 = (0.62 + p2 * 0.08) * SIZE;
+      ctx.beginPath();
+      ctx.ellipse(wx2, wy2, 3, 1.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Sóng nhẹ dọc bờ suối & bãi biển
+    for (let i = 0; i < 3; i++) {
+      const wProg = ((t * 0.4 + i * 0.33) % 1);
+      ctx.strokeStyle = `rgba(255, 255, 255, ${(0.35 * (1 - wProg)).toFixed(2)})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(0.68 * SIZE, (0.20 + i * 0.06) * SIZE, 6 + wProg * 9, 0, Math.PI);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc((0.06 + i * 0.06) * SIZE, (0.86 + i * 0.03) * SIZE, 7 + wProg * 11, -Math.PI * 0.7, Math.PI * 0.15);
+      ctx.stroke();
+    }
+
+    // Bướm nhỏ bay nhẹ quanh vườn hoa 4 góc
+    for (const bf of BUTTERFLIES) {
+      const bx = (bf.cx + Math.sin(t * 1.1 + bf.phase) * 0.035) * SIZE;
+      const by = (bf.cy + Math.cos(t * 1.4 + bf.phase) * 0.025) * SIZE;
+      const wing = 2.2 + Math.abs(Math.sin(t * 11 + bf.phase)) * 3.8;
+      ctx.fillStyle = bf.color;
+      ctx.beginPath();
+      ctx.ellipse(bx - wing * 0.65, by, wing, 3.2, -0.35, 0, Math.PI * 2);
+      ctx.ellipse(bx + wing * 0.65, by, wing, 3.2, 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(bx - 0.8, by - 2.5, 1.6, 5);
+    }
+    ctx.restore();
+  }
+
   function drawBoard(now) {
     if (!state.isTabActive) {
       state.rafId = 0;
@@ -385,6 +471,7 @@
     if (boardImg.complete && boardImg.naturalWidth > 0) {
       ctx.drawImage(boardImg, 0, 0, SIZE, SIZE);
     }
+    drawAmbientNatureFX(now);
 
     const tbl = state.table;
     if (tbl) {
@@ -392,6 +479,26 @@
       const mySeat = tbl.seats.find((s) => String(s.playerId || '') === myId);
       const isMyMove = tbl.phase === 'playing' && mySeat && tbl.turnIndex === mySeat.seatIndex && tbl.canMove;
       const validIds = new Set((tbl.validMoves || []).map((m) => m.pieceIndex));
+
+      // Đánh dấu trước các ô đích hợp lệ khi tới lượt bạn (sau khi xúc xắc lăn xong)
+      const diceRollingNow = Boolean(state.diceAnim && (now - state.diceAnim.startMs) < state.diceAnim.rollDur);
+      if (isMyMove && !diceRollingNow) {
+        for (const mv of tbl.validMoves || []) {
+          const destNorm = mv.targetState === 'ring'
+            ? OUTER_RING[mv.targetOuter]
+            : HOME_LANES[mySeat.color][Math.max(0, Math.min(5, mv.targetHomeSlot))];
+          if (destNorm) {
+            drawTargetMarker(destNorm[0] * SIZE, destNorm[1] * SIZE, COLOR_HEX[mySeat.color], mv.kind === 'kick', now);
+          }
+        }
+      }
+
+      // Đánh dấu trước ô đích cuối cùng của người đang di chuyển (bạn hoặc đối thủ) trước khi Pet tới nơi
+      if (state.activeAnim && state.activeAnim.pathCoords.length >= 2) {
+        const dest = state.activeAnim.pathCoords[state.activeAnim.pathCoords.length - 1];
+        const moveSeat = tbl.seats[state.activeAnim.seatIndex];
+        drawTargetMarker(dest[0] * SIZE, dest[1] * SIZE, COLOR_HEX[moveSeat?.color || 'blue'], state.activeAnim.isKick, now);
+      }
 
       // Draw all pieces
       for (const seat of tbl.seats) {
@@ -459,37 +566,49 @@
         }
       }
 
-      // 3D Dice roll animation in center of board -> settles to top-right corner
+      // 3D Dice roll animation (3s roll + 3s hold in center + 0.4s settle to top-right corner)
       if (state.diceAnim) {
         const da = state.diceAnim;
         const elap = now - da.startMs;
+        const holdEnd = da.rollDur + (da.holdDur || 3000);
         if (elap < da.rollDur) {
-          if (now - da.lastSwapMs >= 75) {
+          if (now - da.lastSwapMs >= 85) {
             da.lastSwapMs = now;
             da.displayVal = ((da.displayVal || 1) + Math.floor(Math.random() * 5)) % 6 + 1;
           }
           const prog = elap / da.rollDur;
-          const bounce = Math.abs(Math.sin(prog * Math.PI * 3.5)) * 28;
-          const ang = Math.sin(prog * Math.PI * 6) * 0.45;
+          const bounce = Math.abs(Math.sin(prog * Math.PI * 7.5)) * 26;
+          const ang = Math.sin(prog * Math.PI * 12) * 0.42;
           ctx.save();
           ctx.beginPath();
-          ctx.arc(SIZE / 2, SIZE / 2, 62, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+          ctx.arc(SIZE / 2, SIZE / 2, 66, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
           ctx.fill();
           ctx.restore();
-          drawDie3D(SIZE / 2, SIZE / 2 - bounce, 82, da.displayVal, ang, 1);
+          drawDie3D(SIZE / 2, SIZE / 2 - bounce, 86, da.displayVal, ang, 1);
           renderMiniDice(da.targetVal, true);
-        } else if (elap < da.rollDur + da.settleDur) {
-          const p = (elap - da.rollDur) / da.settleDur;
+        } else if (elap < holdEnd) {
+          if (!da.rollDoneSynced) {
+            da.rollDoneSynced = true;
+            renderTableUI();
+          }
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(SIZE / 2, SIZE / 2, 64, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+          ctx.fill();
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.restore();
+          drawDie3D(SIZE / 2, SIZE / 2, 86, da.targetVal, 0, 1);
+        } else if (elap < holdEnd + da.settleDur) {
+          const p = (elap - holdEnd) / da.settleDur;
           const ease = 1 - Math.pow(1 - p, 3);
           const cx = SIZE / 2 + (SIZE - 44 - SIZE / 2) * ease;
           const cy = SIZE / 2 + (44 - SIZE / 2) * ease;
-          const sz = 82 + (48 - 82) * ease;
+          const sz = 86 + (48 - 86) * ease;
           drawDie3D(cx, cy, sz, da.targetVal, 0, 1);
-          if (p > 0.85 && !da.hudSynced) {
-            da.hudSynced = true;
-            renderTableUI();
-          }
         } else {
           state.diceAnim = null;
           renderTableUI();
@@ -550,11 +669,12 @@
           state.diceAnim = {
             targetVal: tbl.diceValue,
             startMs: performance.now(),
-            rollDur: 900,
-            settleDur: 300,
+            rollDur: 3000,
+            holdDur: 3000,
+            settleDur: 400,
             lastSwapMs: 0,
             displayVal: (tbl.diceValue % 6) + 1,
-            hudSynced: false,
+            rollDoneSynced: false,
           };
         }
       } else if (!tbl || tbl.diceValue === 0) {
@@ -575,11 +695,12 @@
         state.diceAnim = {
           targetVal: act.dice || 1,
           startMs: performance.now(),
-          rollDur: 850,
-          settleDur: 280,
+          rollDur: 3000,
+          holdDur: 3000,
+          settleDur: 400,
           lastSwapMs: 0,
           displayVal: ((act.dice || 1) % 6) + 1,
-          hudSynced: false,
+          rollDoneSynced: false,
         };
         return;
       }

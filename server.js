@@ -12511,11 +12511,13 @@ const CANGUA_COLOR_LABELS = {
   yellow: 'Nhà Vàng',
   green: 'Nhà Xanh Lá',
 };
+// Clockwise start indices on 56-tile outer ring matching cangua-board-pixel.webp:
+// Blue (Top →) = 0, Green (Right ↓) = 14, Yellow (Bottom ←) = 28, Red (Left ↑) = 42
 const CANGUA_START_INDEX = {
   blue: 0,
-  red: 14,
+  green: 14,
   yellow: 28,
-  green: 42,
+  red: 42,
 };
 
 const canguaTables = new Map();
@@ -12755,7 +12757,7 @@ function scheduleCanGuaTurn(table) {
   if (!seat || !seat.playerId) return;
 
   if (seat.isBot) {
-    table.turnTimer = setTimeout(() => runCanGuaBotTurn(table), 850);
+    table.turnTimer = setTimeout(() => runCanGuaBotTurn(table), 1200);
   } else {
     table.turnTimer = setTimeout(() => {
       if (table.phase !== 'playing') return;
@@ -12767,7 +12769,7 @@ function scheduleCanGuaTurn(table) {
         advanceCanGuaTurn(table);
         broadcastCanGuaTable(table);
       }
-    }, 25000);
+    }, 32000);
   }
 }
 
@@ -12780,6 +12782,7 @@ function runCanGuaBotTurn(table) {
     performCanGuaRoll(table, seat.seatIndex);
     if (table.phase === 'playing' && table.canMove && table.validMoves.length > 0) {
       clearTimeout(table.turnTimer);
+      // Chờ đủ 3s lăn + 3s giữ kết quả ở giữa + 0.5s đệm để người chơi theo dõi kịp
       table.turnTimer = setTimeout(() => {
         if (table.phase !== 'playing') return;
         const ranked = [...table.validMoves].sort((a, b) => {
@@ -12787,7 +12790,7 @@ function runCanGuaBotTurn(table) {
           return score(b) - score(a);
         });
         performCanGuaMove(table, seat.seatIndex, ranked[0].pieceIndex);
-      }, 750);
+      }, 6500);
     }
   }
 }
@@ -12801,8 +12804,14 @@ function performCanGuaRoll(table, seatIndex) {
     table.consecutiveSixes += 1;
     if (table.consecutiveSixes >= 3) {
       io.to(getCanGuaTableRoom(table.id)).emit('cangua:action', { type: 'triple_six', seatIndex, dice });
-      advanceCanGuaTurn(table);
       broadcastCanGuaTable(table);
+      clearTimeout(table.turnTimer);
+      table.turnTimer = setTimeout(() => {
+        if (table.phase === 'playing' && table.turnIndex === seatIndex) {
+          advanceCanGuaTurn(table);
+          broadcastCanGuaTable(table);
+        }
+      }, 6200);
       return;
     }
   }
@@ -12811,20 +12820,19 @@ function performCanGuaRoll(table, seatIndex) {
   table.validMoves = moves;
   if (!moves.length) {
     io.to(getCanGuaTableRoom(table.id)).emit('cangua:action', { type: 'no_move', seatIndex, dice });
-    if (dice === 6) {
-      table.canRoll = true;
-      table.canMove = false;
-      scheduleCanGuaTurn(table);
+    broadcastCanGuaTable(table);
+    clearTimeout(table.turnTimer);
+    table.turnTimer = setTimeout(() => {
+      if (table.phase !== 'playing' || table.turnIndex !== seatIndex) return;
+      if (dice === 6) {
+        table.canRoll = true;
+        table.canMove = false;
+        scheduleCanGuaTurn(table);
+      } else {
+        advanceCanGuaTurn(table);
+      }
       broadcastCanGuaTable(table);
-    } else {
-      setTimeout(() => {
-        if (table.phase === 'playing' && table.turnIndex === seatIndex) {
-          advanceCanGuaTurn(table);
-          broadcastCanGuaTable(table);
-        }
-      }, 650);
-      broadcastCanGuaTable(table);
-    }
+    }, 6200);
     return;
   }
 
