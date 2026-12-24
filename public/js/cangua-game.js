@@ -1,0 +1,525 @@
+(() => {
+  'use strict';
+
+  const el = {
+    view: document.getElementById('canguaGameView'),
+    tab: document.getElementById('bcTabCaNgua'),
+    lobbyView: document.getElementById('canguaLobbyView'),
+    tableView: document.getElementById('canguaTableView'),
+    modeSelect: document.getElementById('canguaCreateModeSelect'),
+    betInput: document.getElementById('canguaCreateBetInput'),
+    createBtn: document.getElementById('canguaCreateSubmitBtn'),
+    tableList: document.getElementById('canguaTableList'),
+    tableBadge: document.getElementById('canguaTableBadge'),
+    potBadge: document.getElementById('canguaPotBadge'),
+    leaveBtn: document.getElementById('canguaLeaveBtn'),
+    seatsGrid: document.getElementById('canguaSeatsGrid'),
+    canvas: document.getElementById('canguaCanvas'),
+    turnText: document.getElementById('canguaTurnText'),
+    addBotBtn: document.getElementById('canguaAddBotBtn'),
+    readyBtn: document.getElementById('canguaReadyBtn'),
+    startBtn: document.getElementById('canguaStartBtn'),
+    rollBtn: document.getElementById('canguaRollBtn'),
+    spectatorsRow: document.getElementById('canguaSpectatorsRow'),
+    spectatorsText: document.getElementById('canguaSpectatorsText'),
+    chatMessages: document.getElementById('canguaChatMessages'),
+    chatForm: document.getElementById('canguaChatForm'),
+    chatInput: document.getElementById('canguaChatInput'),
+  };
+
+  if (!el.view || !el.canvas) return;
+  const ctx = el.canvas.getContext('2d');
+  const SIZE = 640;
+
+  const boardImg = new Image();
+  boardImg.src = '/img/cangua-board-pixel.webp?v=20261225a';
+
+  const spriteCache = new Map();
+  function getSprite(url) {
+    if (!url) return null;
+    if (!spriteCache.has(url)) {
+      const img = new Image();
+      img.src = url;
+      spriteCache.set(url, img);
+    }
+    return spriteCache.get(url);
+  }
+
+  // Exact 56-tile outer ring coordinates (normalized 0..1) matching cangua-board-pixel.webp
+  // Quadrant 0: Blue arrow (0.553, 0.068) -> counter-clockwise to Red top-left
+  const Q0 = [
+    [0.553, 0.068],
+    [0.445, 0.068],
+    [0.396, 0.072],
+    [0.396, 0.132],
+    [0.396, 0.190],
+    [0.396, 0.248],
+    [0.396, 0.306],
+    [0.396, 0.364],
+    [0.356, 0.398],
+    [0.302, 0.398],
+    [0.248, 0.398],
+    [0.194, 0.398],
+    [0.140, 0.398],
+    [0.088, 0.402],
+  ];
+  function rotCCW([x, y]) {
+    return [y, 1 - x];
+  }
+  const Q1 = Q0.map(rotCCW); // Red (14..27)
+  const Q2 = Q1.map(rotCCW); // Yellow (28..41)
+  const Q3 = Q2.map(rotCCW); // Green (42..55)
+  const OUTER_RING = [...Q0, ...Q1, ...Q2, ...Q3];
+
+  const BLUE_HOME = [
+    [0.500, 0.118],
+    [0.500, 0.172],
+    [0.500, 0.226],
+    [0.500, 0.280],
+    [0.500, 0.334],
+    [0.500, 0.388],
+  ];
+  const RED_HOME = BLUE_HOME.map(rotCCW);
+  const YELLOW_HOME = RED_HOME.map(rotCCW);
+  const GREEN_HOME = YELLOW_HOME.map(rotCCW);
+  const HOME_LANES = {
+    blue: BLUE_HOME,
+    red: RED_HOME,
+    yellow: YELLOW_HOME,
+    green: GREEN_HOME,
+  };
+
+  const YARD_SLOTS = {
+    red: [[0.165, 0.175], [0.235, 0.175], [0.165, 0.245], [0.235, 0.245]],
+    blue: [[0.765, 0.175], [0.835, 0.175], [0.765, 0.245], [0.835, 0.245]],
+    yellow: [[0.175, 0.745], [0.245, 0.745], [0.175, 0.815], [0.245, 0.815]],
+    green: [[0.745, 0.755], [0.815, 0.755], [0.745, 0.825], [0.815, 0.825]],
+  };
+
+  const COLOR_HEX = {
+    red: '#ef4444',
+    blue: '#3b82f6',
+    yellow: '#eab308',
+    green: '#22c55e',
+  };
+  const START_INDEX = { blue: 0, red: 14, yellow: 28, green: 42 };
+
+  const state = {
+    isTabActive: false,
+    boundSocket: null,
+    lobby: [],
+    table: null,
+    activeAnim: null, // { seatIndex, pieceIndex, pathCoords, startMs, stepMs, isKick, victim }
+    victimAnim: null, // { seatIndex, pieceIndex, pet, x, y, untilMs }
+    rafId: 0,
+  };
+
+  function bridge() {
+    return window.GemsGameBridge || null;
+  }
+
+  function escapeHtml(text) {
+    return String(text ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatNumber(n) {
+    const val = Number(n);
+    return Number.isFinite(val) ? val.toLocaleString('vi-VN') : '0';
+  }
+
+  function getPieceNormPos(seat, pc) {
+    if (pc.state === 'yard') {
+      return YARD_SLOTS[seat.color][pc.id % 4];
+    }
+    if (pc.state === 'ring') {
+      const idx = (START_INDEX[seat.color] + pc.steps) % 56;
+      return OUTER_RING[idx];
+    }
+    return HOME_LANES[seat.color][Math.max(0, Math.min(5, pc.homeSlot))];
+  }
+
+  function renderLobby() {
+    if (!el.tableList) return;
+    if (!state.lobby.length) {
+      el.tableList.innerHTML = '<div class="bc-muted">Chưa có bàn nào đang mở. Hãy tạo bàn đầu tiên!</div>';
+      return;
+    }
+    el.tableList.innerHTML = state.lobby.map((t) => {
+      const modeLabel = t.mode === 'fast' ? '⚡ 2 quân' : '🏆 4 quân';
+      const statusLabel = t.phase === 'waiting' ? 'Đang chờ' : t.phase === 'playing' ? 'Đang đấu' : 'Kết thúc';
+      return `
+        <div class="cangua-table-card">
+          <div>
+            <div style="font-weight:700;font-size:13px;">🐎 Bàn #${escapeHtml(t.id)} · ${escapeHtml(t.hostName)}</div>
+            <div style="font-size:11.5px;color:#cbd5e1;">${modeLabel} · 💰 ${formatNumber(t.bet)} Xu · 👥 ${t.playerCount}/4 · 👁️ ${t.spectatorCount} · ${statusLabel}</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            ${t.phase === 'waiting' && t.playerCount < 4 ? `<button type="button" class="bc-primary-btn" data-cg-join="${escapeHtml(t.id)}">Vào chơi</button>` : ''}
+            <button type="button" class="bc-mini-btn" data-cg-watch="${escapeHtml(t.id)}">👁️ Xem</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderChat(messages) {
+    if (!el.chatMessages) return;
+    if (!Array.isArray(messages) || !messages.length) {
+      el.chatMessages.innerHTML = '<div class="bc-muted">Chưa có tin nhắn nào trong bàn.</div>';
+      return;
+    }
+    el.chatMessages.innerHTML = messages.map((m) => {
+      const tag = m.isSpectator ? '👁️ ' : '';
+      return `<div><strong style="color:#fde047;">${tag}${escapeHtml(m.senderName)}:</strong> ${escapeHtml(m.text)}</div>`;
+    }).join('');
+    el.chatMessages.scrollTop = el.chatMessages.scrollHeight;
+  }
+
+  function renderTableUI() {
+    const tbl = state.table;
+    if (el.lobbyView) el.lobbyView.hidden = Boolean(tbl);
+    if (el.tableView) el.tableView.hidden = !tbl;
+    if (!tbl) {
+      renderLobby();
+      return;
+    }
+
+    const myId = String(bridge()?.getTelegramId?.() || '');
+    const mySeat = tbl.seats.find((s) => String(s.playerId || '') === myId);
+    const isHost = String(tbl.hostId || '') === myId;
+    const activeCount = tbl.seats.filter((s) => s.playerId).length;
+
+    if (el.tableBadge) {
+      const modeTxt = tbl.mode === 'fast' ? '2 quân' : '4 quân';
+      el.tableBadge.textContent = `🐎 Bàn #${tbl.id} (${modeTxt})`;
+    }
+    if (el.potBadge) el.potBadge.textContent = `💰 Quỹ: ${formatNumber(tbl.pot)} Xu`;
+
+    if (el.seatsGrid) {
+      el.seatsGrid.innerHTML = tbl.seats.map((s) => {
+        const isTurn = tbl.phase === 'playing' && tbl.turnIndex === s.seatIndex;
+        const dot = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${COLOR_HEX[s.color]};flex-shrink:0;"></span>`;
+        const pname = s.playerId ? escapeHtml(s.playerName) : '<span style="opacity:.55;">Trống</span>';
+        const rMark = tbl.phase === 'waiting' && s.playerId ? (s.ready ? ' ✅' : ' ⏳') : '';
+        return `
+          <div class="cangua-seat-pill ${isTurn ? 'is-turn' : ''}">
+            ${dot}
+            <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              <div style="font-weight:700;">${pname}${rMark}</div>
+              <div style="font-size:10.5px;color:#94a3b8;">🐾 ${escapeHtml(s.pet?.name || '')}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    const curSeat = tbl.seats[tbl.turnIndex];
+    const isMyTurn = tbl.phase === 'playing' && mySeat && curSeat && mySeat.seatIndex === curSeat.seatIndex;
+
+    if (el.turnText) {
+      if (tbl.phase === 'waiting') {
+        el.turnText.textContent = `Đang chờ (${activeCount}/4 nhà · Cược ${formatNumber(tbl.bet)} Xu)`;
+      } else if (tbl.phase === 'finished') {
+        const w = tbl.seats[tbl.winnerSeatIndex];
+        el.turnText.textContent = w ? `🏆 ${w.playerName} (${w.pet?.name}) chiến thắng!` : '🏆 Ván đấu kết thúc!';
+      } else if (curSeat) {
+        const diceTxt = tbl.diceValue > 0 ? ` · 🎲 Ra ${tbl.diceValue}` : '';
+        el.turnText.textContent = isMyTurn
+          ? (tbl.canRoll ? `⚡ Tới lượt bạn! Hãy đổ xúc xắc` : `👆 Chạm vào Pet phát sáng để đi${diceTxt}`)
+          : `⏳ Lượt của ${curSeat.playerName}${diceTxt}`;
+      }
+    }
+
+    if (el.addBotBtn) el.addBotBtn.hidden = !(tbl.phase === 'waiting' && isHost && activeCount < 4);
+    if (el.readyBtn) {
+      el.readyBtn.hidden = !(tbl.phase === 'waiting' && mySeat && !isHost);
+      el.readyBtn.textContent = mySeat?.ready ? '✓ Đã sẵn sàng' : '✓ Sẵn sàng';
+    }
+    if (el.startBtn) {
+      el.startBtn.hidden = !(tbl.phase === 'waiting' && isHost);
+      el.startBtn.disabled = activeCount < 2;
+    }
+    if (el.rollBtn) {
+      el.rollBtn.hidden = !(isMyTurn && tbl.canRoll);
+    }
+
+    if (el.spectatorsRow && el.spectatorsText) {
+      const specs = tbl.spectators || [];
+      el.spectatorsRow.hidden = specs.length === 0;
+      el.spectatorsText.textContent = specs.map((sp) => sp.name).join(', ');
+    }
+
+    renderChat(tbl.chatMessages);
+  }
+
+  function drawPetSprite(pet, x, y, row, dirX, size, isHighlight = false, shakeX = 0) {
+    const img = getSprite(pet?.spriteUrl);
+    ctx.save();
+    if (isHighlight) {
+      ctx.beginPath();
+      ctx.arc(x, y, size * 0.56, 0, Math.PI * 2);
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.ellipse(x + shakeX, y + size * 0.32, size * 0.36, size * 0.14, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.34)';
+    ctx.fill();
+
+    if (img && img.complete && img.naturalWidth > 0) {
+      const totalRows = Math.round((img.naturalHeight / img.naturalWidth) * 4) || Number(pet.spriteRows) || 6;
+      const safeRow = Math.min(totalRows - 1, Math.max(0, row));
+      const fw = img.naturalWidth / 4;
+      const fh = img.naturalHeight / totalRows;
+      const frame = Math.floor((performance.now() / 150)) % 4;
+      ctx.translate(x + shakeX, y - size * 0.08);
+      if (dirX < 0) ctx.scale(-1, 1);
+      ctx.drawImage(img, frame * fw, safeRow * fh, fw, fh, -size / 2, -size / 2, size, size);
+    }
+    ctx.restore();
+  }
+
+  function drawBoard(now) {
+    if (!state.isTabActive) {
+      state.rafId = 0;
+      return;
+    }
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, SIZE, SIZE);
+    if (boardImg.complete && boardImg.naturalWidth > 0) {
+      ctx.drawImage(boardImg, 0, 0, SIZE, SIZE);
+    }
+
+    const tbl = state.table;
+    if (tbl) {
+      const myId = String(bridge()?.getTelegramId?.() || '');
+      const mySeat = tbl.seats.find((s) => String(s.playerId || '') === myId);
+      const isMyMove = tbl.phase === 'playing' && mySeat && tbl.turnIndex === mySeat.seatIndex && tbl.canMove;
+      const validIds = new Set((tbl.validMoves || []).map((m) => m.pieceIndex));
+
+      // Draw all pieces
+      for (const seat of tbl.seats) {
+        if (!seat.playerId) continue;
+        for (const pc of seat.pieces || []) {
+          // Skip piece currently animated in activeAnim
+          if (state.activeAnim && state.activeAnim.seatIndex === seat.seatIndex && state.activeAnim.pieceIndex === pc.id) {
+            continue;
+          }
+          const [nx, ny] = getPieceNormPos(seat, pc);
+          const px = nx * SIZE;
+          const py = ny * SIZE;
+          const highlight = isMyMove && seat.seatIndex === mySeat.seatIndex && validIds.has(pc.id);
+          const dirX = nx > 0.5 ? -1 : 1;
+          const row = tbl.phase === 'finished' && tbl.winnerSeatIndex === seat.seatIndex ? 1 : 0;
+          drawPetSprite(seat.pet, px, py, row, dirX, 38, highlight);
+        }
+      }
+
+      // Victim hit/cry animation
+      if (state.victimAnim) {
+        if (now < state.victimAnim.untilMs) {
+          const v = state.victimAnim;
+          const img = getSprite(v.pet?.spriteUrl);
+          const rows = (img && img.complete && img.naturalWidth > 0)
+            ? Math.round((img.naturalHeight / img.naturalWidth) * 4)
+            : (v.pet?.spriteRows || 6);
+          const hitRow = rows >= 8 ? 7 : 2; // Hàng 8 (hit) hoặc hàng 3 (sad/khóc)
+          const shake = Math.sin(now * 0.06) * 5;
+          drawPetSprite(v.pet, v.x * SIZE, v.y * SIZE, hitRow, 1, 42, false, shake);
+          ctx.font = '700 18px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('💥', v.x * SIZE, v.y * SIZE - 24);
+        } else {
+          state.victimAnim = null;
+        }
+      }
+
+      // Active moving/attacking piece animation
+      if (state.activeAnim) {
+        const anim = state.activeAnim;
+        const elapsed = now - anim.startMs;
+        const totalDur = Math.max(1, anim.pathCoords.length - 1) * anim.stepMs;
+        if (elapsed >= totalDur + (anim.isKick ? 450 : 0)) {
+          state.activeAnim = null;
+        } else {
+          const idxFloat = Math.min(anim.pathCoords.length - 1, elapsed / anim.stepMs);
+          const i0 = Math.floor(idxFloat);
+          const i1 = Math.min(anim.pathCoords.length - 1, i0 + 1);
+          const frac = idxFloat - i0;
+          const [x0, y0] = anim.pathCoords[i0];
+          const [x1, y1] = anim.pathCoords[i1];
+          const curX = (x0 + (x1 - x0) * frac) * SIZE;
+          const curY = (y0 + (y1 - y0) * frac) * SIZE;
+          const dirX = (x1 - x0) >= 0 ? 1 : -1;
+
+          const seat = tbl.seats[anim.seatIndex];
+          const img = getSprite(seat?.pet?.spriteUrl);
+          const rows = (img && img.complete && img.naturalWidth > 0)
+            ? Math.round((img.naturalHeight / img.naturalWidth) * 4)
+            : (seat?.pet?.spriteRows || 6);
+          const atEnd = elapsed >= totalDur;
+          const row = (atEnd && anim.isKick) ? (rows >= 8 ? 6 : 5) : 3; // Hàng 4 (walk), đá dùng hàng 7 (attack) hoặc 6 (angry)
+          drawPetSprite(seat?.pet, curX, curY, row, dirX, 42, false);
+        }
+      }
+    }
+
+    ctx.restore();
+    state.rafId = requestAnimationFrame(drawBoard);
+  }
+
+  function handleCanvasClick(evt) {
+    const tbl = state.table;
+    if (!tbl || tbl.phase !== 'playing' || !tbl.canMove) return;
+    const myId = String(bridge()?.getTelegramId?.() || '');
+    const mySeat = tbl.seats.find((s) => String(s.playerId || '') === myId);
+    if (!mySeat || tbl.turnIndex !== mySeat.seatIndex) return;
+
+    const rect = el.canvas.getBoundingClientRect();
+    const cx = ((evt.clientX - rect.left) / rect.width) * SIZE;
+    const cy = ((evt.clientY - rect.top) / rect.height) * SIZE;
+
+    let bestPiece = null;
+    let bestDist = 34;
+    for (const mv of tbl.validMoves || []) {
+      const pc = mySeat.pieces.find((p) => p.id === mv.pieceIndex);
+      if (!pc) continue;
+      const [nx, ny] = getPieceNormPos(mySeat, pc);
+      const d = Math.hypot(cx - nx * SIZE, cy - ny * SIZE);
+      if (d < bestDist) {
+        bestDist = d;
+        bestPiece = pc.id;
+      }
+    }
+    if (bestPiece !== null) {
+      state.boundSocket?.emit('cangua:move', { pieceIndex: bestPiece });
+    }
+  }
+
+  function bindSocket() {
+    const sock = bridge()?.getSocket?.();
+    if (!sock || state.boundSocket === sock) return;
+    state.boundSocket = sock;
+
+    sock.on('cangua:lobby', (list) => {
+      state.lobby = Array.isArray(list) ? list : [];
+      if (!state.table) renderLobby();
+    });
+    sock.on('cangua:tableState', (tbl) => {
+      state.table = tbl;
+      renderTableUI();
+    });
+    sock.on('cangua:chatMessage', (msg) => {
+      if (!state.table || !msg) return;
+      state.table.chatMessages = state.table.chatMessages || [];
+      state.table.chatMessages.push(msg);
+      if (state.table.chatMessages.length > 40) state.table.chatMessages.shift();
+      renderChat(state.table.chatMessages);
+    });
+    sock.on('cangua:action', (act) => {
+      if (!act || !state.table) return;
+      if (act.type === 'move' || act.type === 'kick') {
+        const path = [];
+        const startOuter = START_INDEX[act.color];
+        if (act.fromSteps < 0 && act.targetState === 'ring') {
+          path.push(YARD_SLOTS[act.color][act.pieceIndex % 4]);
+          path.push(OUTER_RING[startOuter]);
+        } else if (act.fromSteps >= 0 && act.targetState === 'ring') {
+          for (let st = act.fromSteps; st <= act.targetSteps; st++) {
+            path.push(OUTER_RING[(startOuter + st) % 56]);
+          }
+        } else if (act.targetState === 'home') {
+          if (act.fromSteps >= 0 && act.fromSteps < 56) {
+            path.push(OUTER_RING[(startOuter + act.fromSteps) % 56]);
+            for (let sl = 0; sl <= act.targetHomeSlot; sl++) {
+              path.push(HOME_LANES[act.color][sl]);
+            }
+          } else {
+            path.push(HOME_LANES[act.color][Math.max(0, act.fromHomeSlot)]);
+            path.push(HOME_LANES[act.color][act.targetHomeSlot]);
+          }
+        }
+        if (path.length >= 2) {
+          state.activeAnim = {
+            seatIndex: act.seatIndex,
+            pieceIndex: act.pieceIndex,
+            pathCoords: path,
+            startMs: performance.now(),
+            stepMs: 135,
+            isKick: act.type === 'kick',
+          };
+        }
+        if (act.type === 'kick' && act.victim) {
+          const [vx, vy] = OUTER_RING[act.victim.outerTile];
+          state.victimAnim = {
+            seatIndex: act.victim.seatIndex,
+            pieceIndex: act.victim.pieceIndex,
+            pet: act.victim.pet,
+            x: vx,
+            y: vy,
+            untilMs: performance.now() + 750,
+          };
+        }
+      }
+    });
+  }
+
+  // UI Events
+  el.createBtn?.addEventListener('click', () => {
+    bindSocket();
+    state.boundSocket?.emit('cangua:createTable', {
+      mode: el.modeSelect?.value || 'classic',
+      bet: Number(el.betInput?.value) || 0,
+    });
+  });
+  el.tableList?.addEventListener('click', (evt) => {
+    const joinBtn = evt.target.closest('[data-cg-join]');
+    const watchBtn = evt.target.closest('[data-cg-watch]');
+    bindSocket();
+    if (joinBtn) {
+      state.boundSocket?.emit('cangua:joinTable', { tableId: joinBtn.dataset.cgJoin });
+    } else if (watchBtn) {
+      state.boundSocket?.emit('cangua:spectate', { tableId: watchBtn.dataset.cgWatch });
+    }
+  });
+  el.leaveBtn?.addEventListener('click', () => {
+    state.boundSocket?.emit('cangua:leave');
+    state.table = null;
+    renderTableUI();
+  });
+  el.addBotBtn?.addEventListener('click', () => state.boundSocket?.emit('cangua:addBot'));
+  el.readyBtn?.addEventListener('click', () => state.boundSocket?.emit('cangua:ready'));
+  el.startBtn?.addEventListener('click', () => state.boundSocket?.emit('cangua:start'));
+  el.rollBtn?.addEventListener('click', () => state.boundSocket?.emit('cangua:roll'));
+  el.canvas?.addEventListener('click', handleCanvasClick);
+  el.chatForm?.addEventListener('submit', (evt) => {
+    evt.preventDefault();
+    const txt = (el.chatInput?.value || '').trim();
+    if (!txt) return;
+    state.boundSocket?.emit('cangua:chat', { text: txt });
+    el.chatInput.value = '';
+  });
+
+  // Listen to tab switching (caro-game.js toggles hidden on #canguaGameView)
+  const observer = new MutationObserver(() => {
+    const active = !el.view.hidden;
+    if (active === state.isTabActive) return;
+    state.isTabActive = active;
+    if (active) {
+      bindSocket();
+      state.boundSocket?.emit('cangua:joinLobby');
+      if (!state.rafId) state.rafId = requestAnimationFrame(drawBoard);
+    } else if (state.rafId) {
+      cancelAnimationFrame(state.rafId);
+      state.rafId = 0;
+    }
+  });
+  observer.observe(el.view, { attributes: true, attributeFilter: ['hidden'] });
+})();

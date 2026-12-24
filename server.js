@@ -7791,6 +7791,26 @@ const PET_CATALOG = [
     spriteRows: 6,
   },
   {
+    id: 'cho_rach',
+    name: 'Chó Rách',
+    species: 'dog',
+    description: 'Chú chó đường phố lanh lợi, máu chiến và cực kỳ trung thành cùng bạn chinh chiến mọi bàn cờ.',
+    price: 4500,
+    rarity: 'rare',
+    spriteUrl: '/img/pets/cho-rach.webp',
+    spriteRows: 8,
+  },
+  {
+    id: 'husky_dubai',
+    name: 'Husky Dubai',
+    species: 'dog',
+    description: 'Đại gia Husky phong cách Dubai siêu ngầu, vừa sang chảnh vừa tung đòn cực gắt.',
+    price: 6000,
+    rarity: 'epic',
+    spriteUrl: '/img/pets/husky-dubai.webp',
+    spriteRows: 8,
+  },
+  {
     id: 'crocodile',
     name: 'Cá Sấu Đầm Lầy',
     species: 'crocodile',
@@ -7836,7 +7856,7 @@ const PET_FOOD_CATALOG = [
     price: 150,
     combo5Price: 600,
     expGain: 20,
-    description: 'Xương thịt nướng giòn rụm giàu dinh dưỡng. Chỉ dành cho các bé Chó (Corgi Chibi).',
+    description: 'Xương thịt nướng giòn rụm giàu dinh dưỡng. Chỉ dành cho các bé Chó (Corgi Chibi, Chó Rách, Husky Dubai).',
   },
   {
     id: 'food_monkey',
@@ -12481,6 +12501,505 @@ async function finishBumperMatch() {
   }, 5500);
 }
 
+// ==================== CỜ CÁ NGỰA PET (LUDO PET MULTIPLAYER) ====================
+const CANGUA_LOBBY_ROOM = 'cangua:lobby';
+const CANGUA_RING_LEN = 56;
+const CANGUA_COLORS = ['red', 'blue', 'yellow', 'green'];
+const CANGUA_COLOR_LABELS = {
+  red: 'Nhà Đỏ',
+  blue: 'Nhà Xanh Dương',
+  yellow: 'Nhà Vàng',
+  green: 'Nhà Xanh Lá',
+};
+const CANGUA_START_INDEX = {
+  blue: 0,
+  red: 14,
+  yellow: 28,
+  green: 42,
+};
+
+const canguaTables = new Map();
+let canguaNextTableSeq = 1;
+
+function pick4RandomPets() {
+  const poolPets = [...PET_CATALOG];
+  for (let i = poolPets.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [poolPets[i], poolPets[j]] = [poolPets[j], poolPets[i]];
+  }
+  return poolPets.slice(0, 4).map((p) => ({
+    id: p.id,
+    name: p.name,
+    spriteUrl: p.spriteUrl,
+    spriteRows: p.spriteRows || 6,
+  }));
+}
+
+function getCanGuaTableRoom(tableId) {
+  return `cangua:table:${tableId}`;
+}
+
+function createCanGuaSeat(seatIndex, color, pet) {
+  return {
+    seatIndex,
+    color,
+    colorLabel: CANGUA_COLOR_LABELS[color],
+    pet,
+    playerId: null,
+    playerName: null,
+    isBot: false,
+    ready: false,
+    pieces: [],
+  };
+}
+
+function initCanGuaPieces(seat, mode) {
+  const count = mode === 'fast' ? 2 : 4;
+  seat.pieces = Array.from({ length: count }, (_, idx) => ({
+    id: idx,
+    state: 'yard',
+    steps: -1,
+    homeSlot: -1,
+  }));
+}
+
+function getOuterTileIndex(color, steps) {
+  if (steps < 0 || steps >= CANGUA_RING_LEN) return -1;
+  return (CANGUA_START_INDEX[color] + steps) % CANGUA_RING_LEN;
+}
+
+function isSeatFinished(seat, mode) {
+  const targetCount = mode === 'fast' ? 2 : 4;
+  const requiredTop = mode === 'fast' ? [4, 5] : [2, 3, 4, 5];
+  if (!seat.pieces.length) return false;
+  const slots = seat.pieces.filter((pc) => pc.state === 'home').map((pc) => pc.homeSlot);
+  if (slots.length < targetCount) return false;
+  return requiredTop.every((req) => slots.includes(req));
+}
+
+function computeValidCanGuaMoves(table, seatIndex, dice) {
+  const seat = table.seats[seatIndex];
+  if (!seat || !seat.playerId) return [];
+  const moves = [];
+  const startOuter = CANGUA_START_INDEX[seat.color];
+
+  const findAtOuter = (outerIdx) => {
+    for (const s of table.seats) {
+      if (!s.playerId) continue;
+      for (const pc of s.pieces) {
+        if (pc.state === 'ring' && getOuterTileIndex(s.color, pc.steps) === outerIdx) {
+          return { seatIndex: s.seatIndex, pieceIndex: pc.id, color: s.color };
+        }
+      }
+    }
+    return null;
+  };
+
+  for (const pc of seat.pieces) {
+    if (pc.state === 'yard') {
+      if (dice === 1 || dice === 6) {
+        const occ = findAtOuter(startOuter);
+        if (!occ || occ.seatIndex !== seatIndex) {
+          moves.push({
+            pieceIndex: pc.id,
+            kind: occ ? 'kick' : 'deploy',
+            targetState: 'ring',
+            targetSteps: 0,
+            targetOuter: startOuter,
+            victim: occ || null,
+          });
+        }
+      }
+      continue;
+    }
+
+    if (pc.state === 'ring') {
+      const nextSteps = pc.steps + dice;
+      if (nextSteps < CANGUA_RING_LEN) {
+        let blocked = false;
+        for (let st = pc.steps + 1; st < nextSteps; st++) {
+          if (findAtOuter(getOuterTileIndex(seat.color, st))) {
+            blocked = true;
+            break;
+          }
+        }
+        if (blocked) continue;
+        const targetOuter = getOuterTileIndex(seat.color, nextSteps);
+        const occ = findAtOuter(targetOuter);
+        if (occ && occ.seatIndex === seatIndex) continue;
+        moves.push({
+          pieceIndex: pc.id,
+          kind: occ ? 'kick' : 'walk',
+          targetState: 'ring',
+          targetSteps: nextSteps,
+          targetOuter,
+          victim: occ || null,
+        });
+      } else if (pc.steps === CANGUA_RING_LEN - 1) {
+        const targetSlot = dice - 1;
+        let blocked = false;
+        for (let sl = 0; sl <= targetSlot; sl++) {
+          if (seat.pieces.some((other) => other.state === 'home' && other.homeSlot === sl)) {
+            blocked = true;
+            break;
+          }
+        }
+        if (!blocked) {
+          moves.push({
+            pieceIndex: pc.id,
+            kind: 'enter_home',
+            targetState: 'home',
+            targetHomeSlot: targetSlot,
+          });
+        }
+      }
+      continue;
+    }
+
+    if (pc.state === 'home') {
+      const nextSlot = pc.homeSlot + 1;
+      if (nextSlot <= 5 && !seat.pieces.some((other) => other.state === 'home' && other.homeSlot === nextSlot)) {
+        moves.push({
+          pieceIndex: pc.id,
+          kind: 'advance_home',
+          targetState: 'home',
+          targetHomeSlot: nextSlot,
+        });
+      }
+    }
+  }
+  return moves;
+}
+
+function buildCanGuaLobbyPayload() {
+  return Array.from(canguaTables.values()).map((t) => ({
+    id: t.id,
+    hostName: t.hostName,
+    bet: t.bet,
+    mode: t.mode,
+    phase: t.phase,
+    playerCount: t.seats.filter((s) => s.playerId).length,
+    spectatorCount: t.spectators.size,
+  }));
+}
+
+function buildCanGuaTablePayload(table) {
+  return {
+    id: table.id,
+    hostId: table.hostId,
+    hostName: table.hostName,
+    bet: table.bet,
+    mode: table.mode,
+    phase: table.phase,
+    pot: table.pot,
+    turnIndex: table.turnIndex,
+    diceValue: table.diceValue,
+    canRoll: table.canRoll,
+    canMove: table.canMove,
+    consecutiveSixes: table.consecutiveSixes,
+    validMoves: table.validMoves || [],
+    winnerSeatIndex: table.winnerSeatIndex,
+    seats: table.seats.map((s) => ({
+      seatIndex: s.seatIndex,
+      color: s.color,
+      colorLabel: s.colorLabel,
+      pet: s.pet,
+      playerId: s.playerId,
+      playerName: s.playerName,
+      isBot: s.isBot,
+      ready: s.ready,
+      pieces: s.pieces,
+    })),
+    spectators: Array.from(table.spectators.values()),
+    chatMessages: table.chatMessages,
+  };
+}
+
+function broadcastCanGuaLobby() {
+  io.to(CANGUA_LOBBY_ROOM).emit('cangua:lobby', buildCanGuaLobbyPayload());
+}
+
+function broadcastCanGuaTable(table) {
+  io.to(getCanGuaTableRoom(table.id)).emit('cangua:tableState', buildCanGuaTablePayload(table));
+  broadcastCanGuaLobby();
+}
+
+function findCanGuaTableByUser(telegramId) {
+  const tid = String(telegramId);
+  for (const t of canguaTables.values()) {
+    if (t.seats.some((s) => s.playerId === tid) || t.spectators.has(tid)) return t;
+  }
+  return null;
+}
+
+function advanceCanGuaTurn(table) {
+  for (let offset = 1; offset <= 4; offset++) {
+    const idx = (table.turnIndex + offset) % 4;
+    if (table.seats[idx].playerId) {
+      table.turnIndex = idx;
+      break;
+    }
+  }
+  table.diceValue = 0;
+  table.consecutiveSixes = 0;
+  table.canRoll = true;
+  table.canMove = false;
+  table.validMoves = [];
+  scheduleCanGuaTurn(table);
+}
+
+function scheduleCanGuaTurn(table) {
+  clearTimeout(table.turnTimer);
+  if (table.phase !== 'playing') return;
+  const seat = table.seats[table.turnIndex];
+  if (!seat || !seat.playerId) return;
+
+  if (seat.isBot) {
+    table.turnTimer = setTimeout(() => runCanGuaBotTurn(table), 850);
+  } else {
+    table.turnTimer = setTimeout(() => {
+      if (table.phase !== 'playing') return;
+      if (table.canRoll) {
+        performCanGuaRoll(table, seat.seatIndex);
+      } else if (table.canMove && table.validMoves.length > 0) {
+        performCanGuaMove(table, seat.seatIndex, table.validMoves[0].pieceIndex);
+      } else {
+        advanceCanGuaTurn(table);
+        broadcastCanGuaTable(table);
+      }
+    }, 25000);
+  }
+}
+
+function runCanGuaBotTurn(table) {
+  if (table.phase !== 'playing') return;
+  const seat = table.seats[table.turnIndex];
+  if (!seat || !seat.isBot) return;
+
+  if (table.canRoll) {
+    performCanGuaRoll(table, seat.seatIndex);
+    if (table.phase === 'playing' && table.canMove && table.validMoves.length > 0) {
+      clearTimeout(table.turnTimer);
+      table.turnTimer = setTimeout(() => {
+        if (table.phase !== 'playing') return;
+        const ranked = [...table.validMoves].sort((a, b) => {
+          const score = (m) => (m.kind === 'kick' ? 100 : m.kind === 'enter_home' ? 80 : m.kind === 'advance_home' ? 60 : m.kind === 'deploy' ? 50 : (m.targetSteps || 0));
+          return score(b) - score(a);
+        });
+        performCanGuaMove(table, seat.seatIndex, ranked[0].pieceIndex);
+      }, 750);
+    }
+  }
+}
+
+function performCanGuaRoll(table, seatIndex) {
+  if (table.phase !== 'playing' || table.turnIndex !== seatIndex || !table.canRoll) return;
+  const dice = Math.floor(Math.random() * 6) + 1;
+  table.diceValue = dice;
+  table.canRoll = false;
+  if (dice === 6) {
+    table.consecutiveSixes += 1;
+    if (table.consecutiveSixes >= 3) {
+      io.to(getCanGuaTableRoom(table.id)).emit('cangua:action', { type: 'triple_six', seatIndex, dice });
+      advanceCanGuaTurn(table);
+      broadcastCanGuaTable(table);
+      return;
+    }
+  }
+
+  const moves = computeValidCanGuaMoves(table, seatIndex, dice);
+  table.validMoves = moves;
+  if (!moves.length) {
+    io.to(getCanGuaTableRoom(table.id)).emit('cangua:action', { type: 'no_move', seatIndex, dice });
+    if (dice === 6) {
+      table.canRoll = true;
+      table.canMove = false;
+      scheduleCanGuaTurn(table);
+      broadcastCanGuaTable(table);
+    } else {
+      setTimeout(() => {
+        if (table.phase === 'playing' && table.turnIndex === seatIndex) {
+          advanceCanGuaTurn(table);
+          broadcastCanGuaTable(table);
+        }
+      }, 650);
+      broadcastCanGuaTable(table);
+    }
+    return;
+  }
+
+  table.canMove = true;
+  scheduleCanGuaTurn(table);
+  broadcastCanGuaTable(table);
+}
+
+async function finishCanGuaMatch(table, winnerSeatIndex) {
+  clearTimeout(table.turnTimer);
+  table.phase = 'finished';
+  table.winnerSeatIndex = winnerSeatIndex;
+  table.canRoll = false;
+  table.canMove = false;
+  table.validMoves = [];
+
+  const winner = table.seats[winnerSeatIndex];
+  const pot = table.pot;
+  if (pot > 0 && winner && winner.playerId && !winner.isBot) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await ensureGameWallet(winner.playerId, client);
+      const upd = await client.query(
+        'UPDATE baucua_wallets SET balance = balance + $2, matches_won = matches_won + 1, updated_at = NOW() WHERE telegram_id = $1 RETURNING balance, matches_won',
+        [winner.playerId, pot]
+      );
+      await client.query('COMMIT');
+      if (upd.rows.length) {
+        io.to(`myplaylist:${winner.playerId}`).emit('baucua:wallet', {
+          telegramId: winner.playerId,
+          balance: Number(upd.rows[0].balance),
+          matchesWon: Number(upd.rows[0].matches_won || 0),
+        });
+      }
+    } catch (err) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      console.error('❌ finishCanGuaMatch payout error:', err);
+    } finally {
+      client.release();
+    }
+  }
+
+  broadcastCanGuaTable(table);
+
+  setTimeout(() => {
+    if (!canguaTables.has(table.id)) return;
+    table.phase = 'waiting';
+    table.pot = 0;
+    table.winnerSeatIndex = null;
+    table.diceValue = 0;
+    table.validMoves = [];
+    for (const s of table.seats) {
+      s.ready = s.isBot;
+      s.pieces = [];
+    }
+    broadcastCanGuaTable(table);
+  }, 5500);
+}
+
+function performCanGuaMove(table, seatIndex, pieceIndex) {
+  if (table.phase !== 'playing' || table.turnIndex !== seatIndex || !table.canMove) return;
+  const move = (table.validMoves || []).find((m) => m.pieceIndex === pieceIndex);
+  if (!move) return;
+
+  const seat = table.seats[seatIndex];
+  const piece = seat.pieces.find((pc) => pc.id === pieceIndex);
+  if (!piece) return;
+
+  const fromOuter = piece.state === 'ring' ? getOuterTileIndex(seat.color, piece.steps) : -1;
+  const fromSteps = piece.steps;
+  const fromHomeSlot = piece.homeSlot;
+
+  let victimInfo = null;
+  if (move.victim) {
+    const vSeat = table.seats[move.victim.seatIndex];
+    const vPiece = vSeat?.pieces.find((pc) => pc.id === move.victim.pieceIndex);
+    if (vPiece) {
+      vPiece.state = 'yard';
+      vPiece.steps = -1;
+      vPiece.homeSlot = -1;
+      victimInfo = {
+        seatIndex: vSeat.seatIndex,
+        pieceIndex: vPiece.id,
+        pet: vSeat.pet,
+        outerTile: move.targetOuter,
+      };
+    }
+  }
+
+  if (move.targetState === 'ring') {
+    piece.state = 'ring';
+    piece.steps = move.targetSteps;
+    piece.homeSlot = -1;
+  } else if (move.targetState === 'home') {
+    piece.state = 'home';
+    piece.steps = CANGUA_RING_LEN;
+    piece.homeSlot = move.targetHomeSlot;
+  }
+
+  io.to(getCanGuaTableRoom(table.id)).emit('cangua:action', {
+    type: move.kind === 'kick' ? 'kick' : 'move',
+    seatIndex,
+    color: seat.color,
+    pet: seat.pet,
+    pieceIndex,
+    fromOuter,
+    fromSteps,
+    fromHomeSlot,
+    targetState: piece.state,
+    targetSteps: piece.steps,
+    targetOuter: piece.state === 'ring' ? getOuterTileIndex(seat.color, piece.steps) : -1,
+    targetHomeSlot: piece.homeSlot,
+    dice: table.diceValue,
+    victim: victimInfo,
+  });
+
+  if (isSeatFinished(seat, table.mode)) {
+    finishCanGuaMatch(table, seatIndex).catch((err) => console.error('❌ finishCanGuaMatch error:', err));
+    return;
+  }
+
+  const bonusTurn = table.diceValue === 6 || move.kind === 'kick';
+  if (bonusTurn) {
+    table.canRoll = true;
+    table.canMove = false;
+    table.validMoves = [];
+    scheduleCanGuaTurn(table);
+    broadcastCanGuaTable(table);
+  } else {
+    advanceCanGuaTurn(table);
+    broadcastCanGuaTable(table);
+  }
+}
+
+function removeUserFromCanGua(telegramId) {
+  const tid = String(telegramId);
+  const table = findCanGuaTableByUser(tid);
+  if (!table) return;
+
+  if (table.spectators.has(tid)) {
+    table.spectators.delete(tid);
+    broadcastCanGuaTable(table);
+    return;
+  }
+
+  const seat = table.seats.find((s) => s.playerId === tid);
+  if (!seat) return;
+
+  if (table.phase === 'playing') {
+    seat.isBot = true;
+    seat.playerName = `${seat.playerName} (Bot)`;
+    scheduleCanGuaTurn(table);
+  } else {
+    seat.playerId = null;
+    seat.playerName = null;
+    seat.isBot = false;
+    seat.ready = false;
+    seat.pieces = [];
+    if (table.hostId === tid) {
+      const nextHuman = table.seats.find((s) => s.playerId && !s.isBot);
+      if (nextHuman) {
+        table.hostId = nextHuman.playerId;
+        table.hostName = nextHuman.playerName;
+      } else {
+        clearTimeout(table.turnTimer);
+        canguaTables.delete(table.id);
+        broadcastCanGuaLobby();
+        return;
+      }
+    }
+  }
+  broadcastCanGuaTable(table);
+}
+
 io.on('connection', (socket) => {
   console.log(`🔌 Socket connected: ${socket.id}`);
 
@@ -13826,6 +14345,237 @@ io.on('connection', (socket) => {
     io.to(NEMDEP_ROOM).emit('nemdep:chatMsg', msg);
   });
 
+  // ==================== CỜ CÁ NGỰA PET SOCKET HANDLERS ====================
+  socket.on('cangua:joinLobby', () => {
+    socket.join(CANGUA_LOBBY_ROOM);
+    socket.emit('cangua:lobby', buildCanGuaLobbyPayload());
+    if (socket.telegramId) {
+      const cur = findCanGuaTableByUser(socket.telegramId);
+      if (cur) {
+        socket.join(getCanGuaTableRoom(cur.id));
+        socket.emit('cangua:tableState', buildCanGuaTablePayload(cur));
+      }
+    }
+  });
+
+  socket.on('cangua:createTable', (payload = {}) => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    if (!bauCuaGameEnabled) return socket.emit('baucua:error', { message: 'Game đang tạm khóa bởi Owner.' });
+    if (findCanGuaTableByUser(auth.telegramId)) {
+      return socket.emit('baucua:error', { message: 'Bạn đang ở trong một bàn Cờ Cá Ngựa khác.' });
+    }
+    const bet = Math.max(0, Math.min(2000, Math.round(Number(payload.bet) || 0)));
+    const mode = payload.mode === 'fast' ? 'fast' : 'classic';
+    const id = String(canguaNextTableSeq++);
+    const pets = pick4RandomPets();
+    const seats = CANGUA_COLORS.map((color, idx) => createCanGuaSeat(idx, color, pets[idx]));
+    seats[0].playerId = auth.telegramId;
+    seats[0].playerName = auth.name;
+    seats[0].ready = true;
+
+    const table = {
+      id,
+      hostId: auth.telegramId,
+      hostName: auth.name,
+      bet,
+      mode,
+      phase: 'waiting',
+      pot: 0,
+      turnIndex: 0,
+      diceValue: 0,
+      canRoll: false,
+      canMove: false,
+      consecutiveSixes: 0,
+      validMoves: [],
+      winnerSeatIndex: null,
+      seats,
+      spectators: new Map(),
+      chatMessages: [],
+      turnTimer: null,
+    };
+    canguaTables.set(id, table);
+    socket.join(getCanGuaTableRoom(id));
+    broadcastCanGuaTable(table);
+  });
+
+  socket.on('cangua:joinTable', (payload = {}) => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    if (!bauCuaGameEnabled) return socket.emit('baucua:error', { message: 'Game đang tạm khóa bởi Owner.' });
+    const table = canguaTables.get(String(payload.tableId || ''));
+    if (!table) return socket.emit('baucua:error', { message: 'Bàn chơi không tồn tại.' });
+    if (table.phase !== 'waiting') return socket.emit('baucua:error', { message: 'Bàn đã bắt đầu, bạn có thể vào xem!' });
+    if (findCanGuaTableByUser(auth.telegramId)) {
+      socket.join(getCanGuaTableRoom(table.id));
+      socket.emit('cangua:tableState', buildCanGuaTablePayload(table));
+      return;
+    }
+    const emptySeat = table.seats.find((s) => !s.playerId);
+    if (!emptySeat) return socket.emit('baucua:error', { message: 'Bàn đã đủ 4 nhà!' });
+    emptySeat.playerId = auth.telegramId;
+    emptySeat.playerName = auth.name;
+    emptySeat.isBot = false;
+    emptySeat.ready = false;
+    socket.join(getCanGuaTableRoom(table.id));
+    broadcastCanGuaTable(table);
+  });
+
+  socket.on('cangua:spectate', (payload = {}) => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const table = canguaTables.get(String(payload.tableId || ''));
+    if (!table) return socket.emit('baucua:error', { message: 'Bàn chơi không tồn tại.' });
+    removeUserFromCanGua(auth.telegramId);
+    table.spectators.set(auth.telegramId, { id: auth.telegramId, name: auth.name });
+    socket.join(getCanGuaTableRoom(table.id));
+    broadcastCanGuaTable(table);
+  });
+
+  socket.on('cangua:leave', () => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const cur = findCanGuaTableByUser(auth.telegramId);
+    if (cur) socket.leave(getCanGuaTableRoom(cur.id));
+    removeUserFromCanGua(auth.telegramId);
+  });
+
+  socket.on('cangua:addBot', () => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const table = findCanGuaTableByUser(auth.telegramId);
+    if (!table || table.phase !== 'waiting' || table.hostId !== auth.telegramId) return;
+    const emptySeat = table.seats.find((s) => !s.playerId);
+    if (!emptySeat) return;
+    emptySeat.playerId = `bot_${table.id}_${emptySeat.seatIndex}`;
+    emptySeat.playerName = `Bot ${emptySeat.pet.name.split(' ')[0]}`;
+    emptySeat.isBot = true;
+    emptySeat.ready = true;
+    broadcastCanGuaTable(table);
+  });
+
+  socket.on('cangua:ready', () => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const table = findCanGuaTableByUser(auth.telegramId);
+    if (!table || table.phase !== 'waiting') return;
+    const seat = table.seats.find((s) => s.playerId === auth.telegramId);
+    if (!seat || seat.isBot) return;
+    seat.ready = !seat.ready;
+    broadcastCanGuaTable(table);
+  });
+
+  socket.on('cangua:start', async () => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const table = findCanGuaTableByUser(auth.telegramId);
+    if (!table || table.phase !== 'waiting' || table.hostId !== auth.telegramId) return;
+    const activeSeats = table.seats.filter((s) => s.playerId);
+    if (activeSeats.length < 2) {
+      return socket.emit('baucua:error', { message: 'Cần ít nhất 2 nhà (hoặc bấm +Bot) để bắt đầu!' });
+    }
+    if (activeSeats.some((s) => !s.isBot && s.playerId !== table.hostId && !s.ready)) {
+      return socket.emit('baucua:error', { message: 'Vẫn còn người chơi chưa bấm Sẵn sàng!' });
+    }
+
+    const humans = activeSeats.filter((s) => !s.isBot);
+    let pot = 0;
+    if (table.bet > 0 && humans.length > 0) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        for (const hs of humans) {
+          await ensureGameWallet(hs.playerId, client);
+          const upd = await client.query(
+            'UPDATE baucua_wallets SET balance = balance - $2, updated_at = NOW() WHERE telegram_id = $1 AND balance >= $2 RETURNING balance, matches_won',
+            [hs.playerId, table.bet]
+          );
+          if (!upd.rows.length) {
+            throw new Error(`INSUFFICIENT:${hs.playerName}`);
+          }
+          pot += table.bet;
+          io.to(`myplaylist:${hs.playerId}`).emit('baucua:wallet', {
+            telegramId: hs.playerId,
+            balance: Number(upd.rows[0].balance),
+            matchesWon: Number(upd.rows[0].matches_won || 0),
+          });
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        try { await client.query('ROLLBACK'); } catch (_) {}
+        const msg = String(err.message || '');
+        if (msg.startsWith('INSUFFICIENT:')) {
+          return socket.emit('baucua:error', { message: `${msg.slice(13)} không đủ ${table.bet} Xu!` });
+        }
+        return socket.emit('baucua:error', { message: 'Không thể trừ Xu tạo ván Cờ Cá Ngựa.' });
+      } finally {
+        client.release();
+      }
+    }
+
+    const pets = pick4RandomPets();
+    table.seats.forEach((s, idx) => {
+      s.pet = pets[idx];
+      if (s.playerId) {
+        initCanGuaPieces(s, table.mode);
+      } else {
+        s.pieces = [];
+      }
+    });
+
+    table.pot = pot;
+    table.phase = 'playing';
+    table.turnIndex = activeSeats[0].seatIndex;
+    table.diceValue = 0;
+    table.consecutiveSixes = 0;
+    table.canRoll = true;
+    table.canMove = false;
+    table.validMoves = [];
+    table.winnerSeatIndex = null;
+    scheduleCanGuaTurn(table);
+    broadcastCanGuaTable(table);
+  });
+
+  socket.on('cangua:roll', () => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const table = findCanGuaTableByUser(auth.telegramId);
+    if (!table || table.phase !== 'playing') return;
+    const seat = table.seats.find((s) => s.playerId === auth.telegramId);
+    if (!seat) return;
+    performCanGuaRoll(table, seat.seatIndex);
+  });
+
+  socket.on('cangua:move', (payload = {}) => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const table = findCanGuaTableByUser(auth.telegramId);
+    if (!table || table.phase !== 'playing') return;
+    const seat = table.seats.find((s) => s.playerId === auth.telegramId);
+    if (!seat) return;
+    performCanGuaMove(table, seat.seatIndex, Number(payload.pieceIndex));
+  });
+
+  socket.on('cangua:chat', (payload = {}) => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const table = findCanGuaTableByUser(auth.telegramId);
+    if (!table) return;
+    const text = String(payload.text || '').trim().slice(0, 160);
+    if (!text) return;
+    const msg = {
+      id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      senderId: auth.telegramId,
+      senderName: auth.name,
+      text,
+      isSpectator: table.spectators.has(auth.telegramId),
+      at: Date.now(),
+    };
+    table.chatMessages.push(msg);
+    if (table.chatMessages.length > 40) table.chatMessages.shift();
+    io.to(getCanGuaTableRoom(table.id)).emit('cangua:chatMessage', msg);
+  });
+
   socket.on('disconnect', (reason) => {
     console.log(`🔌 Socket disconnected: ${socket.id} | ${reason}`);
 
@@ -13836,6 +14586,7 @@ io.on('connection', (socket) => {
     setImmediate(broadcastPetHeavenVisitors);
     if (socket.telegramId) {
       removeBumperPlayer(String(socket.telegramId));
+      removeUserFromCanGua(String(socket.telegramId));
     }
 
     if (socket.id === autoPlayControllerSocketId) {
