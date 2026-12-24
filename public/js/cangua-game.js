@@ -49,30 +49,74 @@
     return spriteCache.get(url);
   }
 
-  // Exact 56-tile CLOCKWISE outer ring coordinates (normalized 0..1) matching cangua-board-pixel.webp
-  // Quadrant 0: Blue arrow → (0.553, 0.068) -> clockwise to Green ↓
+  // Exact 56-tile CLOCKWISE outer ring coordinates (normalized 0..1) calibrated to cangua-board-pixel.webp
   const Q0 = [
-    [0.553, 0.068],
-    [0.604, 0.072],
-    [0.604, 0.132],
-    [0.604, 0.190],
-    [0.604, 0.248],
-    [0.604, 0.306],
-    [0.604, 0.364],
-    [0.646, 0.398],
-    [0.700, 0.398],
-    [0.754, 0.398],
-    [0.808, 0.398],
-    [0.862, 0.398],
-    [0.916, 0.402],
-    [0.932, 0.455],
+    [0.553, 0.068], // 0: Blue →
+    [0.602, 0.074], // 1: Wood
+    [0.602, 0.132], // 2: Stone
+    [0.602, 0.192], // 3: Wood
+    [0.602, 0.250], // 4: Stone
+    [0.602, 0.308], // 5: Wood
+    [0.602, 0.362], // 6: Stone
+    [0.644, 0.402], // 7: Wood
+    [0.698, 0.402], // 8: Stone
+    [0.754, 0.402], // 9: Wood
+    [0.810, 0.402], // 10: Stone
+    [0.864, 0.402], // 11: Wood
+    [0.916, 0.402], // 12: Stone
+    [0.932, 0.455], // 13: Stone above Green ↓
+  ];
+  const Q1 = [
+    [0.932, 0.553], // 14: Green ↓
+    [0.918, 0.602], // 15: Stone
+    [0.864, 0.602], // 16: Wood
+    [0.810, 0.602], // 17: Stone
+    [0.754, 0.602], // 18: Wood
+    [0.698, 0.602], // 19: Stone
+    [0.644, 0.602], // 20: Wood
+    [0.602, 0.644], // 21: Stone
+    [0.602, 0.698], // 22: Wood
+    [0.602, 0.754], // 23: Stone
+    [0.602, 0.810], // 24: Wood
+    [0.602, 0.864], // 25: Stone
+    [0.602, 0.920], // 26: Wood
+    [0.545, 0.932], // 27: Stone right of Yellow 1
+  ];
+  const Q2 = [
+    [0.447, 0.932], // 28: Yellow ←
+    [0.398, 0.920], // 29: Wood
+    [0.398, 0.864], // 30: Stone
+    [0.398, 0.810], // 31: Wood
+    [0.398, 0.754], // 32: Stone
+    [0.398, 0.698], // 33: Wood
+    [0.398, 0.644], // 34: Stone
+    [0.356, 0.602], // 35: Wood
+    [0.302, 0.602], // 36: Stone
+    [0.248, 0.602], // 37: Wood
+    [0.194, 0.602], // 38: Stone
+    [0.140, 0.602], // 39: Wood
+    [0.088, 0.592], // 40: Stone
+    [0.070, 0.545], // 41: Stone below Red 1
+  ];
+  const Q3 = [
+    [0.070, 0.434], // 42: Red ↑
+    [0.095, 0.376], // 43: Wood above Red ↑
+    [0.144, 0.402], // 44: Stone
+    [0.200, 0.402], // 45: Wood
+    [0.256, 0.402], // 46: Stone
+    [0.312, 0.402], // 47: Wood
+    [0.358, 0.358], // 48: Wood diagonal (around bush)
+    [0.402, 0.308], // 49: Wood above bush
+    [0.402, 0.250], // 50: Stone
+    [0.402, 0.192], // 51: Wood
+    [0.402, 0.132], // 52: Stone
+    [0.402, 0.072], // 53: Wood
+    [0.452, 0.068], // 54: Stone left of Blue 1
+    [0.500, 0.072], // 55: Cửa chuồng Blue (giữa 54 và Blue →)
   ];
   function rotCW([x, y]) {
     return [1 - y, x];
   }
-  const Q1 = Q0.map(rotCW); // Green (14..27)
-  const Q2 = Q1.map(rotCW); // Yellow (28..41)
-  const Q3 = Q2.map(rotCW); // Red (42..55)
   const OUTER_RING = [...Q0, ...Q1, ...Q2, ...Q3];
 
   const BLUE_HOME = [
