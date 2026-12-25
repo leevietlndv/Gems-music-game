@@ -18,6 +18,7 @@
     miniDice: document.getElementById('canguaMiniDice'),
     turnText: document.getElementById('canguaTurnText'),
     addBotBtn: document.getElementById('canguaAddBotBtn'),
+    removeBotBtn: document.getElementById('canguaRemoveBotBtn'),
     readyBtn: document.getElementById('canguaReadyBtn'),
     startBtn: document.getElementById('canguaStartBtn'),
     rollBtn: document.getElementById('canguaRollBtn'),
@@ -292,7 +293,9 @@
       }
     }
 
+    const hasBots = (tbl.seats || []).some((s) => s.playerId && s.isBot);
     if (el.addBotBtn) el.addBotBtn.hidden = !(tbl.phase === 'waiting' && isHost && activeCount < 4);
+    if (el.removeBotBtn) el.removeBotBtn.hidden = !(tbl.phase === 'waiting' && isHost && hasBots);
     if (el.readyBtn) {
       el.readyBtn.hidden = !(tbl.phase === 'waiting' && mySeat && !isHost);
       el.readyBtn.textContent = mySeat?.ready ? '✓ Đã sẵn sàng' : '✓ Sẵn sàng';
@@ -820,6 +823,7 @@
     renderTableUI();
   });
   el.addBotBtn?.addEventListener('click', () => state.boundSocket?.emit('cangua:addBot'));
+  el.removeBotBtn?.addEventListener('click', () => state.boundSocket?.emit('cangua:removeBot'));
   el.readyBtn?.addEventListener('click', () => state.boundSocket?.emit('cangua:ready'));
   el.startBtn?.addEventListener('click', () => state.boundSocket?.emit('cangua:start'));
   el.rollBtn?.addEventListener('click', () => state.boundSocket?.emit('cangua:roll'));

@@ -11861,7 +11861,7 @@ async function startBumperMatch(socket, requesterId) {
       for (const hp of humans) {
         await ensureGameWallet(hp.id, client);
         const upd = await client.query(
-          'UPDATE baucua_wallets SET balance = balance - $2, updated_at = NOW() WHERE telegram_id = $1 AND balance >= $2 RETURNING balance, matches_won',
+          'UPDATE game_wallets SET balance = balance - $2, updated_at = NOW() WHERE telegram_id = $1 AND balance >= $2 RETURNING balance, matches_won',
           [hp.id, bet]
         );
         if (!upd.rows.length) {
@@ -12451,7 +12451,7 @@ async function finishBumperMatch() {
         const hp = bumperArenaState.players.get(tid);
         await ensureGameWallet(tid, client);
         const upd = await client.query(
-          'UPDATE baucua_wallets SET balance = balance + $2, matches_won = matches_won + 1, updated_at = NOW() WHERE telegram_id = $1 RETURNING balance, matches_won',
+          'UPDATE game_wallets SET balance = balance + $2, matches_won = matches_won + 1, updated_at = NOW() WHERE telegram_id = $1 RETURNING balance, matches_won',
           [tid, prize]
         );
         if (upd.rows.length) {
@@ -12859,7 +12859,7 @@ async function finishCanGuaMatch(table, winnerSeatIndex) {
       await client.query('BEGIN');
       await ensureGameWallet(winner.playerId, client);
       const upd = await client.query(
-        'UPDATE baucua_wallets SET balance = balance + $2, matches_won = matches_won + 1, updated_at = NOW() WHERE telegram_id = $1 RETURNING balance, matches_won',
+        'UPDATE game_wallets SET balance = balance + $2, matches_won = matches_won + 1, updated_at = NOW() WHERE telegram_id = $1 RETURNING balance, matches_won',
         [winner.playerId, pot]
       );
       await client.query('COMMIT');
@@ -14532,6 +14532,21 @@ io.on('connection', (socket) => {
     broadcastCanGuaTable(table);
   });
 
+  socket.on('cangua:removeBot', () => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const table = findCanGuaTableByUser(auth.telegramId);
+    if (!table || table.phase !== 'waiting' || table.hostId !== auth.telegramId) return;
+    const botSeats = table.seats.filter((s) => s.playerId && s.isBot);
+    if (!botSeats.length) return;
+    const lastBot = botSeats[botSeats.length - 1];
+    lastBot.playerId = null;
+    lastBot.playerName = '';
+    lastBot.isBot = false;
+    lastBot.ready = false;
+    broadcastCanGuaTable(table);
+  });
+
   socket.on('cangua:ready', () => {
     const auth = getBumperSocketAuth(socket);
     if (!auth) return;
@@ -14565,7 +14580,7 @@ io.on('connection', (socket) => {
         for (const hs of humans) {
           await ensureGameWallet(hs.playerId, client);
           const upd = await client.query(
-            'UPDATE baucua_wallets SET balance = balance - $2, updated_at = NOW() WHERE telegram_id = $1 AND balance >= $2 RETURNING balance, matches_won',
+            'UPDATE game_wallets SET balance = balance - $2, updated_at = NOW() WHERE telegram_id = $1 AND balance >= $2 RETURNING balance, matches_won',
             [hs.playerId, table.bet]
           );
           if (!upd.rows.length) {
