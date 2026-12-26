@@ -12619,7 +12619,8 @@ function spawnLaunchedFruit(room, now) {
 }
 
 function triggerFruitSkill(room, p, skill, now, aimX = null, aimY = null) {
-  if (!p || p.role !== 'guard' || now < p.stunUntil) return;
+  if (!p || now < p.stunUntil) return;
+  if (skill !== 'dash' && p.role !== 'guard') return;
   let dx = Number.isFinite(Number(aimX)) ? Number(aimX) : p.inputX;
   let dy = Number.isFinite(Number(aimY)) ? Number(aimY) : p.inputY;
   if (now < p.confuseUntil && !Number.isFinite(Number(aimX))) { dx = -dx; dy = -dy; }
@@ -12635,7 +12636,7 @@ function triggerFruitSkill(room, p, skill, now, aimX = null, aimY = null) {
     if (Math.abs(dx) > 0.05) p.dirX = dx >= 0 ? 1 : -1;
     io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'dash', x: p.x, y: p.y, petId: p.petId });
   } else if (skill === 'web' && now >= p.webCdUntil) {
-    p.webCdUntil = now + 8000;
+    p.webCdUntil = now + 12000;
     room.projectiles.push({
       id: nextFruitEntityId++,
       type: 'web',
@@ -12647,7 +12648,7 @@ function triggerFruitSkill(room, p, skill, now, aimX = null, aimY = null) {
       vy: dy * 440,
     });
   } else if (skill === 'confuse' && now >= p.confuseCdUntil) {
-    p.confuseCdUntil = now + 6000;
+    p.confuseCdUntil = now + 12000;
     room.projectiles.push({
       id: nextFruitEntityId++,
       type: 'confuse',
@@ -12858,7 +12859,7 @@ function stepFruitPhysics(room) {
             target.rootUntil = now + 2000;
             io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'web', x: target.x, y: target.y });
           } else {
-            target.confuseUntil = now + 3000;
+            target.confuseUntil = now + 1000;
             io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'confuse', x: target.x, y: target.y });
           }
         }

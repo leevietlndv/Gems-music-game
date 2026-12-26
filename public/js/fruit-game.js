@@ -152,7 +152,13 @@
 
     const isPlaying = r.phase === 'playing';
     if (el.controls) el.controls.hidden = !(isPlaying && me);
-    if (el.skillsWrap && me) el.skillsWrap.hidden = me.role !== 'guard';
+    if (el.skillsWrap && me) {
+      el.skillsWrap.hidden = false;
+      const isGuard = me.role === 'guard';
+      if (el.btnWeb) el.btnWeb.hidden = !isGuard;
+      if (el.btnConfuse) el.btnConfuse.hidden = !isGuard;
+      if (el.btnDash) el.btnDash.hidden = false;
+    }
     if (el.roleNotice) {
       if (isPlaying && !me) {
         el.roleNotice.hidden = false;
@@ -161,7 +167,7 @@
         el.roleNotice.hidden = false;
         const teamTxt = me.team === 'red' ? '🔴 Đội Đỏ' : '🔵 Đội Xanh';
         el.roleNotice.textContent = me.role === 'eater'
-          ? `${teamTxt} · Vai trò: 🍎 NGƯỜI ĂN QUẢ (Ăn đủ 15 quả để thắng!)`
+          ? `${teamTxt} · Vai trò: 🍎 NGƯỜI ĂN QUẢ (Ăn đủ 15 quả để thắng · Space để Húc tự vệ!)`
           : `${teamTxt} · Vai trò: 🛡️ BẢO KÊ (Dùng Lưới / Đổi hướng / Húc cản địch & chắn chiêu!)`;
       } else if (r.phase === 'finished') {
         el.roleNotice.hidden = false;
@@ -171,14 +177,16 @@
       }
     }
 
-    if (me && me.role === 'guard' && isPlaying) {
-      if (el.btnWeb) {
-        el.btnWeb.disabled = (me.webCdMs || 0) > 0;
-        el.btnWeb.innerHTML = (me.webCdMs || 0) > 0 ? `<span>⏳</span><span>${(me.webCdMs / 1000).toFixed(1)}s</span>` : '<span>🕸️</span><span>Lưới</span>';
-      }
-      if (el.btnConfuse) {
-        el.btnConfuse.disabled = (me.confuseCdMs || 0) > 0;
-        el.btnConfuse.innerHTML = (me.confuseCdMs || 0) > 0 ? `<span>⏳</span><span>${(me.confuseCdMs / 1000).toFixed(1)}s</span>` : '<span>🌀</span><span>Đổi</span>';
+    if (me && isPlaying) {
+      if (me.role === 'guard') {
+        if (el.btnWeb) {
+          el.btnWeb.disabled = (me.webCdMs || 0) > 0;
+          el.btnWeb.innerHTML = (me.webCdMs || 0) > 0 ? `<span>⏳</span><span>${(me.webCdMs / 1000).toFixed(1)}s</span>` : '<span>🕸️</span><span>Lưới</span>';
+        }
+        if (el.btnConfuse) {
+          el.btnConfuse.disabled = (me.confuseCdMs || 0) > 0;
+          el.btnConfuse.innerHTML = (me.confuseCdMs || 0) > 0 ? `<span>⏳</span><span>${(me.confuseCdMs / 1000).toFixed(1)}s</span>` : '<span>🌀</span><span>Đổi</span>';
+        }
       }
       if (el.btnDash) {
         el.btnDash.disabled = (me.dashCdMs || 0) > 0 || me.rooted;
@@ -561,7 +569,7 @@
         state.shakeUntil = now + 130;
       } else if (evt.type === 'confuse') {
         state.shockwaves.push({ x: evt.x, y: evt.y, color: '#c084fc', life: 0.35, maxLife: 0.35 });
-        state.popups.push({ x: evt.x, y: evt.y - 20, text: '🌀 ĐẢO HƯỚNG 3s!', color: '#d8b4fe', life: 0.9, maxLife: 0.9 });
+        state.popups.push({ x: evt.x, y: evt.y - 20, text: '🌀 ĐẢO HƯỚNG 1s!', color: '#d8b4fe', life: 0.9, maxLife: 0.9 });
         state.shakeUntil = now + 130;
       } else if (evt.type === 'block') {
         state.shockwaves.push({ x: evt.x, y: evt.y, color: '#38bdf8', life: 0.3, maxLife: 0.3 });
