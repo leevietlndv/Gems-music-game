@@ -138,14 +138,14 @@
     if (el.scoreBlue) el.scoreBlue.textContent = `🔵 Xanh: ${r.scores?.blue || 0}/${r.winScore || 15}`;
     if (el.potBadge) el.potBadge.textContent = `💰 Quỹ: ${formatNumber(r.pot)} Xu`;
     if (el.timerBadge) {
-      const remSec = r.phase === 'playing' ? Math.ceil((r.matchRemainingMs || 0) / 1000) : 75;
-      el.timerBadge.textContent = r.holdTeam ? `🔥 Giữ quả: ${Math.ceil((r.holdRemainingMs || 0) / 1000)}s` : `⏱ ${remSec}s`;
+      const remSec = r.phase === 'playing' ? Math.ceil((r.matchRemainingMs || 0) / 1000) : 60;
+      el.timerBadge.textContent = `⏱ ${remSec}s`;
     }
 
     if (el.playersRow) {
       el.playersRow.innerHTML = players.map((p) => {
         const badge = r.phase === 'playing'
-          ? (p.team === 'red' ? `🔴 🍎×${p.carried || 0}` : `🔵 🍎×${p.carried || 0}`)
+          ? (p.team === 'red' ? `🔴 +${p.eaten || 0}` : `🔵 +${p.eaten || 0}`)
           : (p.ready || p.id === r.hostId ? '✅' : '⏳');
         return `<span class="bumper-pill is-ready">${badge} ${escapeHtml(p.name)} · ${escapeHtml(p.petName)}</span>`;
       }).join('');
@@ -174,7 +174,7 @@
       } else if (isPlaying && me) {
         el.roleNotice.hidden = false;
         const teamTxt = me.team === 'red' ? '🔴 Đội Đỏ' : '🔵 Đội Xanh';
-        el.roleNotice.textContent = `${teamTxt} · Giữ ${me.carried || 0} quả · Chạm kéo trên sân để chạy · ⚡ HÚC để cướp quả!`;
+        el.roleNotice.textContent = `${teamTxt} · Ăn 15 quả để thắng · ⚡ HÚC đẩy choáng 0.6s!`;
       } else if (r.phase === 'finished') {
         el.roleNotice.hidden = false;
         el.roleNotice.textContent = `🏆 ${r.winnerTeam === 'red' ? 'ĐỘI ĐỎ' : 'ĐỘI XANH'} CHIẾN THẮNG!${r.lastPayout > 0 ? ` (+${formatNumber(r.lastPayout)} Xu/người)` : ''}`;
@@ -320,7 +320,7 @@
           const { moveX, moveY } = getActiveMoveVector();
           const mlen = Math.hypot(moveX, moveY);
           if (mlen > 0.05) {
-            const spd = p.speedBoost ? 340 : 255;
+            const spd = 265;
             state.localPred.x = Math.max(PLAY_MIN_X, Math.min(PLAY_MAX_X, state.localPred.x + (moveX / mlen) * spd * dt));
             state.localPred.y = Math.max(PLAY_MIN_Y, Math.min(PLAY_MAX_Y, state.localPred.y + (moveY / mlen) * spd * dt));
           }
@@ -424,13 +424,12 @@
         ctx.fillText('🔥', rp.x - 22 * scale, rp.y - sz / 2 - 4);
       }
 
-      const carryTxt = (p.carried || 0) > 0 ? ` · 🍎×${p.carried}` : '';
       ctx.font = `800 12.5px ${FONT_VI}`;
       ctx.textAlign = 'center';
       ctx.lineWidth = 3.5;
       ctx.strokeStyle = 'rgba(15,23,42,0.92)';
       ctx.fillStyle = p.team === 'red' ? '#fecaca' : '#bfdbfe';
-      const label = `${p.name}${carryTxt}`;
+      const label = `${p.name}${p.eaten > 0 ? ` (${p.eaten})` : ''}`;
       ctx.strokeText(label, rp.x, rp.y - sz / 2 - 8);
       ctx.fillText(label, rp.x, rp.y - sz / 2 - 8);
     }
