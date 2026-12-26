@@ -216,7 +216,6 @@
       moveY: Math.max(-1, Math.min(1, my)),
       dash: Boolean(opts.dash),
       web: Boolean(opts.web),
-      confuse: Boolean(opts.confuse),
     };
     if (Number.isFinite(opts.aimX) && Number.isFinite(opts.aimY)) {
       payload.aimX = opts.aimX;
@@ -232,7 +231,7 @@
     state.lastTs = ts;
     const tSec = ts / 1000;
 
-    if (state.room?.phase === 'playing' && ts - state.lastInputAt > 55) {
+    if (state.room?.phase === 'playing' && ts - state.lastInputAt > 35) {
       sendInput();
     }
 
@@ -256,33 +255,32 @@
     }
 
     const r = state.room;
-    // Vẽ quả trái cây đang bay / nằm trên sàn (rõ nét, nổi bật trên nền gạch)
-    if (r?.fruit) {
-      const f = r.fruit;
+    // Vẽ các quả trái cây (hỗ trợ nhiều quả & quả đặc biệt 🍍/🌶️/🥥)
+    const fruitList = (r?.fruits && r.fruits.length) ? r.fruits : (r?.fruit ? [r.fruit] : []);
+    for (const f of fruitList) {
       ctx.save();
+      const ringColor = f.kind === 'chili' ? '#f97316' : f.kind === 'shield' ? '#38bdf8' : '#facc15';
       if (!f.landed) {
         ctx.beginPath();
         ctx.ellipse(f.targetX, f.targetY + 10, 26, 11, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = '#fde047';
+        ctx.strokeStyle = ringColor;
         ctx.lineWidth = 3;
         ctx.stroke();
       } else {
         const pulse = (tSec * 1.6) % 1;
-        // Vòng sóng vàng lan tỏa
         ctx.beginPath();
         ctx.arc(f.x, f.y, 26 + pulse * 16, 0, Math.PI * 2);
-        ctx.strokeStyle = '#fde047';
+        ctx.strokeStyle = ringColor;
         ctx.globalAlpha = (1 - pulse) * 0.85;
         ctx.lineWidth = 3;
         ctx.stroke();
         ctx.globalAlpha = 1;
 
-        // Nền tối tương phản cao + viền vàng sáng giúp quả cực kỳ nổi bật
         ctx.beginPath();
         ctx.arc(f.x, f.y, 26, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
         ctx.fill();
-        ctx.strokeStyle = '#facc15';
+        ctx.strokeStyle = ringColor;
         ctx.lineWidth = 3.5;
         ctx.stroke();
       }
@@ -292,23 +290,28 @@
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(f.emoji, f.x, f.y + 1);
+      if (f.landed && f.kind === 'golden') {
+        ctx.font = `900 13px ${FONT_VI}`;
+        ctx.fillStyle = '#fde047';
+        ctx.fillText('+2', f.x + 22, f.y - 20);
+      }
       ctx.restore();
     }
 
-    // Vẽ đạn Lưới Nhện & Đá Đổi Hướng
+    // Vẽ đạn Lưới Nhện
     for (const pr of r?.projectiles || []) {
       ctx.save();
       ctx.beginPath();
-      ctx.arc(pr.x, pr.y, 15, 0, Math.PI * 2);
-      ctx.fillStyle = pr.type === 'web' ? 'rgba(241,245,249,0.9)' : 'rgba(168,85,247,0.9)';
+      ctx.arc(pr.x, pr.y, 17, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(241,245,249,0.92)';
       ctx.fill();
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.font = '700 16px sans-serif';
+      ctx.font = '700 18px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(pr.type === 'web' ? '🕸️' : '🌀', pr.x, pr.y + 1);
+      ctx.fillText('🕸️', pr.x, pr.y + 1);
       ctx.restore();
     }
 
@@ -350,17 +353,60 @@
         ctx.restore();
       }
 
+      // Vẽ mũi tên chỉ hướng ngắm cho người chơi hiện tại (giúp Húc & bắn Lưới chuẩn hơn)
+      const myId = String(bridge()?.getTelegramId?.() || '');
+      if (String(p.id) === myId && r?.phase === 'playing') {
+        const aim = getMouseAim();
+        let adx = Number.isFinite(aim.aimX) ? aim.aimX : state.joyX;
+        let ady = Number.isFinite(aim.aimY) ? aim.aimY : state.joyY;
+        if (Math.hypot(adx, ady) < 0.08) {
+          if (state.keysDown.has('KeyA') || state.keysDown.has('ArrowLeft')) adx -= 1;
+          if (state.keysDown.has('KeyD') || state.keysDown.has('ArrowRight')) adx += 1;
+          if (state.keysDown.has('KeyW') || state.keysDown.has('ArrowUp')) ady -= 1;
+          if (state.keysDown.has('KeyS') || state.keysDown.has('ArrowDown')) ady += 1;
+        }
+        const alen = Math.hypot(adx, ady);
+        const ux = alen > 0.08 ? adx / alen : (p.dirX >= 0 ? 1 : -1);
+        const uy = alen > 0.08 ? ady / alen : 0;
+        const ang = Math.atan2(uy, ux);
+        ctx.save();
+        ctx.translate(rp.x + ux * (30 * scale), rp.y + uy * (30 * scale));
+        ctx.rotate(ang);
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = 'rgba(15,23,42,0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(-4, -6);
+        ctx.lineTo(-1, 0);
+        ctx.lineTo(-4, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Hiệu ứng Khiên Dừa Giáp & Buff Tốc Ớt Cay
+      if (p.hasShield) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y - 4 * scale, 28 * scale, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (p.speedBoost) {
+        ctx.font = '700 16px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🔥', rp.x - 20 * scale, rp.y - sz / 2 - 4);
+      }
+
       // Hiệu ứng Lưới Nhện trói chân
       if (p.rooted) {
         ctx.font = '700 26px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('🕸️', rp.x, rp.y);
-      }
-      // Hiệu ứng Đảo Hướng trên đầu
-      if (p.confused) {
-        ctx.font = '700 20px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('🌀', rp.x, rp.y - sz / 2 - 26);
       }
 
       // Huy hiệu vai trò (🍎 / 🛡️) + Tên
@@ -530,7 +576,7 @@
       if (code.startsWith('Arrow')) e.preventDefault();
       state.keysDown.add(code);
       sendInput();
-    } else if (code === 'Space') { e.preventDefault(); sendInput({ dash: true }); }
+    } else if (code === 'Space') { e.preventDefault(); sendInput({ dash: true, ...getMouseAim() }); }
     else if (code === 'KeyQ') { e.preventDefault(); sendInput({ web: true, ...getMouseAim() }); }
   });
   window.addEventListener('keyup', (e) => {
@@ -565,20 +611,27 @@
         state.shockwaves.push({ x: evt.x, y: evt.y, color: '#e2e8f0', life: 0.35, maxLife: 0.35 });
         state.popups.push({ x: evt.x, y: evt.y - 20, text: '🕸️ TRÓI 2s!', color: '#f8fafc', life: 0.9, maxLife: 0.9 });
         state.shakeUntil = now + 130;
-      } else if (evt.type === 'confuse') {
-        state.shockwaves.push({ x: evt.x, y: evt.y, color: '#c084fc', life: 0.35, maxLife: 0.35 });
-        state.popups.push({ x: evt.x, y: evt.y - 20, text: '🌀 ĐẢO HƯỚNG 1s!', color: '#d8b4fe', life: 0.9, maxLife: 0.9 });
-        state.shakeUntil = now + 130;
+      } else if (evt.type === 'chili') {
+        state.shockwaves.push({ x: evt.x, y: evt.y, color: '#f97316', life: 0.35, maxLife: 0.35 });
+        state.popups.push({ x: evt.x, y: evt.y - 20, text: '🌶️ +1 · TỐC ĐỘ!', color: '#fb923c', life: 1.0, maxLife: 1.0 });
+      } else if (evt.type === 'shield') {
+        state.shockwaves.push({ x: evt.x, y: evt.y, color: '#38bdf8', life: 0.35, maxLife: 0.35 });
+        state.popups.push({ x: evt.x, y: evt.y - 20, text: '🥥 +1 · KHIÊN GIÁP!', color: '#7dd3fc', life: 1.0, maxLife: 1.0 });
+      } else if (evt.type === 'shield_break') {
+        state.shockwaves.push({ x: evt.x, y: evt.y, color: '#38bdf8', life: 0.35, maxLife: 0.35 });
+        state.popups.push({ x: evt.x, y: evt.y - 20, text: '🛡️ VỠ KHIÊN!', color: '#bae6fd', life: 0.9, maxLife: 0.9 });
+        state.shakeUntil = now + 110;
       } else if (evt.type === 'block') {
         state.shockwaves.push({ x: evt.x, y: evt.y, color: '#38bdf8', life: 0.3, maxLife: 0.3 });
         state.popups.push({ x: evt.x, y: evt.y - 20, text: '🛡️ CHẮN CHIÊU!', color: '#7dd3fc', life: 0.9, maxLife: 0.9 });
         state.shakeUntil = now + 100;
       } else if (evt.type === 'scaleup') {
         state.shockwaves.push({ x: evt.x, y: evt.y, color: '#fde047', life: 0.4, maxLife: 0.4 });
-        state.popups.push({ x: evt.x, y: evt.y - 24, text: '✨ TO LÊN!', color: '#fde047', life: 1.0, maxLife: 1.0 });
+        const ptsTxt = evt.pts > 1 ? `+${evt.pts} 🍍 DỨA VÀNG!` : '✨ TO LÊN!';
+        state.popups.push({ x: evt.x, y: evt.y - 24, text: ptsTxt, color: '#fde047', life: 1.0, maxLife: 1.0 });
         state.shakeUntil = now + 110;
       } else if (evt.type === 'eat') {
-        state.popups.push({ x: evt.x, y: evt.y - 16, text: `+1 ${evt.emoji || '🍉'}`, color: '#4ade80', life: 0.8, maxLife: 0.8 });
+        state.popups.push({ x: evt.x, y: evt.y - 16, text: `+${evt.pts || 1} ${evt.emoji || '🍉'}`, color: '#4ade80', life: 0.8, maxLife: 0.8 });
       }
     });
   }
