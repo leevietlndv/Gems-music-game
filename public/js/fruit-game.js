@@ -20,7 +20,6 @@
     knob: document.getElementById('fruitKnob'),
     skillsWrap: document.getElementById('fruitSkillsWrap'),
     btnWeb: document.getElementById('fruitBtnWeb'),
-    btnConfuse: document.getElementById('fruitBtnConfuse'),
     btnDash: document.getElementById('fruitBtnDash'),
     waitBox: document.getElementById('fruitWaitBox'),
     petSelect: document.getElementById('fruitPetSelect'),
@@ -156,7 +155,6 @@
       el.skillsWrap.hidden = false;
       const isGuard = me.role === 'guard';
       if (el.btnWeb) el.btnWeb.hidden = !isGuard;
-      if (el.btnConfuse) el.btnConfuse.hidden = !isGuard;
       if (el.btnDash) el.btnDash.hidden = false;
     }
     if (el.roleNotice) {
@@ -168,7 +166,7 @@
         const teamTxt = me.team === 'red' ? '🔴 Đội Đỏ' : '🔵 Đội Xanh';
         el.roleNotice.textContent = me.role === 'eater'
           ? `${teamTxt} · Vai trò: 🍎 NGƯỜI ĂN QUẢ (Ăn đủ 15 quả để thắng · Space để Húc tự vệ!)`
-          : `${teamTxt} · Vai trò: 🛡️ BẢO KÊ (Dùng Lưới / Đổi hướng / Húc cản địch & chắn chiêu!)`;
+          : `${teamTxt} · Vai trò: 🛡️ BẢO KÊ (Dùng Lưới / Húc cản địch & chắn chiêu!)`;
       } else if (r.phase === 'finished') {
         el.roleNotice.hidden = false;
         el.roleNotice.textContent = `🏆 ${r.winnerTeam === 'red' ? 'ĐỘI ĐỎ' : 'ĐỘI XANH'} CHIẾN THẮNG!${r.lastPayout > 0 ? ` (+${formatNumber(r.lastPayout)} Xu/người)` : ''}`;
@@ -178,15 +176,9 @@
     }
 
     if (me && isPlaying) {
-      if (me.role === 'guard') {
-        if (el.btnWeb) {
-          el.btnWeb.disabled = (me.webCdMs || 0) > 0;
-          el.btnWeb.innerHTML = (me.webCdMs || 0) > 0 ? `<span>⏳</span><span>${(me.webCdMs / 1000).toFixed(1)}s</span>` : '<span>🕸️</span><span>Lưới</span>';
-        }
-        if (el.btnConfuse) {
-          el.btnConfuse.disabled = (me.confuseCdMs || 0) > 0;
-          el.btnConfuse.innerHTML = (me.confuseCdMs || 0) > 0 ? `<span>⏳</span><span>${(me.confuseCdMs / 1000).toFixed(1)}s</span>` : '<span>🌀</span><span>Đổi</span>';
-        }
+      if (me.role === 'guard' && el.btnWeb) {
+        el.btnWeb.disabled = (me.webCdMs || 0) > 0;
+        el.btnWeb.innerHTML = (me.webCdMs || 0) > 0 ? `<span>⏳</span><span>${(me.webCdMs / 1000).toFixed(1)}s</span>` : '<span>🕸️</span><span>Lưới</span>';
       }
       if (el.btnDash) {
         el.btnDash.disabled = (me.dashCdMs || 0) > 0 || me.rooted;
@@ -522,14 +514,10 @@
     if (e.button === 0) {
       e.preventDefault();
       sendInput({ web: true, ...aim });
-    } else if (e.button === 2) {
-      e.preventDefault();
-      sendInput({ confuse: true, ...aim });
     }
   });
 
   el.btnWeb?.addEventListener('pointerdown', (e) => { e.preventDefault(); sendInput({ web: true }); });
-  el.btnConfuse?.addEventListener('pointerdown', (e) => { e.preventDefault(); sendInput({ confuse: true }); });
   el.btnDash?.addEventListener('pointerdown', (e) => { e.preventDefault(); sendInput({ dash: true }); });
 
   const MOVE_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
@@ -544,7 +532,6 @@
       sendInput();
     } else if (code === 'Space') { e.preventDefault(); sendInput({ dash: true }); }
     else if (code === 'KeyQ') { e.preventDefault(); sendInput({ web: true, ...getMouseAim() }); }
-    else if (code === 'KeyE') { e.preventDefault(); sendInput({ confuse: true, ...getMouseAim() }); }
   });
   window.addEventListener('keyup', (e) => {
     if (state.keysDown.delete(e.code)) sendInput();

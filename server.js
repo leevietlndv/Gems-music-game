@@ -12649,18 +12649,6 @@ function triggerFruitSkill(room, p, skill, now, aimX = null, aimY = null) {
       vx: dx * 440,
       vy: dy * 440,
     });
-  } else if (skill === 'confuse' && now >= p.confuseCdUntil) {
-    p.confuseCdUntil = now + 12000;
-    room.projectiles.push({
-      id: nextFruitEntityId++,
-      type: 'confuse',
-      team: p.team,
-      ownerId: p.id,
-      x: p.x + dx * 26,
-      y: p.y + dy * 26,
-      vx: dx * 430,
-      vy: dy * 430,
-    });
   }
 }
 
@@ -12766,8 +12754,6 @@ function stepFruitPhysics(room) {
           p.inputY = dy / d;
           if (d < 220 && now >= p.webCdUntil && Math.random() < 0.08) {
             triggerFruitSkill(room, p, 'web', now, dx, dy);
-          } else if (d < 220 && now >= p.confuseCdUntil && Math.random() < 0.08) {
-            triggerFruitSkill(room, p, 'confuse', now, dx, dy);
           } else if (d < 110 && now >= p.dashCdUntil && Math.random() < 0.12) {
             triggerFruitSkill(room, p, 'dash', now, dx, dy);
           }
@@ -15338,7 +15324,6 @@ io.on('connection', (socket) => {
     const now = Date.now();
     if (payload.dash) triggerFruitSkill(room, p, 'dash', now, payload.aimX, payload.aimY);
     if (payload.web) triggerFruitSkill(room, p, 'web', now, payload.aimX, payload.aimY);
-    if (payload.confuse) triggerFruitSkill(room, p, 'confuse', now, payload.aimX, payload.aimY);
   });
 
   socket.on('fruit:chat', (payload = {}) => {

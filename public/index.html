@@ -1274,7 +1274,6 @@
           .fruit-skill-btn { flex: 0 0 60px; width: 60px; height: 60px; aspect-ratio: 1/1; border-radius: 50%; border: 2px solid rgba(255,255,255,0.5); color: #fff; font-weight: 800; font-size: 11px; cursor: pointer; touch-action: manipulation; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
           .fruit-skill-btn:disabled { opacity: 0.35; cursor: not-allowed; }
           .fruit-btn-web { background: linear-gradient(135deg, #64748b, #334155); }
-          .fruit-btn-confuse { background: linear-gradient(135deg, #9333ea, #6b21a8); }
           .fruit-btn-dash { background: linear-gradient(135deg, #f97316, #ea580c); }
           .fruit-create-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: stretch; width: 100%; }
           .fruit-create-bar select, .fruit-create-bar button { height: 38px; padding: 0 8px !important; width: 100% !important; white-space: nowrap; font-size: 12.5px; }
@@ -1319,11 +1318,10 @@
               <div id="fruitKnob" class="bumper-knob"></div>
             </div>
             <div class="bumper-controls-hint">
-              WASD / Joystick di chuyển<br><strong>Chuột trái</strong> Lưới · <strong>Chuột phải</strong> Đổi hướng · <strong>Space</strong> Húc
+              WASD / Joystick di chuyển<br><strong>Chuột trái</strong> Lưới · <strong>Space</strong> Húc
             </div>
             <div id="fruitSkillsWrap" class="fruit-skills-wrap">
               <button id="fruitBtnWeb" type="button" class="fruit-skill-btn fruit-btn-web" title="Phóng lưới nhện (trói 2s · 12s hồi)"><span>🕸️</span><span>Lưới</span></button>
-              <button id="fruitBtnConfuse" type="button" class="fruit-skill-btn fruit-btn-confuse" title="Đá đổi hướng (đảo phím 1s · 12s hồi)"><span>🌀</span><span>Đổi</span></button>
               <button id="fruitBtnDash" type="button" class="fruit-skill-btn fruit-btn-dash" title="Húc đẩy văng (2.2s hồi)"><span>⚡</span><span>Húc</span></button>
             </div>
           </div>
@@ -1339,6 +1337,8 @@
                 <option value="axolotl">🦎 Kỳ Nhông Hồng</option>
                 <option value="crocodile">🐊 Cá Sấu Đầm Lầy</option>
                 <option value="blue_bird">🐦 Chim Xanh</option>
+                <option value="cho_rach">🐕 Chó Rách</option>
+                <option value="husky_dubai">🐺 Husky Dubai</option>
               </select>
             </div>
             <div id="fruitPlayersRow" class="bumper-players"></div>
@@ -1863,7 +1863,7 @@
   <script defer src="/js/flappy-game.js"></script>
   <script defer src="/js/pet-bumper-arena.js?v=20261222f"></script>
   <script defer src="/js/nem-dep-game.js?v=20261222f"></script>
-  <script defer src="/js/fruit-game.js?v=20261226i"></script>
+  <script defer src="/js/fruit-game.js?v=20261226j"></script>
   <script defer src="/js/cangua-game.js?v=20261225a"></script>
   <!-- Logic chính của GEMS Radio -->
   <script type="module" src="/js/app.js?v=20261221b"></script>
