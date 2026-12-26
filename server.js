@@ -12420,6 +12420,486 @@ function executeNemDepThrow(shooterIdx, rawVx, rawVy, skill) {
   }, isDouble ? 2200 : 1750);
 }
 
+// ==================== TRANH QUẢ LÀNG QUÊ (2v2 / 3v3 TEAM GAME) ====================
+const FRUIT_W = 960;
+const FRUIT_H = 540;
+const FRUIT_PLAY_MIN_X = 32; // Vùng trái là sân đình gạch đỏ; vùng phải là bệ máy bắn quả (bờ đá ở x~725)
+const FRUIT_PLAY_MAX_X = 708;
+const FRUIT_PLAY_MIN_Y = 82;
+const FRUIT_PLAY_MAX_Y = 486;
+const FRUIT_WIN_SCORE = 15;
+const FRUIT_ALLOWED_BETS = new Set([0, 100, 300, 500]);
+const FRUIT_EMOJIS = ['🍉', '🥭', '🐉', '🥥', '🍌'];
+
+const fruitRooms = new Map(); // roomId -> room
+let nextFruitRoomId = 1;
+let nextFruitEntityId = 1;
+
+function createFruitRoom(hostId, hostName, mode, bet, petCat) {
+  const id = String(nextFruitRoomId++);
+  const maxPlayers = mode === '3v3' ? 6 : 4;
+  const room = {
+    id,
+    roomName: `Phòng #${id} (${mode})`,
+    hostId: String(hostId),
+    mode: mode === '3v3' ? '3v3' : '2v2',
+    maxPlayers,
+    bet: FRUIT_ALLOWED_BETS.has(Number(bet)) ? Number(bet) : 0,
+    pot: 0,
+    phase: 'lobby', // lobby | playing | finished
+    players: new Map(), // id -> player
+    spectators: new Map(), // id -> { id, name }
+    scores: { red: 0, blue: 0 },
+    fruit: null, // { id, emoji, x, y, startX, startY, targetX, targetY, launchAt, landAt, landed }
+    countdownEndsAt: 0,
+    projectiles: [], // { id, type: 'web'|'confuse', team, ownerId, x, y, vx, vy }
+    chatMessages: [],
+    nextChatId: 1,
+    winnerTeam: null,
+    lastPayout: 0,
+    tickTimer: null,
+    resetTimer: null,
+  };
+  room.players.set(String(hostId), createFruitPlayer({
+    id: String(hostId),
+    name: hostName,
+    petCat: petCat || PET_CATALOG[0],
+    isBot: false,
+    ready: true,
+  }));
+  fruitRooms.set(id, room);
+  return room;
+}
+
+function createFruitPlayer({ id, name, petCat, isBot, ready }) {
+  const pet = petCat || PET_CATALOG[0];
+  return {
+    id: String(id),
+    name: name || 'Người chơi',
+    petId: pet.id,
+    petName: pet.name,
+    spriteUrl: pet.spriteUrl,
+    spriteRows: pet.spriteRows || 6,
+    isBot: Boolean(isBot),
+    ready: Boolean(ready),
+    team: 'red', // 'red' | 'blue'
+    role: 'guard', // 'eater' | 'guard'
+    x: 620,
+    y: 270,
+    vx: 0,
+    vy: 0,
+    inputX: 0,
+    inputY: 0,
+    dirX: 1,
+    eaten: 0,
+    dashUntil: 0,
+    dashCdUntil: 0,
+    webCdUntil: 0,
+    confuseCdUntil: 0,
+    rootUntil: 0,
+    confuseUntil: 0,
+    stunUntil: 0,
+  };
+}
+
+function findFruitRoomByUser(tid) {
+  const id = String(tid || '');
+  for (const r of fruitRooms.values()) {
+    if (r.players.has(id) || r.spectators.has(id)) return r;
+  }
+  return null;
+}
+
+function getFruitLobbyList() {
+  return Array.from(fruitRooms.values()).map((r) => ({
+    id: r.id,
+    roomName: r.roomName,
+    mode: r.mode,
+    bet: r.bet,
+    phase: r.phase,
+    playerCount: r.players.size,
+    maxPlayers: r.maxPlayers,
+    spectatorCount: r.spectators.size,
+  }));
+}
+
+function broadcastFruitLobby() {
+  io.to('fruit:lobby').emit('fruit:lobby', { rooms: getFruitLobbyList() });
+}
+
+function getFruitRoomPublicState(room) {
+  const now = Date.now();
+  const players = Array.from(room.players.values()).map((p) => ({
+    id: p.id,
+    name: p.name,
+    petId: p.petId,
+    petName: p.petName,
+    spriteUrl: p.spriteUrl,
+    spriteRows: p.spriteRows,
+    isBot: p.isBot,
+    ready: p.ready,
+    team: p.team,
+    role: p.role,
+    x: Math.round(p.x),
+    y: Math.round(p.y),
+    vx: Math.round(p.vx),
+    vy: Math.round(p.vy),
+    dirX: p.dirX,
+    eaten: p.eaten,
+    scale: Number((1 + Math.floor(p.eaten / 3) * 0.15).toFixed(2)),
+    dashing: now < p.dashUntil,
+    stunned: now < p.stunUntil,
+    rooted: now < p.rootUntil,
+    confused: now < p.confuseUntil,
+    dashCdMs: Math.max(0, p.dashCdUntil - now),
+    webCdMs: Math.max(0, p.webCdUntil - now),
+    confuseCdMs: Math.max(0, p.confuseCdUntil - now),
+  }));
+  return {
+    id: room.id,
+    roomName: room.roomName,
+    hostId: room.hostId,
+    mode: room.mode,
+    maxPlayers: room.maxPlayers,
+    bet: room.bet,
+    pot: room.pot,
+    phase: room.phase,
+    scores: { ...room.scores },
+    winScore: FRUIT_WIN_SCORE,
+    countdownMs: Math.max(0, room.countdownEndsAt - now),
+    fruit: room.fruit ? {
+      id: room.fruit.id,
+      emoji: room.fruit.emoji,
+      x: Math.round(room.fruit.x),
+      y: Math.round(room.fruit.y),
+      targetX: Math.round(room.fruit.targetX),
+      targetY: Math.round(room.fruit.targetY),
+      landed: room.fruit.landed,
+      flightProg: room.fruit.landed ? 1 : Math.max(0, Math.min(1, (now - room.fruit.launchAt) / 900)),
+    } : null,
+    projectiles: room.projectiles.map((pr) => ({
+      id: pr.id, type: pr.type, team: pr.team, x: Math.round(pr.x), y: Math.round(pr.y)
+    })),
+    players,
+    spectators: Array.from(room.spectators.values()),
+    chatMessages: room.chatMessages.slice(-25),
+    winnerTeam: room.winnerTeam,
+    lastPayout: room.lastPayout,
+  };
+}
+
+function broadcastFruitRoom(room) {
+  io.to(`fruit:room:${room.id}`).emit('fruit:state', getFruitRoomPublicState(room));
+}
+
+function scheduleNextFruitLaunch(room, delayMs = 3000) {
+  room.fruit = null;
+  room.countdownEndsAt = Date.now() + delayMs;
+}
+
+function spawnLaunchedFruit(room, now) {
+  const emoji = FRUIT_EMOJIS[Math.floor(Math.random() * FRUIT_EMOJIS.length)];
+  const targetX = FRUIT_PLAY_MIN_X + 46 + Math.random() * (FRUIT_PLAY_MAX_X - FRUIT_PLAY_MIN_X - 92);
+  const targetY = FRUIT_PLAY_MIN_Y + 42 + Math.random() * (FRUIT_PLAY_MAX_Y - FRUIT_PLAY_MIN_Y - 84);
+  room.fruit = {
+    id: nextFruitEntityId++,
+    emoji,
+    startX: 880,
+    startY: 220,
+    x: 880,
+    y: 220,
+    targetX,
+    targetY,
+    launchAt: now,
+    landAt: now + 900,
+    landed: false,
+  };
+  room.countdownEndsAt = 0;
+  io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'launch', x: 860, y: 265, emoji });
+}
+
+function triggerFruitSkill(room, p, skill, now, aimX = null, aimY = null) {
+  if (!p || p.role !== 'guard' || now < p.stunUntil) return;
+  let dx = Number.isFinite(Number(aimX)) ? Number(aimX) : p.inputX;
+  let dy = Number.isFinite(Number(aimY)) ? Number(aimY) : p.inputY;
+  if (now < p.confuseUntil && !Number.isFinite(Number(aimX))) { dx = -dx; dy = -dy; }
+  const len = Math.hypot(dx, dy);
+  if (len > 0.08) { dx /= len; dy /= len; }
+  else { dx = p.dirX >= 0 ? 1 : -1; dy = 0; }
+
+  if (skill === 'dash' && now >= p.dashCdUntil && now >= p.rootUntil) {
+    p.vx = dx * 520;
+    p.vy = dy * 520;
+    p.dashUntil = now + 260;
+    p.dashCdUntil = now + 2200;
+    if (Math.abs(dx) > 0.05) p.dirX = dx >= 0 ? 1 : -1;
+    io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'dash', x: p.x, y: p.y, petId: p.petId });
+  } else if (skill === 'web' && now >= p.webCdUntil) {
+    p.webCdUntil = now + 6000;
+    room.projectiles.push({
+      id: nextFruitEntityId++,
+      type: 'web',
+      team: p.team,
+      ownerId: p.id,
+      x: p.x + dx * 26,
+      y: p.y + dy * 26,
+      vx: dx * 440,
+      vy: dy * 440,
+    });
+  } else if (skill === 'confuse' && now >= p.confuseCdUntil) {
+    p.confuseCdUntil = now + 6000;
+    room.projectiles.push({
+      id: nextFruitEntityId++,
+      type: 'confuse',
+      team: p.team,
+      ownerId: p.id,
+      x: p.x + dx * 26,
+      y: p.y + dy * 26,
+      vx: dx * 430,
+      vy: dy * 430,
+    });
+  }
+}
+
+async function finishFruitMatch(room, winnerTeam) {
+  if (room.phase !== 'playing') return;
+  clearInterval(room.tickTimer);
+  room.tickTimer = null;
+  room.phase = 'finished';
+  room.winnerTeam = winnerTeam;
+
+  const winners = Array.from(room.players.values()).filter((p) => p.team === winnerTeam && !p.isBot);
+  let perWinner = 0;
+  if (room.pot > 0 && winners.length > 0) {
+    perWinner = Math.floor(room.pot / winners.length);
+    for (const w of winners) {
+      try {
+        await ensureGameWallet(w.id);
+        const upd = await pool.query(`
+          UPDATE game_wallets
+          SET balance = balance + $2, total_won = total_won + $2, matches_won = matches_won + 1, updated_at = CURRENT_TIMESTAMP
+          WHERE telegram_id = $1
+          RETURNING balance, matches_won AS "matchesWon"
+        `, [w.id, perWinner]);
+        if (upd.rows.length) {
+          io.to(`myplaylist:${w.id}`).emit('baucua:wallet', {
+            telegramId: w.id,
+            balance: Math.max(0, Number(upd.rows[0].balance) || 0),
+            matchesWon: Number(upd.rows[0].matchesWon) || 0,
+          });
+        }
+      } catch (err) {
+        console.error('❌ Fruit payout error:', err);
+      }
+    }
+  }
+  room.lastPayout = perWinner;
+  broadcastFruitRoom(room);
+  broadcastFruitLobby();
+
+  clearTimeout(room.resetTimer);
+  room.resetTimer = setTimeout(() => {
+    if (!fruitRooms.has(room.id)) return;
+    room.phase = 'lobby';
+    room.pot = 0;
+    room.scores = { red: 0, blue: 0 };
+    room.fruit = null;
+    room.projectiles = [];
+    room.winnerTeam = null;
+    for (const p of room.players.values()) {
+      p.ready = p.isBot || p.id === room.hostId;
+      p.eaten = 0;
+    }
+    broadcastFruitRoom(room);
+    broadcastFruitLobby();
+  }, 5500);
+}
+
+function stepFruitPhysics(room) {
+  if (room.phase !== 'playing') {
+    clearInterval(room.tickTimer);
+    room.tickTimer = null;
+    return;
+  }
+  const now = Date.now();
+  const dt = 0.05;
+  const players = Array.from(room.players.values());
+
+  // Máy bắn trái cây: hết đếm ngược 3-2-1 -> bắn quả mới
+  if (!room.fruit && room.countdownEndsAt > 0 && now >= room.countdownEndsAt) {
+    spawnLaunchedFruit(room, now);
+  }
+  if (room.fruit && !room.fruit.landed) {
+    const prog = Math.min(1, (now - room.fruit.launchAt) / 900);
+    room.fruit.x = room.fruit.startX + (room.fruit.targetX - room.fruit.startX) * prog;
+    const arcY = -Math.sin(prog * Math.PI) * 140;
+    room.fruit.y = room.fruit.startY + (room.fruit.targetY - room.fruit.startY) * prog + arcY;
+    if (prog >= 1) {
+      room.fruit.x = room.fruit.targetX;
+      room.fruit.y = room.fruit.targetY;
+      room.fruit.landed = true;
+    }
+  }
+
+  // Bot AI + Di chuyển người chơi
+  for (const p of players) {
+    if (p.isBot && now >= p.stunUntil && now >= p.rootUntil) {
+      if (p.role === 'eater') {
+        const tx = room.fruit ? room.fruit.targetX : 384;
+        const ty = room.fruit ? room.fruit.targetY : 270;
+        const dx = tx - p.x;
+        const dy = ty - p.y;
+        const d = Math.hypot(dx, dy) || 1;
+        p.inputX = d > 12 ? dx / d : 0;
+        p.inputY = d > 12 ? dy / d : 0;
+      } else {
+        // Guard Bot: săn Người Ăn Quả của địch
+        const enemyEater = players.find((o) => o.team !== p.team && o.role === 'eater');
+        if (enemyEater) {
+          const dx = enemyEater.x - p.x;
+          const dy = enemyEater.y - p.y;
+          const d = Math.hypot(dx, dy) || 1;
+          p.inputX = dx / d;
+          p.inputY = dy / d;
+          if (d < 220 && now >= p.webCdUntil && Math.random() < 0.08) {
+            triggerFruitSkill(room, p, 'web', now, dx, dy);
+          } else if (d < 220 && now >= p.confuseCdUntil && Math.random() < 0.08) {
+            triggerFruitSkill(room, p, 'confuse', now, dx, dy);
+          } else if (d < 110 && now >= p.dashCdUntil && Math.random() < 0.12) {
+            triggerFruitSkill(room, p, 'dash', now, dx, dy);
+          }
+        }
+      }
+    }
+
+    if (now < p.rootUntil) {
+      p.vx *= 0.5;
+      p.vy *= 0.5;
+    } else if (now >= p.stunUntil && now >= p.dashUntil) {
+      let ix = p.inputX;
+      let iy = p.inputY;
+      if (now < p.confuseUntil) { ix = -ix; iy = -iy; }
+      const ilen = Math.hypot(ix, iy);
+      if (ilen > 0.05) {
+        const nx = ix / ilen;
+        const ny = iy / ilen;
+        p.vx += nx * 1350 * dt;
+        p.vy += ny * 1350 * dt;
+        if (Math.abs(nx) > 0.08) p.dirX = nx >= 0 ? 1 : -1;
+      }
+    }
+
+    const friction = now < p.dashUntil ? 0.94 : 0.72;
+    p.vx *= friction;
+    p.vy *= friction;
+    const maxV = now < p.dashUntil ? 520 : (p.role === 'eater' ? 215 : 225);
+    const spd = Math.hypot(p.vx, p.vy);
+    if (spd > maxV && now >= p.stunUntil) {
+      p.vx = (p.vx / spd) * maxV;
+      p.vy = (p.vy / spd) * maxV;
+    }
+
+    p.x = Math.max(FRUIT_PLAY_MIN_X, Math.min(FRUIT_PLAY_MAX_X, p.x + p.vx * dt));
+    p.y = Math.max(FRUIT_PLAY_MIN_Y, Math.min(FRUIT_PLAY_MAX_Y, p.y + p.vy * dt));
+  }
+
+  // Va chạm Húc giữa 2 đội
+  for (let i = 0; i < players.length; i++) {
+    for (let j = i + 1; j < players.length; j++) {
+      const a = players[i];
+      const b = players[j];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = 42;
+      if (dist < minDist) {
+        const nx = dist > 0.01 ? dx / dist : 1;
+        const ny = dist > 0.01 ? dy / dist : 0;
+        const overlap = (minDist - dist) * 0.5 + 0.5;
+        a.x = Math.max(FRUIT_PLAY_MIN_X, Math.min(FRUIT_PLAY_MAX_X, a.x - nx * overlap));
+        a.y = Math.max(FRUIT_PLAY_MIN_Y, Math.min(FRUIT_PLAY_MAX_Y, a.y - ny * overlap));
+        b.x = Math.max(FRUIT_PLAY_MIN_X, Math.min(FRUIT_PLAY_MAX_X, b.x + nx * overlap));
+        b.y = Math.max(FRUIT_PLAY_MIN_Y, Math.min(FRUIT_PLAY_MAX_Y, b.y + ny * overlap));
+
+        if (a.team !== b.team) {
+          const aDash = now < a.dashUntil;
+          const bDash = now < b.dashUntil;
+          if (aDash && !bDash) {
+            b.vx = nx * 420;
+            b.vy = ny * 420;
+            b.stunUntil = now + 450;
+            io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'hit', x: b.x, y: b.y, petId: a.petId });
+          } else if (bDash && !aDash) {
+            a.vx = -nx * 420;
+            a.vy = -ny * 420;
+            a.stunUntil = now + 450;
+            io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'hit', x: a.x, y: a.y, petId: b.petId });
+          }
+        }
+      }
+    }
+  }
+
+  // Cập nhật đạn Lưới Nhện & Đá Đổi Hướng (hỗ trợ Bảo Kê đứng chắn thân body-block!)
+  for (let pi = room.projectiles.length - 1; pi >= 0; pi--) {
+    const pr = room.projectiles[pi];
+    pr.x += pr.vx * dt;
+    pr.y += pr.vy * dt;
+    let consumed = false;
+    for (const target of players) {
+      if (target.team === pr.team) continue; // Không dính đồng đội
+      if (Math.hypot(target.x - pr.x, target.y - pr.y) < 30) {
+        if (target.role === 'guard') {
+          // Bảo Kê đứng chắn đạn hộ đồng đội!
+          target.stunUntil = now + 220;
+          io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'block', x: target.x, y: target.y });
+        } else {
+          if (pr.type === 'web') {
+            target.rootUntil = now + 3000;
+            io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'web', x: target.x, y: target.y });
+          } else {
+            target.confuseUntil = now + 3000;
+            io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'confuse', x: target.x, y: target.y });
+          }
+        }
+        consumed = true;
+        break;
+      }
+    }
+    if (consumed || pr.x < -20 || pr.x > FRUIT_PLAY_MAX_X + 24 || pr.y < -20 || pr.y > FRUIT_H + 20) {
+      room.projectiles.splice(pi, 1);
+    }
+  }
+
+  // Kiểm tra Người Ăn Quả ăn trái cây
+  if (room.fruit && room.fruit.landed) {
+    for (const p of players) {
+      if (p.role !== 'eater') continue;
+      const scale = 1 + Math.floor(p.eaten / 3) * 0.15;
+      if (Math.hypot(p.x - room.fruit.x, p.y - room.fruit.y) < 28 * scale) {
+        p.eaten += 1;
+        room.scores[p.team] += 1;
+        const scaledUp = p.eaten % 3 === 0;
+        io.to(`fruit:room:${room.id}`).emit('fruit:vfx', {
+          type: scaledUp ? 'scaleup' : 'eat',
+          x: room.fruit.x,
+          y: room.fruit.y,
+          emoji: room.fruit.emoji,
+          team: p.team,
+        });
+        if (room.scores[p.team] >= FRUIT_WIN_SCORE) {
+          finishFruitMatch(room, p.team);
+          return;
+        }
+        scheduleNextFruitLaunch(room, 3000);
+        break;
+      }
+    }
+  }
+
+  broadcastFruitRoom(room);
+}
+
 async function finishBumperMatch() {
   if (bumperArenaState.phase !== 'playing') return;
   clearInterval(bumperArenaState.tickTimer);
@@ -14667,6 +15147,237 @@ io.on('connection', (socket) => {
     table.chatMessages.push(msg);
     if (table.chatMessages.length > 40) table.chatMessages.shift();
     io.to(getCanGuaTableRoom(table.id)).emit('cangua:chatMessage', msg);
+  });
+
+  // ==================== TRANH QUẢ LÀNG QUÊ SOCKET HANDLERS ====================
+  socket.on('fruit:getLobby', () => {
+    socket.join('fruit:lobby');
+    socket.emit('fruit:lobby', { rooms: getFruitLobbyList() });
+  });
+
+  socket.on('fruit:createRoom', (payload = {}) => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    if (!bauCuaGameEnabled) return socket.emit('baucua:error', { message: 'Game đang tạm khóa bởi Owner.' });
+    if (findFruitRoomByUser(auth.telegramId)) return socket.emit('baucua:error', { message: 'Bạn đang ở trong 1 phòng Tranh Quả rồi!' });
+    const mode = payload.mode === '3v3' ? '3v3' : '2v2';
+    const bet = Number(payload.bet) || 0;
+    const petCat = PET_CATALOG_MAP.get(String(payload.petId || '')) || PET_CATALOG[0];
+    const room = createFruitRoom(auth.telegramId, auth.name, mode, bet, petCat);
+    socket.join(`fruit:room:${room.id}`);
+    broadcastFruitRoom(room);
+    broadcastFruitLobby();
+  });
+
+  socket.on('fruit:joinRoom', (payload = {}) => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const room = fruitRooms.get(String(payload.roomId || ''));
+    if (!room) return socket.emit('baucua:error', { message: 'Phòng không tồn tại!' });
+    socket.join(`fruit:room:${room.id}`);
+    const tid = String(auth.telegramId);
+    if (payload.spectate || room.phase !== 'lobby' || room.players.size >= room.maxPlayers) {
+      if (!room.players.has(tid)) room.spectators.set(tid, { id: tid, name: auth.name || 'Khán giả' });
+    } else if (!room.players.has(tid)) {
+      room.spectators.delete(tid);
+      const petCat = PET_CATALOG_MAP.get(String(payload.petId || '')) || PET_CATALOG[0];
+      room.players.set(tid, createFruitPlayer({ id: tid, name: auth.name, petCat, isBot: false, ready: false }));
+    }
+    broadcastFruitRoom(room);
+    broadcastFruitLobby();
+  });
+
+  socket.on('fruit:selectPet', (payload = {}) => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const room = findFruitRoomByUser(auth.telegramId);
+    if (!room || room.phase !== 'lobby') return;
+    const p = room.players.get(String(auth.telegramId));
+    const pet = PET_CATALOG_MAP.get(String(payload.petId || ''));
+    if (!p || !pet) return;
+    p.petId = pet.id;
+    p.petName = pet.name;
+    p.spriteUrl = pet.spriteUrl;
+    p.spriteRows = pet.spriteRows || 6;
+    broadcastFruitRoom(room);
+  });
+
+  socket.on('fruit:addBot', () => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const room = findFruitRoomByUser(auth.telegramId);
+    if (!room || room.phase !== 'lobby' || room.hostId !== String(auth.telegramId)) return;
+    if (room.players.size >= room.maxPlayers) return;
+    const pet = PET_CATALOG[Math.floor(Math.random() * PET_CATALOG.length)];
+    const botId = `bot_fruit_${Date.now()}_${Math.floor(Math.random() * 999)}`;
+    room.players.set(botId, createFruitPlayer({
+      id: botId,
+      name: `Bot ${pet.name.split(' ')[0]}`,
+      petCat: pet,
+      isBot: true,
+      ready: true,
+    }));
+    broadcastFruitRoom(room);
+    broadcastFruitLobby();
+  });
+
+  socket.on('fruit:removeBot', () => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const room = findFruitRoomByUser(auth.telegramId);
+    if (!room || room.phase !== 'lobby' || room.hostId !== String(auth.telegramId)) return;
+    const bots = Array.from(room.players.values()).filter((p) => p.isBot);
+    if (!bots.length) return;
+    room.players.delete(bots[bots.length - 1].id);
+    broadcastFruitRoom(room);
+    broadcastFruitLobby();
+  });
+
+  socket.on('fruit:ready', () => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const room = findFruitRoomByUser(auth.telegramId);
+    if (!room || room.phase !== 'lobby') return;
+    const p = room.players.get(String(auth.telegramId));
+    if (!p || p.isBot) return;
+    p.ready = !p.ready;
+    broadcastFruitRoom(room);
+  });
+
+  socket.on('fruit:start', async () => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const room = findFruitRoomByUser(auth.telegramId);
+    if (!room || room.phase !== 'lobby' || room.hostId !== String(auth.telegramId)) return;
+    if (room.players.size !== room.maxPlayers) {
+      return socket.emit('baucua:error', { message: `Cần đủ ${room.maxPlayers} người (${room.mode}) để bắt đầu! Hãy thêm Bot nếu thiếu người.` });
+    }
+    const humans = Array.from(room.players.values()).filter((p) => !p.isBot);
+    let pot = 0;
+    if (room.bet > 0) {
+      const client = await pool.connect();
+      try {
+        await client.query('BEGIN');
+        for (const h of humans) {
+          await ensureGameWallet(h.id, client);
+          const upd = await client.query(
+            'UPDATE game_wallets SET balance = balance - $2, updated_at = NOW() WHERE telegram_id = $1 AND balance >= $2 RETURNING balance, matches_won',
+            [h.id, room.bet]
+          );
+          if (!upd.rows.length) throw new Error(`INSUFFICIENT:${h.name}`);
+          pot += room.bet;
+          io.to(`myplaylist:${h.id}`).emit('baucua:wallet', {
+            telegramId: h.id,
+            balance: Number(upd.rows[0].balance),
+            matchesWon: Number(upd.rows[0].matches_won || 0),
+          });
+        }
+        await client.query('COMMIT');
+        pot = room.bet * room.maxPlayers;
+      } catch (err) {
+        try { await client.query('ROLLBACK'); } catch (_) {}
+        const msg = String(err.message || '');
+        if (msg.startsWith('INSUFFICIENT:')) {
+          return socket.emit('baucua:error', { message: `${msg.slice(13)} không đủ ${room.bet} Xu!` });
+        }
+        return socket.emit('baucua:error', { message: 'Không thể trừ Xu bắt đầu ván Tranh Quả.' });
+      } finally {
+        client.release();
+      }
+    }
+
+    // Chia đội ngẫu nhiên (Đỏ / Xanh) & chọn ngẫu nhiên 1 Người Ăn Quả mỗi đội
+    const all = Array.from(room.players.values()).sort(() => Math.random() - 0.5);
+    const half = room.maxPlayers / 2;
+    const redTeam = all.slice(0, half);
+    const blueTeam = all.slice(half);
+    const redEaterIdx = Math.floor(Math.random() * redTeam.length);
+    const blueEaterIdx = Math.floor(Math.random() * blueTeam.length);
+
+    redTeam.forEach((p, idx) => {
+      p.team = 'red';
+      p.role = idx === redEaterIdx ? 'eater' : 'guard';
+      p.x = 140 + idx * 45;
+      p.y = 140 + idx * 120;
+      p.vx = 0; p.vy = 0; p.inputX = 0; p.inputY = 0; p.eaten = 0;
+      p.dashCdUntil = 0; p.webCdUntil = 0; p.confuseCdUntil = 0; p.rootUntil = 0; p.confuseUntil = 0; p.stunUntil = 0;
+    });
+    blueTeam.forEach((p, idx) => {
+      p.team = 'blue';
+      p.role = idx === blueEaterIdx ? 'eater' : 'guard';
+      p.x = 640 - idx * 45;
+      p.y = 140 + idx * 120;
+      p.vx = 0; p.vy = 0; p.inputX = 0; p.inputY = 0; p.eaten = 0;
+      p.dashCdUntil = 0; p.webCdUntil = 0; p.confuseCdUntil = 0; p.rootUntil = 0; p.confuseUntil = 0; p.stunUntil = 0;
+    });
+
+    room.pot = pot;
+    room.phase = 'playing';
+    room.scores = { red: 0, blue: 0 };
+    room.projectiles = [];
+    room.winnerTeam = null;
+    scheduleNextFruitLaunch(room, 3000);
+    broadcastFruitRoom(room);
+    broadcastFruitLobby();
+    clearInterval(room.tickTimer);
+    room.tickTimer = setInterval(() => stepFruitPhysics(room), 50);
+  });
+
+  socket.on('fruit:input', (payload = {}) => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const room = findFruitRoomByUser(auth.telegramId);
+    if (!room || room.phase !== 'playing') return;
+    const p = room.players.get(String(auth.telegramId));
+    if (!p) return;
+    p.inputX = Math.max(-1, Math.min(1, Number(payload.moveX) || 0));
+    p.inputY = Math.max(-1, Math.min(1, Number(payload.moveY) || 0));
+    const now = Date.now();
+    if (payload.dash) triggerFruitSkill(room, p, 'dash', now, payload.aimX, payload.aimY);
+    if (payload.web) triggerFruitSkill(room, p, 'web', now, payload.aimX, payload.aimY);
+    if (payload.confuse) triggerFruitSkill(room, p, 'confuse', now, payload.aimX, payload.aimY);
+  });
+
+  socket.on('fruit:chat', (payload = {}) => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const room = findFruitRoomByUser(auth.telegramId);
+    if (!room) return;
+    const text = String(payload.text || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 80);
+    if (!text) return;
+    const p = room.players.get(String(auth.telegramId));
+    const msg = {
+      id: room.nextChatId++,
+      senderName: auth.name || 'Người chơi',
+      team: p ? p.team : 'spec',
+      text,
+      sentAt: Date.now(),
+    };
+    room.chatMessages.push(msg);
+    if (room.chatMessages.length > 30) room.chatMessages.shift();
+    io.to(`fruit:room:${room.id}`).emit('fruit:chatMsg', msg);
+  });
+
+  socket.on('fruit:leaveRoom', () => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const room = findFruitRoomByUser(auth.telegramId);
+    if (!room) return;
+    const tid = String(auth.telegramId);
+    socket.leave(`fruit:room:${room.id}`);
+    room.spectators.delete(tid);
+    room.players.delete(tid);
+    const humansLeft = Array.from(room.players.values()).filter((p) => !p.isBot);
+    if (humansLeft.length === 0) {
+      clearInterval(room.tickTimer);
+      clearTimeout(room.resetTimer);
+      fruitRooms.delete(room.id);
+    } else {
+      if (room.hostId === tid) room.hostId = humansLeft[0].id;
+      broadcastFruitRoom(room);
+    }
+    broadcastFruitLobby();
+    socket.emit('fruit:left');
   });
 
   socket.on('disconnect', (reason) => {

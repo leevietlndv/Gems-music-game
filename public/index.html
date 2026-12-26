@@ -671,6 +671,10 @@
           <span class="bc-game-tab-icon" aria-hidden="true">🩴</span>
           <span>Ném Dép</span>
         </button>
+        <button id="bcTabFruit" class="bc-game-tab" type="button" role="tab" aria-selected="false">
+          <span class="bc-game-tab-icon" aria-hidden="true">🍉</span>
+          <span>Tranh Quả</span>
+        </button>
       </div>
 
       <div id="bcToastBox" class="bc-toast-box" hidden role="status" aria-live="polite"></div>
@@ -1259,6 +1263,111 @@
         </div>
       </div>
 
+      <div id="fruitGameView" class="fruit-view" hidden>
+        <style>
+          .fruit-view { display: flex; flex-direction: column; gap: 8px; }
+          .fruit-topbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+          .fruit-stage { position: relative; width: 100%; border-radius: 14px; overflow: hidden; border: 2px solid rgba(217, 119, 6, 0.55); background: #2c1e16; }
+          #fruitCanvas { display: block; width: 100%; height: auto; border-radius: 0 !important; touch-action: none; }
+          .fruit-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 6px; user-select: none; }
+          .fruit-skills-wrap { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+          .fruit-skill-btn { flex: 0 0 60px; width: 60px; height: 60px; aspect-ratio: 1/1; border-radius: 50%; border: 2px solid rgba(255,255,255,0.5); color: #fff; font-weight: 800; font-size: 11px; cursor: pointer; touch-action: manipulation; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+          .fruit-skill-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+          .fruit-btn-web { background: linear-gradient(135deg, #64748b, #334155); }
+          .fruit-btn-confuse { background: linear-gradient(135deg, #9333ea, #6b21a8); }
+          .fruit-btn-dash { background: linear-gradient(135deg, #f97316, #ea580c); }
+          .fruit-room-card { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(148,163,184,0.14); border: 1px solid rgba(100,116,139,0.35); }
+        </style>
+
+        <div id="fruitLobbyView" class="bumper-lobby">
+          <div class="bumper-row-nowrap">
+            <select id="fruitCreateMode" class="bc-loan-input" style="flex:0 0 110px;width:110px;padding:5px 6px;">
+              <option value="2v2">2v2 (4 ng)</option>
+              <option value="3v3">3v3 (6 ng)</option>
+            </select>
+            <select id="fruitCreateBet" class="bc-loan-input" style="flex:0 0 96px;width:96px;padding:5px 6px;">
+              <option value="0">0 Xu (Vui)</option>
+              <option value="100">100 Xu</option>
+              <option value="300">300 Xu</option>
+              <option value="500">500 Xu</option>
+            </select>
+            <button id="fruitCreateBtn" type="button" class="bc-primary-btn" style="flex:1;width:auto !important;padding:7px 10px;">➕ Tạo phòng</button>
+          </div>
+          <div id="fruitRoomsList" style="display:flex;flex-direction:column;gap:6px;">
+            <div class="bc-muted">Chưa có phòng Tranh Quả nào. Hãy tạo phòng mới!</div>
+          </div>
+        </div>
+
+        <div id="fruitRoomView" hidden style="display:flex;flex-direction:column;gap:8px;">
+          <div class="fruit-topbar">
+            <span id="fruitRoomBadge" class="bc-round-pill">🍉 Phòng #1</span>
+            <span id="fruitScoreRed" class="bc-phase-pill" style="background:rgba(239,68,68,0.2);border-color:#ef4444;">🔴 Đỏ: 0/15</span>
+            <span id="fruitScoreBlue" class="bc-phase-pill" style="background:rgba(59,130,246,0.2);border-color:#3b82f6;">🔵 Xanh: 0/15</span>
+            <span id="fruitPotBadge" class="bc-round-pill">💰 Quỹ: 0 Xu</span>
+          </div>
+
+          <div class="fruit-stage">
+            <canvas id="fruitCanvas" width="960" height="540" aria-label="Sân đấu Tranh Quả Làng Quê"></canvas>
+          </div>
+
+          <div id="fruitRoleNotice" class="caro-status-text" hidden style="text-align:center;font-weight:700;"></div>
+
+          <div id="fruitControls" class="fruit-controls" hidden>
+            <div id="fruitJoystick" class="bumper-joystick" aria-label="Joystick Tranh Quả">
+              <div id="fruitKnob" class="bumper-knob"></div>
+            </div>
+            <div class="bumper-controls-hint">
+              WASD / Joystick di chuyển<br><strong>Q</strong> Lưới · <strong>E</strong> Đổi hướng · <strong>Space</strong> Húc
+            </div>
+            <div id="fruitSkillsWrap" class="fruit-skills-wrap">
+              <button id="fruitBtnWeb" type="button" class="fruit-skill-btn fruit-btn-web" title="Phóng lưới nhện (trói 3s · 6s hồi)"><span>🕸️</span><span>Lưới</span></button>
+              <button id="fruitBtnConfuse" type="button" class="fruit-skill-btn fruit-btn-confuse" title="Đá đổi hướng (đảo phím 3s · 6s hồi)"><span>🌀</span><span>Đổi</span></button>
+              <button id="fruitBtnDash" type="button" class="fruit-skill-btn fruit-btn-dash" title="Húc đẩy văng (2.2s hồi)"><span>⚡</span><span>Húc</span></button>
+            </div>
+          </div>
+
+          <div id="fruitWaitBox" class="bumper-lobby">
+            <div class="bumper-row-nowrap">
+              <label for="fruitPetSelect" style="font-size:12px;font-weight:700;white-space:nowrap;">Pet:</label>
+              <select id="fruitPetSelect" class="bc-loan-input" style="flex:1;padding:5px 6px;">
+                <option value="lucky_cat">🐱 Mèo Thần Tài</option>
+                <option value="banana_cat">🍌 Mèo Chuối</option>
+                <option value="corgi">🐶 Corgi Chibi</option>
+                <option value="wukong_monkey">🐵 Ngộ Không Mini</option>
+                <option value="axolotl">🦎 Kỳ Nhông Hồng</option>
+                <option value="crocodile">🐊 Cá Sấu Đầm Lầy</option>
+                <option value="blue_bird">🐦 Chim Xanh</option>
+              </select>
+            </div>
+            <div id="fruitPlayersRow" class="bumper-players"></div>
+            <div class="bumper-row">
+              <button id="fruitAddBotBtn" type="button" class="bc-mini-btn" hidden>🤖 +Bot</button>
+              <button id="fruitRemoveBotBtn" type="button" class="bc-mini-btn" hidden>🧹 Xóa Bot</button>
+              <button id="fruitReadyBtn" type="button" class="bc-mini-btn" hidden>✓ Sẵn sàng</button>
+            </div>
+            <div class="bumper-main-actions">
+              <button id="fruitStartBtn" type="button" class="bc-primary-btn" hidden>▶ Bắt đầu</button>
+              <button id="fruitLeaveBtn" type="button" class="bc-mini-btn">🚪 Rời phòng</button>
+            </div>
+          </div>
+
+          <div class="nemdep-chat-box">
+            <div id="fruitChatLog" class="nemdep-chat-log">
+              <div class="bc-muted">Chưa có tin nhắn nào trong phòng.</div>
+            </div>
+            <form id="fruitChatForm" class="nemdep-chat-form" autocomplete="off">
+              <input id="fruitChatInput" class="bc-loan-input" type="text" maxlength="80" placeholder="💬 Chat với đồng đội & khán giả..." />
+              <button type="submit" class="bc-primary-btn">Gửi</button>
+            </form>
+          </div>
+
+          <div class="caro-spectators-box">
+            👁️ <strong>Khán giả (<span id="fruitSpecCount">0</span>):</strong>
+            <span id="fruitSpecList" class="bc-muted">Chưa có khán giả</span>
+          </div>
+        </div>
+      </div>
+
       <div id="canguaGameView" class="cangua-view" hidden>
         <style>
           .cangua-view[hidden],
@@ -1752,6 +1861,7 @@
   <script defer src="/js/flappy-game.js"></script>
   <script defer src="/js/pet-bumper-arena.js?v=20261222f"></script>
   <script defer src="/js/nem-dep-game.js?v=20261222f"></script>
+  <script defer src="/js/fruit-game.js?v=20261226c"></script>
   <script defer src="/js/cangua-game.js?v=20261225a"></script>
   <!-- Logic chính của GEMS Radio -->
   <script type="module" src="/js/app.js?v=20261221b"></script>
