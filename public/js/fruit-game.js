@@ -202,7 +202,8 @@
 
   function getMouseAim() {
     if (state.mouseX === null || state.mouseY === null || !state.room) return {};
-    const me = (state.room.players || []).find((p) => String(p.id) === String(myId()));
+    const myId = String(bridge()?.getTelegramId?.() || '');
+    const me = (state.room.players || []).find((p) => String(p.id) === myId);
     if (!me) return {};
     const dx = state.mouseX - me.x;
     const dy = state.mouseY - me.y;
@@ -561,7 +562,6 @@
       const now = performance.now();
       if (evt.type === 'hit') {
         state.shockwaves.push({ x: evt.x, y: evt.y, color: '#f97316', life: 0.3, maxLife: 0.3 });
-        state.popups.push({ x: evt.x, y: evt.y - 18, text: '💥 HÚC!', color: '#f97316', life: 0.7, maxLife: 0.7 });
         state.shakeUntil = now + 140;
       } else if (evt.type === 'web') {
         state.shockwaves.push({ x: evt.x, y: evt.y, color: '#e2e8f0', life: 0.35, maxLife: 0.35 });

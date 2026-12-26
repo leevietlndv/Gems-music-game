@@ -12621,9 +12621,11 @@ function spawnLaunchedFruit(room, now) {
 function triggerFruitSkill(room, p, skill, now, aimX = null, aimY = null) {
   if (!p || now < p.stunUntil) return;
   if (skill !== 'dash' && p.role !== 'guard') return;
-  let dx = Number.isFinite(Number(aimX)) ? Number(aimX) : p.inputX;
-  let dy = Number.isFinite(Number(aimY)) ? Number(aimY) : p.inputY;
-  if (now < p.confuseUntil && !Number.isFinite(Number(aimX))) { dx = -dx; dy = -dy; }
+  const hasAim = aimX !== null && aimX !== undefined && aimY !== null && aimY !== undefined
+    && Number.isFinite(Number(aimX)) && Number.isFinite(Number(aimY));
+  let dx = hasAim ? Number(aimX) : p.inputX;
+  let dy = hasAim ? Number(aimY) : p.inputY;
+  if (now < p.confuseUntil && !hasAim) { dx = -dx; dy = -dy; }
   const len = Math.hypot(dx, dy);
   if (len > 0.08) { dx /= len; dy /= len; }
   else { dx = p.dirX >= 0 ? 1 : -1; dy = 0; }
