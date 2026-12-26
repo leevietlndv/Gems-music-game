@@ -215,10 +215,10 @@
     if (!state.boundSocket || !state.room || state.room.phase !== 'playing') return;
     let mx = state.joyX;
     let my = state.joyY;
-    if (state.keysDown.has('a') || state.keysDown.has('arrowleft')) mx -= 1;
-    if (state.keysDown.has('d') || state.keysDown.has('arrowright')) mx += 1;
-    if (state.keysDown.has('w') || state.keysDown.has('arrowup')) my -= 1;
-    if (state.keysDown.has('s') || state.keysDown.has('arrowdown')) my += 1;
+    if (state.keysDown.has('KeyA') || state.keysDown.has('ArrowLeft')) mx -= 1;
+    if (state.keysDown.has('KeyD') || state.keysDown.has('ArrowRight')) mx += 1;
+    if (state.keysDown.has('KeyW') || state.keysDown.has('ArrowUp')) my -= 1;
+    if (state.keysDown.has('KeyS') || state.keysDown.has('ArrowDown')) my += 1;
     const payload = {
       moveX: Math.max(-1, Math.min(1, mx)),
       moveY: Math.max(-1, Math.min(1, my)),
@@ -513,6 +513,9 @@
   el.canvas?.addEventListener('mousemove', updateMousePos);
   el.canvas?.addEventListener('contextmenu', (e) => { e.preventDefault(); });
   el.canvas?.addEventListener('mousedown', (e) => {
+    if (document.activeElement && document.activeElement !== document.body) {
+      try { document.activeElement.blur(); } catch {}
+    }
     if (!state.isTabActive || !state.room || state.room.phase !== 'playing') return;
     updateMousePos(e);
     const aim = getMouseAim();
@@ -529,20 +532,28 @@
   el.btnConfuse?.addEventListener('pointerdown', (e) => { e.preventDefault(); sendInput({ confuse: true }); });
   el.btnDash?.addEventListener('pointerdown', (e) => { e.preventDefault(); sendInput({ dash: true }); });
 
+  const MOVE_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
   window.addEventListener('keydown', (e) => {
     if (!state.isTabActive) return;
     const tag = (e.target?.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
-    const k = e.key.toLowerCase();
-    if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
-      state.keysDown.add(k);
+    const code = e.code;
+    if (MOVE_CODES.has(code)) {
+      if (code.startsWith('Arrow')) e.preventDefault();
+      state.keysDown.add(code);
       sendInput();
-    } else if (k === ' ') { e.preventDefault(); sendInput({ dash: true }); }
-    else if (k === 'q') { e.preventDefault(); sendInput({ web: true, ...getMouseAim() }); }
-    else if (k === 'e') { e.preventDefault(); sendInput({ confuse: true, ...getMouseAim() }); }
+    } else if (code === 'Space') { e.preventDefault(); sendInput({ dash: true }); }
+    else if (code === 'KeyQ') { e.preventDefault(); sendInput({ web: true, ...getMouseAim() }); }
+    else if (code === 'KeyE') { e.preventDefault(); sendInput({ confuse: true, ...getMouseAim() }); }
   });
   window.addEventListener('keyup', (e) => {
-    if (state.keysDown.delete(e.key.toLowerCase())) sendInput();
+    if (state.keysDown.delete(e.code)) sendInput();
+  });
+  window.addEventListener('blur', () => {
+    if (state.keysDown.size > 0) {
+      state.keysDown.clear();
+      sendInput();
+    }
   });
 
   function bindSocket() {
