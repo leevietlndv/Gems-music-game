@@ -192,6 +192,16 @@
     renderChat();
   }
 
+  function getMouseAim() {
+    if (state.mouseX === null || state.mouseY === null || !state.room) return {};
+    const me = (state.room.players || []).find((p) => String(p.id) === String(myId()));
+    if (!me) return {};
+    const dx = state.mouseX - me.x;
+    const dy = state.mouseY - me.y;
+    if (Math.hypot(dx, dy) < 2) return {};
+    return { aimX: dx, aimY: dy };
+  }
+
   function sendInput(opts = {}) {
     if (!state.boundSocket || !state.room || state.room.phase !== 'playing') return;
     let mx = state.joyX;
@@ -200,13 +210,18 @@
     if (state.keysDown.has('d') || state.keysDown.has('arrowright')) mx += 1;
     if (state.keysDown.has('w') || state.keysDown.has('arrowup')) my -= 1;
     if (state.keysDown.has('s') || state.keysDown.has('arrowdown')) my += 1;
-    state.boundSocket.emit('fruit:input', {
+    const payload = {
       moveX: Math.max(-1, Math.min(1, mx)),
       moveY: Math.max(-1, Math.min(1, my)),
       dash: Boolean(opts.dash),
       web: Boolean(opts.web),
       confuse: Boolean(opts.confuse),
-    });
+    };
+    if (Number.isFinite(opts.aimX) && Number.isFinite(opts.aimY)) {
+      payload.aimX = opts.aimX;
+      payload.aimY = opts.aimY;
+    }
+    state.boundSocket.emit('fruit:input', payload);
     state.lastInputAt = performance.now();
   }
 
@@ -240,28 +255,42 @@
     }
 
     const r = state.room;
-    // Vẽ quả trái cây đang bay / nằm trên sàn
+    // Vẽ quả trái cây đang bay / nằm trên sàn (rõ nét, nổi bật trên nền gạch)
     if (r?.fruit) {
       const f = r.fruit;
       ctx.save();
       if (!f.landed) {
-        // Vòng đích nơi quả sắp rơi xuống
         ctx.beginPath();
-        ctx.ellipse(f.targetX, f.targetY + 8, 22, 10, 0, 0, Math.PI * 2);
+        ctx.ellipse(f.targetX, f.targetY + 10, 26, 11, 0, 0, Math.PI * 2);
         ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 3;
         ctx.stroke();
       } else {
-        // Vầng sáng quanh quả đã rơi
+        const pulse = (tSec * 1.6) % 1;
+        // Vòng sóng vàng lan tỏa
         ctx.beginPath();
-        ctx.arc(f.x, f.y, 24 + Math.sin(tSec * 6) * 3, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(250, 204, 21, 0.32)';
+        ctx.arc(f.x, f.y, 26 + pulse * 16, 0, Math.PI * 2);
+        ctx.strokeStyle = '#fde047';
+        ctx.globalAlpha = (1 - pulse) * 0.85;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        // Nền tối tương phản cao + viền vàng sáng giúp quả cực kỳ nổi bật
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, 26, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
         ctx.fill();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
       }
-      ctx.font = '700 32px sans-serif';
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 36px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(f.emoji, f.x, f.y);
+      ctx.fillText(f.emoji, f.x, f.y + 1);
       ctx.restore();
     }
 
@@ -292,7 +321,7 @@
         rp.y += (p.y - rp.y) * Math.min(1, dt * 16);
       }
       const scale = Number(p.scale || 1);
-      const sz = 54 * scale;
+      const sz = 68 * scale;
 
       // Vòng màu đội dưới chân
       ctx.beginPath();
@@ -392,6 +421,43 @@
       ctx.restore();
     }
 
+    // Banner thông báo đội chiến thắng nổi bật ngay giữa màn hình khi kết thúc ván
+    if (r?.phase === 'finished' && r.winnerTeam) {
+      const isRedWin = r.winnerTeam === 'red';
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.fillRect(0, 0, W, H);
+      const bw = 480;
+      const bh = 170;
+      const bx = (W - bw) / 2;
+      const by = (H - bh) / 2;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 20);
+      ctx.fill();
+      ctx.strokeStyle = isRedWin ? '#ef4444' : '#3b82f6';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `900 32px ${FONT_VI}`;
+      ctx.fillStyle = isRedWin ? '#fca5a5' : '#93c5fd';
+      ctx.fillText(`🏆 ${isRedWin ? 'ĐỘI ĐỎ' : 'ĐỘI XANH'} CHIẾN THẮNG!`, W / 2, by + 56);
+
+      ctx.font = `700 18px ${FONT_VI}`;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(`Tỉ số: 🔴 ${r.scores?.red || 0}  —  ${r.scores?.blue || 0} 🔵`, W / 2, by + 104);
+
+      ctx.font = `700 15px ${FONT_VI}`;
+      ctx.fillStyle = '#fde047';
+      const subTxt = r.lastPayout > 0
+        ? `💰 Thưởng +${formatNumber(r.lastPayout)} Xu / thành viên đội thắng!`
+        : '✨ Trận đấu kết thúc — Đang trở về phòng chờ...';
+      ctx.fillText(subTxt, W / 2, by + 140);
+      ctx.restore();
+    }
+
     ctx.restore();
     state.rafId = requestAnimationFrame(drawFrame);
   }
@@ -426,6 +492,30 @@
   el.joystick?.addEventListener('pointerup', (e) => { if (e.pointerId === joyPointerId) resetJoy(); });
   el.joystick?.addEventListener('pointercancel', resetJoy);
 
+  function updateMousePos(e) {
+    if (!el.canvas) return;
+    const rect = el.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    state.mouseX = (e.clientX - rect.left) * (W / rect.width);
+    state.mouseY = (e.clientY - rect.top) * (H / rect.height);
+  }
+  state.mouseX = null;
+  state.mouseY = null;
+  el.canvas?.addEventListener('mousemove', updateMousePos);
+  el.canvas?.addEventListener('contextmenu', (e) => { e.preventDefault(); });
+  el.canvas?.addEventListener('mousedown', (e) => {
+    if (!state.isTabActive || !state.room || state.room.phase !== 'playing') return;
+    updateMousePos(e);
+    const aim = getMouseAim();
+    if (e.button === 0) {
+      e.preventDefault();
+      sendInput({ web: true, ...aim });
+    } else if (e.button === 2) {
+      e.preventDefault();
+      sendInput({ confuse: true, ...aim });
+    }
+  });
+
   el.btnWeb?.addEventListener('pointerdown', (e) => { e.preventDefault(); sendInput({ web: true }); });
   el.btnConfuse?.addEventListener('pointerdown', (e) => { e.preventDefault(); sendInput({ confuse: true }); });
   el.btnDash?.addEventListener('pointerdown', (e) => { e.preventDefault(); sendInput({ dash: true }); });
@@ -439,8 +529,8 @@
       state.keysDown.add(k);
       sendInput();
     } else if (k === ' ') { e.preventDefault(); sendInput({ dash: true }); }
-    else if (k === 'q') { e.preventDefault(); sendInput({ web: true }); }
-    else if (k === 'e') { e.preventDefault(); sendInput({ confuse: true }); }
+    else if (k === 'q') { e.preventDefault(); sendInput({ web: true, ...getMouseAim() }); }
+    else if (k === 'e') { e.preventDefault(); sendInput({ confuse: true, ...getMouseAim() }); }
   });
   window.addEventListener('keyup', (e) => {
     if (state.keysDown.delete(e.key.toLowerCase())) sendInput();
@@ -467,7 +557,7 @@
         state.shakeUntil = now + 140;
       } else if (evt.type === 'web') {
         state.shockwaves.push({ x: evt.x, y: evt.y, color: '#e2e8f0', life: 0.35, maxLife: 0.35 });
-        state.popups.push({ x: evt.x, y: evt.y - 20, text: '🕸️ TRÓI 3s!', color: '#f8fafc', life: 0.9, maxLife: 0.9 });
+        state.popups.push({ x: evt.x, y: evt.y - 20, text: '🕸️ TRÓI 2s!', color: '#f8fafc', life: 0.9, maxLife: 0.9 });
         state.shakeUntil = now + 130;
       } else if (evt.type === 'confuse') {
         state.shockwaves.push({ x: evt.x, y: evt.y, color: '#c084fc', life: 0.35, maxLife: 0.35 });

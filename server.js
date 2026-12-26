@@ -12635,7 +12635,7 @@ function triggerFruitSkill(room, p, skill, now, aimX = null, aimY = null) {
     if (Math.abs(dx) > 0.05) p.dirX = dx >= 0 ? 1 : -1;
     io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'dash', x: p.x, y: p.y, petId: p.petId });
   } else if (skill === 'web' && now >= p.webCdUntil) {
-    p.webCdUntil = now + 6000;
+    p.webCdUntil = now + 8000;
     room.projectiles.push({
       id: nextFruitEntityId++,
       type: 'web',
@@ -12855,7 +12855,7 @@ function stepFruitPhysics(room) {
           io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'block', x: target.x, y: target.y });
         } else {
           if (pr.type === 'web') {
-            target.rootUntil = now + 3000;
+            target.rootUntil = now + 2000;
             io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'web', x: target.x, y: target.y });
           } else {
             target.confuseUntil = now + 3000;
