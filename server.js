@@ -12428,6 +12428,9 @@ const FRUIT_PLAY_MAX_X = 708;
 const FRUIT_PLAY_MIN_Y = 82;
 const FRUIT_PLAY_MAX_Y = 486;
 const FRUIT_WIN_SCORE = 15;
+const FRUIT_MATCH_DURATION_MS = 75000;
+const FRUIT_HOLD_DURATION_MS = 6000;
+const FRUIT_MAX_ACTIVE = 4;
 const FRUIT_ALLOWED_BETS = new Set([0, 100, 300, 500]);
 const FRUIT_EMOJIS = ['🍉', '🥭', '🐉', '🥥', '🍌'];
 
@@ -12453,7 +12456,11 @@ function createFruitRoom(hostId, hostName, mode, bet, petCat) {
     fruit: null,
     fruits: [],
     countdownEndsAt: 0,
-    projectiles: [], // { id, type: 'web', team, ownerId, x, y, vx, vy }
+    nextSpawnAt: 0,
+    matchEndsAt: 0,
+    holdTeam: null,
+    holdEndsAt: 0,
+    projectiles: [],
     chatMessages: [],
     nextChatId: 1,
     winnerTeam: null,
@@ -12484,7 +12491,7 @@ function createFruitPlayer({ id, name, petCat, isBot, ready }) {
     isBot: Boolean(isBot),
     ready: Boolean(ready),
     team: 'red', // 'red' | 'blue'
-    role: 'guard', // 'eater' | 'guard'
+    role: 'fighter',
     x: 620,
     y: 270,
     vx: 0,
@@ -12493,13 +12500,13 @@ function createFruitPlayer({ id, name, petCat, isBot, ready }) {
     inputY: 0,
     dirX: 1,
     eaten: 0,
+    carried: 0,
     dashUntil: 0,
     dashCdUntil: 0,
-    webCdUntil: 0,
-    confuseCdUntil: 0,
-    rootUntil: 0,
-    confuseUntil: 0,
     stunUntil: 0,
+    speedBoostUntil: 0,
+    magnetUntil: 0,
+    hasShield: false,
   };
 }
 
@@ -12547,25 +12554,26 @@ function getFruitRoomPublicState(room) {
     vy: Math.round(p.vy),
     dirX: p.dirX,
     eaten: p.eaten,
-    scale: Number((1 + Math.floor(p.eaten / 3) * 0.15).toFixed(2)),
+    carried: p.carried || 0,
+    scale: Number((1 + Math.min(4, Math.floor((p.carried || 0) / 2)) * 0.1).toFixed(2)),
     dashing: now < p.dashUntil,
     stunned: now < p.stunUntil,
-    rooted: now < p.rootUntil,
     speedBoost: now < (p.speedBoostUntil || 0),
+    magnet: now < (p.magnetUntil || 0),
     hasShield: Boolean(p.hasShield),
     dashCdMs: Math.max(0, p.dashCdUntil - now),
-    webCdMs: Math.max(0, p.webCdUntil - now),
   }));
   const fruitsList = (room.fruits || []).map((f) => ({
     id: f.id,
     emoji: f.emoji,
     kind: f.kind || 'normal',
+    points: f.points || 1,
     x: Math.round(f.x),
     y: Math.round(f.y),
     targetX: Math.round(f.targetX),
     targetY: Math.round(f.targetY),
     landed: f.landed,
-    flightProg: f.landed ? 1 : Math.max(0, Math.min(1, (now - f.launchAt) / 800)),
+    flightProg: f.landed ? 1 : Math.max(0, Math.min(1, (now - f.launchAt) / 650)),
   }));
   return {
     id: room.id,
@@ -12579,11 +12587,12 @@ function getFruitRoomPublicState(room) {
     scores: { ...room.scores },
     winScore: FRUIT_WIN_SCORE,
     countdownMs: Math.max(0, room.countdownEndsAt - now),
+    matchRemainingMs: room.phase === 'playing' && room.matchEndsAt > 0 ? Math.max(0, room.matchEndsAt - now) : 0,
+    holdTeam: room.holdTeam || null,
+    holdRemainingMs: room.holdTeam && room.holdEndsAt > 0 ? Math.max(0, room.holdEndsAt - now) : 0,
     fruit: fruitsList[0] || null,
     fruits: fruitsList,
-    projectiles: room.projectiles.map((pr) => ({
-      id: pr.id, type: pr.type, team: pr.team, x: Math.round(pr.x), y: Math.round(pr.y)
-    })),
+    projectiles: [],
     players,
     spectators: Array.from(room.spectators.values()),
     chatMessages: room.chatMessages.slice(-25),
@@ -12596,50 +12605,40 @@ function broadcastFruitRoom(room) {
   io.to(`fruit:room:${room.id}`).emit('fruit:state', getFruitRoomPublicState(room));
 }
 
-function scheduleNextFruitLaunch(room, delayMs = 2200) {
-  room.fruit = null;
-  room.fruits = [];
-  room.countdownEndsAt = Date.now() + delayMs;
-}
-
-function rollFruitSpec() {
+function rollFruitSpec(isLateGame = false) {
   const r = Math.random();
-  if (r < 0.14) return { emoji: '🍍', kind: 'golden', points: 2 };
-  if (r < 0.24) return { emoji: '🌶️', kind: 'chili', points: 1 };
-  if (r < 0.34) return { emoji: '🥥', kind: 'shield', points: 1 };
+  if (r < (isLateGame ? 0.24 : 0.14)) return { emoji: '🍍', kind: 'golden', points: 3 };
+  if (r < 0.34) return { emoji: '🧲', kind: 'magnet', points: 1 };
+  if (r < 0.44) return { emoji: '🌶️', kind: 'chili', points: 1 };
+  if (r < 0.54) return { emoji: '🥥', kind: 'shield', points: 1 };
   const normalPool = ['🍉', '🥭', '🐉', '🍌'];
   return { emoji: normalPool[Math.floor(Math.random() * normalPool.length)], kind: 'normal', points: 1 };
 }
 
-function spawnLaunchedFruit(room, now) {
-  const topScore = Math.max(room.scores.red || 0, room.scores.blue || 0);
-  const scoreGap = Math.abs((room.scores.red || 0) - (room.scores.blue || 0));
-  const spawnCount = (topScore >= 10 || scoreGap >= 4) && Math.random() < 0.45 ? 2 : 1;
-  room.fruits = [];
-  for (let i = 0; i < spawnCount; i++) {
-    const spec = rollFruitSpec();
-    const targetX = FRUIT_PLAY_MIN_X + 46 + Math.random() * (FRUIT_PLAY_MAX_X - FRUIT_PLAY_MIN_X - 92);
-    const targetY = FRUIT_PLAY_MIN_Y + 42 + Math.random() * (FRUIT_PLAY_MAX_Y - FRUIT_PLAY_MIN_Y - 84);
-    const fObj = {
-      id: nextFruitEntityId++,
-      emoji: spec.emoji,
-      kind: spec.kind,
-      points: spec.points,
-      startX: 880,
-      startY: 220,
-      x: 880,
-      y: 220,
-      targetX,
-      targetY,
-      launchAt: now,
-      landAt: now + 800,
-      landed: false,
-    };
-    room.fruits.push(fObj);
-    io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'launch', x: 860, y: 265, emoji: spec.emoji });
-  }
+function spawnOneFruit(room, now) {
+  const isLate = room.matchEndsAt > 0 && (room.matchEndsAt - now) <= 25000;
+  const spec = rollFruitSpec(isLate);
+  const targetX = FRUIT_PLAY_MIN_X + 52 + Math.random() * (FRUIT_PLAY_MAX_X - FRUIT_PLAY_MIN_X - 104);
+  const targetY = FRUIT_PLAY_MIN_Y + 46 + Math.random() * (FRUIT_PLAY_MAX_Y - FRUIT_PLAY_MIN_Y - 92);
+  const fObj = {
+    id: nextFruitEntityId++,
+    emoji: spec.emoji,
+    kind: spec.kind,
+    points: spec.points,
+    startX: 880,
+    startY: 220,
+    x: 880,
+    y: 220,
+    targetX,
+    targetY,
+    launchAt: now,
+    landAt: now + 650,
+    landed: false,
+    pickupLockUntil: 0,
+  };
+  room.fruits.push(fObj);
   room.fruit = room.fruits[0] || null;
-  room.countdownEndsAt = 0;
+  io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'launch', x: 860, y: 265, emoji: spec.emoji });
 }
 
 function findSmartEnemyAim(room, p, maxRange, preferDirX = 0, preferDirY = 0) {
@@ -12654,10 +12653,10 @@ function findSmartEnemyAim(room, p, maxRange, preferDirX = 0, preferDirY = 0) {
     if (d > maxRange || d < 2) continue;
     if (hasPref) {
       const dot = (dx / d) * preferDirX + (dy / d) * preferDirY;
-      if (dot < 0.72) continue; // Chỉ hỗ trợ bám mục tiêu trong nón ~44 độ phía trước
+      if (dot < 0.65) continue;
     }
-    const roleBonus = o.role === 'eater' ? -35 : 0;
-    const sc = d + roleBonus;
+    const carryBonus = -(o.carried || 0) * 18;
+    const sc = d + carryBonus;
     if (sc < bestScore) {
       bestScore = sc;
       best = { dx: dx / d, dy: dy / d };
@@ -12667,9 +12666,7 @@ function findSmartEnemyAim(room, p, maxRange, preferDirX = 0, preferDirY = 0) {
 }
 
 function triggerFruitSkill(room, p, skill, now, aimX = null, aimY = null) {
-  if (!p || now < p.stunUntil) return;
-  if (skill !== 'dash' && skill !== 'web') return;
-  if (skill === 'web' && p.role !== 'guard') return;
+  if (!p || skill !== 'dash' || now < p.stunUntil || now < p.dashCdUntil) return;
 
   const hasAim = aimX !== null && aimX !== undefined && aimY !== null && aimY !== undefined
     && Number.isFinite(Number(aimX)) && Number.isFinite(Number(aimY));
@@ -12677,14 +12674,12 @@ function triggerFruitSkill(room, p, skill, now, aimX = null, aimY = null) {
   let dy = hasAim ? Number(aimY) : p.inputY;
   let len = Math.hypot(dx, dy);
 
-  // Smart Auto-Aim: hỗ trợ khóa nhẹ mục tiêu khi bấm nút trên mobile hoặc đang di chuyển gần địch
   if (!hasAim) {
-    const maxR = skill === 'dash' ? 240 : 380;
     if (len <= 0.15) {
-      const auto = findSmartEnemyAim(room, p, maxR);
+      const auto = findSmartEnemyAim(room, p, 240);
       if (auto) { dx = auto.dx; dy = auto.dy; len = 1; }
     } else {
-      const autoCone = findSmartEnemyAim(room, p, skill === 'dash' ? 200 : 320, dx / len, dy / len);
+      const autoCone = findSmartEnemyAim(room, p, 210, dx / len, dy / len);
       if (autoCone) { dx = autoCone.dx; dy = autoCone.dy; len = 1; }
     }
   }
@@ -12692,26 +12687,12 @@ function triggerFruitSkill(room, p, skill, now, aimX = null, aimY = null) {
   if (len > 0.08) { dx /= len; dy /= len; }
   else { dx = p.dirX >= 0 ? 1 : -1; dy = 0; }
 
-  if (skill === 'dash' && now >= p.dashCdUntil && now >= p.rootUntil) {
-    p.vx = dx * 560;
-    p.vy = dy * 560;
-    p.dashUntil = now + 320;
-    p.dashCdUntil = now + 1600;
-    if (Math.abs(dx) > 0.05) p.dirX = dx >= 0 ? 1 : -1;
-    io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'dash', x: p.x, y: p.y, petId: p.petId });
-  } else if (skill === 'web' && now >= p.webCdUntil) {
-    p.webCdUntil = now + 6500;
-    room.projectiles.push({
-      id: nextFruitEntityId++,
-      type: 'web',
-      team: p.team,
-      ownerId: p.id,
-      x: p.x + dx * 26,
-      y: p.y + dy * 26,
-      vx: dx * 520,
-      vy: dy * 520,
-    });
-  }
+  p.vx = dx * 590;
+  p.vy = dy * 590;
+  p.dashUntil = now + 280;
+  p.dashCdUntil = now + 1400;
+  if (Math.abs(dx) > 0.05) p.dirX = dx >= 0 ? 1 : -1;
+  io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'dash', x: p.x, y: p.y, petId: p.petId });
 }
 
 async function finishFruitMatch(room, winnerTeam) {
@@ -12781,15 +12762,24 @@ function stepFruitPhysics(room) {
   const dt = 0.05;
   const players = Array.from(room.players.values());
 
-  // Máy bắn trái cây: hết đếm ngược 3-2-1 -> bắn quả mới
-  if ((!room.fruits || room.fruits.length === 0) && room.countdownEndsAt > 0 && now >= room.countdownEndsAt) {
-    spawnLaunchedFruit(room, now);
+  // 1. Spawn quả liên tục sau đếm ngược 3-2-1 (luôn giữ 3–4 quả trên sân)
+  if (now >= room.countdownEndsAt) {
+    room.countdownEndsAt = 0;
+    if (!room.fruits) room.fruits = [];
+    if (room.fruits.length < 3 && now >= room.nextSpawnAt) {
+      spawnOneFruit(room, now);
+      room.nextSpawnAt = now + 900;
+    } else if (room.fruits.length < FRUIT_MAX_ACTIVE && now >= room.nextSpawnAt) {
+      spawnOneFruit(room, now);
+      room.nextSpawnAt = now + 1500;
+    }
   }
+
   for (const f of room.fruits || []) {
     if (!f.landed) {
-      const prog = Math.min(1, (now - f.launchAt) / 800);
+      const prog = Math.min(1, (now - f.launchAt) / 650);
       f.x = f.startX + (f.targetX - f.startX) * prog;
-      const arcY = -Math.sin(prog * Math.PI) * 140;
+      const arcY = -Math.sin(prog * Math.PI) * 120;
       f.y = f.startY + (f.targetY - f.startY) * prog + arcY;
       if (prog >= 1) {
         f.x = f.targetX;
@@ -12798,69 +12788,77 @@ function stepFruitPhysics(room) {
       }
     }
   }
-  room.fruit = (room.fruits && room.fruits[0]) || null;
 
-  // Bot AI + Di chuyển người chơi
+  // 2. Bot AI + Di chuyển tức thì (không trượt băng)
   for (const p of players) {
-    if (p.isBot && now >= p.stunUntil && now >= p.rootUntil) {
-      if (p.role === 'eater') {
-        const targetFruit = (room.fruits || []).slice().sort((a, b) => Math.hypot(a.targetX - p.x, a.targetY - p.y) - Math.hypot(b.targetX - p.x, b.targetY - p.y))[0];
-        const tx = targetFruit ? targetFruit.targetX : 384;
-        const ty = targetFruit ? targetFruit.targetY : 270;
-        const dx = tx - p.x;
-        const dy = ty - p.y;
+    if (p.isBot && now >= p.stunUntil) {
+      const richEnemy = players
+        .filter((o) => o.team !== p.team && (o.carried || 0) >= 2)
+        .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+      const nearFruit = (room.fruits || [])
+        .filter((f) => f.landed && now >= (f.pickupLockUntil || 0))
+        .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+
+      if (richEnemy && Math.hypot(richEnemy.x - p.x, richEnemy.y - p.y) < 165) {
+        const dx = richEnemy.x - p.x;
+        const dy = richEnemy.y - p.y;
         const d = Math.hypot(dx, dy) || 1;
-        p.inputX = d > 12 ? dx / d : 0;
-        p.inputY = d > 12 ? dy / d : 0;
-      } else {
-        const enemyEater = players.find((o) => o.team !== p.team && o.role === 'eater');
-        if (enemyEater) {
-          const dx = enemyEater.x - p.x;
-          const dy = enemyEater.y - p.y;
-          const d = Math.hypot(dx, dy) || 1;
-          p.inputX = dx / d;
-          p.inputY = dy / d;
-          if (d < 240 && now >= p.webCdUntil && Math.random() < 0.08) {
-            triggerFruitSkill(room, p, 'web', now, dx, dy);
-          } else if (d < 130 && now >= p.dashCdUntil && Math.random() < 0.12) {
-            triggerFruitSkill(room, p, 'dash', now, dx, dy);
-          }
+        p.inputX = dx / d;
+        p.inputY = dy / d;
+        if (d < 130 && now >= p.dashCdUntil && Math.random() < 0.25) {
+          triggerFruitSkill(room, p, 'dash', now, dx, dy);
         }
+      } else if (nearFruit) {
+        const dx = nearFruit.x - p.x;
+        const dy = nearFruit.y - p.y;
+        const d = Math.hypot(dx, dy) || 1;
+        p.inputX = d > 10 ? dx / d : 0;
+        p.inputY = d > 10 ? dy / d : 0;
+      } else {
+        p.inputX = 0;
+        p.inputY = 0;
       }
     }
 
-    if (now < p.rootUntil) {
-      p.vx *= 0.5;
-      p.vy *= 0.5;
-    } else if (now >= p.stunUntil && now >= p.dashUntil) {
-      const ix = p.inputX;
-      const iy = p.inputY;
-      const ilen = Math.hypot(ix, iy);
+    if (now < p.stunUntil) {
+      p.vx *= 0.85;
+      p.vy *= 0.85;
+    } else if (now < p.dashUntil) {
+      p.vx *= 0.95;
+      p.vy *= 0.95;
+    } else {
+      const ilen = Math.hypot(p.inputX, p.inputY);
       if (ilen > 0.05) {
-        const nx = ix / ilen;
-        const ny = iy / ilen;
-        p.vx += nx * 1850 * dt;
-        p.vy += ny * 1850 * dt;
+        const speed = now < (p.speedBoostUntil || 0) ? 340 : 255;
+        const nx = p.inputX / ilen;
+        const ny = p.inputY / ilen;
+        p.vx = nx * speed;
+        p.vy = ny * speed;
         if (Math.abs(nx) > 0.08) p.dirX = nx >= 0 ? 1 : -1;
+      } else {
+        p.vx = 0;
+        p.vy = 0;
       }
-    }
-
-    const friction = now < p.dashUntil ? 0.94 : 0.72;
-    p.vx *= friction;
-    p.vy *= friction;
-    const boostMult = now < (p.speedBoostUntil || 0) ? 1.35 : 1;
-    const maxV = now < p.dashUntil ? 560 : ((p.role === 'eater' ? 225 : 235) * boostMult);
-    const spd = Math.hypot(p.vx, p.vy);
-    if (spd > maxV && now >= p.stunUntil) {
-      p.vx = (p.vx / spd) * maxV;
-      p.vy = (p.vy / spd) * maxV;
     }
 
     p.x = Math.max(FRUIT_PLAY_MIN_X, Math.min(FRUIT_PLAY_MAX_X, p.x + p.vx * dt));
     p.y = Math.max(FRUIT_PLAY_MIN_Y, Math.min(FRUIT_PLAY_MAX_Y, p.y + p.vy * dt));
+
+    if (now < (p.magnetUntil || 0)) {
+      for (const f of room.fruits || []) {
+        if (!f.landed || now < (f.pickupLockUntil || 0)) continue;
+        const dx = p.x - f.x;
+        const dy = p.y - f.y;
+        const d = Math.hypot(dx, dy);
+        if (d > 4 && d < 125) {
+          f.x += (dx / d) * 260 * dt;
+          f.y += (dy / d) * 260 * dt;
+        }
+      }
+    }
   }
 
-  // Va chạm Húc giữa 2 đội (nới rộng hitbox lên 60px khi có bên đang Húc)
+  // 3. Va chạm Húc cướp quả
   for (let i = 0; i < players.length; i++) {
     for (let j = i + 1; j < players.length; j++) {
       const a = players[i];
@@ -12870,7 +12868,7 @@ function stepFruitPhysics(room) {
       const dist = Math.hypot(dx, dy);
       const aDash = now < a.dashUntil;
       const bDash = now < b.dashUntil;
-      const minDist = (aDash || bDash) ? 60 : 42;
+      const minDist = (aDash || bDash) ? 62 : 42;
       if (dist < minDist) {
         const nx = dist > 0.01 ? dx / dist : 1;
         const ny = dist > 0.01 ? dy / dist : 0;
@@ -12881,102 +12879,118 @@ function stepFruitPhysics(room) {
         b.y = Math.max(FRUIT_PLAY_MIN_Y, Math.min(FRUIT_PLAY_MAX_Y, b.y + ny * overlap));
 
         if (a.team !== b.team) {
-          if (aDash && !bDash) {
-            if (b.hasShield) {
-              b.hasShield = false;
-              io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'shield_break', x: b.x, y: b.y });
-            } else {
-              b.vx = nx * 430;
-              b.vy = ny * 430;
-              b.stunUntil = now + 480;
-              io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'hit', x: b.x, y: b.y, petId: a.petId });
+          const applyHit = (attacker, victim, hx, hy) => {
+            if (victim.hasShield) {
+              victim.hasShield = false;
+              io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'shield_break', x: victim.x, y: victim.y });
+              return;
             }
-          } else if (bDash && !aDash) {
-            if (a.hasShield) {
-              a.hasShield = false;
-              io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'shield_break', x: a.x, y: a.y });
-            } else {
-              a.vx = -nx * 430;
-              a.vy = -ny * 430;
-              a.stunUntil = now + 480;
-              io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'hit', x: a.x, y: a.y, petId: b.petId });
+            victim.vx = hx * 430;
+            victim.vy = hy * 430;
+            victim.stunUntil = now + 380;
+            io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'hit', x: victim.x, y: victim.y, petId: attacker.petId });
+
+            if ((victim.carried || 0) > 0) {
+              const dropCount = Math.min(victim.carried, victim.carried >= 4 ? 2 : 1);
+              victim.carried -= dropCount;
+              for (let d = 0; d < dropCount; d++) {
+                const ang = Math.random() * Math.PI * 2;
+                const distDrop = 38 + Math.random() * 24;
+                const fx = Math.max(FRUIT_PLAY_MIN_X + 20, Math.min(FRUIT_PLAY_MAX_X - 20, victim.x + Math.cos(ang) * distDrop));
+                const fy = Math.max(FRUIT_PLAY_MIN_Y + 20, Math.min(FRUIT_PLAY_MAX_Y - 20, victim.y + Math.sin(ang) * distDrop));
+                const em = FRUIT_EMOJIS[Math.floor(Math.random() * FRUIT_EMOJIS.length)];
+                room.fruits.push({
+                  id: nextFruitEntityId++,
+                  emoji: em,
+                  kind: 'normal',
+                  points: 1,
+                  x: fx,
+                  y: fy,
+                  targetX: fx,
+                  targetY: fy,
+                  launchAt: now,
+                  landAt: now,
+                  landed: true,
+                  pickupLockUntil: now + 350,
+                });
+              }
+              io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'drop', count: dropCount, x: victim.x, y: victim.y });
             }
-          }
+          };
+          if (aDash && !bDash) applyHit(a, b, nx, ny);
+          else if (bDash && !aDash) applyHit(b, a, -nx, -ny);
         }
       }
     }
   }
 
-  // Cập nhật đạn Lưới Nhện (hitbox 38px, hỗ trợ Bảo Kê đứng chắn thân & Dừa Giáp đỡ đòn)
-  for (let pi = room.projectiles.length - 1; pi >= 0; pi--) {
-    const pr = room.projectiles[pi];
-    pr.x += pr.vx * dt;
-    pr.y += pr.vy * dt;
-    let consumed = false;
-    for (const target of players) {
-      if (target.team === pr.team) continue;
-      if (Math.hypot(target.x - pr.x, target.y - pr.y) < 38) {
-        if (target.hasShield) {
-          target.hasShield = false;
-          io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'shield_break', x: target.x, y: target.y });
-        } else if (target.role === 'guard') {
-          target.stunUntil = now + 220;
-          io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'block', x: target.x, y: target.y });
+  // 4. Mọi người chơi đều nhặt được quả & buff trên sân
+  for (let fi = (room.fruits || []).length - 1; fi >= 0; fi--) {
+    const f = room.fruits[fi];
+    if (!f.landed || now < (f.pickupLockUntil || 0)) continue;
+    for (const p of players) {
+      const scale = 1 + Math.min(4, Math.floor((p.carried || 0) / 2)) * 0.1;
+      if (Math.hypot(p.x - f.x, p.y - f.y) < 32 * scale) {
+        const pts = Number(f.points) || 1;
+        p.eaten += pts;
+        p.carried = (p.carried || 0) + pts;
+        if (f.kind === 'chili') {
+          p.speedBoostUntil = now + 4000;
+          io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'chili', x: f.x, y: f.y, emoji: f.emoji, team: p.team });
+        } else if (f.kind === 'shield') {
+          p.hasShield = true;
+          io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'shield', x: f.x, y: f.y, emoji: f.emoji, team: p.team });
+        } else if (f.kind === 'magnet') {
+          p.magnetUntil = now + 5000;
+          io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'magnet', x: f.x, y: f.y, emoji: f.emoji, team: p.team });
         } else {
-          target.rootUntil = now + 2000;
-          io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'web', x: target.x, y: target.y });
+          io.to(`fruit:room:${room.id}`).emit('fruit:vfx', {
+            type: pts > 1 ? 'scaleup' : 'eat',
+            x: f.x,
+            y: f.y,
+            emoji: f.emoji,
+            pts,
+            team: p.team,
+          });
         }
-        consumed = true;
+        room.fruits.splice(fi, 1);
         break;
       }
     }
-    if (consumed || pr.x < -20 || pr.x > FRUIT_PLAY_MAX_X + 24 || pr.y < -20 || pr.y > FRUIT_H + 20) {
-      room.projectiles.splice(pi, 1);
+  }
+  room.fruit = (room.fruits && room.fruits[0]) || null;
+
+  // 5. Cập nhật tổng điểm 2 đội & kiểm tra điều kiện thắng
+  let redSum = 0;
+  let blueSum = 0;
+  for (const p of players) {
+    if (p.team === 'red') redSum += (p.carried || 0);
+    else blueSum += (p.carried || 0);
+  }
+  room.scores = { red: redSum, blue: blueSum };
+
+  if (redSum >= FRUIT_WIN_SCORE && redSum > blueSum) {
+    if (room.holdTeam !== 'red') {
+      room.holdTeam = 'red';
+      room.holdEndsAt = now + FRUIT_HOLD_DURATION_MS;
     }
+  } else if (blueSum >= FRUIT_WIN_SCORE && blueSum > redSum) {
+    if (room.holdTeam !== 'blue') {
+      room.holdTeam = 'blue';
+      room.holdEndsAt = now + FRUIT_HOLD_DURATION_MS;
+    }
+  } else {
+    room.holdTeam = null;
+    room.holdEndsAt = 0;
   }
 
-  // Kiểm tra Người Ăn Quả ăn trái cây (hỗ trợ nhiều quả & quả đặc biệt)
-  if (room.fruits && room.fruits.length > 0) {
-    for (let fi = room.fruits.length - 1; fi >= 0; fi--) {
-      const f = room.fruits[fi];
-      if (!f.landed) continue;
-      for (const p of players) {
-        if (p.role !== 'eater') continue;
-        const scale = 1 + Math.floor(p.eaten / 3) * 0.15;
-        if (Math.hypot(p.x - f.x, p.y - f.y) < 30 * scale) {
-          const pts = Number(f.points) || 1;
-          p.eaten += pts;
-          room.scores[p.team] += pts;
-          if (f.kind === 'chili') {
-            p.speedBoostUntil = now + 4000;
-            io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'chili', x: f.x, y: f.y, emoji: f.emoji, team: p.team });
-          } else if (f.kind === 'shield') {
-            p.hasShield = true;
-            io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'shield', x: f.x, y: f.y, emoji: f.emoji, team: p.team });
-          } else {
-            const scaledUp = p.eaten % 3 === 0 || pts > 1;
-            io.to(`fruit:room:${room.id}`).emit('fruit:vfx', {
-              type: scaledUp ? 'scaleup' : 'eat',
-              x: f.x,
-              y: f.y,
-              emoji: f.emoji,
-              pts,
-              team: p.team,
-            });
-          }
-          room.fruits.splice(fi, 1);
-          if (room.scores[p.team] >= FRUIT_WIN_SCORE) {
-            finishFruitMatch(room, p.team);
-            return;
-          }
-          break;
-        }
-      }
-    }
-    room.fruit = room.fruits[0] || null;
-    if (room.fruits.length === 0) {
-      scheduleNextFruitLaunch(room, 2200);
-    }
+  if (room.holdTeam && now >= room.holdEndsAt) {
+    finishFruitMatch(room, room.holdTeam);
+    return;
+  }
+  if (room.matchEndsAt > 0 && now >= room.matchEndsAt && redSum !== blueSum) {
+    finishFruitMatch(room, redSum > blueSum ? 'red' : 'blue');
+    return;
   }
 
   broadcastFruitRoom(room);
@@ -15368,37 +15382,42 @@ io.on('connection', (socket) => {
       }
     }
 
-    // Chia đội ngẫu nhiên (Đỏ / Xanh) & chọn ngẫu nhiên 1 Người Ăn Quả mỗi đội
+    // Chia đội ngẫu nhiên (Đỏ / Xanh) — mọi người đều ăn quả & Húc cướp quả
     const all = Array.from(room.players.values()).sort(() => Math.random() - 0.5);
     const half = room.maxPlayers / 2;
     const redTeam = all.slice(0, half);
     const blueTeam = all.slice(half);
-    const redEaterIdx = Math.floor(Math.random() * redTeam.length);
-    const blueEaterIdx = Math.floor(Math.random() * blueTeam.length);
 
     redTeam.forEach((p, idx) => {
       p.team = 'red';
-      p.role = idx === redEaterIdx ? 'eater' : 'guard';
+      p.role = 'fighter';
       p.x = 140 + idx * 45;
       p.y = 140 + idx * 120;
-      p.vx = 0; p.vy = 0; p.inputX = 0; p.inputY = 0; p.eaten = 0;
-      p.dashCdUntil = 0; p.webCdUntil = 0; p.confuseCdUntil = 0; p.rootUntil = 0; p.confuseUntil = 0; p.stunUntil = 0;
+      p.vx = 0; p.vy = 0; p.inputX = 0; p.inputY = 0; p.eaten = 0; p.carried = 0;
+      p.dashUntil = 0; p.dashCdUntil = 0; p.stunUntil = 0; p.speedBoostUntil = 0; p.magnetUntil = 0; p.hasShield = false;
     });
     blueTeam.forEach((p, idx) => {
       p.team = 'blue';
-      p.role = idx === blueEaterIdx ? 'eater' : 'guard';
+      p.role = 'fighter';
       p.x = 640 - idx * 45;
       p.y = 140 + idx * 120;
-      p.vx = 0; p.vy = 0; p.inputX = 0; p.inputY = 0; p.eaten = 0;
-      p.dashCdUntil = 0; p.webCdUntil = 0; p.confuseCdUntil = 0; p.rootUntil = 0; p.confuseUntil = 0; p.stunUntil = 0;
+      p.vx = 0; p.vy = 0; p.inputX = 0; p.inputY = 0; p.eaten = 0; p.carried = 0;
+      p.dashUntil = 0; p.dashCdUntil = 0; p.stunUntil = 0; p.speedBoostUntil = 0; p.magnetUntil = 0; p.hasShield = false;
     });
 
+    const nowStart = Date.now();
     room.pot = pot;
     room.phase = 'playing';
     room.scores = { red: 0, blue: 0 };
+    room.fruits = [];
+    room.fruit = null;
     room.projectiles = [];
     room.winnerTeam = null;
-    scheduleNextFruitLaunch(room, 3000);
+    room.holdTeam = null;
+    room.holdEndsAt = 0;
+    room.countdownEndsAt = nowStart + 3000;
+    room.nextSpawnAt = nowStart + 3000;
+    room.matchEndsAt = nowStart + 3000 + FRUIT_MATCH_DURATION_MS;
     broadcastFruitRoom(room);
     broadcastFruitLobby();
     clearInterval(room.tickTimer);
@@ -15416,7 +15435,6 @@ io.on('connection', (socket) => {
     p.inputY = Math.max(-1, Math.min(1, Number(payload.moveY) || 0));
     const now = Date.now();
     if (payload.dash) triggerFruitSkill(room, p, 'dash', now, payload.aimX, payload.aimY);
-    if (payload.web) triggerFruitSkill(room, p, 'web', now, payload.aimX, payload.aimY);
   });
 
   socket.on('fruit:chat', (payload = {}) => {

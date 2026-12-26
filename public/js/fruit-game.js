@@ -12,6 +12,7 @@
     roomBadge: document.getElementById('fruitRoomBadge'),
     scoreRed: document.getElementById('fruitScoreRed'),
     scoreBlue: document.getElementById('fruitScoreBlue'),
+    timerBadge: document.getElementById('fruitTimerBadge'),
     potBadge: document.getElementById('fruitPotBadge'),
     canvas: document.getElementById('fruitCanvas'),
     roleNotice: document.getElementById('fruitRoleNotice'),
@@ -19,7 +20,6 @@
     joystick: document.getElementById('fruitJoystick'),
     knob: document.getElementById('fruitKnob'),
     skillsWrap: document.getElementById('fruitSkillsWrap'),
-    btnWeb: document.getElementById('fruitBtnWeb'),
     btnDash: document.getElementById('fruitBtnDash'),
     waitBox: document.getElementById('fruitWaitBox'),
     petSelect: document.getElementById('fruitPetSelect'),
@@ -40,6 +40,10 @@
   const ctx = el.canvas.getContext('2d');
   const W = 960;
   const H = 540;
+  const PLAY_MIN_X = 32;
+  const PLAY_MAX_X = 708;
+  const PLAY_MIN_Y = 82;
+  const PLAY_MAX_Y = 486;
   const DPR = Math.min(2, window.devicePixelRatio || 1);
   el.canvas.width = Math.round(W * DPR);
   el.canvas.height = Math.round(H * DPR);
@@ -65,12 +69,16 @@
     lobbyRooms: [],
     room: null,
     renderPos: new Map(),
+    localPred: null, // { x, y } client-side prediction cho Pet của bạn
+    floatJoy: null,  // { pointerId, ox, oy, cx, cy }
     shockwaves: [],
     popups: [],
     shakeUntil: 0,
     joyX: 0,
     joyY: 0,
     keysDown: new Set(),
+    mouseX: null,
+    mouseY: null,
     lastInputAt: 0,
     rafId: 0,
     lastTs: 0,
@@ -116,7 +124,7 @@
     const r = state.room;
     if (el.lobbyView) el.lobbyView.hidden = Boolean(r);
     if (el.roomView) el.roomView.hidden = !r;
-    if (!r) { renderLobby(); return; }
+    if (!r) { state.localPred = null; renderLobby(); return; }
 
     const myId = String(bridge()?.getTelegramId?.() || '');
     const players = r.players || [];
@@ -129,10 +137,16 @@
     if (el.scoreRed) el.scoreRed.textContent = `🔴 Đỏ: ${r.scores?.red || 0}/${r.winScore || 15}`;
     if (el.scoreBlue) el.scoreBlue.textContent = `🔵 Xanh: ${r.scores?.blue || 0}/${r.winScore || 15}`;
     if (el.potBadge) el.potBadge.textContent = `💰 Quỹ: ${formatNumber(r.pot)} Xu`;
+    if (el.timerBadge) {
+      const remSec = r.phase === 'playing' ? Math.ceil((r.matchRemainingMs || 0) / 1000) : 75;
+      el.timerBadge.textContent = r.holdTeam ? `🔥 Giữ quả: ${Math.ceil((r.holdRemainingMs || 0) / 1000)}s` : `⏱ ${remSec}s`;
+    }
 
     if (el.playersRow) {
       el.playersRow.innerHTML = players.map((p) => {
-        const badge = r.phase === 'playing' ? (p.role === 'eater' ? '🍎' : '🛡️') : (p.ready || p.id === r.hostId ? '✅' : '⏳');
+        const badge = r.phase === 'playing'
+          ? (p.team === 'red' ? `🔴 🍎×${p.carried || 0}` : `🔵 🍎×${p.carried || 0}`)
+          : (p.ready || p.id === r.hostId ? '✅' : '⏳');
         return `<span class="bumper-pill is-ready">${badge} ${escapeHtml(p.name)} · ${escapeHtml(p.petName)}</span>`;
       }).join('');
     }
@@ -151,12 +165,8 @@
 
     const isPlaying = r.phase === 'playing';
     if (el.controls) el.controls.hidden = !(isPlaying && me);
-    if (el.skillsWrap && me) {
-      el.skillsWrap.hidden = false;
-      const isGuard = me.role === 'guard';
-      if (el.btnWeb) el.btnWeb.hidden = !isGuard;
-      if (el.btnDash) el.btnDash.hidden = false;
-    }
+    if (el.skillsWrap && me) el.skillsWrap.hidden = false;
+
     if (el.roleNotice) {
       if (isPlaying && !me) {
         el.roleNotice.hidden = false;
@@ -164,9 +174,7 @@
       } else if (isPlaying && me) {
         el.roleNotice.hidden = false;
         const teamTxt = me.team === 'red' ? '🔴 Đội Đỏ' : '🔵 Đội Xanh';
-        el.roleNotice.textContent = me.role === 'eater'
-          ? `${teamTxt} · Vai trò: 🍎 NGƯỜI ĂN QUẢ (Ăn đủ 15 quả để thắng · Space để Húc tự vệ!)`
-          : `${teamTxt} · Vai trò: 🛡️ BẢO KÊ (Dùng Lưới / Húc cản địch & chắn chiêu!)`;
+        el.roleNotice.textContent = `${teamTxt} · Giữ ${me.carried || 0} quả · Chạm kéo trên sân để chạy · ⚡ HÚC để cướp quả!`;
       } else if (r.phase === 'finished') {
         el.roleNotice.hidden = false;
         el.roleNotice.textContent = `🏆 ${r.winnerTeam === 'red' ? 'ĐỘI ĐỎ' : 'ĐỘI XANH'} CHIẾN THẮNG!${r.lastPayout > 0 ? ` (+${formatNumber(r.lastPayout)} Xu/người)` : ''}`;
@@ -175,15 +183,9 @@
       }
     }
 
-    if (me && isPlaying) {
-      if (me.role === 'guard' && el.btnWeb) {
-        el.btnWeb.disabled = (me.webCdMs || 0) > 0;
-        el.btnWeb.innerHTML = (me.webCdMs || 0) > 0 ? `<span>⏳</span><span>${(me.webCdMs / 1000).toFixed(1)}s</span>` : '<span>🕸️</span><span>Lưới</span>';
-      }
-      if (el.btnDash) {
-        el.btnDash.disabled = (me.dashCdMs || 0) > 0 || me.rooted;
-        el.btnDash.innerHTML = (me.dashCdMs || 0) > 0 ? `<span>⏳</span><span>${(me.dashCdMs / 1000).toFixed(1)}s</span>` : '<span>⚡</span><span>Húc</span>';
-      }
+    if (me && isPlaying && el.btnDash) {
+      el.btnDash.disabled = (me.dashCdMs || 0) > 0;
+      el.btnDash.innerHTML = (me.dashCdMs || 0) > 0 ? `<span>⏳</span><span>${(me.dashCdMs / 1000).toFixed(1)}s</span>` : '<span>⚡</span><span>HÚC</span>';
     }
 
     const specs = r.spectators || [];
@@ -192,30 +194,39 @@
     renderChat();
   }
 
-  function getMouseAim() {
-    if (state.mouseX === null || state.mouseY === null || !state.room) return {};
-    const myId = String(bridge()?.getTelegramId?.() || '');
-    const me = (state.room.players || []).find((p) => String(p.id) === myId);
-    if (!me) return {};
-    const dx = state.mouseX - me.x;
-    const dy = state.mouseY - me.y;
-    if (Math.hypot(dx, dy) < 2) return {};
-    return { aimX: dx, aimY: dy };
-  }
-
-  function sendInput(opts = {}) {
-    if (!state.boundSocket || !state.room || state.room.phase !== 'playing') return;
+  function getActiveMoveVector() {
     let mx = state.joyX;
     let my = state.joyY;
     if (state.keysDown.has('KeyA') || state.keysDown.has('ArrowLeft')) mx -= 1;
     if (state.keysDown.has('KeyD') || state.keysDown.has('ArrowRight')) mx += 1;
     if (state.keysDown.has('KeyW') || state.keysDown.has('ArrowUp')) my -= 1;
     if (state.keysDown.has('KeyS') || state.keysDown.has('ArrowDown')) my += 1;
-    const payload = {
+    return {
       moveX: Math.max(-1, Math.min(1, mx)),
       moveY: Math.max(-1, Math.min(1, my)),
+    };
+  }
+
+  function getMouseAim() {
+    if (state.mouseX === null || state.mouseY === null || !state.room) return {};
+    const myId = String(bridge()?.getTelegramId?.() || '');
+    const me = (state.room.players || []).find((p) => String(p.id) === myId);
+    if (!me) return {};
+    const refX = state.localPred ? state.localPred.x : me.x;
+    const refY = state.localPred ? state.localPred.y : me.y;
+    const dx = state.mouseX - refX;
+    const dy = state.mouseY - refY;
+    if (Math.hypot(dx, dy) < 2) return {};
+    return { aimX: dx, aimY: dy };
+  }
+
+  function sendInput(opts = {}) {
+    if (!state.boundSocket || !state.room || state.room.phase !== 'playing') return;
+    const { moveX, moveY } = getActiveMoveVector();
+    const payload = {
+      moveX,
+      moveY,
       dash: Boolean(opts.dash),
-      web: Boolean(opts.web),
     };
     if (Number.isFinite(opts.aimX) && Number.isFinite(opts.aimY)) {
       payload.aimX = opts.aimX;
@@ -245,7 +256,6 @@
     }
 
     if (mapImg.complete && mapImg.naturalWidth > 0) {
-      // Vẽ trực tiếp 1:1 ảnh bản đồ 8:2 chuẩn (bệ máy bắn đã nằm sẵn bên phải)
       ctx.drawImage(mapImg, 0, 0, W, H);
     } else {
       ctx.fillStyle = '#b45309';
@@ -255,11 +265,10 @@
     }
 
     const r = state.room;
-    // Vẽ các quả trái cây (hỗ trợ nhiều quả & quả đặc biệt 🍍/🌶️/🥥)
     const fruitList = (r?.fruits && r.fruits.length) ? r.fruits : (r?.fruit ? [r.fruit] : []);
     for (const f of fruitList) {
       ctx.save();
-      const ringColor = f.kind === 'chili' ? '#f97316' : f.kind === 'shield' ? '#38bdf8' : '#facc15';
+      const ringColor = f.kind === 'chili' ? '#f97316' : f.kind === 'shield' ? '#38bdf8' : f.kind === 'magnet' ? '#e879f9' : '#facc15';
       if (!f.landed) {
         ctx.beginPath();
         ctx.ellipse(f.targetX, f.targetY + 10, 26, 11, 0, 0, Math.PI * 2);
@@ -269,7 +278,7 @@
       } else {
         const pulse = (tSec * 1.6) % 1;
         ctx.beginPath();
-        ctx.arc(f.x, f.y, 26 + pulse * 16, 0, Math.PI * 2);
+        ctx.arc(f.x, f.y, 26 + pulse * 14, 0, Math.PI * 2);
         ctx.strokeStyle = ringColor;
         ctx.globalAlpha = (1 - pulse) * 0.85;
         ctx.lineWidth = 3;
@@ -277,7 +286,7 @@
         ctx.globalAlpha = 1;
 
         ctx.beginPath();
-        ctx.arc(f.x, f.y, 26, 0, Math.PI * 2);
+        ctx.arc(f.x, f.y, 25, 0, Math.PI * 2);
         ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
         ctx.fill();
         ctx.strokeStyle = ringColor;
@@ -286,44 +295,54 @@
       }
       ctx.globalAlpha = 1;
       ctx.fillStyle = '#ffffff';
-      ctx.font = '700 36px sans-serif';
+      ctx.font = '700 34px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(f.emoji, f.x, f.y + 1);
       if (f.landed && f.kind === 'golden') {
         ctx.font = `900 13px ${FONT_VI}`;
         ctx.fillStyle = '#fde047';
-        ctx.fillText('+2', f.x + 22, f.y - 20);
+        ctx.fillText('+3', f.x + 22, f.y - 20);
       }
       ctx.restore();
     }
 
-    // Vẽ đạn Lưới Nhện
-    for (const pr of r?.projectiles || []) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(pr.x, pr.y, 17, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(241,245,249,0.92)';
-      ctx.fill();
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      ctx.font = '700 18px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('🕸️', pr.x, pr.y + 1);
-      ctx.restore();
-    }
-
-    // Vẽ người chơi (Pet + Huy hiệu vai trò + Hiệu ứng trói / đảo hướng)
+    const myId = String(bridge()?.getTelegramId?.() || '');
     const players = r?.players || [];
     for (const p of players) {
+      const isMe = String(p.id) === myId;
       let rp = state.renderPos.get(p.id);
       if (!rp) { rp = { x: p.x, y: p.y }; state.renderPos.set(p.id, rp); }
-      else {
-        rp.x += (p.x - rp.x) * Math.min(1, dt * 16);
-        rp.y += (p.y - rp.y) * Math.min(1, dt * 16);
+
+      if (isMe && r?.phase === 'playing') {
+        if (!state.localPred) state.localPred = { x: p.x, y: p.y };
+        if (!p.stunned && !p.dashing) {
+          const { moveX, moveY } = getActiveMoveVector();
+          const mlen = Math.hypot(moveX, moveY);
+          if (mlen > 0.05) {
+            const spd = p.speedBoost ? 340 : 255;
+            state.localPred.x = Math.max(PLAY_MIN_X, Math.min(PLAY_MAX_X, state.localPred.x + (moveX / mlen) * spd * dt));
+            state.localPred.y = Math.max(PLAY_MIN_Y, Math.min(PLAY_MAX_Y, state.localPred.y + (moveY / mlen) * spd * dt));
+          }
+          const drift = Math.hypot(p.x - state.localPred.x, p.y - state.localPred.y);
+          if (drift > 70) {
+            state.localPred.x = p.x;
+            state.localPred.y = p.y;
+          } else {
+            state.localPred.x += (p.x - state.localPred.x) * 0.25;
+            state.localPred.y += (p.y - state.localPred.y) * 0.25;
+          }
+        } else {
+          state.localPred.x += (p.x - state.localPred.x) * 0.45;
+          state.localPred.y += (p.y - state.localPred.y) * 0.45;
+        }
+        rp.x = state.localPred.x;
+        rp.y = state.localPred.y;
+      } else {
+        rp.x += (p.x - rp.x) * Math.min(1, dt * 18);
+        rp.y += (p.y - rp.y) * Math.min(1, dt * 18);
       }
+
       const scale = Number(p.scale || 1);
       const sz = 68 * scale;
 
@@ -336,42 +355,18 @@
       ctx.lineWidth = 2.5;
       ctx.stroke();
 
-      const img = getSprite(p.spriteUrl);
-      if (img && img.complete && img.naturalWidth > 0) {
-        const autoRows = (img.naturalHeight / img.naturalWidth) > 1.7 ? 8 : (p.spriteRows || 6);
-        const fw = img.naturalWidth / 4;
-        const fh = img.naturalHeight / autoRows;
-        let row = 0;
-        if (p.stunned || p.rooted) row = autoRows >= 8 ? 7 : 2;
-        else if (p.dashing) row = autoRows >= 8 ? 6 : 5;
-        else if (Math.hypot(p.vx || 0, p.vy || 0) > 16) row = 3;
-        const frame = Math.floor(tSec * (p.dashing || p.stunned ? 5 : 6)) % 4;
-        ctx.save();
-        ctx.translate(rp.x, rp.y - 6 * scale);
-        if ((p.dirX || 1) < 0) ctx.scale(-1, 1);
-        ctx.drawImage(img, frame * fw, row * fh, fw, fh, -sz / 2, -sz / 2, sz, sz);
-        ctx.restore();
-      }
-
-      // Vẽ mũi tên chỉ hướng ngắm cho người chơi hiện tại (giúp Húc & bắn Lưới chuẩn hơn)
-      const myId = String(bridge()?.getTelegramId?.() || '');
-      if (String(p.id) === myId && r?.phase === 'playing') {
+      // Mũi tên chỉ hướng cho Pet của mình
+      if (isMe && r?.phase === 'playing') {
+        const { moveX, moveY } = getActiveMoveVector();
         const aim = getMouseAim();
-        let adx = Number.isFinite(aim.aimX) ? aim.aimX : state.joyX;
-        let ady = Number.isFinite(aim.aimY) ? aim.aimY : state.joyY;
-        if (Math.hypot(adx, ady) < 0.08) {
-          if (state.keysDown.has('KeyA') || state.keysDown.has('ArrowLeft')) adx -= 1;
-          if (state.keysDown.has('KeyD') || state.keysDown.has('ArrowRight')) adx += 1;
-          if (state.keysDown.has('KeyW') || state.keysDown.has('ArrowUp')) ady -= 1;
-          if (state.keysDown.has('KeyS') || state.keysDown.has('ArrowDown')) ady += 1;
-        }
+        let adx = Math.hypot(moveX, moveY) > 0.08 ? moveX : (aim.aimX || 0);
+        let ady = Math.hypot(moveX, moveY) > 0.08 ? moveY : (aim.aimY || 0);
         const alen = Math.hypot(adx, ady);
         const ux = alen > 0.08 ? adx / alen : (p.dirX >= 0 ? 1 : -1);
         const uy = alen > 0.08 ? ady / alen : 0;
-        const ang = Math.atan2(uy, ux);
         ctx.save();
         ctx.translate(rp.x + ux * (30 * scale), rp.y + uy * (30 * scale));
-        ctx.rotate(ang);
+        ctx.rotate(Math.atan2(uy, ux));
         ctx.fillStyle = '#fde047';
         ctx.strokeStyle = 'rgba(15,23,42,0.85)';
         ctx.lineWidth = 2;
@@ -386,7 +381,24 @@
         ctx.restore();
       }
 
-      // Hiệu ứng Khiên Dừa Giáp & Buff Tốc Ớt Cay
+      const img = getSprite(p.spriteUrl);
+      if (img && img.complete && img.naturalWidth > 0) {
+        const autoRows = (img.naturalHeight / img.naturalWidth) > 1.7 ? 8 : (p.spriteRows || 6);
+        const fw = img.naturalWidth / 4;
+        const fh = img.naturalHeight / autoRows;
+        let row = 0;
+        if (p.stunned) row = autoRows >= 8 ? 7 : 2;
+        else if (p.dashing) row = autoRows >= 8 ? 6 : 5;
+        else if (Math.hypot(p.vx || 0, p.vy || 0) > 16 || (isMe && Math.hypot(getActiveMoveVector().moveX, getActiveMoveVector().moveY) > 0.08)) row = 3;
+        const frame = Math.floor(tSec * (p.dashing || p.stunned ? 6 : 7)) % 4;
+        const drawDir = (isMe && Math.abs(getActiveMoveVector().moveX) > 0.08) ? (getActiveMoveVector().moveX >= 0 ? 1 : -1) : (p.dirX || 1);
+        ctx.save();
+        ctx.translate(rp.x, rp.y - 6 * scale);
+        if (drawDir < 0) ctx.scale(-1, 1);
+        ctx.drawImage(img, frame * fw, row * fh, fw, fh, -sz / 2, -sz / 2, sz, sz);
+        ctx.restore();
+      }
+
       if (p.hasShield) {
         ctx.save();
         ctx.beginPath();
@@ -396,29 +408,53 @@
         ctx.stroke();
         ctx.restore();
       }
+      if (p.magnet) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, 44 * scale, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(232, 121, 249, 0.55)';
+        ctx.setLineDash([6, 6]);
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
       if (p.speedBoost) {
         ctx.font = '700 16px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('🔥', rp.x - 20 * scale, rp.y - sz / 2 - 4);
+        ctx.fillText('🔥', rp.x - 22 * scale, rp.y - sz / 2 - 4);
       }
 
-      // Hiệu ứng Lưới Nhện trói chân
-      if (p.rooted) {
-        ctx.font = '700 26px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('🕸️', rp.x, rp.y);
-      }
-
-      // Huy hiệu vai trò (🍎 / 🛡️) + Tên
-      const roleIcon = p.role === 'eater' ? '🍎' : '🛡️';
+      const carryTxt = (p.carried || 0) > 0 ? ` · 🍎×${p.carried}` : '';
       ctx.font = `800 12.5px ${FONT_VI}`;
       ctx.textAlign = 'center';
       ctx.lineWidth = 3.5;
       ctx.strokeStyle = 'rgba(15,23,42,0.92)';
       ctx.fillStyle = p.team === 'red' ? '#fecaca' : '#bfdbfe';
-      const label = `${roleIcon} ${p.name}`;
+      const label = `${p.name}${carryTxt}`;
       ctx.strokeText(label, rp.x, rp.y - sz / 2 - 8);
       ctx.fillText(label, rp.x, rp.y - sz / 2 - 8);
+    }
+
+    // Floating Joystick render trực tiếp trên sân đấu khi người chơi chạm/kéo
+    if (state.floatJoy) {
+      const fj = state.floatJoy;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(fj.ox, fj.oy, 44, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(fj.cx, fj.cy, 20, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.78)';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Shockwaves & VFX Popups
@@ -453,7 +489,24 @@
       ctx.restore();
     }
 
-    // Đếm ngược 3 - 2 - 1 ở vùng trung tâm màn hình trước khi bắn quả
+    // Hold countdown banner (khi 1 đội giữ >= 15 quả)
+    if (r?.phase === 'playing' && r.holdTeam) {
+      const sec = Math.max(1, Math.ceil((r.holdRemainingMs || 0) / 1000));
+      const isRed = r.holdTeam === 'red';
+      ctx.save();
+      ctx.fillStyle = isRed ? 'rgba(220, 38, 38, 0.88)' : 'rgba(37, 99, 235, 0.88)';
+      ctx.beginPath();
+      ctx.roundRect(W * 0.5 - 180, 14, 360, 34, 17);
+      ctx.fill();
+      ctx.font = `800 15px ${FONT_VI}`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`🔥 ${isRed ? 'ĐỘI ĐỎ' : 'ĐỘI XANH'} SẮP THẮNG · GIỮ VỮNG ${sec}s!`, W / 2, 31);
+      ctx.restore();
+    }
+
+    // Đếm ngược 3 - 2 - 1 đầu ván
     if (r?.phase === 'playing' && r.countdownMs > 0) {
       const sec = Math.max(1, Math.ceil(r.countdownMs / 1000));
       ctx.save();
@@ -468,7 +521,6 @@
       ctx.restore();
     }
 
-    // Banner thông báo đội chiến thắng nổi bật ngay giữa màn hình khi kết thúc ván
     if (r?.phase === 'finished' && r.winnerTeam) {
       const isRedWin = r.winnerTeam === 'red';
       ctx.save();
@@ -509,7 +561,51 @@
     state.rafId = requestAnimationFrame(drawFrame);
   }
 
-  // Joystick multi-touch
+  // Floating Joystick directly on Canvas (chạm & kéo ở bất cứ đâu trên sân)
+  function toCanvasCoords(e) {
+    const rect = el.canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) * (W / Math.max(1, rect.width)),
+      y: (e.clientY - rect.top) * (H / Math.max(1, rect.height)),
+    };
+  }
+  el.canvas?.addEventListener('pointerdown', (e) => {
+    if (!state.isTabActive || !state.room || state.room.phase !== 'playing') return;
+    if (document.activeElement && document.activeElement !== document.body) {
+      try { document.activeElement.blur(); } catch {}
+    }
+    const pt = toCanvasCoords(e);
+    state.mouseX = pt.x;
+    state.mouseY = pt.y;
+    state.floatJoy = { pointerId: e.pointerId, ox: pt.x, oy: pt.y, cx: pt.x, cy: pt.y };
+    el.canvas.setPointerCapture?.(e.pointerId);
+  });
+  el.canvas?.addEventListener('pointermove', (e) => {
+    const pt = toCanvasCoords(e);
+    state.mouseX = pt.x;
+    state.mouseY = pt.y;
+    if (!state.floatJoy || state.floatJoy.pointerId !== e.pointerId) return;
+    const maxR = 44;
+    let dx = pt.x - state.floatJoy.ox;
+    let dy = pt.y - state.floatJoy.oy;
+    const d = Math.hypot(dx, dy);
+    if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+    state.floatJoy.cx = state.floatJoy.ox + dx;
+    state.floatJoy.cy = state.floatJoy.oy + dy;
+    state.joyX = dx / maxR;
+    state.joyY = dy / maxR;
+  });
+  const endFloatJoy = (e) => {
+    if (!state.floatJoy || state.floatJoy.pointerId !== e.pointerId) return;
+    state.floatJoy = null;
+    state.joyX = 0;
+    state.joyY = 0;
+    sendInput();
+  };
+  el.canvas?.addEventListener('pointerup', endFloatJoy);
+  el.canvas?.addEventListener('pointercancel', endFloatJoy);
+
+  // Corner Joystick (vẫn giữ tương thích song song)
   let joyPointerId = null;
   function updateJoy(evt) {
     const rect = el.joystick.getBoundingClientRect();
@@ -539,31 +635,6 @@
   el.joystick?.addEventListener('pointerup', (e) => { if (e.pointerId === joyPointerId) resetJoy(); });
   el.joystick?.addEventListener('pointercancel', resetJoy);
 
-  function updateMousePos(e) {
-    if (!el.canvas) return;
-    const rect = el.canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    state.mouseX = (e.clientX - rect.left) * (W / rect.width);
-    state.mouseY = (e.clientY - rect.top) * (H / rect.height);
-  }
-  state.mouseX = null;
-  state.mouseY = null;
-  el.canvas?.addEventListener('mousemove', updateMousePos);
-  el.canvas?.addEventListener('contextmenu', (e) => { e.preventDefault(); });
-  el.canvas?.addEventListener('mousedown', (e) => {
-    if (document.activeElement && document.activeElement !== document.body) {
-      try { document.activeElement.blur(); } catch {}
-    }
-    if (!state.isTabActive || !state.room || state.room.phase !== 'playing') return;
-    updateMousePos(e);
-    const aim = getMouseAim();
-    if (e.button === 0) {
-      e.preventDefault();
-      sendInput({ web: true, ...aim });
-    }
-  });
-
-  el.btnWeb?.addEventListener('pointerdown', (e) => { e.preventDefault(); sendInput({ web: true }); });
   el.btnDash?.addEventListener('pointerdown', (e) => { e.preventDefault(); sendInput({ dash: true }); });
 
   const MOVE_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
@@ -576,8 +647,10 @@
       if (code.startsWith('Arrow')) e.preventDefault();
       state.keysDown.add(code);
       sendInput();
-    } else if (code === 'Space') { e.preventDefault(); sendInput({ dash: true, ...getMouseAim() }); }
-    else if (code === 'KeyQ') { e.preventDefault(); sendInput({ web: true, ...getMouseAim() }); }
+    } else if (code === 'Space') {
+      e.preventDefault();
+      sendInput({ dash: true, ...getMouseAim() });
+    }
   });
   window.addEventListener('keyup', (e) => {
     if (state.keysDown.delete(e.code)) sendInput();
@@ -607,28 +680,24 @@
       if (evt.type === 'hit') {
         state.shockwaves.push({ x: evt.x, y: evt.y, color: '#f97316', life: 0.3, maxLife: 0.3 });
         state.shakeUntil = now + 140;
-      } else if (evt.type === 'web') {
-        state.shockwaves.push({ x: evt.x, y: evt.y, color: '#e2e8f0', life: 0.35, maxLife: 0.35 });
-        state.popups.push({ x: evt.x, y: evt.y - 20, text: '🕸️ TRÓI 2s!', color: '#f8fafc', life: 0.9, maxLife: 0.9 });
-        state.shakeUntil = now + 130;
+      } else if (evt.type === 'drop') {
+        state.popups.push({ x: evt.x, y: evt.y - 22, text: `💥 RƠI ${evt.count} QUẢ!`, color: '#fb7185', life: 1.0, maxLife: 1.0 });
       } else if (evt.type === 'chili') {
         state.shockwaves.push({ x: evt.x, y: evt.y, color: '#f97316', life: 0.35, maxLife: 0.35 });
         state.popups.push({ x: evt.x, y: evt.y - 20, text: '🌶️ +1 · TỐC ĐỘ!', color: '#fb923c', life: 1.0, maxLife: 1.0 });
       } else if (evt.type === 'shield') {
         state.shockwaves.push({ x: evt.x, y: evt.y, color: '#38bdf8', life: 0.35, maxLife: 0.35 });
-        state.popups.push({ x: evt.x, y: evt.y - 20, text: '🥥 +1 · KHIÊN GIÁP!', color: '#7dd3fc', life: 1.0, maxLife: 1.0 });
+        state.popups.push({ x: evt.x, y: evt.y - 20, text: '🥥 +1 · KHIÊN!', color: '#7dd3fc', life: 1.0, maxLife: 1.0 });
+      } else if (evt.type === 'magnet') {
+        state.shockwaves.push({ x: evt.x, y: evt.y, color: '#e879f9', life: 0.35, maxLife: 0.35 });
+        state.popups.push({ x: evt.x, y: evt.y - 20, text: '🧲 +1 · NAM CHÂM!', color: '#f0abfc', life: 1.0, maxLife: 1.0 });
       } else if (evt.type === 'shield_break') {
         state.shockwaves.push({ x: evt.x, y: evt.y, color: '#38bdf8', life: 0.35, maxLife: 0.35 });
-        state.popups.push({ x: evt.x, y: evt.y - 20, text: '🛡️ VỠ KHIÊN!', color: '#bae6fd', life: 0.9, maxLife: 0.9 });
+        state.popups.push({ x: evt.x, y: evt.y - 20, text: '🛡️ ĐỠ ĐÒN!', color: '#bae6fd', life: 0.9, maxLife: 0.9 });
         state.shakeUntil = now + 110;
-      } else if (evt.type === 'block') {
-        state.shockwaves.push({ x: evt.x, y: evt.y, color: '#38bdf8', life: 0.3, maxLife: 0.3 });
-        state.popups.push({ x: evt.x, y: evt.y - 20, text: '🛡️ CHẮN CHIÊU!', color: '#7dd3fc', life: 0.9, maxLife: 0.9 });
-        state.shakeUntil = now + 100;
       } else if (evt.type === 'scaleup') {
         state.shockwaves.push({ x: evt.x, y: evt.y, color: '#fde047', life: 0.4, maxLife: 0.4 });
-        const ptsTxt = evt.pts > 1 ? `+${evt.pts} 🍍 DỨA VÀNG!` : '✨ TO LÊN!';
-        state.popups.push({ x: evt.x, y: evt.y - 24, text: ptsTxt, color: '#fde047', life: 1.0, maxLife: 1.0 });
+        state.popups.push({ x: evt.x, y: evt.y - 24, text: `+${evt.pts || 3} 🍍 DỨA VÀNG!`, color: '#fde047', life: 1.0, maxLife: 1.0 });
         state.shakeUntil = now + 110;
       } else if (evt.type === 'eat') {
         state.popups.push({ x: evt.x, y: evt.y - 16, text: `+${evt.pts || 1} ${evt.emoji || '🍉'}`, color: '#4ade80', life: 0.8, maxLife: 0.8 });
@@ -652,24 +721,24 @@
   });
   el.petSelect?.addEventListener('change', () => state.boundSocket?.emit('fruit:selectPet', { petId: el.petSelect.value }));
   el.addBotBtn?.addEventListener('click', () => state.boundSocket?.emit('fruit:addBot'));
-  el.removeBotBtn?.addEventListener('click', () => state.boundSocket?.emit('fruit:removeBot'));
+  el.removeBotBtn?.addEventListener('click', () => state.boundSocket?.emit('fruit:removeBots'));
   el.readyBtn?.addEventListener('click', () => state.boundSocket?.emit('fruit:ready'));
   el.startBtn?.addEventListener('click', () => state.boundSocket?.emit('fruit:start'));
-  el.leaveBtn?.addEventListener('click', () => state.boundSocket?.emit('fruit:leaveRoom'));
+  el.leaveBtn?.addEventListener('click', () => state.boundSocket?.emit('fruit:leave'));
   el.chatForm?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const text = String(el.chatInput?.value || '').trim();
+    const text = (el.chatInput?.value || '').trim();
     if (!text) return;
     state.boundSocket?.emit('fruit:chat', { text });
     el.chatInput.value = '';
   });
 
-  window.addEventListener('gems-fruit-tab-active', (evt) => {
-    const active = Boolean(evt.detail?.active);
+  window.addEventListener('gems-fruit-tab-active', (e) => {
+    const active = Boolean(e.detail?.active);
     state.isTabActive = active;
     if (active) {
       bindSocket();
-      state.boundSocket?.emit('fruit:getLobby');
+      state.boundSocket?.emit('fruit:joinLobby');
       if (!state.rafId) { state.lastTs = performance.now(); state.rafId = requestAnimationFrame(drawFrame); }
     } else if (state.rafId) {
       cancelAnimationFrame(state.rafId);
