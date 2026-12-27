@@ -5,6 +5,12 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
 
+    html,
+    body {
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+
     body {
       background-color: #1c2333;
       color: #ffffff;
@@ -674,7 +680,8 @@
       filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
     }
 
-    canvas {
+    .wheel-container canvas,
+    #wheelCanvas {
       display: block;
       width: 300px;
       height: 300px;
@@ -5022,4 +5029,146 @@ body[data-theme="christmas_victorian"] .bc-game-tab.is-active .bc-game-tab-icon 
   font-weight: 900;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+/* ==================== RESPONSIVE APP SHELL & DESKTOP FULL-WIDTH MODE ==================== */
+.app-shell {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  transition: max-width 0.25s ease;
+}
+
+.app-shell-grid {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  align-items: center;
+  min-width: 0;
+}
+
+.app-col-secondary,
+.app-col-primary {
+  display: contents;
+}
+
+.app-panel-submit { order: 1; width: 100%; min-width: 0; }
+.app-panel-online { order: 2; width: 100%; min-width: 0; }
+.app-panel-community { order: 3; width: 100%; min-width: 0; }
+.app-panel-player { order: 4; width: 100%; min-width: 0; }
+.app-panel-wheel { order: 5; width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.app-panel-songlist { order: 6; width: 100%; min-width: 0; }
+
+.app-panel-mascots {
+  width: 100%;
+  max-width: 480px;
+  padding: 0 16px;
+  margin-bottom: 20px;
+}
+
+.app-layout-toggle-btn {
+  display: none;
+  width: auto;
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  white-space: nowrap;
+}
+
+.app-layout-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+@media (max-width: 380px) {
+  body {
+    padding: 10px 8px;
+  }
+  .card {
+    padding: 12px;
+  }
+  .app-navbar-bar {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .bc-top-bar {
+    gap: 6px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-layout-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  body.layout-desktop-wide .app-shell {
+    max-width: min(1400px, 96vw);
+    align-items: stretch;
+  }
+
+  body.layout-desktop-wide .header,
+  body.layout-desktop-wide .app-navbar,
+  body.layout-desktop-wide .online-bar,
+  body.layout-desktop-wide .online-details,
+  body.layout-desktop-wide .card,
+  body.layout-desktop-wide .app-panel-mascots,
+  body.layout-desktop-wide #playerCard,
+  body.layout-desktop-wide .community-chat-card,
+  body.layout-desktop-wide .community-chat-section {
+    max-width: 100% !important;
+    width: 100%;
+  }
+
+  body.layout-desktop-wide .app-shell-grid {
+    display: grid;
+    grid-template-columns: minmax(340px, 410px) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+
+  body.layout-desktop-wide .app-panel-online {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    order: initial;
+  }
+
+  body.layout-desktop-wide .app-col-secondary {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    grid-column: 1;
+    grid-row: 2;
+    min-width: 0;
+  }
+
+  body.layout-desktop-wide .app-col-primary {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
+  }
+
+  body.layout-desktop-wide .app-panel-player { order: 1; }
+  body.layout-desktop-wide .app-panel-community { order: 2; }
+  body.layout-desktop-wide .app-panel-submit { order: 1; }
+  body.layout-desktop-wide .app-panel-wheel { order: 2; }
+  body.layout-desktop-wide .app-panel-songlist { order: 3; }
+
+  body.layout-desktop-wide .community-chat-messages {
+    max-height: 420px;
+  }
 }

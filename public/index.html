@@ -35,6 +35,7 @@
   <canvas id="neonGalaxyCanvas" aria-hidden="true"></canvas>
   <canvas id="xmasSnowCanvas" aria-hidden="true"></canvas>
 
+  <div id="appShell" class="app-shell">
   <div class="header">
     <!-- Christmas Classic: dây thông và đèn Noel trang trí, ẩn ở các theme khác. -->
     <svg id="xmasHeaderGarland" class="xmas-header-garland" viewBox="0 0 480 48"
@@ -289,6 +290,7 @@
         </span>
       </label>
       <button id="bcDailyCheckinBtn" class="bc-daily-checkin-btn" type="button" disabled title="Điểm danh hàng ngày nhận +500 Xu">📅 Điểm danh +500</button>
+      <button id="layoutModeToggleBtn" class="app-layout-toggle-btn" type="button" title="Chuyển chế độ xem Gọn / Full màn hình máy tính">🖥️ Full</button>
       <button id="appNavbarToggle" class="app-navbar-toggle" type="button" aria-label="Mở menu"
         aria-expanded="false" aria-controls="appNavbarDropdown">☰</button>
     </div>
@@ -311,6 +313,9 @@
     </div>
   </nav>
 
+  <main class="app-shell-grid">
+  <aside class="app-col-secondary">
+  <div class="app-panel-submit">
   <div class="card">
     
     <!-- 1. Hàng trên cùng: Div chứa 5 Mascot (Đã được đưa lên trên) -->
@@ -511,7 +516,128 @@
       </div>
     </div>
   </div>
+  </div>
 
+
+
+  <div class="card app-panel-player" id="playerCard" style="display: none; border: 2px solid #ffca28;">
+    <div class="card-title" id="playerTitle">
+      <span class="player-label"></span>
+      <strong id="playerTitleText">-</strong>
+    </div>
+
+    <div class="winner-sender-row">
+      <span class="winner-sender-label">Người gửi:</span>
+      <strong id="winnerUser" style="color: #64b5f6;">-</strong>
+      <span id="winnerAction"></span>
+    </div>
+
+    <div style="margin-bottom: 10px;">
+      <span id="audioNotice" class="audio-notice"></span>
+    </div>
+    <div class="player-wrapper">
+      <div id="ytPlayer"></div>
+    </div>
+
+    <div class="playback-timeline" aria-label="Tiến trình phát nhạc">
+      <div class="playback-time-row">
+        <span id="playbackCurrentTime" class="playback-time-current">00:00</span>
+        <button id="btnPlaybackControl" class="btn-playback-control admin-only" type="button" aria-label="Tạm dừng" title="Tạm dừng">⏸</button>
+        <span id="playbackDuration" class="playback-time-duration">00:00</span>
+      </div>
+      <input id="playbackTimeline" type="range" min="0" max="0" step="0.1" value="0" aria-label="Thanh thời gian bài hát" disabled>
+    </div>
+
+    <div class="audio-controls">
+      <button id="btnPlaybackSync" class="btn-playback-sync" type="button" aria-label="Cập nhật timeline" title="Cập nhật timeline từ server">🕒</button>
+      <button id="btnAudioToggle" class="btn-audio-toggle" type="button" aria-label="Bật nhạc" title="Bật nhạc">🔇</button>
+      <input id="volumeSlider" type="range" min="0" max="100" value="70" aria-label="Âm lượng">
+      <div class="am-luong"><span id="volumeValue">70</span></div>
+      <button id="btnAutoPlay" class="btn-auto-play admin-only" type="button" aria-label="Phát 1 bài rồi dừng" title="Phát 1 bài rồi dừng" aria-disabled="true" tabindex="-1" style="pointer-events:none;">■</button>
+    </div>
+    <div id="iosVolumeHint" class="ios-volume-hint" hidden>📱 Trên iPhone/iPad: dùng phím cứng sườn máy để chỉnh độ lớn loa.</div>
+  </div>
+  </section>
+
+  <div class="app-panel-wheel">
+  <div class="wheel-container">
+    <div class="pointer"></div>
+    <canvas id="wheelCanvas" width="500" height="500"></canvas>
+  </div>
+
+  <!-- BẮT ĐẦU: Hàng mascot bổ sung (Đã đưa ra ngoài vòng quay và căn lề) -->
+  <div class="app-panel-mascots">
+    <div class="form-mascots" style="margin: 0 5px;">
+      <span class="form-mascot" data-mascot="sloth" role="img" aria-label="Mascot sloth"></span>
+      <span class="form-mascot" data-mascot="raccoon" role="img" aria-label="Mascot raccoon"></span>
+      <span class="form-mascot" data-mascot="penguin" role="img" aria-label="Mascot penguin"></span>
+      <span class="form-mascot" data-mascot="otter" role="img" aria-label="Mascot otter"></span>
+      <span class="form-mascot" data-mascot="redpanda" role="img" aria-label="Mascot redpanda"></span>
+    </div>
+  </div>
+  </div>
+  <!-- KẾT THÚC: Hàng mascot bổ sung -->
+
+  <div class="app-panel-songlist">
+    <div class="card">
+      <div class="song-list-header">
+        <div id="listTitle" class="card-title">📋 Danh sách bài hát (0)</div>
+        <button id="btnReset" class="btn-reset btn-reset-icon admin-only" type="button" aria-label="Reset" title="Reset"></button>
+      </div>
+      <div id="songList" class="song-list">
+        <div style="text-align: center; color: #888; font-size: 13px; padding: 10px;">Chưa có bài hát nào được gửi.
+        </div>
+      </div>
+    </div>
+
+    <!-- MY PLAYLIST PICKER: chọn playlist để lưu bài hát hiện tại. -->
+    <div id="myPlaylistPicker" class="playlist-picker hidden" role="dialog" aria-modal="true" aria-labelledby="myPlaylistPickerTitle">
+      <div class="playlist-picker-card">
+        <div id="myPlaylistPickerTitle" class="playlist-picker-title">❤️ Thêm vào My Playlist</div>
+        <div id="myPlaylistPickerList" class="playlist-picker-list"></div>
+        <div class="playlist-picker-create">
+          <input id="myPlaylistNewName" type="text" maxlength="100" placeholder="Tên playlist mới..." autocomplete="off">
+          <button id="myPlaylistCreateBtn" type="button">＋ Tạo & thêm</button>
+        </div>
+        <button id="myPlaylistPickerCancel" class="playlist-picker-cancel" type="button">Hủy</button>
+    </div>
+  </div>
+
+    <div id="blacklistBar" class="blacklist-bar">
+      <div class="blacklist-summary">
+        <span>🚫</span>
+        <span>Đã chặn</span>
+        <strong id="blacklistCount">0</strong>
+        <span>bài hát</span>
+      </div>
+
+      <button id="blacklistDetailsToggle" class="blacklist-details-toggle" type="button"
+        title="Xem danh sách bài hát đã chặn" aria-expanded="false" aria-controls="blacklistDetails">
+        <span id="blacklistToggleIcon" class="blacklist-toggle-icon" aria-hidden="true">▼</span>
+      </button>
+    </div>
+
+    <div id="blacklistDetails" class="blacklist-details">
+      <div class="blacklist-detail-title">
+        🚫 Danh sách bài hát đã chặn
+        <svg class="xmas-holly-mark" viewBox="0 0 36 24" aria-hidden="true" focusable="false">
+          <path d="M4 17 C10 6 19 5 29 7 C24 17 14 21 4 17Z" fill="#176B45" />
+          <path d="M11 18 C12 9 20 4 32 4 C29 15 21 20 11 18Z" fill="#238354" />
+          <path d="M7 17 L28 7 M13 17 L29 5" stroke="#D5E7D5" stroke-width=".8" opacity=".75" />
+          <circle cx="27" cy="17" r="3.1" fill="#8B1E2D" />
+          <circle cx="32" cy="14" r="2.8" fill="#A92A39" />
+          <circle cx="31" cy="20" r="2.5" fill="#8B1E2D" />
+        </svg>
+      </div>
+      <div id="blacklistList" class="blacklist-list"></div>
+    </div>
+
+
+  </div>
+
+  </aside>
+
+  <div class="app-panel-online">
   <div id="onlineBar" class="online-bar">
     <div class="online-summary">
       <span>🟢</span>
@@ -532,8 +658,10 @@
       📱 Connections: <strong>0</strong>
     </div>
   </div>
+  </div>
 
-  <section id="communityChatCard" class="card community-chat-card" aria-label="Community Chat">
+  <section class="app-col-primary">
+  <section id="communityChatCard" class="card community-chat-card app-panel-community" aria-label="Community Chat">
     <div class="community-chat-heading">
       <div id="communityChatTitleLabel" class="community-chat-title">💬 Community</div>
       <div class="community-chat-heading-actions">
@@ -1526,117 +1654,7 @@
       </div>
     </div>
   </section>
-
-  <div class="card" id="playerCard" style="display: none; border: 2px solid #ffca28;">
-    <div class="card-title" id="playerTitle">
-      <span class="player-label"></span>
-      <strong id="playerTitleText">-</strong>
-    </div>
-
-    <div class="winner-sender-row">
-      <span class="winner-sender-label">Người gửi:</span>
-      <strong id="winnerUser" style="color: #64b5f6;">-</strong>
-      <span id="winnerAction"></span>
-    </div>
-
-    <div style="margin-bottom: 10px;">
-      <span id="audioNotice" class="audio-notice"></span>
-    </div>
-    <div class="player-wrapper">
-      <div id="ytPlayer"></div>
-    </div>
-
-    <div class="playback-timeline" aria-label="Tiến trình phát nhạc">
-      <div class="playback-time-row">
-        <span id="playbackCurrentTime" class="playback-time-current">00:00</span>
-        <button id="btnPlaybackControl" class="btn-playback-control admin-only" type="button" aria-label="Tạm dừng" title="Tạm dừng">⏸</button>
-        <span id="playbackDuration" class="playback-time-duration">00:00</span>
-      </div>
-      <input id="playbackTimeline" type="range" min="0" max="0" step="0.1" value="0" aria-label="Thanh thời gian bài hát" disabled>
-    </div>
-
-    <div class="audio-controls">
-      <button id="btnPlaybackSync" class="btn-playback-sync" type="button" aria-label="Cập nhật timeline" title="Cập nhật timeline từ server">🕒</button>
-      <button id="btnAudioToggle" class="btn-audio-toggle" type="button" aria-label="Bật nhạc" title="Bật nhạc">🔇</button>
-      <input id="volumeSlider" type="range" min="0" max="100" value="70" aria-label="Âm lượng">
-      <div class="am-luong"><span id="volumeValue">70</span></div>
-      <button id="btnAutoPlay" class="btn-auto-play admin-only" type="button" aria-label="Phát 1 bài rồi dừng" title="Phát 1 bài rồi dừng" aria-disabled="true" tabindex="-1" style="pointer-events:none;">■</button>
-    </div>
-    <div id="iosVolumeHint" class="ios-volume-hint" hidden>📱 Trên iPhone/iPad: dùng phím cứng sườn máy để chỉnh độ lớn loa.</div>
-  </div>
-
-  <div class="wheel-container">
-    <div class="pointer"></div>
-    <canvas id="wheelCanvas" width="500" height="500"></canvas>
-  </div>
-
-  <!-- BẮT ĐẦU: Hàng mascot bổ sung (Đã đưa ra ngoài vòng quay và căn lề) -->
-  <div style="width: 100%; max-width: 480px; padding: 0 16px; margin-bottom: 20px;">
-    <div class="form-mascots" style="margin: 0 5px;">
-      <span class="form-mascot" data-mascot="sloth" role="img" aria-label="Mascot sloth"></span>
-      <span class="form-mascot" data-mascot="raccoon" role="img" aria-label="Mascot raccoon"></span>
-      <span class="form-mascot" data-mascot="penguin" role="img" aria-label="Mascot penguin"></span>
-      <span class="form-mascot" data-mascot="otter" role="img" aria-label="Mascot otter"></span>
-      <span class="form-mascot" data-mascot="redpanda" role="img" aria-label="Mascot redpanda"></span>
-    </div>
-  </div>
-  <!-- KẾT THÚC: Hàng mascot bổ sung -->
-
-  <div style="width: 100%; max-width: 480px;">
-    <div class="card">
-      <div class="song-list-header">
-        <div id="listTitle" class="card-title">📋 Danh sách bài hát (0)</div>
-        <button id="btnReset" class="btn-reset btn-reset-icon admin-only" type="button" aria-label="Reset" title="Reset"></button>
-      </div>
-      <div id="songList" class="song-list">
-        <div style="text-align: center; color: #888; font-size: 13px; padding: 10px;">Chưa có bài hát nào được gửi.
-        </div>
-      </div>
-    </div>
-
-    <!-- MY PLAYLIST PICKER: chọn playlist để lưu bài hát hiện tại. -->
-    <div id="myPlaylistPicker" class="playlist-picker hidden" role="dialog" aria-modal="true" aria-labelledby="myPlaylistPickerTitle">
-      <div class="playlist-picker-card">
-        <div id="myPlaylistPickerTitle" class="playlist-picker-title">❤️ Thêm vào My Playlist</div>
-        <div id="myPlaylistPickerList" class="playlist-picker-list"></div>
-        <div class="playlist-picker-create">
-          <input id="myPlaylistNewName" type="text" maxlength="100" placeholder="Tên playlist mới..." autocomplete="off">
-          <button id="myPlaylistCreateBtn" type="button">＋ Tạo & thêm</button>
-        </div>
-        <button id="myPlaylistPickerCancel" class="playlist-picker-cancel" type="button">Hủy</button>
-    </div>
-  </div>
-
-    <div id="blacklistBar" class="blacklist-bar">
-      <div class="blacklist-summary">
-        <span>🚫</span>
-        <span>Đã chặn</span>
-        <strong id="blacklistCount">0</strong>
-        <span>bài hát</span>
-      </div>
-
-      <button id="blacklistDetailsToggle" class="blacklist-details-toggle" type="button"
-        title="Xem danh sách bài hát đã chặn" aria-expanded="false" aria-controls="blacklistDetails">
-        <span id="blacklistToggleIcon" class="blacklist-toggle-icon" aria-hidden="true">▼</span>
-      </button>
-    </div>
-
-    <div id="blacklistDetails" class="blacklist-details">
-      <div class="blacklist-detail-title">
-        🚫 Danh sách bài hát đã chặn
-        <svg class="xmas-holly-mark" viewBox="0 0 36 24" aria-hidden="true" focusable="false">
-          <path d="M4 17 C10 6 19 5 29 7 C24 17 14 21 4 17Z" fill="#176B45" />
-          <path d="M11 18 C12 9 20 4 32 4 C29 15 21 20 11 18Z" fill="#238354" />
-          <path d="M7 17 L28 7 M13 17 L29 5" stroke="#D5E7D5" stroke-width=".8" opacity=".75" />
-          <circle cx="27" cy="17" r="3.1" fill="#8B1E2D" />
-          <circle cx="32" cy="14" r="2.8" fill="#A92A39" />
-          <circle cx="31" cy="20" r="2.5" fill="#8B1E2D" />
-        </svg>
-      </div>
-      <div id="blacklistList" class="blacklist-list"></div>
-    </div>
-
-
+  </main>
   </div>
 
 
@@ -1855,6 +1873,7 @@
   <script defer src="/js/effects/christmas-snowfall.js"></script>
   <script defer src="/js/effects/tet-spring.js"></script>
   <script defer src="/js/theme-preview.js"></script>
+  <script defer src="/js/layout-mode.js"></script>
   <script defer src="/shared/tienlen-rules.js"></script>
   <script defer src="/js/community-game.js"></script>
   <script defer src="/js/caro-game.js"></script>
