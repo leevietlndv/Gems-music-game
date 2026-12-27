@@ -12466,17 +12466,26 @@ function executeNemDepThrow(shooterIdx, rawVx, rawVy, skill) {
 }
 
 // ==================== TRANH QUẢ LÀNG QUÊ (2v2 / 3v3 TEAM GAME) ====================
-// ==================== TRUYỀN BOM HẸN GIỜ (HOT POTATO ARENA) ====================
+// ==================== TRUYỀN BOM HẸN GIỜ (HOT POTATO ARENA v2) ====================
 const BOMB_W = 760;
 const BOMB_H = 440;
 const BOMB_MIN_X = 34;
 const BOMB_MAX_X = 726;
 const BOMB_MIN_Y = 44;
 const BOMB_MAX_Y = 404;
+const BOMB_PLAYER_R = 20;
 const BOMB_ALLOWED_BETS = new Set([0, 100, 300, 500]);
+const BOMB_OBSTACLES = [
+  { x: 185, y: 120, w: 62, h: 48 },
+  { x: 513, y: 120, w: 62, h: 48 },
+  { x: 185, y: 272, w: 62, h: 48 },
+  { x: 513, y: 272, w: 62, h: 48 },
+];
+const BOMB_POWERUP_TYPES = ['speed', 'reflect', 'freeze'];
 
 const bombRooms = new Map();
 let nextBombRoomId = 1;
+let nextBombPowerupId = 1;
 
 function createBombPlayer({ id, name, petCat, isBot, ready }) {
   return {
@@ -12493,15 +12502,80 @@ function createBombPlayer({ id, name, petCat, isBot, ready }) {
     y: BOMB_H / 2,
     vx: 0,
     vy: 0,
+    kvx: 0,
+    kvy: 0,
     inputX: 0,
     inputY: 0,
     facing: 1,
     dashUntil: 0,
     dashCooldownUntil: 0,
+    immuneUntil: 0,
+    boostUntil: 0,
+    stunUntil: 0,
+    slowUntil: 0,
+    hasReflectShield: false,
+    lastPasserId: null,
+    noReturnUntil: 0,
+    botTargetAt: 0,
     botJitterAt: 0,
     botJitterX: 0,
     botJitterY: 0,
   };
+}
+
+function resolveBombObstacleCollision(p) {
+  for (const ob of BOMB_OBSTACLES) {
+    const cx = Math.max(ob.x, Math.min(p.x, ob.x + ob.w));
+    const cy = Math.max(ob.y, Math.min(p.y, ob.y + ob.h));
+    const dx = p.x - cx;
+    const dy = p.y - cy;
+    const d = Math.hypot(dx, dy);
+    if (d < BOMB_PLAYER_R) {
+      if (d > 0.001) {
+        const push = BOMB_PLAYER_R - d;
+        p.x += (dx / d) * push;
+        p.y += (dy / d) * push;
+      } else {
+        p.y = ob.y - BOMB_PLAYER_R;
+      }
+    }
+  }
+}
+
+function passBombTo(room, fromPlayer, toPlayer, now, aliveCount) {
+  if (!fromPlayer || !toPlayer || fromPlayer.id === toPlayer.id) return false;
+  if (aliveCount > 2 && toPlayer.id === fromPlayer.lastPasserId && now < fromPlayer.noReturnUntil) return false;
+  if (now < toPlayer.immuneUntil) return false;
+
+  const dx = toPlayer.x - fromPlayer.x;
+  const dy = toPlayer.y - fromPlayer.y;
+  const d = Math.hypot(dx, dy) || 1;
+  const nx = dx / d;
+  const ny = dy / d;
+
+  if (toPlayer.hasReflectShield) {
+    toPlayer.hasReflectShield = false;
+    fromPlayer.kvx = -nx * 360;
+    fromPlayer.kvy = -ny * 360;
+    fromPlayer.stunUntil = now + 450;
+    room.passImmuneUntil = now + 500;
+    io.to(`bomb:room:${room.id}`).emit('bomb:vfx', { type: 'reflect', x: toPlayer.x, y: toPlayer.y });
+    return false;
+  }
+
+  room.bombHolderId = toPlayer.id;
+  room.passImmuneUntil = now + (aliveCount <= 2 ? 1500 : 750);
+  toPlayer.lastPasserId = fromPlayer.id;
+  toPlayer.noReturnUntil = now + 2200;
+  fromPlayer.immuneUntil = now + 1500;
+  fromPlayer.boostUntil = now + 1200;
+  toPlayer.stunUntil = now + 260;
+  fromPlayer.kvx = -nx * 240;
+  fromPlayer.kvy = -ny * 240;
+  toPlayer.kvx = nx * 180;
+  toPlayer.kvy = ny * 180;
+  io.to(`bomb:room:${room.id}`).emit('bomb:vfx', { type: 'pass', x: toPlayer.x, y: toPlayer.y });
+  return true;
 }
 
 function createBombRoom(hostId, hostName, maxPlayers, bet, petCat) {
@@ -12514,13 +12588,15 @@ function createBombRoom(hostId, hostName, maxPlayers, bet, petCat) {
     maxPlayers: cap,
     bet: BOMB_ALLOWED_BETS.has(Number(bet)) ? Number(bet) : 0,
     pot: 0,
-    phase: 'lobby', // lobby | playing | finished
+    phase: 'lobby',
     players: new Map(),
     spectators: new Map(),
     bombHolderId: null,
     roundEndsAt: 0,
     passImmuneUntil: 0,
     roundPauseUntil: 0,
+    powerups: [],
+    nextPowerupAt: 0,
     chatMessages: [],
     nextChatId: 1,
     winner: null,
@@ -12565,6 +12641,7 @@ function broadcastBombLobby() {
 
 function getBombRoomPublicState(room) {
   const now = Date.now();
+  const remMs = room.phase === 'playing' && room.roundEndsAt > 0 ? Math.max(0, room.roundEndsAt - now) : 0;
   return {
     id: room.id,
     roomName: room.roomName,
@@ -12574,7 +12651,9 @@ function getBombRoomPublicState(room) {
     pot: room.pot,
     phase: room.phase,
     bombHolderId: room.bombHolderId,
-    roundRemainingMs: room.phase === 'playing' && room.roundEndsAt > 0 ? Math.max(0, room.roundEndsAt - now) : 0,
+    roundRemainingMs: remMs,
+    obstacles: BOMB_OBSTACLES,
+    powerups: room.powerups,
     winner: room.winner,
     lastPayout: room.lastPayout,
     players: Array.from(room.players.values()).map((p) => ({
@@ -12592,6 +12671,11 @@ function getBombRoomPublicState(room) {
       vx: Math.round(p.vx),
       vy: Math.round(p.vy),
       facing: p.facing,
+      dashing: now < (p.dashUntil || 0),
+      immune: now < (p.immuneUntil || 0),
+      boosted: now < (p.boostUntil || 0),
+      slowed: now < (p.slowUntil || 0),
+      hasReflect: Boolean(p.hasReflectShield),
       dashCooldownMs: Math.max(0, (p.dashCooldownUntil || 0) - now),
     })),
     spectators: Array.from(room.spectators.values()),
@@ -12607,10 +12691,17 @@ function startBombRound(room, now) {
   const alive = Array.from(room.players.values()).filter((p) => p.alive);
   if (alive.length <= 1) return false;
   const holder = alive[Math.floor(Math.random() * alive.length)];
+  for (const p of alive) {
+    p.lastPasserId = null;
+    p.noReturnUntil = 0;
+    p.immuneUntil = 0;
+    p.stunUntil = 0;
+  }
   room.bombHolderId = holder.id;
   room.roundEndsAt = now + 10000 + Math.floor(Math.random() * 6000);
-  room.passImmuneUntil = now + 700;
+  room.passImmuneUntil = now + 850;
   room.roundPauseUntil = 0;
+  if (!room.nextPowerupAt) room.nextPowerupAt = now + 4500;
   return true;
 }
 
@@ -12620,6 +12711,7 @@ async function finishBombMatch(room, winnerPlayer) {
   room.tickTimer = null;
   room.phase = 'finished';
   room.bombHolderId = null;
+  room.powerups = [];
   room.winner = winnerPlayer ? { id: winnerPlayer.id, name: winnerPlayer.name } : null;
   let payout = 0;
 
@@ -12654,12 +12746,16 @@ async function finishBombMatch(room, winnerPlayer) {
     room.phase = 'lobby';
     room.pot = 0;
     room.bombHolderId = null;
+    room.powerups = [];
     room.winner = null;
     for (const p of room.players.values()) {
       p.alive = true;
       p.ready = p.isBot || p.id === room.hostId;
-      p.dashUntil = 0;
-      p.dashCooldownUntil = 0;
+      p.dashUntil = 0; p.dashCooldownUntil = 0;
+      p.immuneUntil = 0; p.boostUntil = 0;
+      p.stunUntil = 0; p.slowUntil = 0;
+      p.hasReflectShield = false;
+      p.lastPasserId = null; p.noReturnUntil = 0;
     }
     broadcastBombRoom(room);
     broadcastBombLobby();
@@ -12678,9 +12774,7 @@ function tickBombRoom(room) {
   }
 
   if (room.roundPauseUntil > 0) {
-    if (now >= room.roundPauseUntil) {
-      startBombRound(room, now);
-    }
+    if (now >= room.roundPauseUntil) startBombRound(room, now);
     broadcastBombRoom(room);
     return;
   }
@@ -12692,10 +12786,21 @@ function tickBombRoom(room) {
     return;
   }
 
-  // Nổ bom khi hết giờ
+  // Nổ bom + Sóng xung kích đẩy văng người đứng gần
   if (room.roundEndsAt > 0 && now >= room.roundEndsAt) {
     holder.alive = false;
     io.to(`bomb:room:${room.id}`).emit('bomb:vfx', { type: 'explode', x: holder.x, y: holder.y, name: holder.name });
+    for (const other of alive) {
+      if (other.id === holder.id) continue;
+      const dx = other.x - holder.x;
+      const dy = other.y - holder.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d < 155) {
+        const force = (1 - d / 155) * 420;
+        other.kvx += (dx / d) * force;
+        other.kvy += (dy / d) * force;
+      }
+    }
     const remain = Array.from(room.players.values()).filter((p) => p.alive);
     if (remain.length <= 1) {
       finishBombMatch(room, remain[0] || null);
@@ -12707,7 +12812,16 @@ function tickBombRoom(room) {
     return;
   }
 
-  // Di chuyển người chơi & Bot
+  // Spawn Power-up định kỳ
+  if (now >= room.nextPowerupAt && room.powerups.length < 2) {
+    room.nextPowerupAt = now + 6500 + Math.floor(Math.random() * 2500);
+    const type = BOMB_POWERUP_TYPES[Math.floor(Math.random() * BOMB_POWERUP_TYPES.length)];
+    const px = 90 + Math.random() * (BOMB_W - 180);
+    const py = 75 + Math.random() * (BOMB_H - 150);
+    room.powerups.push({ id: nextBombPowerupId++, type, x: Math.round(px), y: Math.round(py) });
+  }
+
+  // Di chuyển có quán tính + Bot AI + Knockback
   for (const p of alive) {
     const isHolder = p.id === holder.id;
     let ix = p.inputX;
@@ -12719,15 +12833,18 @@ function tickBombRoom(room) {
         let bestD = Infinity;
         for (const t of alive) {
           if (t.id === p.id) continue;
-          const d = Math.hypot(t.x - p.x, t.y - p.y);
+          if (alive.length > 2 && t.id === p.lastPasserId && now < p.noReturnUntil) continue;
+          if (now < t.immuneUntil) continue;
+          const d = Math.hypot(t.x - p.x, t.y - p.y) + (t.hasReflectShield ? 140 : 0);
           if (d < bestD) { bestD = d; best = t; }
         }
         if (best) {
-          ix = (best.x - p.x) / (bestD || 1);
-          iy = (best.y - p.y) / (bestD || 1);
-          if (bestD < 120 && now >= p.dashCooldownUntil) {
+          ix = (best.x - p.x) / (Math.hypot(best.x - p.x, best.y - p.y) || 1);
+          iy = (best.y - p.y) / (Math.hypot(best.x - p.x, best.y - p.y) || 1);
+          if (bestD < 115 && now >= p.dashCooldownUntil && now >= p.stunUntil) {
             p.dashUntil = now + 220;
-            p.dashCooldownUntil = now + 2000;
+            p.dashCooldownUntil = now + 2100;
+            io.to(`bomb:room:${room.id}`).emit('bomb:vfx', { type: 'dash', x: p.x, y: p.y });
           }
         }
       } else {
@@ -12735,35 +12852,94 @@ function tickBombRoom(room) {
         const dy = p.y - holder.y;
         const d = Math.hypot(dx, dy) || 1;
         if (now >= p.botJitterAt) {
-          p.botJitterAt = now + 450 + Math.random() * 450;
+          p.botJitterAt = now + 400 + Math.random() * 400;
           p.botJitterX = (Math.random() - 0.5) * 0.65;
           p.botJitterY = (Math.random() - 0.5) * 0.65;
         }
-        // Đẩy nhẹ khỏi tường để bot không bị kẹt góc
-        const wallX = p.x < 90 ? 0.8 : (p.x > BOMB_W - 90 ? -0.8 : 0);
-        const wallY = p.y < 90 ? 0.8 : (p.y > BOMB_H - 90 ? -0.8 : 0);
-        ix = (d < 240 ? dx / d : 0) + p.botJitterX + wallX;
-        iy = (d < 240 ? dy / d : 0) + p.botJitterY + wallY;
+        const wallX = p.x < 95 ? 0.85 : (p.x > BOMB_W - 95 ? -0.85 : 0);
+        const wallY = p.y < 95 ? 0.85 : (p.y > BOMB_H - 95 ? -0.85 : 0);
+        ix = (d < 260 ? dx / d : 0) + p.botJitterX + wallX;
+        iy = (d < 260 ? dy / d : 0) + p.botJitterY + wallY;
         const m = Math.hypot(ix, iy);
         if (m > 1) { ix /= m; iy /= m; }
       }
     }
 
-    const baseSpeed = isHolder ? 235 : 195;
-    const speed = now < p.dashUntil ? baseSpeed * 1.85 : baseSpeed;
-    p.vx = ix * speed;
-    p.vy = iy * speed;
-    if (Math.abs(p.vx) > 5) p.facing = p.vx > 0 ? 1 : -1;
-    p.x = Math.max(BOMB_MIN_X, Math.min(BOMB_MAX_X, p.x + p.vx * dt));
-    p.y = Math.max(BOMB_MIN_Y, Math.min(BOMB_MAX_Y, p.y + p.vy * dt));
+    let targetSpeed = isHolder ? 235 : 195;
+    if (now < p.boostUntil) targetSpeed *= 1.42;
+    if (now < p.slowUntil) targetSpeed *= 0.58;
+    if (now < p.dashUntil) targetSpeed *= 1.75;
+    if (now < p.stunUntil) targetSpeed = 0;
+
+    // Quán tính mượt + ma sát knockback
+    const tvx = ix * targetSpeed;
+    const tvy = iy * targetSpeed;
+    p.vx += (tvx - p.vx) * 0.36;
+    p.vy += (tvy - p.vy) * 0.36;
+    p.kvx *= 0.8;
+    p.kvy *= 0.8;
+
+    if (Math.abs(p.vx) > 8) p.facing = p.vx > 0 ? 1 : -1;
+    p.x = Math.max(BOMB_MIN_X, Math.min(BOMB_MAX_X, p.x + (p.vx + p.kvx) * dt));
+    p.y = Math.max(BOMB_MIN_Y, Math.min(BOMB_MAX_Y, p.y + (p.vy + p.kvy) * dt));
+    resolveBombObstacleCollision(p);
   }
 
-  // Chuyền bom khi áp sát
-  if (now >= room.passImmuneUntil) {
+  // Va chạm đàn hồi giữa các Pet & Húc khi Lướt
+  for (let i = 0; i < alive.length; i++) {
+    for (let j = i + 1; j < alive.length; j++) {
+      const a = alive[i];
+      const b = alive[j];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const d = Math.hypot(dx, dy);
+      const minD = BOMB_PLAYER_R * 2;
+      if (d > 0.001 && d < minD) {
+        const nx = dx / d;
+        const ny = dy / d;
+        const overlap = (minD - d) * 0.5;
+        a.x -= nx * overlap; a.y -= ny * overlap;
+        b.x += nx * overlap; b.y += ny * overlap;
+        if (now < a.dashUntil && now >= b.dashUntil) {
+          b.kvx += nx * 280; b.kvy += ny * 280;
+        } else if (now < b.dashUntil && now >= a.dashUntil) {
+          a.kvx -= nx * 280; a.kvy -= ny * 280;
+        }
+      }
+    }
+  }
+
+  // Nhặt Power-up
+  for (let i = room.powerups.length - 1; i >= 0; i--) {
+    const pu = room.powerups[i];
+    for (const p of alive) {
+      if (Math.hypot(p.x - pu.x, p.y - pu.y) < 32) {
+        if (pu.type === 'speed') {
+          p.boostUntil = now + 4000;
+        } else if (pu.type === 'reflect') {
+          p.hasReflectShield = true;
+        } else if (pu.type === 'freeze') {
+          for (const o of alive) {
+            if (o.id !== p.id && Math.hypot(o.x - p.x, o.y - p.y) < 170) {
+              o.slowUntil = now + 2600;
+            }
+          }
+        }
+        io.to(`bomb:room:${room.id}`).emit('bomb:vfx', { type: 'powerup', powerType: pu.type, x: pu.x, y: pu.y });
+        room.powerups.splice(i, 1);
+        break;
+      }
+    }
+  }
+
+  // Chuyền bom khi áp sát (Anti-PingPong)
+  if (now >= room.passImmuneUntil && now >= holder.stunUntil) {
     let target = null;
     let minDist = 44;
     for (const t of alive) {
       if (t.id === holder.id) continue;
+      if (alive.length > 2 && t.id === holder.lastPasserId && now < holder.noReturnUntil) continue;
+      if (now < t.immuneUntil) continue;
       const d = Math.hypot(t.x - holder.x, t.y - holder.y);
       if (d < minDist) {
         minDist = d;
@@ -12771,10 +12947,7 @@ function tickBombRoom(room) {
       }
     }
     if (target) {
-      room.bombHolderId = target.id;
-      room.passImmuneUntil = now + 650;
-      holder.dashUntil = now + 260;
-      io.to(`bomb:room:${room.id}`).emit('bomb:vfx', { type: 'pass', x: target.x, y: target.y });
+      passBombTo(room, holder, target, now, alive.length);
     }
   }
 
@@ -15224,10 +15397,13 @@ io.on('connection', (socket) => {
       p.alive = true;
       p.x = BOMB_W / 2 + Math.cos(ang) * 165;
       p.y = BOMB_H / 2 + Math.sin(ang) * 115;
-      p.vx = 0; p.vy = 0;
+      p.vx = 0; p.vy = 0; p.kvx = 0; p.kvy = 0;
       p.inputX = 0; p.inputY = 0;
       p.dashUntil = 0; p.dashCooldownUntil = 0;
+      p.immuneUntil = 0; p.boostUntil = 0; p.stunUntil = 0; p.slowUntil = 0;
+      p.hasReflectShield = false; p.lastPasserId = null; p.noReturnUntil = 0;
     });
+    room.powerups = []; room.nextPowerupAt = Date.now() + 4500;
     startBombRound(room, Date.now());
     clearInterval(room.tickTimer);
     room.tickTimer = setInterval(() => tickBombRoom(room), 50);
@@ -15262,20 +15438,17 @@ io.on('connection', (socket) => {
     p.dashUntil = now + 220;
     p.dashCooldownUntil = now + 1800;
 
-    // Nếu đang giữ bom và có đối thủ gần trong tầm 68px thì chuyền ngay
-    if (room.bombHolderId === p.id && now >= room.passImmuneUntil) {
+    io.to(`bomb:room:${room.id}`).emit('bomb:vfx', { type: 'dash', x: p.x, y: p.y });
+    if (room.bombHolderId === p.id && now >= room.passImmuneUntil && now >= p.stunUntil) {
+      const alive = Array.from(room.players.values()).filter((x) => x.alive);
       let target = null;
-      let minD = 68;
-      for (const t of room.players.values()) {
-        if (!t.alive || t.id === p.id) continue;
+      let minD = 72;
+      for (const t of alive) {
+        if (t.id === p.id) continue;
         const d = Math.hypot(t.x - p.x, t.y - p.y);
         if (d < minD) { minD = d; target = t; }
       }
-      if (target) {
-        room.bombHolderId = target.id;
-        room.passImmuneUntil = now + 650;
-        io.to(`bomb:room:${room.id}`).emit('bomb:vfx', { type: 'pass', x: target.x, y: target.y });
-      }
+      if (target) passBombTo(room, p, target, now, alive.length);
     }
   });
 
