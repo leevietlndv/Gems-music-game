@@ -5362,23 +5362,30 @@ body[data-theme="christmas_victorian"] .bc-game-tab {
     white-space: nowrap;
   }
 
-  /* Kiểu 1: Ưu tiên Chơi Game (Trên: Gửi bài + Pet Online | Trái: Mini Player + Vòng quay + Danh sách | Phải: Game & Chat) */
-  body.layout-mode-game .app-shell-grid {
-    grid-template-columns: minmax(330px, 370px) minmax(0, 1fr);
+  body.layout-desktop-wide .app-panel-player,
+  body.layout-desktop-wide .app-panel-wheel,
+  body.layout-desktop-wide .app-panel-songlist,
+  body.layout-desktop-wide .app-panel-community {
+    order: initial;
   }
-  body.layout-mode-game .app-panel-player { grid-column: 1; grid-row: 2; }
-  body.layout-mode-game .app-panel-wheel { grid-column: 1; grid-row: 3; }
-  body.layout-mode-game .app-panel-songlist { grid-column: 1; grid-row: 4; }
-  body.layout-mode-game .app-panel-community { grid-column: 2; grid-row: 2 / span 3; }
 
-  /* Kiểu 2: Ưu tiên Nghe Nhạc (Trên: Gửi bài + Pet Online | Trái: Chat/Game + Vòng quay | Giữa: Trình phát | Phải: Danh sách + Chặn) */
-  body.layout-mode-music .app-shell-grid {
-    grid-template-columns: minmax(310px, 360px) minmax(0, 1fr) minmax(290px, 350px);
+  /* Kiểu 1: Chế độ Game — Trái (1fr, cột chính): Game/Chat | Phải (370px): Trình phát -> Vòng quay -> Danh sách + Chặn */
+  body.layout-mode-game .app-shell-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(330px, 370px);
   }
-  body.layout-mode-music .app-panel-community { grid-column: 1; grid-row: 2; }
-  body.layout-mode-music .app-panel-wheel { grid-column: 1; grid-row: 3; }
-  body.layout-mode-music .app-panel-player { grid-column: 2; grid-row: 2 / span 2; }
-  body.layout-mode-music .app-panel-songlist { grid-column: 3; grid-row: 2 / span 2; }
+  body.layout-mode-game .app-panel-community { grid-column: 1; grid-row: 2 / span 3; }
+  body.layout-mode-game .app-panel-player { grid-column: 2; grid-row: 2; }
+  body.layout-mode-game .app-panel-wheel { grid-column: 2; grid-row: 3; }
+  body.layout-mode-game .app-panel-songlist { grid-column: 2; grid-row: 4; }
+
+  /* Kiểu 2: Chế độ Nhạc — Trái (1fr, cột chính): Trình phát -> Danh sách + Chặn | Phải (370px): Game/Chat -> Vòng quay */
+  body.layout-mode-music .app-shell-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(330px, 370px);
+  }
+  body.layout-mode-music .app-panel-player { grid-column: 1; grid-row: 2; }
+  body.layout-mode-music .app-panel-songlist { grid-column: 1; grid-row: 3; }
+  body.layout-mode-music .app-panel-community { grid-column: 2; grid-row: 2; }
+  body.layout-mode-music .app-panel-wheel { grid-column: 2; grid-row: 3; }
 
   /* Giới hạn kích thước các sân chơi Game ở chế độ Full để không phóng quá khổ */
   body.layout-desktop-wide .flappy-stage,
