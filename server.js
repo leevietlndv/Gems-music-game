@@ -13099,8 +13099,9 @@ function initCanGuaPieces(seat, mode) {
   const count = mode === 'fast' ? 2 : 4;
   seat.pieces = Array.from({ length: count }, (_, idx) => ({
     id: idx,
-    state: 'yard',
-    steps: -1,
+    // Quân đầu tiên đứng sẵn ở ô xuất phát ngay đầu ván để rút ngắn thời gian chờ
+    state: idx === 0 ? 'ring' : 'yard',
+    steps: idx === 0 ? 0 : -1,
     homeSlot: -1,
   }));
 }
@@ -13119,9 +13120,12 @@ function isSeatFinished(seat, mode) {
   return requiredTop.every((req) => slots.includes(req));
 }
 
-function computeValidCanGuaMoves(table, seatIndex, dice) {
+function computeValidCanGuaMoves(table, seatIndex, diceInput) {
   const seat = table.seats[seatIndex];
   if (!seat || !seat.playerId) return [];
+  const diceValues = Array.isArray(diceInput) ? diceInput : [Number(diceInput) || 1];
+  const dice = diceValues.reduce((sum, v) => sum + v, 0);
+  const canDeploy = diceValues.some((v) => v === 1 || v === 6) || (diceValues.length >= 2 && diceValues[0] === diceValues[1]);
   const moves = [];
   const startOuter = CANGUA_START_INDEX[seat.color];
 
@@ -13139,7 +13143,7 @@ function computeValidCanGuaMoves(table, seatIndex, dice) {
 
   for (const pc of seat.pieces) {
     if (pc.state === 'yard') {
-      if (dice === 1 || dice === 6) {
+      if (canDeploy) {
         const occ = findAtOuter(startOuter);
         if (!occ || occ.seatIndex !== seatIndex) {
           moves.push({
@@ -13178,21 +13182,26 @@ function computeValidCanGuaMoves(table, seatIndex, dice) {
           victim: occ || null,
         });
       } else if (pc.steps === CANGUA_RING_LEN - 1) {
-        const targetSlot = dice - 1;
-        let blocked = false;
-        for (let sl = 0; sl <= targetSlot; sl++) {
-          if (seat.pieces.some((other) => other.state === 'home' && other.homeSlot === sl)) {
-            blocked = true;
+        // Ở cửa chuồng với 2 xúc xắc: ưu tiên tổng <= 6, nếu > 6 có thể dùng viên lớn/nhỏ để vào ô 1..6
+        const candidates = [...new Set([dice, Math.max(...diceValues), Math.min(...diceValues)].filter((v) => v >= 1 && v <= 6))];
+        for (const v of candidates) {
+          const targetSlot = v - 1;
+          let blocked = false;
+          for (let sl = 0; sl <= targetSlot; sl++) {
+            if (seat.pieces.some((other) => other.state === 'home' && other.homeSlot === sl)) {
+              blocked = true;
+              break;
+            }
+          }
+          if (!blocked) {
+            moves.push({
+              pieceIndex: pc.id,
+              kind: 'enter_home',
+              targetState: 'home',
+              targetHomeSlot: targetSlot,
+            });
             break;
           }
-        }
-        if (!blocked) {
-          moves.push({
-            pieceIndex: pc.id,
-            kind: 'enter_home',
-            targetState: 'home',
-            targetHomeSlot: targetSlot,
-          });
         }
       }
       continue;
@@ -13236,6 +13245,7 @@ function buildCanGuaTablePayload(table) {
     pot: table.pot,
     turnIndex: table.turnIndex,
     diceValue: table.diceValue,
+    diceValues: table.diceValues || [],
     canRoll: table.canRoll,
     canMove: table.canMove,
     consecutiveSixes: table.consecutiveSixes,
@@ -13337,13 +13347,17 @@ function runCanGuaBotTurn(table) {
 
 function performCanGuaRoll(table, seatIndex) {
   if (table.phase !== 'playing' || table.turnIndex !== seatIndex || !table.canRoll) return;
-  const dice = Math.floor(Math.random() * 6) + 1;
+  const d1 = Math.floor(Math.random() * 6) + 1;
+  const d2 = Math.floor(Math.random() * 6) + 1;
+  const dice = d1 + d2;
+  const isDouble = d1 === d2;
+  table.diceValues = [d1, d2];
   table.diceValue = dice;
   table.canRoll = false;
-  if (dice === 6) {
+  if (isDouble) {
     table.consecutiveSixes += 1;
     if (table.consecutiveSixes >= 3) {
-      io.to(getCanGuaTableRoom(table.id)).emit('cangua:action', { type: 'triple_six', seatIndex, dice });
+      io.to(getCanGuaTableRoom(table.id)).emit('cangua:action', { type: 'triple_six', seatIndex, dice, diceValues: [d1, d2] });
       broadcastCanGuaTable(table);
       clearTimeout(table.turnTimer);
       table.turnTimer = setTimeout(() => {
@@ -13356,17 +13370,15 @@ function performCanGuaRoll(table, seatIndex) {
     }
   }
 
-  const moves = computeValidCanGuaMoves(table, seatIndex, dice);
+  const moves = computeValidCanGuaMoves(table, seatIndex, [d1, d2]);
   table.validMoves = moves;
   if (!moves.length) {
-    io.to(getCanGuaTableRoom(table.id)).emit('cangua:action', { type: 'no_move', seatIndex, dice });
+    io.to(getCanGuaTableRoom(table.id)).emit('cangua:action', { type: 'no_move', seatIndex, dice, diceValues: [d1, d2] });
     broadcastCanGuaTable(table);
     clearTimeout(table.turnTimer);
     table.turnTimer = setTimeout(() => {
-      if (table.phase === 'playing' || table.turnIndex !== seatIndex) {
-        if (table.phase !== 'playing' || table.turnIndex !== seatIndex) return;
-      }
-      if (dice === 6) {
+      if (table.phase !== 'playing' || table.turnIndex !== seatIndex) return;
+      if (isDouble) {
         table.canRoll = true;
         table.canMove = false;
         scheduleCanGuaTurn(table);
@@ -13489,6 +13501,7 @@ function performCanGuaMove(table, seatIndex, pieceIndex) {
     targetOuter: piece.state === 'ring' ? getOuterTileIndex(seat.color, piece.steps) : -1,
     targetHomeSlot: piece.homeSlot,
     dice: table.diceValue,
+    diceValues: table.diceValues || [],
     victim: victimInfo,
   });
 
@@ -13497,7 +13510,8 @@ function performCanGuaMove(table, seatIndex, pieceIndex) {
     return;
   }
 
-  const bonusTurn = table.diceValue === 6 || move.kind === 'kick';
+  const isDouble = Array.isArray(table.diceValues) && table.diceValues.length >= 2 && table.diceValues[0] === table.diceValues[1];
+  const bonusTurn = isDouble || move.kind === 'kick';
   if (bonusTurn) {
     table.canRoll = true;
     table.canMove = false;

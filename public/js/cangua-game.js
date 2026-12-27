@@ -129,16 +129,37 @@
   const OUTER_RING = [...Q0, ...Q1, ...Q2, ...Q3];
 
   const BLUE_HOME = [
-    [0.500, 0.118],
-    [0.500, 0.172],
-    [0.500, 0.226],
-    [0.500, 0.280],
-    [0.500, 0.334],
-    [0.500, 0.388],
+    [0.500, 0.122],
+    [0.500, 0.170],
+    [0.500, 0.218],
+    [0.500, 0.266],
+    [0.500, 0.314],
+    [0.500, 0.362],
   ];
-  const GREEN_HOME = BLUE_HOME.map(rotCW);
-  const YELLOW_HOME = GREEN_HOME.map(rotCW);
-  const RED_HOME = YELLOW_HOME.map(rotCW);
+  const GREEN_HOME = [
+    [0.874, 0.500],
+    [0.826, 0.500],
+    [0.778, 0.500],
+    [0.730, 0.500],
+    [0.683, 0.500],
+    [0.636, 0.500],
+  ];
+  const YELLOW_HOME = [
+    [0.500, 0.874],
+    [0.500, 0.826],
+    [0.500, 0.778],
+    [0.500, 0.730],
+    [0.500, 0.682],
+    [0.500, 0.635],
+  ];
+  const RED_HOME = [
+    [0.122, 0.500],
+    [0.170, 0.500],
+    [0.218, 0.500],
+    [0.266, 0.500],
+    [0.314, 0.500],
+    [0.362, 0.500],
+  ];
   const HOME_LANES = {
     blue: BLUE_HOME,
     green: GREEN_HOME,
@@ -147,10 +168,10 @@
   };
 
   const YARD_SLOTS = {
-    red: [[0.165, 0.175], [0.235, 0.175], [0.165, 0.245], [0.235, 0.245]],
-    blue: [[0.765, 0.175], [0.835, 0.175], [0.765, 0.245], [0.835, 0.245]],
-    yellow: [[0.175, 0.745], [0.245, 0.745], [0.175, 0.815], [0.245, 0.815]],
-    green: [[0.745, 0.755], [0.815, 0.755], [0.745, 0.825], [0.815, 0.825]],
+    red: [[0.195, 0.215], [0.260, 0.215], [0.195, 0.275], [0.260, 0.275]],
+    blue: [[0.730, 0.215], [0.795, 0.215], [0.730, 0.275], [0.795, 0.275]],
+    yellow: [[0.195, 0.715], [0.260, 0.715], [0.195, 0.775], [0.260, 0.775]],
+    green: [[0.735, 0.720], [0.800, 0.720], [0.735, 0.780], [0.800, 0.780]],
   };
 
   const COLOR_HEX = {
@@ -292,7 +313,8 @@
       } else if (isDiceRolling && curSeat) {
         el.turnText.textContent = `🎲 ${curSeat.playerName} đang tung xúc xắc...`;
       } else if (curSeat) {
-        const diceTxt = tbl.diceValue > 0 ? ` · Ra ${tbl.diceValue}` : '';
+        const dv = Array.isArray(tbl.diceValues) && tbl.diceValues.length === 2 ? tbl.diceValues : null;
+        const diceTxt = tbl.diceValue > 0 ? (dv ? ` · Ra ${dv[0]}+${dv[1]}=${tbl.diceValue}` : ` · Ra ${tbl.diceValue}`) : '';
         el.turnText.textContent = isMyTurn
           ? (tbl.canRoll
             ? '⚡ Tới lượt bạn! Hãy đổ xúc xắc'
@@ -623,27 +645,30 @@
         }
       }
 
-      // 3D Dice roll animation (3s roll + 3s hold in center + 0.4s settle to top-right corner)
+      // 2x 3D Dice roll animation
       if (state.diceAnim) {
         const da = state.diceAnim;
         const elap = now - da.startMs;
-        const holdEnd = da.rollDur + (da.holdDur || 3000);
+        const holdEnd = da.rollDur + (da.holdDur || 2000);
+        const vals = Array.isArray(da.targetVals) && da.targetVals.length === 2 ? da.targetVals : [da.targetVal || 1, da.targetVal || 1];
         if (elap < da.rollDur) {
           if (now - da.lastSwapMs >= 85) {
             da.lastSwapMs = now;
-            da.displayVal = ((da.displayVal || 1) + Math.floor(Math.random() * 5)) % 6 + 1;
+            da.displayVal1 = ((da.displayVal1 || 1) + Math.floor(Math.random() * 5)) % 6 + 1;
+            da.displayVal2 = ((da.displayVal2 || 2) + Math.floor(Math.random() * 5)) % 6 + 1;
           }
           const prog = elap / da.rollDur;
-          const bounce = Math.abs(Math.sin(prog * Math.PI * 7.5)) * 26;
+          const bounce = Math.abs(Math.sin(prog * Math.PI * 7.5)) * 24;
           const ang = Math.sin(prog * Math.PI * 12) * 0.42;
           ctx.save();
           ctx.beginPath();
-          ctx.arc(SIZE / 2, SIZE / 2, 66, 0, Math.PI * 2);
+          ctx.ellipse(SIZE / 2, SIZE / 2, 108, 64, 0, 0, Math.PI * 2);
           ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
           ctx.fill();
           ctx.restore();
-          drawDie3D(SIZE / 2, SIZE / 2 - bounce, 86, da.displayVal, ang, 1);
-          renderMiniDice(da.targetVal, true);
+          drawDie3D(SIZE / 2 - 46, SIZE / 2 - bounce, 74, da.displayVal1 || 1, ang, 1);
+          drawDie3D(SIZE / 2 + 46, SIZE / 2 - bounce * 0.85, 74, da.displayVal2 || 2, -ang, 1);
+          renderMiniDice(vals[0], true);
         } else if (elap < holdEnd) {
           if (!da.rollDoneSynced) {
             da.rollDoneSynced = true;
@@ -651,27 +676,36 @@
           }
           ctx.save();
           ctx.beginPath();
-          ctx.arc(SIZE / 2, SIZE / 2, 64, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.42)';
+          ctx.ellipse(SIZE / 2, SIZE / 2, 108, 64, 0, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
           ctx.fill();
           ctx.strokeStyle = '#fde047';
           ctx.lineWidth = 3;
           ctx.stroke();
           ctx.restore();
-          drawDie3D(SIZE / 2, SIZE / 2, 86, da.targetVal, 0, 1);
+          drawDie3D(SIZE / 2 - 46, SIZE / 2, 74, vals[0], 0, 1);
+          drawDie3D(SIZE / 2 + 46, SIZE / 2, 74, vals[1], 0, 1);
         } else if (elap < holdEnd + da.settleDur) {
           const p = (elap - holdEnd) / da.settleDur;
           const ease = 1 - Math.pow(1 - p, 3);
-          const cx = SIZE / 2 + (SIZE - 44 - SIZE / 2) * ease;
-          const cy = SIZE / 2 + (44 - SIZE / 2) * ease;
-          const sz = 86 + (48 - 86) * ease;
-          drawDie3D(cx, cy, sz, da.targetVal, 0, 1);
+          const sz = 74 + (40 - 74) * ease;
+          const x1 = (SIZE / 2 - 46) + ((SIZE - 82) - (SIZE / 2 - 46)) * ease;
+          const x2 = (SIZE / 2 + 46) + ((SIZE - 36) - (SIZE / 2 + 46)) * ease;
+          const cy = SIZE / 2 + (40 - SIZE / 2) * ease;
+          drawDie3D(x1, cy, sz, vals[0], 0, 1);
+          drawDie3D(x2, cy, sz, vals[1], 0, 1);
         } else {
           state.diceAnim = null;
           renderTableUI();
         }
       } else if (tbl.phase === 'playing' && tbl.diceValue > 0) {
-        drawDie3D(SIZE - 44, 44, 48, tbl.diceValue, 0, 0.96);
+        const dv = Array.isArray(tbl.diceValues) && tbl.diceValues.length === 2 ? tbl.diceValues : [tbl.diceValue, null];
+        if (dv[1] !== null) {
+          drawDie3D(SIZE - 82, 40, 40, dv[0], 0, 0.96);
+          drawDie3D(SIZE - 36, 40, 40, dv[1], 0, 0.96);
+        } else {
+          drawDie3D(SIZE - 44, 44, 48, dv[0], 0, 0.96);
+        }
       }
     }
 
@@ -720,17 +754,20 @@
       const prevSig = state.lastDiceSig;
       state.table = tbl;
       if (tbl && tbl.phase === 'playing' && tbl.diceValue > 0 && tbl.canMove) {
-        const sig = `${tbl.turnIndex}_${tbl.diceValue}_${tbl.consecutiveSixes}_${(tbl.validMoves || []).length}`;
+        const dv = Array.isArray(tbl.diceValues) && tbl.diceValues.length === 2 ? tbl.diceValues : [tbl.diceValue, tbl.diceValue];
+        const sig = `${tbl.turnIndex}_${dv.join('+')}_${tbl.consecutiveSixes}_${(tbl.validMoves || []).length}`;
         if (sig !== prevSig) {
           state.lastDiceSig = sig;
           state.diceAnim = {
             targetVal: tbl.diceValue,
+            targetVals: dv,
             startMs: performance.now(),
             rollDur: 1500,
             holdDur: 2000,
             settleDur: 350,
             lastSwapMs: 0,
-            displayVal: (tbl.diceValue % 6) + 1,
+            displayVal1: (dv[0] % 6) + 1,
+            displayVal2: (dv[1] % 6) + 1,
             rollDoneSynced: false,
           };
         }
@@ -749,14 +786,17 @@
     sock.on('cangua:action', (act) => {
       if (!act || !state.table) return;
       if (act.type === 'no_move' || act.type === 'triple_six') {
+        const dv = Array.isArray(act.diceValues) && act.diceValues.length === 2 ? act.diceValues : [act.dice || 1, act.dice || 1];
         state.diceAnim = {
           targetVal: act.dice || 1,
+          targetVals: dv,
           startMs: performance.now(),
           rollDur: 1500,
           holdDur: 2000,
           settleDur: 350,
           lastSwapMs: 0,
-          displayVal: ((act.dice || 1) % 6) + 1,
+          displayVal1: (dv[0] % 6) + 1,
+          displayVal2: (dv[1] % 6) + 1,
           rollDoneSynced: false,
         };
         return;
