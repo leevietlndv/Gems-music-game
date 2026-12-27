@@ -2,8 +2,9 @@
   'use strict';
 
   const STORAGE_KEY = 'gems_desktop_layout_mode';
-  const btn = document.getElementById('layoutModeToggleBtn');
-  if (!btn) return;
+  const switcher = document.getElementById('layoutModeSwitcher');
+  if (!switcher) return;
+  const buttons = Array.from(switcher.querySelectorAll('[data-layout-mode]'));
 
   function isDesktopViewport() {
     return window.innerWidth >= 1024;
@@ -11,27 +12,38 @@
 
   function getSavedMode() {
     try {
-      return localStorage.getItem(STORAGE_KEY) === 'wide' ? 'wide' : 'compact';
+      const v = localStorage.getItem(STORAGE_KEY);
+      if (v === 'game' || v === 'music' || v === 'compact') return v;
+      if (v === 'wide') return 'game';
+      return 'compact';
     } catch (_) {
       return 'compact';
     }
   }
 
   function applyLayoutMode(mode) {
-    const useWide = isDesktopViewport() && mode === 'wide';
-    document.body.classList.toggle('layout-desktop-wide', useWide);
-    btn.textContent = useWide ? '📱 Gọn' : '🖥️ Full';
-    btn.setAttribute('aria-pressed', useWide ? 'true' : 'false');
-    btn.title = useWide
-      ? 'Chuyển về chế độ xem Gọn (480px)'
-      : 'Mở chế độ Full màn hình máy tính (đa cột)';
+    const desktop = isDesktopViewport();
+    const activeMode = desktop ? mode : 'compact';
+    document.body.classList.toggle('layout-desktop-wide', desktop && activeMode !== 'compact');
+    document.body.classList.toggle('layout-mode-game', desktop && activeMode === 'game');
+    document.body.classList.toggle('layout-mode-music', desktop && activeMode === 'music');
+
+    for (const btn of buttons) {
+      const isActive = btn.dataset.layoutMode === activeMode;
+      btn.classList.toggle('is-active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    }
   }
 
   let currentMode = getSavedMode();
   applyLayoutMode(currentMode);
 
-  btn.addEventListener('click', () => {
-    currentMode = currentMode === 'wide' ? 'compact' : 'wide';
+  switcher.addEventListener('click', (evt) => {
+    const btn = evt.target.closest('[data-layout-mode]');
+    if (!btn) return;
+    const next = btn.dataset.layoutMode;
+    if (!next || next === currentMode) return;
+    currentMode = next;
     try {
       localStorage.setItem(STORAGE_KEY, currentMode);
     } catch (_) {}

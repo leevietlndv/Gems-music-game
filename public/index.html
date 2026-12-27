@@ -290,7 +290,11 @@
         </span>
       </label>
       <button id="bcDailyCheckinBtn" class="bc-daily-checkin-btn" type="button" disabled title="Điểm danh hàng ngày nhận +500 Xu">📅 Điểm danh +500</button>
-      <button id="layoutModeToggleBtn" class="app-layout-toggle-btn" type="button" title="Chuyển chế độ xem Gọn / Full màn hình máy tính">🖥️ Full</button>
+      <div id="layoutModeSwitcher" class="app-layout-switcher" role="group" aria-label="Chế độ hiển thị máy tính">
+        <button type="button" class="app-layout-mode-btn is-active" data-layout-mode="compact" title="Chế độ Gọn 480px">📱 Gọn</button>
+        <button type="button" class="app-layout-mode-btn" data-layout-mode="game" title="Full màn hình ưu tiên Chơi Game">🎮 Game</button>
+        <button type="button" class="app-layout-mode-btn" data-layout-mode="music" title="Full màn hình ưu tiên Nghe Nhạc">🎵 Nhạc</button>
+      </div>
       <button id="appNavbarToggle" class="app-navbar-toggle" type="button" aria-label="Mở menu"
         aria-expanded="false" aria-controls="appNavbarDropdown">☰</button>
     </div>
@@ -314,7 +318,6 @@
   </nav>
 
   <main class="app-shell-grid">
-  <aside class="app-col-secondary">
   <div class="app-panel-submit">
   <div class="card">
     
@@ -557,7 +560,6 @@
     </div>
     <div id="iosVolumeHint" class="ios-volume-hint" hidden>📱 Trên iPhone/iPad: dùng phím cứng sườn máy để chỉnh độ lớn loa.</div>
   </div>
-  </section>
 
   <div class="app-panel-wheel">
   <div class="wheel-container">
@@ -635,8 +637,6 @@
 
   </div>
 
-  </aside>
-
   <div class="app-panel-online">
   <div id="onlineBar" class="online-bar">
     <div class="online-summary">
@@ -660,7 +660,6 @@
   </div>
   </div>
 
-  <section class="app-col-primary">
   <section id="communityChatCard" class="card community-chat-card app-panel-community" aria-label="Community Chat">
     <div class="community-chat-heading">
       <div id="communityChatTitleLabel" class="community-chat-title">💬 Community</div>
@@ -1219,7 +1218,8 @@
           .bumper-lobby { display: flex; flex-direction: column; gap: 8px; background: rgba(148, 163, 184, 0.14); border: 1px solid rgba(100, 116, 139, 0.35); border-radius: 12px; padding: 10px; color: inherit; }
           .bumper-lobby select.bc-loan-input { background: rgba(15, 23, 42, 0.86) !important; color: #f8fafc !important; border: 1px solid rgba(100, 116, 139, 0.55) !important; }
           .bumper-lobby select.bc-loan-input option { background: #1e293b; color: #f8fafc; }
-          .bumper-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+          .bumper-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
+          .bumper-row > button { flex: 1 1 0 !important; min-width: 90px; min-height: 36px; width: auto !important; }
           .bumper-row-nowrap { display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; width: 100%; }
           .bumper-row-nowrap select.bc-loan-input { min-width: 0 !important; }
           .bumper-main-actions { display: flex; gap: 8px; align-items: stretch; width: 100%; }
@@ -1507,10 +1507,10 @@
           #canguaLobbyView,
           #canguaTableView { display: flex; flex-direction: column; gap: 10px; }
           .cangua-lobby-head, .cangua-table-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
-          .cangua-create-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-radius: 12px; background: var(--bc-card-bg); border: 1px solid var(--bc-border); }
+          .cangua-create-bar { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(88px, 0.7fr) auto; gap: 8px; align-items: stretch; padding: 10px 12px; border-radius: 12px; background: var(--bc-card-bg); border: 1px solid var(--bc-border); }
           .cangua-create-bar select,
-          .cangua-create-bar input { background: var(--bc-card-bg) !important; color: inherit !important; border: 1px solid var(--bc-border) !important; border-radius: 8px; padding: 7px 10px; font-size: 12.5px; }
-          .cangua-create-bar .bc-primary-btn { flex: 0 0 auto !important; width: auto !important; padding: 8px 14px; }
+          .cangua-create-bar input { background: var(--bc-card-bg) !important; color: inherit !important; border: 1px solid var(--bc-border) !important; border-radius: 8px; padding: 7px 10px; font-size: 12.5px; min-width: 0; width: 100%; height: 38px; }
+          .cangua-create-bar .bc-primary-btn { flex: 0 0 auto !important; width: auto !important; padding: 0 14px; height: 38px; white-space: nowrap; }
           .cangua-table-list { display: flex; flex-direction: column; gap: 8px; max-height: 280px; overflow-y: auto; }
           .cangua-table-card { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 12px; background: var(--bc-card-bg); border: 1px solid var(--bc-border); color: inherit; }
           .cangua-table-card .bc-primary-btn,

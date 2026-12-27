@@ -5031,7 +5031,7 @@ body[data-theme="christmas_victorian"] .bc-game-tab.is-active .bc-game-tab-icon 
   font-variant-numeric: tabular-nums;
 }
 
-/* ==================== RESPONSIVE APP SHELL & DESKTOP FULL-WIDTH MODE ==================== */
+/* ==================== RESPONSIVE APP SHELL, 2-LAYOUT DESKTOP & TACTILE BUTTONS ==================== */
 .app-shell {
   width: 100%;
   max-width: 480px;
@@ -5051,11 +5051,6 @@ body[data-theme="christmas_victorian"] .bc-game-tab.is-active .bc-game-tab-icon 
   min-width: 0;
 }
 
-.app-col-secondary,
-.app-col-primary {
-  display: contents;
-}
-
 .app-panel-submit { order: 1; width: 100%; min-width: 0; }
 .app-panel-online { order: 2; width: 100%; min-width: 0; }
 .app-panel-community { order: 3; width: 100%; min-width: 0; }
@@ -5070,23 +5065,162 @@ body[data-theme="christmas_victorian"] .bc-game-tab.is-active .bc-game-tab-icon 
   margin-bottom: 20px;
 }
 
-.app-layout-toggle-btn {
+/* 3-mode Switcher trên Navbar máy tính */
+.app-layout-switcher {
   display: none;
-  width: auto;
-  flex: 0 0 auto;
-  padding: 5px 10px;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
   border-radius: 999px;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1.2;
-  background: rgba(255, 255, 255, 0.12);
-  color: inherit;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  white-space: nowrap;
+  background: rgba(15, 23, 42, 0.26);
+  border: 1px solid rgba(148, 163, 184, 0.38);
+  flex: 0 0 auto;
 }
 
-.app-layout-toggle-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
+.app-layout-mode-btn {
+  width: auto !important;
+  flex: 0 0 auto !important;
+  padding: 4px 10px !important;
+  min-height: 26px;
+  border-radius: 999px !important;
+  font-size: 11.5px !important;
+  font-weight: 800;
+  line-height: 1.2;
+  border: 1px solid transparent !important;
+  background: transparent;
+  color: #f8fafc;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+body[data-theme="retro_cassette"] .app-layout-switcher,
+body[data-theme="christmas"] .app-layout-switcher {
+  background: rgba(15, 23, 42, 0.08);
+  border-color: rgba(15, 23, 42, 0.22);
+}
+
+body[data-theme="retro_cassette"] .app-layout-mode-btn,
+body[data-theme="christmas"] .app-layout-mode-btn {
+  color: #1e293b;
+}
+
+.app-layout-mode-btn.is-active {
+  background: var(--bc-accent, #ff6b2c) !important;
+  color: var(--bc-accent-ink, #ffffff) !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+}
+
+body[data-theme="cyber"] .app-layout-mode-btn.is-active,
+body[data-theme="tet_vietnam"] .app-layout-mode-btn.is-active,
+body[data-theme="christmas_victorian"] .app-layout-mode-btn.is-active {
+  color: #18181b !important;
+}
+
+/* Tactile Theme Buttons (loại bỏ vẻ phẳng flat, đồng bộ 7 theme) */
+.bc-primary-btn,
+.bc-mini-btn,
+.bc-start-btn,
+.bc-game-tab,
+.flappy-overlay-actions button {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 2px 0 rgba(15, 23, 42, 0.35),
+    0 4px 10px rgba(0, 0, 0, 0.16);
+  transition: transform 0.1s ease, box-shadow 0.12s ease, filter 0.12s ease;
+}
+
+.bc-primary-btn:hover:not(:disabled),
+.bc-mini-btn:hover:not(:disabled),
+.bc-start-btn:hover:not(:disabled),
+.bc-game-tab:hover:not(:disabled),
+.flappy-overlay-actions button:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.bc-primary-btn:active:not(:disabled),
+.bc-mini-btn:active:not(:disabled),
+.bc-start-btn:active:not(:disabled),
+.bc-game-tab:active:not(:disabled),
+.flappy-overlay-actions button:active:not(:disabled) {
+  transform: translateY(1.5px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 1px 0 rgba(15, 23, 42, 0.35);
+}
+
+body[data-theme="retro_cassette"] .bc-primary-btn,
+body[data-theme="retro_cassette"] .bc-mini-btn,
+body[data-theme="retro_cassette"] .bc-start-btn,
+body[data-theme="retro_cassette"] .bc-game-tab,
+body[data-theme="retro_cassette"] .flappy-overlay-actions button {
+  border: 1.5px solid #242929 !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
+    0 2.5px 0 #1b2020;
+}
+
+body[data-theme="retro_cassette"] .bc-game-tab:not(.is-active),
+body[data-theme="retro_cassette"] .bc-mini-btn {
+  background: linear-gradient(180deg, #faf7f0 0%, #eae3d5 100%) !important;
+  color: #1f2937 !important;
+}
+
+body[data-theme="neon_glass"] .bc-primary-btn,
+body[data-theme="neon_glass"] .bc-mini-btn,
+body[data-theme="neon_glass"] .bc-game-tab {
+  backdrop-filter: blur(8px);
+  border-color: rgba(56, 189, 248, 0.45) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 0 12px rgba(56, 189, 248, 0.2);
+}
+
+body[data-theme="cyber"] .bc-primary-btn,
+body[data-theme="cyber"] .bc-mini-btn,
+body[data-theme="cyber"] .bc-game-tab {
+  border-color: rgba(34, 211, 238, 0.55) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 0 10px rgba(34, 211, 238, 0.22),
+    0 2px 0 #090d16;
+}
+
+body[data-theme="sport_arena"] .bc-primary-btn,
+body[data-theme="sport_arena"] .bc-mini-btn,
+body[data-theme="sport_arena"] .bc-game-tab {
+  border-color: rgba(251, 146, 60, 0.5) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 2.5px 0 #0f172a;
+}
+
+body[data-theme="tet_vietnam"] .bc-primary-btn,
+body[data-theme="tet_vietnam"] .bc-mini-btn,
+body[data-theme="tet_vietnam"] .bc-game-tab,
+body[data-theme="christmas_victorian"] .bc-primary-btn,
+body[data-theme="christmas_victorian"] .bc-mini-btn,
+body[data-theme="christmas_victorian"] .bc-game-tab {
+  border-color: rgba(234, 179, 8, 0.55) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 220, 0.35),
+    0 2.5px 0 rgba(69, 10, 10, 0.65);
+}
+
+/* Mobile: 8 game tabs chia lưới 4x2 dễ nhìn, không bị khuất */
+@media (max-width: 640px) {
+  .bc-game-switcher {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    overflow-x: visible;
+  }
+  .bc-game-tab {
+    min-width: 0;
+    width: 100% !important;
+    padding: 6px 4px;
+    font-size: 10.5px;
+  }
 }
 
 @media (max-width: 380px) {
@@ -5106,11 +5240,8 @@ body[data-theme="christmas_victorian"] .bc-game-tab.is-active .bc-game-tab-icon 
 }
 
 @media (min-width: 1024px) {
-  .app-layout-toggle-btn {
+  .app-layout-switcher {
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
   }
 
   body.layout-desktop-wide .app-shell {
@@ -5133,9 +5264,9 @@ body[data-theme="christmas_victorian"] .bc-game-tab.is-active .bc-game-tab-icon 
 
   body.layout-desktop-wide .app-shell-grid {
     display: grid;
-    grid-template-columns: minmax(340px, 410px) minmax(0, 1fr);
     gap: 18px;
     align-items: start;
+    grid-auto-flow: dense;
   }
 
   body.layout-desktop-wide .app-panel-online {
@@ -5144,31 +5275,44 @@ body[data-theme="christmas_victorian"] .bc-game-tab.is-active .bc-game-tab-icon 
     order: initial;
   }
 
-  body.layout-desktop-wide .app-col-secondary {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    grid-column: 1;
-    grid-row: 2;
-    min-width: 0;
+  /* Kiểu 1: Ưu tiên Chơi Game (Cột trái 360px Mini Player + Công cụ, Cột phải 1fr Game & Chat) */
+  body.layout-mode-game .app-shell-grid {
+    grid-template-columns: minmax(330px, 370px) minmax(0, 1fr);
   }
+  body.layout-mode-game .app-panel-submit { grid-column: 1; grid-row: 2; }
+  body.layout-mode-game .app-panel-player { grid-column: 1; grid-row: 3; }
+  body.layout-mode-game .app-panel-wheel { grid-column: 1; grid-row: 4; }
+  body.layout-mode-game .app-panel-songlist { grid-column: 1; grid-row: 5; }
+  body.layout-mode-game .app-panel-community { grid-column: 2; grid-row: 2 / span 4; }
 
-  body.layout-desktop-wide .app-col-primary {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    grid-column: 2;
-    grid-row: 2;
-    min-width: 0;
+  /* Kiểu 2: Ưu tiên Nghe Nhạc (Cột trái 1fr Trình phát MV lớn + Danh sách, Cột phải 390px Chat & Mini Game) */
+  body.layout-mode-music .app-shell-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 410px);
   }
+  body.layout-mode-music .app-panel-player { grid-column: 1; grid-row: 2; }
+  body.layout-mode-music .app-panel-submit { grid-column: 1; grid-row: 3; }
+  body.layout-mode-music .app-panel-songlist { grid-column: 1; grid-row: 4; }
+  body.layout-mode-music .app-panel-wheel { grid-column: 1; grid-row: 5; }
+  body.layout-mode-music .app-panel-community { grid-column: 2; grid-row: 2 / span 4; }
 
-  body.layout-desktop-wide .app-panel-player { order: 1; }
-  body.layout-desktop-wide .app-panel-community { order: 2; }
-  body.layout-desktop-wide .app-panel-submit { order: 1; }
-  body.layout-desktop-wide .app-panel-wheel { order: 2; }
-  body.layout-desktop-wide .app-panel-songlist { order: 3; }
-
+  /* Giới hạn kích thước các sân chơi Game ở chế độ Full để không phóng quá khổ */
+  body.layout-desktop-wide .flappy-stage,
+  body.layout-desktop-wide .bumper-stage,
+  body.layout-desktop-wide .cangua-stage-wrap {
+    max-width: min(500px, 64vh);
+    margin: 0 auto;
+  }
+  body.layout-desktop-wide .fruit-stage {
+    max-width: min(760px, 100%);
+    margin: 0 auto;
+  }
+  body.layout-desktop-wide #flappyCanvas {
+    max-height: 58vh;
+    width: auto !important;
+    max-width: 100%;
+    margin: 0 auto;
+  }
   body.layout-desktop-wide .community-chat-messages {
-    max-height: 420px;
+    max-height: 440px;
   }
 }
