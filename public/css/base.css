@@ -5372,11 +5372,12 @@ body[data-theme="christmas_victorian"] .bc-game-tab {
   /* Kiểu 1: Chế độ Game — Trái (1fr, cột chính): Game/Chat | Phải (370px): Trình phát -> Vòng quay -> Danh sách + Chặn */
   body.layout-mode-game .app-shell-grid {
     grid-template-columns: minmax(0, 1fr) minmax(330px, 370px);
+    grid-template-rows: min-content min-content 1fr;
   }
   body.layout-mode-game .app-panel-community { grid-column: 1; grid-row: 2 / span 3; }
   body.layout-mode-game .app-panel-player { grid-column: 2; grid-row: 2; }
   body.layout-mode-game .app-panel-wheel { grid-column: 2; grid-row: 3; }
-  body.layout-mode-game .app-panel-songlist { grid-column: 2; grid-row: 4; }
+  body.layout-mode-game .app-panel-songlist { grid-column: 2; grid-row: 4; align-self: start; }
 
   /* Kiểu 2: Chế độ Nhạc — Trái (1fr, cột chính): Trình phát -> Danh sách + Chặn | Phải (370px): Game/Chat -> Vòng quay */
   body.layout-mode-music .app-shell-grid {
@@ -5415,4 +5416,16 @@ body[data-theme="christmas_victorian"] .bc-game-tab {
   body.layout-desktop-wide .community-chat-messages {
     max-height: 440px;
   }
+}
+
+/* Chống nháy xanh khi chạm màn hình trên điện thoại cho Flappy Bird & các sân chơi cảm ứng */
+.flappy-stage,
+#flappyCanvas,
+.bomb-stage,
+#bombCanvas {
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  outline: none;
 }

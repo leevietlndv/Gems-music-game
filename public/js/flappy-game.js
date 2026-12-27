@@ -22,6 +22,20 @@
   const H = 420;
   const GROUND_H = 54;
   const PLAY_H = H - GROUND_H;
+  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+  function syncFlappyCanvasDpr() {
+    const targetW = Math.round(W * DPR);
+    const targetH = Math.round(H * DPR);
+    if (el.canvas.width !== targetW || el.canvas.height !== targetH) {
+      el.canvas.width = targetW;
+      el.canvas.height = targetH;
+    }
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+  }
+  syncFlappyCanvasDpr();
 
   const birdImg = new Image();
   birdImg.src = '/img/pets/Blue-bird.webp';
@@ -428,6 +442,7 @@
       if (pt.life <= 0) state.popTexts.splice(i, 1);
     }
 
+    syncFlappyCanvasDpr();
     drawGhibliParallax();
     drawPipes();
     drawGround();

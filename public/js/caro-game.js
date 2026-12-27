@@ -11,7 +11,7 @@
     tabBumper: document.getElementById('bcTabBumper'),
     tabNemDep: document.getElementById('bcTabNemDep'),
     tabCaNgua: document.getElementById('bcTabCaNgua'),
-    tabFruit: document.getElementById('bcTabFruit'),
+    tabBomb: document.getElementById('bcTabBomb'),
     lobbyCountBadge: document.getElementById('caroLobbyCountBadge'),
     baucuaView: document.getElementById('baucuaGameView'),
     caroView: document.getElementById('caroGameView'),
@@ -21,7 +21,7 @@
     bumperView: document.getElementById('bumperArenaView'),
     nemDepView: document.getElementById('nemDepGameView'),
     canguaView: document.getElementById('canguaGameView'),
-    fruitView: document.getElementById('fruitGameView'),
+    bombView: document.getElementById('bombGameView'),
     lobbyView: document.getElementById('caroLobbyView'),
     tableView: document.getElementById('caroTableView'),
     createOpenBtn: document.getElementById('caroCreateOpenBtn'),
@@ -121,7 +121,7 @@
               : tab === 'bumper' ? 'bumper'
                 : tab === 'nemdep' ? 'nemdep'
                   : tab === 'cangua' ? 'cangua'
-                    : tab === 'fruit' ? 'fruit'
+                    : tab === 'bomb' ? 'bomb'
                       : 'baucua';
     const isCaro = state.activeTab === 'caro';
     const isTienLen = state.activeTab === 'tienlen';
@@ -130,7 +130,7 @@
     const isBumper = state.activeTab === 'bumper';
     const isNemDep = state.activeTab === 'nemdep';
     const isCaNgua = state.activeTab === 'cangua';
-    const isFruit = state.activeTab === 'fruit';
+    const isBomb = state.activeTab === 'bomb';
     const isBauCua = state.activeTab === 'baucua';
 
     el.tabBauCua?.classList.toggle('is-active', isBauCua);
@@ -149,8 +149,8 @@
     el.tabNemDep?.setAttribute('aria-selected', isNemDep ? 'true' : 'false');
     el.tabCaNgua?.classList.toggle('is-active', isCaNgua);
     el.tabCaNgua?.setAttribute('aria-selected', isCaNgua ? 'true' : 'false');
-    el.tabFruit?.classList.toggle('is-active', isFruit);
-    el.tabFruit?.setAttribute('aria-selected', isFruit ? 'true' : 'false');
+    el.tabBomb?.classList.toggle('is-active', isBomb);
+    el.tabBomb?.setAttribute('aria-selected', isBomb ? 'true' : 'false');
 
     if (el.baucuaView) el.baucuaView.hidden = !isBauCua;
     if (el.caroView) el.caroView.hidden = !isCaro;
@@ -160,7 +160,7 @@
     if (el.bumperView) el.bumperView.hidden = !isBumper;
     if (el.nemDepView) el.nemDepView.hidden = !isNemDep;
     if (el.canguaView) el.canguaView.hidden = !isCaNgua;
-    if (el.fruitView) el.fruitView.hidden = !isFruit;
+    if (el.bombView) el.bombView.hidden = !isBomb;
 
     if (el.titleLabel) {
       el.titleLabel.textContent = isCaro
@@ -174,18 +174,18 @@
               : isBumper
                 ? '🥊 Pet Bumper Arena'
                 : isNemDep
-                  ? '🩴 Ghét Nhau Ném Dép'
+                  ? '👡 Ghét Nhau Ném Dép'
                   : isCaNgua
                     ? '🐎 Cờ Cá Ngựa Pet'
-                    : isFruit
-                      ? '🍉 Tranh Quả Làng Quê'
+                    : isBomb
+                      ? '💣 Truyền Bom Hẹn Giờ'
                       : '🎲 Bầu Cua Đại Chiến';
     }
 
     window.dispatchEvent(new CustomEvent('gems-flappy-tab-active', { detail: { active: isFlappy } }));
     window.dispatchEvent(new CustomEvent('gems-bumper-tab-active', { detail: { active: isBumper } }));
     window.dispatchEvent(new CustomEvent('gems-nemdep-tab-active', { detail: { active: isNemDep } }));
-    window.dispatchEvent(new CustomEvent('gems-fruit-tab-active', { detail: { active: isFruit } }));
+    window.dispatchEvent(new CustomEvent('gems-bomb-tab-active', { detail: { active: isBomb } }));
 
     if (isCaro) {
       const sock = bridge()?.getSocket?.();
@@ -569,7 +569,7 @@
     el.tabBumper?.addEventListener('click', () => setActiveGameTab('bumper'));
     el.tabNemDep?.addEventListener('click', () => setActiveGameTab('nemdep'));
     el.tabCaNgua?.addEventListener('click', () => setActiveGameTab('cangua'));
-    el.tabFruit?.addEventListener('click', () => setActiveGameTab('fruit'));
+    el.tabBomb?.addEventListener('click', () => setActiveGameTab('bomb'));
 
     el.createOpenBtn?.addEventListener('click', openCreateModal);
     el.createCloseBtn?.addEventListener('click', closeCreateModal);

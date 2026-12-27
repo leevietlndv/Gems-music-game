@@ -12466,107 +12466,91 @@ function executeNemDepThrow(shooterIdx, rawVx, rawVy, skill) {
 }
 
 // ==================== TRANH QUẢ LÀNG QUÊ (2v2 / 3v3 TEAM GAME) ====================
-const FRUIT_W = 960;
-const FRUIT_H = 540;
-const FRUIT_PLAY_MIN_X = 32; // Vùng trái là sân đình gạch đỏ; vùng phải là bệ máy bắn quả (bờ đá ở x~725)
-const FRUIT_PLAY_MAX_X = 708;
-const FRUIT_PLAY_MIN_Y = 82;
-const FRUIT_PLAY_MAX_Y = 486;
-const FRUIT_WIN_SCORE = 15;
-const FRUIT_MATCH_DURATION_MS = 60000;
-const FRUIT_MAX_ACTIVE = 2;
-const FRUIT_ALLOWED_BETS = new Set([0, 100, 300, 500]);
-const FRUIT_EMOJIS = ['🍉', '🥭', '🐉', '🥥', '🍌'];
+// ==================== TRUYỀN BOM HẸN GIỜ (HOT POTATO ARENA) ====================
+const BOMB_W = 760;
+const BOMB_H = 440;
+const BOMB_MIN_X = 34;
+const BOMB_MAX_X = 726;
+const BOMB_MIN_Y = 44;
+const BOMB_MAX_Y = 404;
+const BOMB_ALLOWED_BETS = new Set([0, 100, 300, 500]);
 
-const fruitRooms = new Map(); // roomId -> room
-let nextFruitRoomId = 1;
-let nextFruitEntityId = 1;
+const bombRooms = new Map();
+let nextBombRoomId = 1;
 
-function createFruitRoom(hostId, hostName, mode, bet, petCat) {
-  const id = String(nextFruitRoomId++);
-  const maxPlayers = mode === '3v3' ? 6 : 4;
+function createBombPlayer({ id, name, petCat, isBot, ready }) {
+  return {
+    id: String(id),
+    name,
+    petId: petCat.id,
+    petName: petCat.name,
+    spriteUrl: petCat.spriteUrl,
+    spriteRows: petCat.spriteRows || 6,
+    isBot: Boolean(isBot),
+    ready: Boolean(ready),
+    alive: true,
+    x: BOMB_W / 2,
+    y: BOMB_H / 2,
+    vx: 0,
+    vy: 0,
+    inputX: 0,
+    inputY: 0,
+    facing: 1,
+    dashUntil: 0,
+    dashCooldownUntil: 0,
+    botJitterAt: 0,
+    botJitterX: 0,
+    botJitterY: 0,
+  };
+}
+
+function createBombRoom(hostId, hostName, maxPlayers, bet, petCat) {
+  const id = String(nextBombRoomId++);
+  const cap = [4, 6, 8].includes(Number(maxPlayers)) ? Number(maxPlayers) : 4;
   const room = {
     id,
-    roomName: `Phòng #${id} (${mode})`,
+    roomName: `Phòng #${id} (${cap} ng)`,
     hostId: String(hostId),
-    mode: mode === '3v3' ? '3v3' : '2v2',
-    maxPlayers,
-    bet: FRUIT_ALLOWED_BETS.has(Number(bet)) ? Number(bet) : 0,
+    maxPlayers: cap,
+    bet: BOMB_ALLOWED_BETS.has(Number(bet)) ? Number(bet) : 0,
     pot: 0,
     phase: 'lobby', // lobby | playing | finished
-    players: new Map(), // id -> player
-    spectators: new Map(), // id -> { id, name }
-    scores: { red: 0, blue: 0 },
-    fruit: null,
-    fruits: [],
-    countdownEndsAt: 0,
-    nextSpawnAt: 0,
-    matchEndsAt: 0,
-    holdTeam: null,
-    holdEndsAt: 0,
-    projectiles: [],
+    players: new Map(),
+    spectators: new Map(),
+    bombHolderId: null,
+    roundEndsAt: 0,
+    passImmuneUntil: 0,
+    roundPauseUntil: 0,
     chatMessages: [],
     nextChatId: 1,
-    winnerTeam: null,
+    winner: null,
     lastPayout: 0,
     tickTimer: null,
     resetTimer: null,
   };
-  room.players.set(String(hostId), createFruitPlayer({
+  room.players.set(String(hostId), createBombPlayer({
     id: String(hostId),
     name: hostName,
     petCat: petCat || PET_CATALOG[0],
     isBot: false,
     ready: true,
   }));
-  fruitRooms.set(id, room);
+  bombRooms.set(id, room);
   return room;
 }
 
-function createFruitPlayer({ id, name, petCat, isBot, ready }) {
-  const pet = petCat || PET_CATALOG[0];
-  return {
-    id: String(id),
-    name: name || 'Người chơi',
-    petId: pet.id,
-    petName: pet.name,
-    spriteUrl: pet.spriteUrl,
-    spriteRows: pet.spriteRows || 6,
-    isBot: Boolean(isBot),
-    ready: Boolean(ready),
-    team: 'red', // 'red' | 'blue'
-    role: 'fighter',
-    x: 620,
-    y: 270,
-    vx: 0,
-    vy: 0,
-    inputX: 0,
-    inputY: 0,
-    dirX: 1,
-    eaten: 0,
-    carried: 0,
-    dashUntil: 0,
-    dashCdUntil: 0,
-    stunUntil: 0,
-    speedBoostUntil: 0,
-    magnetUntil: 0,
-    hasShield: false,
-  };
-}
-
-function findFruitRoomByUser(tid) {
+function findBombRoomByUser(tid) {
   const id = String(tid || '');
-  for (const r of fruitRooms.values()) {
+  for (const r of bombRooms.values()) {
     if (r.players.has(id) || r.spectators.has(id)) return r;
   }
   return null;
 }
 
-function getFruitLobbyList() {
-  return Array.from(fruitRooms.values()).map((r) => ({
+function getBombLobbyList() {
+  return Array.from(bombRooms.values()).map((r) => ({
     id: r.id,
     roomName: r.roomName,
-    mode: r.mode,
     bet: r.bet,
     phase: r.phase,
     playerCount: r.players.size,
@@ -12575,381 +12559,226 @@ function getFruitLobbyList() {
   }));
 }
 
-function broadcastFruitLobby() {
-  io.to('fruit:lobby').emit('fruit:lobby', { rooms: getFruitLobbyList() });
+function broadcastBombLobby() {
+  io.to('bomb:lobby').emit('bomb:lobby', { rooms: getBombLobbyList() });
 }
 
-function getFruitRoomPublicState(room) {
+function getBombRoomPublicState(room) {
   const now = Date.now();
-  const players = Array.from(room.players.values()).map((p) => ({
-    id: p.id,
-    name: p.name,
-    petId: p.petId,
-    petName: p.petName,
-    spriteUrl: p.spriteUrl,
-    spriteRows: p.spriteRows,
-    isBot: p.isBot,
-    ready: p.ready,
-    team: p.team,
-    role: p.role,
-    x: Math.round(p.x),
-    y: Math.round(p.y),
-    vx: Math.round(p.vx),
-    vy: Math.round(p.vy),
-    dirX: p.dirX,
-    eaten: p.eaten,
-    carried: p.carried || 0,
-    scale: Number((1 + Math.min(4, Math.floor((p.carried || 0) / 2)) * 0.1).toFixed(2)),
-    dashing: now < p.dashUntil,
-    stunned: now < p.stunUntil,
-    speedBoost: now < (p.speedBoostUntil || 0),
-    magnet: now < (p.magnetUntil || 0),
-    hasShield: Boolean(p.hasShield),
-    dashCdMs: Math.max(0, p.dashCdUntil - now),
-  }));
-  const fruitsList = (room.fruits || []).map((f) => ({
-    id: f.id,
-    emoji: f.emoji,
-    kind: f.kind || 'normal',
-    points: f.points || 1,
-    x: Math.round(f.x),
-    y: Math.round(f.y),
-    targetX: Math.round(f.targetX),
-    targetY: Math.round(f.targetY),
-    landed: f.landed,
-    flightProg: f.landed ? 1 : Math.max(0, Math.min(1, (now - f.launchAt) / 650)),
-  }));
   return {
     id: room.id,
     roomName: room.roomName,
     hostId: room.hostId,
-    mode: room.mode,
     maxPlayers: room.maxPlayers,
     bet: room.bet,
     pot: room.pot,
     phase: room.phase,
-    scores: { ...room.scores },
-    winScore: FRUIT_WIN_SCORE,
-    countdownMs: Math.max(0, room.countdownEndsAt - now),
-    matchRemainingMs: room.phase === 'playing' && room.matchEndsAt > 0 ? Math.max(0, room.matchEndsAt - now) : 0,
-    holdTeam: room.holdTeam || null,
-    holdRemainingMs: room.holdTeam && room.holdEndsAt > 0 ? Math.max(0, room.holdEndsAt - now) : 0,
-    fruit: fruitsList[0] || null,
-    fruits: fruitsList,
-    projectiles: [],
-    players,
-    spectators: Array.from(room.spectators.values()),
-    chatMessages: room.chatMessages.slice(-25),
-    winnerTeam: room.winnerTeam,
+    bombHolderId: room.bombHolderId,
+    roundRemainingMs: room.phase === 'playing' && room.roundEndsAt > 0 ? Math.max(0, room.roundEndsAt - now) : 0,
+    winner: room.winner,
     lastPayout: room.lastPayout,
+    players: Array.from(room.players.values()).map((p) => ({
+      id: p.id,
+      name: p.name,
+      petId: p.petId,
+      petName: p.petName,
+      spriteUrl: p.spriteUrl,
+      spriteRows: p.spriteRows,
+      isBot: p.isBot,
+      ready: p.ready,
+      alive: p.alive,
+      x: Math.round(p.x),
+      y: Math.round(p.y),
+      vx: Math.round(p.vx),
+      vy: Math.round(p.vy),
+      facing: p.facing,
+      dashCooldownMs: Math.max(0, (p.dashCooldownUntil || 0) - now),
+    })),
+    spectators: Array.from(room.spectators.values()),
+    chatMessages: room.chatMessages.slice(-30),
   };
 }
 
-function broadcastFruitRoom(room) {
-  io.to(`fruit:room:${room.id}`).emit('fruit:state', getFruitRoomPublicState(room));
+function broadcastBombRoom(room) {
+  io.to(`bomb:room:${room.id}`).emit('bomb:state', getBombRoomPublicState(room));
 }
 
-function rollFruitSpec(isLateGame = false) {
-  const r = Math.random();
-  if (r < (isLateGame ? 0.25 : 0.18)) return { emoji: '🍍', kind: 'golden', points: 2 };
-  const normalPool = ['🍉', '🥭', '🐉', '🍌'];
-  return { emoji: normalPool[Math.floor(Math.random() * normalPool.length)], kind: 'normal', points: 1 };
+function startBombRound(room, now) {
+  const alive = Array.from(room.players.values()).filter((p) => p.alive);
+  if (alive.length <= 1) return false;
+  const holder = alive[Math.floor(Math.random() * alive.length)];
+  room.bombHolderId = holder.id;
+  room.roundEndsAt = now + 10000 + Math.floor(Math.random() * 6000);
+  room.passImmuneUntil = now + 700;
+  room.roundPauseUntil = 0;
+  return true;
 }
 
-function spawnOneFruit(room, now) {
-  const isLate = room.matchEndsAt > 0 && (room.matchEndsAt - now) <= 25000;
-  const spec = rollFruitSpec(isLate);
-  const targetX = FRUIT_PLAY_MIN_X + 52 + Math.random() * (FRUIT_PLAY_MAX_X - FRUIT_PLAY_MIN_X - 104);
-  const targetY = FRUIT_PLAY_MIN_Y + 46 + Math.random() * (FRUIT_PLAY_MAX_Y - FRUIT_PLAY_MIN_Y - 92);
-  const fObj = {
-    id: nextFruitEntityId++,
-    emoji: spec.emoji,
-    kind: spec.kind,
-    points: spec.points,
-    startX: 880,
-    startY: 220,
-    x: 880,
-    y: 220,
-    targetX,
-    targetY,
-    launchAt: now,
-    landAt: now + 650,
-    landed: false,
-    pickupLockUntil: 0,
-  };
-  room.fruits.push(fObj);
-  room.fruit = room.fruits[0] || null;
-  io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'launch', x: 860, y: 265, emoji: spec.emoji });
-}
-
-function findSmartEnemyAim(room, p, maxRange, preferDirX = 0, preferDirY = 0) {
-  let best = null;
-  let bestScore = Infinity;
-  const hasPref = Math.hypot(preferDirX, preferDirY) > 0.2;
-  for (const o of room.players.values()) {
-    if (o.team === p.team) continue;
-    const dx = o.x - p.x;
-    const dy = o.y - p.y;
-    const d = Math.hypot(dx, dy);
-    if (d > maxRange || d < 2) continue;
-    if (hasPref) {
-      const dot = (dx / d) * preferDirX + (dy / d) * preferDirY;
-      if (dot < 0.65) continue;
-    }
-    const carryBonus = -(o.carried || 0) * 18;
-    const sc = d + carryBonus;
-    if (sc < bestScore) {
-      bestScore = sc;
-      best = { dx: dx / d, dy: dy / d };
-    }
-  }
-  return best;
-}
-
-function triggerFruitSkill(room, p, skill, now, aimX = null, aimY = null) {
-  if (!p || skill !== 'dash' || now < p.stunUntil || now < p.dashCdUntil) return;
-
-  const hasAim = aimX !== null && aimX !== undefined && aimY !== null && aimY !== undefined
-    && Number.isFinite(Number(aimX)) && Number.isFinite(Number(aimY));
-  let dx = hasAim ? Number(aimX) : p.inputX;
-  let dy = hasAim ? Number(aimY) : p.inputY;
-  let len = Math.hypot(dx, dy);
-
-  if (!hasAim) {
-    if (len <= 0.15) {
-      const auto = findSmartEnemyAim(room, p, 240);
-      if (auto) { dx = auto.dx; dy = auto.dy; len = 1; }
-    } else {
-      const autoCone = findSmartEnemyAim(room, p, 210, dx / len, dy / len);
-      if (autoCone) { dx = autoCone.dx; dy = autoCone.dy; len = 1; }
-    }
-  }
-
-  if (len > 0.08) { dx /= len; dy /= len; }
-  else { dx = p.dirX >= 0 ? 1 : -1; dy = 0; }
-
-  p.vx = dx * 590;
-  p.vy = dy * 590;
-  p.dashUntil = now + 280;
-  p.dashCdUntil = now + (p.isBot ? 3500 : 1400);
-  if (Math.abs(dx) > 0.05) p.dirX = dx >= 0 ? 1 : -1;
-  io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'dash', x: p.x, y: p.y, petId: p.petId });
-}
-
-async function finishFruitMatch(room, winnerTeam) {
+async function finishBombMatch(room, winnerPlayer) {
   if (room.phase !== 'playing') return;
   clearInterval(room.tickTimer);
   room.tickTimer = null;
   room.phase = 'finished';
-  room.winnerTeam = winnerTeam;
+  room.bombHolderId = null;
+  room.winner = winnerPlayer ? { id: winnerPlayer.id, name: winnerPlayer.name } : null;
+  let payout = 0;
 
-  const winners = Array.from(room.players.values()).filter((p) => p.team === winnerTeam && !p.isBot);
-  let perWinner = 0;
-  if (room.pot > 0 && winners.length > 0) {
-    perWinner = Math.floor(room.pot / winners.length);
-    for (const w of winners) {
-      try {
-        await ensureGameWallet(w.id);
-        const upd = await pool.query(`
-          UPDATE game_wallets
-          SET balance = balance + $2, total_won = total_won + $2, matches_won = matches_won + 1, updated_at = CURRENT_TIMESTAMP
-          WHERE telegram_id = $1
-          RETURNING balance, matches_won AS "matchesWon"
-        `, [w.id, perWinner]);
-        if (upd.rows.length) {
-          io.to(`myplaylist:${w.id}`).emit('baucua:wallet', {
-            telegramId: w.id,
-            balance: Math.max(0, Number(upd.rows[0].balance) || 0),
-            matchesWon: Number(upd.rows[0].matchesWon) || 0,
-          });
-        }
-      } catch (err) {
-        console.error('❌ Fruit payout error:', err);
+  if (winnerPlayer && !winnerPlayer.isBot && room.pot > 0) {
+    payout = room.pot;
+    try {
+      await ensureGameWallet(winnerPlayer.id);
+      const upd = await pool.query(`
+        UPDATE game_wallets
+        SET balance = balance + $2, total_won = total_won + $2, matches_won = matches_won + 1, updated_at = CURRENT_TIMESTAMP
+        WHERE telegram_id = $1
+        RETURNING balance, matches_won AS "matchesWon"
+      `, [winnerPlayer.id, payout]);
+      if (upd.rows.length) {
+        io.to(`myplaylist:${winnerPlayer.id}`).emit('baucua:wallet', {
+          telegramId: winnerPlayer.id,
+          balance: Math.max(0, Number(upd.rows[0].balance) || 0),
+          matchesWon: Number(upd.rows[0].matchesWon) || 0,
+        });
       }
+    } catch (err) {
+      console.error('❌ Bomb payout error:', err);
     }
   }
-  room.lastPayout = perWinner;
-  broadcastFruitRoom(room);
-  broadcastFruitLobby();
+  room.lastPayout = payout;
+  broadcastBombRoom(room);
+  broadcastBombLobby();
 
   clearTimeout(room.resetTimer);
   room.resetTimer = setTimeout(() => {
-    if (!fruitRooms.has(room.id)) return;
+    if (!bombRooms.has(room.id)) return;
     room.phase = 'lobby';
     room.pot = 0;
-    room.scores = { red: 0, blue: 0 };
-    room.fruit = null;
-    room.fruits = [];
-    room.projectiles = [];
-    room.winnerTeam = null;
+    room.bombHolderId = null;
+    room.winner = null;
     for (const p of room.players.values()) {
+      p.alive = true;
       p.ready = p.isBot || p.id === room.hostId;
-      p.eaten = 0;
-      p.hasShield = false;
-      p.speedBoostUntil = 0;
+      p.dashUntil = 0;
+      p.dashCooldownUntil = 0;
     }
-    broadcastFruitRoom(room);
-    broadcastFruitLobby();
-  }, 5500);
+    broadcastBombRoom(room);
+    broadcastBombLobby();
+  }, 4500);
 }
 
-function stepFruitPhysics(room) {
-  if (room.phase !== 'playing') {
-    clearInterval(room.tickTimer);
-    room.tickTimer = null;
-    return;
-  }
+function tickBombRoom(room) {
+  if (room.phase !== 'playing') return;
   const now = Date.now();
   const dt = 0.05;
-  const players = Array.from(room.players.values());
+  const alive = Array.from(room.players.values()).filter((p) => p.alive);
 
-  // 1. Spawn tối đa 2 quả gọn gàng sau đếm ngược 3-2-1
-  if (now >= room.countdownEndsAt) {
-    room.countdownEndsAt = 0;
-    if (!room.fruits) room.fruits = [];
-    if (room.fruits.length < FRUIT_MAX_ACTIVE && now >= room.nextSpawnAt) {
-      spawnOneFruit(room, now);
-      room.nextSpawnAt = now + 1400;
-    }
-  }
-
-  for (const f of room.fruits || []) {
-    if (!f.landed) {
-      const prog = Math.min(1, (now - f.launchAt) / 650);
-      f.x = f.startX + (f.targetX - f.startX) * prog;
-      const arcY = -Math.sin(prog * Math.PI) * 120;
-      f.y = f.startY + (f.targetY - f.startY) * prog + arcY;
-      if (prog >= 1) {
-        f.x = f.targetX;
-        f.y = f.targetY;
-        f.landed = true;
-      }
-    }
-  }
-
-  // 2. Humanize Bot (chậm hơn người thật & có độ trễ 0.75s) + Di chuyển tức thì
-  for (const p of players) {
-    if (p.isBot && now >= p.stunUntil) {
-      const nearFruit = (room.fruits || [])
-        .filter((f) => f.landed && (now - f.landAt) >= 750)
-        .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-      const nearEnemy = players
-        .filter((o) => o.team !== p.team)
-        .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-
-      if (nearEnemy && Math.hypot(nearEnemy.x - p.x, nearEnemy.y - p.y) < 105 && now >= p.dashCdUntil && Math.random() < 0.08) {
-        const dx = nearEnemy.x - p.x;
-        const dy = nearEnemy.y - p.y;
-        triggerFruitSkill(room, p, 'dash', now, dx, dy);
-      } else if (nearFruit) {
-        const dx = nearFruit.x - p.x;
-        const dy = nearFruit.y - p.y;
-        const d = Math.hypot(dx, dy) || 1;
-        p.inputX = d > 12 ? dx / d : 0;
-        p.inputY = d > 12 ? dy / d : 0;
-      } else {
-        p.inputX = 0;
-        p.inputY = 0;
-      }
-    }
-
-    if (now < p.stunUntil) {
-      p.vx *= 0.85;
-      p.vy *= 0.85;
-    } else if (now < p.dashUntil) {
-      p.vx *= 0.95;
-      p.vy *= 0.95;
-    } else {
-      const ilen = Math.hypot(p.inputX, p.inputY);
-      if (ilen > 0.05) {
-        const speed = p.isBot ? 195 : 265;
-        const nx = p.inputX / ilen;
-        const ny = p.inputY / ilen;
-        p.vx = nx * speed;
-        p.vy = ny * speed;
-        if (Math.abs(nx) > 0.08) p.dirX = nx >= 0 ? 1 : -1;
-      } else {
-        p.vx = 0;
-        p.vy = 0;
-      }
-    }
-
-    p.x = Math.max(FRUIT_PLAY_MIN_X, Math.min(FRUIT_PLAY_MAX_X, p.x + p.vx * dt));
-    p.y = Math.max(FRUIT_PLAY_MIN_Y, Math.min(FRUIT_PLAY_MAX_Y, p.y + p.vy * dt));
-  }
-
-  // 3. Va chạm Húc đẩy lùi & làm choáng 0.6s
-  for (let i = 0; i < players.length; i++) {
-    for (let j = i + 1; j < players.length; j++) {
-      const a = players[i];
-      const b = players[j];
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const dist = Math.hypot(dx, dy);
-      const aDash = now < a.dashUntil;
-      const bDash = now < b.dashUntil;
-      const minDist = (aDash || bDash) ? 62 : 42;
-      if (dist < minDist) {
-        const nx = dist > 0.01 ? dx / dist : 1;
-        const ny = dist > 0.01 ? dy / dist : 0;
-        const overlap = (minDist - dist) * 0.5 + 0.5;
-        a.x = Math.max(FRUIT_PLAY_MIN_X, Math.min(FRUIT_PLAY_MAX_X, a.x - nx * overlap));
-        a.y = Math.max(FRUIT_PLAY_MIN_Y, Math.min(FRUIT_PLAY_MAX_Y, a.y - ny * overlap));
-        b.x = Math.max(FRUIT_PLAY_MIN_X, Math.min(FRUIT_PLAY_MAX_X, b.x + nx * overlap));
-        b.y = Math.max(FRUIT_PLAY_MIN_Y, Math.min(FRUIT_PLAY_MAX_Y, b.y + ny * overlap));
-
-        if (a.team !== b.team) {
-          if (aDash && !bDash) {
-            b.vx = nx * 440;
-            b.vy = ny * 440;
-            b.stunUntil = now + 600;
-            io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'hit', x: b.x, y: b.y, petId: a.petId });
-          } else if (bDash && !aDash) {
-            a.vx = -nx * 440;
-            a.vy = -ny * 440;
-            a.stunUntil = now + 600;
-            io.to(`fruit:room:${room.id}`).emit('fruit:vfx', { type: 'hit', x: a.x, y: a.y, petId: b.petId });
-          }
-        }
-      }
-    }
-  }
-
-  // 4. Ăn quả cộng điểm thẳng cho đội (không mang trên người, không rớt)
-  for (let fi = (room.fruits || []).length - 1; fi >= 0; fi--) {
-    const f = room.fruits[fi];
-    if (!f.landed) continue;
-    for (const p of players) {
-      if (Math.hypot(p.x - f.x, p.y - f.y) < 34) {
-        const pts = Number(f.points) || 1;
-        p.eaten += pts;
-        room.scores[p.team] = (room.scores[p.team] || 0) + pts;
-        io.to(`fruit:room:${room.id}`).emit('fruit:vfx', {
-          type: pts > 1 ? 'scaleup' : 'eat',
-          x: f.x,
-          y: f.y,
-          emoji: f.emoji,
-          pts,
-          team: p.team,
-        });
-        room.fruits.splice(fi, 1);
-        if (room.scores[p.team] >= FRUIT_WIN_SCORE) {
-          finishFruitMatch(room, p.team);
-          return;
-        }
-        break;
-      }
-    }
-  }
-  room.fruit = (room.fruits && room.fruits[0]) || null;
-
-  // 5. Hết 60 giây đội nhiều điểm hơn thắng
-  if (room.matchEndsAt > 0 && now >= room.matchEndsAt && room.scores.red !== room.scores.blue) {
-    finishFruitMatch(room, room.scores.red > room.scores.blue ? 'red' : 'blue');
+  if (alive.length <= 1) {
+    finishBombMatch(room, alive[0] || null);
     return;
   }
 
-  broadcastFruitRoom(room);
+  if (room.roundPauseUntil > 0) {
+    if (now >= room.roundPauseUntil) {
+      startBombRound(room, now);
+    }
+    broadcastBombRoom(room);
+    return;
+  }
+
+  const holder = room.players.get(room.bombHolderId);
+  if (!holder || !holder.alive) {
+    startBombRound(room, now);
+    broadcastBombRoom(room);
+    return;
+  }
+
+  // Nổ bom khi hết giờ
+  if (room.roundEndsAt > 0 && now >= room.roundEndsAt) {
+    holder.alive = false;
+    io.to(`bomb:room:${room.id}`).emit('bomb:vfx', { type: 'explode', x: holder.x, y: holder.y, name: holder.name });
+    const remain = Array.from(room.players.values()).filter((p) => p.alive);
+    if (remain.length <= 1) {
+      finishBombMatch(room, remain[0] || null);
+      return;
+    }
+    room.bombHolderId = null;
+    room.roundPauseUntil = now + 1500;
+    broadcastBombRoom(room);
+    return;
+  }
+
+  // Di chuyển người chơi & Bot
+  for (const p of alive) {
+    const isHolder = p.id === holder.id;
+    let ix = p.inputX;
+    let iy = p.inputY;
+
+    if (p.isBot) {
+      if (isHolder) {
+        let best = null;
+        let bestD = Infinity;
+        for (const t of alive) {
+          if (t.id === p.id) continue;
+          const d = Math.hypot(t.x - p.x, t.y - p.y);
+          if (d < bestD) { bestD = d; best = t; }
+        }
+        if (best) {
+          ix = (best.x - p.x) / (bestD || 1);
+          iy = (best.y - p.y) / (bestD || 1);
+          if (bestD < 120 && now >= p.dashCooldownUntil) {
+            p.dashUntil = now + 220;
+            p.dashCooldownUntil = now + 2000;
+          }
+        }
+      } else {
+        const dx = p.x - holder.x;
+        const dy = p.y - holder.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (now >= p.botJitterAt) {
+          p.botJitterAt = now + 450 + Math.random() * 450;
+          p.botJitterX = (Math.random() - 0.5) * 0.65;
+          p.botJitterY = (Math.random() - 0.5) * 0.65;
+        }
+        // Đẩy nhẹ khỏi tường để bot không bị kẹt góc
+        const wallX = p.x < 90 ? 0.8 : (p.x > BOMB_W - 90 ? -0.8 : 0);
+        const wallY = p.y < 90 ? 0.8 : (p.y > BOMB_H - 90 ? -0.8 : 0);
+        ix = (d < 240 ? dx / d : 0) + p.botJitterX + wallX;
+        iy = (d < 240 ? dy / d : 0) + p.botJitterY + wallY;
+        const m = Math.hypot(ix, iy);
+        if (m > 1) { ix /= m; iy /= m; }
+      }
+    }
+
+    const baseSpeed = isHolder ? 235 : 195;
+    const speed = now < p.dashUntil ? baseSpeed * 1.85 : baseSpeed;
+    p.vx = ix * speed;
+    p.vy = iy * speed;
+    if (Math.abs(p.vx) > 5) p.facing = p.vx > 0 ? 1 : -1;
+    p.x = Math.max(BOMB_MIN_X, Math.min(BOMB_MAX_X, p.x + p.vx * dt));
+    p.y = Math.max(BOMB_MIN_Y, Math.min(BOMB_MAX_Y, p.y + p.vy * dt));
+  }
+
+  // Chuyền bom khi áp sát
+  if (now >= room.passImmuneUntil) {
+    let target = null;
+    let minDist = 44;
+    for (const t of alive) {
+      if (t.id === holder.id) continue;
+      const d = Math.hypot(t.x - holder.x, t.y - holder.y);
+      if (d < minDist) {
+        minDist = d;
+        target = t;
+      }
+    }
+    if (target) {
+      room.bombHolderId = target.id;
+      room.passImmuneUntil = now + 650;
+      holder.dashUntil = now + 260;
+      io.to(`bomb:room:${room.id}`).emit('bomb:vfx', { type: 'pass', x: target.x, y: target.y });
+    }
+  }
+
+  broadcastBombRoom(room);
 }
 
 async function finishBumperMatch() {
@@ -15246,54 +15075,53 @@ io.on('connection', (socket) => {
   });
 
   // ==================== TRANH QUẢ LÀNG QUÊ SOCKET HANDLERS ====================
-  socket.on('fruit:getLobby', () => {
-    socket.join('fruit:lobby');
-    socket.emit('fruit:lobby', { rooms: getFruitLobbyList() });
+  // ==================== TRUYỀN BOM HẸN GIỜ ====================
+  socket.on('bomb:getLobby', () => {
+    socket.join('bomb:lobby');
+    socket.emit('bomb:lobby', { rooms: getBombLobbyList() });
     if (socket.telegramId) {
-      const activeRoom = findFruitRoomByUser(socket.telegramId);
+      const activeRoom = findBombRoomByUser(socket.telegramId);
       if (activeRoom) {
-        socket.join(`fruit:room:${activeRoom.id}`);
-        socket.emit('fruit:state', getFruitRoomPublicState(activeRoom));
+        socket.join(`bomb:room:${activeRoom.id}`);
+        socket.emit('bomb:state', getBombRoomPublicState(activeRoom));
       }
     }
   });
 
-  socket.on('fruit:createRoom', (payload = {}) => {
+  socket.on('bomb:createRoom', (payload = {}) => {
     const auth = getBumperSocketAuth(socket);
     if (!auth) return;
     if (!bauCuaGameEnabled) return socket.emit('baucua:error', { message: 'Game đang tạm khóa bởi Owner.' });
-    if (findFruitRoomByUser(auth.telegramId)) return socket.emit('baucua:error', { message: 'Bạn đang ở trong 1 phòng Tranh Quả rồi!' });
-    const mode = payload.mode === '3v3' ? '3v3' : '2v2';
-    const bet = Number(payload.bet) || 0;
+    if (findBombRoomByUser(auth.telegramId)) return socket.emit('baucua:error', { message: 'Bạn đang ở trong 1 phòng Truyền Bom rồi!' });
     const petCat = PET_CATALOG_MAP.get(String(payload.petId || '')) || PET_CATALOG[0];
-    const room = createFruitRoom(auth.telegramId, auth.name, mode, bet, petCat);
-    socket.join(`fruit:room:${room.id}`);
-    broadcastFruitRoom(room);
-    broadcastFruitLobby();
+    const room = createBombRoom(auth.telegramId, auth.name, payload.maxPlayers, payload.bet, petCat);
+    socket.join(`bomb:room:${room.id}`);
+    broadcastBombRoom(room);
+    broadcastBombLobby();
   });
 
-  socket.on('fruit:joinRoom', (payload = {}) => {
+  socket.on('bomb:joinRoom', (payload = {}) => {
     const auth = getBumperSocketAuth(socket);
     if (!auth) return;
-    const room = fruitRooms.get(String(payload.roomId || ''));
+    const room = bombRooms.get(String(payload.roomId || ''));
     if (!room) return socket.emit('baucua:error', { message: 'Phòng không tồn tại!' });
-    socket.join(`fruit:room:${room.id}`);
+    socket.join(`bomb:room:${room.id}`);
     const tid = String(auth.telegramId);
     if (payload.spectate || room.phase !== 'lobby' || room.players.size >= room.maxPlayers) {
       if (!room.players.has(tid)) room.spectators.set(tid, { id: tid, name: auth.name || 'Khán giả' });
     } else if (!room.players.has(tid)) {
       room.spectators.delete(tid);
       const petCat = PET_CATALOG_MAP.get(String(payload.petId || '')) || PET_CATALOG[0];
-      room.players.set(tid, createFruitPlayer({ id: tid, name: auth.name, petCat, isBot: false, ready: false }));
+      room.players.set(tid, createBombPlayer({ id: tid, name: auth.name, petCat, isBot: false, ready: false }));
     }
-    broadcastFruitRoom(room);
-    broadcastFruitLobby();
+    broadcastBombRoom(room);
+    broadcastBombLobby();
   });
 
-  socket.on('fruit:selectPet', (payload = {}) => {
+  socket.on('bomb:selectPet', (payload = {}) => {
     const auth = getBumperSocketAuth(socket);
     if (!auth) return;
-    const room = findFruitRoomByUser(auth.telegramId);
+    const room = findBombRoomByUser(auth.telegramId);
     if (!room || room.phase !== 'lobby') return;
     const p = room.players.get(String(auth.telegramId));
     const pet = PET_CATALOG_MAP.get(String(payload.petId || ''));
@@ -15302,188 +15130,193 @@ io.on('connection', (socket) => {
     p.petName = pet.name;
     p.spriteUrl = pet.spriteUrl;
     p.spriteRows = pet.spriteRows || 6;
-    broadcastFruitRoom(room);
+    broadcastBombRoom(room);
   });
 
-  socket.on('fruit:addBot', () => {
+  socket.on('bomb:addBot', () => {
     const auth = getBumperSocketAuth(socket);
     if (!auth) return;
-    const room = findFruitRoomByUser(auth.telegramId);
+    const room = findBombRoomByUser(auth.telegramId);
     if (!room || room.phase !== 'lobby' || room.hostId !== String(auth.telegramId)) return;
     if (room.players.size >= room.maxPlayers) return;
     const pet = PET_CATALOG[Math.floor(Math.random() * PET_CATALOG.length)];
-    const botId = `bot_fruit_${Date.now()}_${Math.floor(Math.random() * 999)}`;
-    room.players.set(botId, createFruitPlayer({
+    const botId = `bot_bomb_${Date.now()}_${Math.floor(Math.random() * 999)}`;
+    room.players.set(botId, createBombPlayer({
       id: botId,
       name: `Bot ${pet.name.split(' ')[0]}`,
       petCat: pet,
       isBot: true,
       ready: true,
     }));
-    broadcastFruitRoom(room);
-    broadcastFruitLobby();
+    broadcastBombRoom(room);
+    broadcastBombLobby();
   });
 
-  socket.on('fruit:removeBot', () => {
+  socket.on('bomb:removeBot', () => {
     const auth = getBumperSocketAuth(socket);
     if (!auth) return;
-    const room = findFruitRoomByUser(auth.telegramId);
+    const room = findBombRoomByUser(auth.telegramId);
     if (!room || room.phase !== 'lobby' || room.hostId !== String(auth.telegramId)) return;
     const bots = Array.from(room.players.values()).filter((p) => p.isBot);
     if (!bots.length) return;
     room.players.delete(bots[bots.length - 1].id);
-    broadcastFruitRoom(room);
-    broadcastFruitLobby();
+    broadcastBombRoom(room);
+    broadcastBombLobby();
   });
 
-  socket.on('fruit:ready', () => {
+  socket.on('bomb:ready', () => {
     const auth = getBumperSocketAuth(socket);
     if (!auth) return;
-    const room = findFruitRoomByUser(auth.telegramId);
+    const room = findBombRoomByUser(auth.telegramId);
     if (!room || room.phase !== 'lobby') return;
     const p = room.players.get(String(auth.telegramId));
     if (!p || p.isBot) return;
     p.ready = !p.ready;
-    broadcastFruitRoom(room);
+    broadcastBombRoom(room);
   });
 
-  socket.on('fruit:start', async () => {
+  socket.on('bomb:start', async () => {
     const auth = getBumperSocketAuth(socket);
     if (!auth) return;
-    const room = findFruitRoomByUser(auth.telegramId);
+    const room = findBombRoomByUser(auth.telegramId);
     if (!room || room.phase !== 'lobby' || room.hostId !== String(auth.telegramId)) return;
-    if (room.players.size !== room.maxPlayers) {
-      return socket.emit('baucua:error', { message: `Cần đủ ${room.maxPlayers} người (${room.mode}) để bắt đầu! Hãy thêm Bot nếu thiếu người.` });
+    if (room.players.size < 2) {
+      return socket.emit('baucua:error', { message: 'Cần ít nhất 2 người (hoặc thêm Bot) để bắt đầu!' });
     }
-    const humans = Array.from(room.players.values()).filter((p) => !p.isBot);
+    const players = Array.from(room.players.values());
+    if (players.some((p) => !p.ready)) {
+      return socket.emit('baucua:error', { message: 'Vẫn còn người chơi chưa Sẵn sàng!' });
+    }
+    const humans = players.filter((p) => !p.isBot);
     let pot = 0;
-    if (room.bet > 0) {
-      const client = await pool.connect();
-      try {
-        await client.query('BEGIN');
-        for (const h of humans) {
-          await ensureGameWallet(h.id, client);
-          const upd = await client.query(
-            'UPDATE game_wallets SET balance = balance - $2, updated_at = NOW() WHERE telegram_id = $1 AND balance >= $2 RETURNING balance, matches_won',
-            [h.id, room.bet]
-          );
-          if (!upd.rows.length) throw new Error(`INSUFFICIENT:${h.name}`);
-          pot += room.bet;
-          io.to(`myplaylist:${h.id}`).emit('baucua:wallet', {
-            telegramId: h.id,
-            balance: Number(upd.rows[0].balance),
-            matchesWon: Number(upd.rows[0].matches_won || 0),
-          });
+    if (room.bet > 0 && humans.length > 0) {
+      const debited = [];
+      for (const h of humans) {
+        await ensureGameWallet(h.id);
+        const res = await pool.query(`
+          UPDATE game_wallets SET balance = balance - $2, updated_at = CURRENT_TIMESTAMP
+          WHERE telegram_id = $1 AND balance >= $2
+          RETURNING balance, matches_won AS "matchesWon"
+        `, [h.id, room.bet]);
+        if (res.rowCount === 0) {
+          for (const prev of debited) {
+            await pool.query('UPDATE game_wallets SET balance = balance + $2 WHERE telegram_id = $1', [prev.id, room.bet]);
+          }
+          return socket.emit('baucua:error', { message: `${h.name} không đủ ${formatCoinVi(room.bet)} Xu để vào ván!` });
         }
-        await client.query('COMMIT');
-        pot = room.bet * room.maxPlayers;
-      } catch (err) {
-        try { await client.query('ROLLBACK'); } catch (_) {}
-        const msg = String(err.message || '');
-        if (msg.startsWith('INSUFFICIENT:')) {
-          return socket.emit('baucua:error', { message: `${msg.slice(13)} không đủ ${room.bet} Xu!` });
-        }
-        return socket.emit('baucua:error', { message: 'Không thể trừ Xu bắt đầu ván Tranh Quả.' });
-      } finally {
-        client.release();
+        debited.push(h);
+        io.to(`myplaylist:${h.id}`).emit('baucua:wallet', {
+          telegramId: h.id,
+          balance: Math.max(0, Number(res.rows[0]?.balance) || 0),
+          matchesWon: Number(res.rows[0]?.matchesWon) || 0,
+        });
       }
+      pot = room.bet * humans.length;
     }
 
-    // Chia đội ngẫu nhiên (Đỏ / Xanh) — mọi người đều ăn quả & Húc cướp quả
-    const all = Array.from(room.players.values()).sort(() => Math.random() - 0.5);
-    const half = room.maxPlayers / 2;
-    const redTeam = all.slice(0, half);
-    const blueTeam = all.slice(half);
-
-    redTeam.forEach((p, idx) => {
-      p.team = 'red';
-      p.role = 'fighter';
-      p.x = 140 + idx * 45;
-      p.y = 140 + idx * 120;
-      p.vx = 0; p.vy = 0; p.inputX = 0; p.inputY = 0; p.eaten = 0; p.carried = 0;
-      p.dashUntil = 0; p.dashCdUntil = 0; p.stunUntil = 0; p.speedBoostUntil = 0; p.magnetUntil = 0; p.hasShield = false;
-    });
-    blueTeam.forEach((p, idx) => {
-      p.team = 'blue';
-      p.role = 'fighter';
-      p.x = 640 - idx * 45;
-      p.y = 140 + idx * 120;
-      p.vx = 0; p.vy = 0; p.inputX = 0; p.inputY = 0; p.eaten = 0; p.carried = 0;
-      p.dashUntil = 0; p.dashCdUntil = 0; p.stunUntil = 0; p.speedBoostUntil = 0; p.magnetUntil = 0; p.hasShield = false;
-    });
-
-    const nowStart = Date.now();
     room.pot = pot;
     room.phase = 'playing';
-    room.scores = { red: 0, blue: 0 };
-    room.fruits = [];
-    room.fruit = null;
-    room.projectiles = [];
-    room.winnerTeam = null;
-    room.holdTeam = null;
-    room.holdEndsAt = 0;
-    room.countdownEndsAt = nowStart + 3000;
-    room.nextSpawnAt = nowStart + 3000;
-    room.matchEndsAt = nowStart + 3000 + FRUIT_MATCH_DURATION_MS;
-    broadcastFruitRoom(room);
-    broadcastFruitLobby();
+    room.winner = null;
+    room.lastPayout = 0;
+    const n = players.length;
+    players.forEach((p, idx) => {
+      const ang = (idx / n) * Math.PI * 2;
+      p.alive = true;
+      p.x = BOMB_W / 2 + Math.cos(ang) * 165;
+      p.y = BOMB_H / 2 + Math.sin(ang) * 115;
+      p.vx = 0; p.vy = 0;
+      p.inputX = 0; p.inputY = 0;
+      p.dashUntil = 0; p.dashCooldownUntil = 0;
+    });
+    startBombRound(room, Date.now());
     clearInterval(room.tickTimer);
-    room.tickTimer = setInterval(() => stepFruitPhysics(room), 50);
+    room.tickTimer = setInterval(() => tickBombRoom(room), 50);
+    broadcastBombRoom(room);
+    broadcastBombLobby();
   });
 
-  socket.on('fruit:input', (payload = {}) => {
+  socket.on('bomb:input', (payload = {}) => {
     const auth = getBumperSocketAuth(socket);
     if (!auth) return;
-    const room = findFruitRoomByUser(auth.telegramId);
+    const room = findBombRoomByUser(auth.telegramId);
     if (!room || room.phase !== 'playing') return;
     const p = room.players.get(String(auth.telegramId));
-    if (!p) return;
-    p.inputX = Math.max(-1, Math.min(1, Number(payload.moveX) || 0));
-    p.inputY = Math.max(-1, Math.min(1, Number(payload.moveY) || 0));
-    const now = Date.now();
-    if (payload.dash) triggerFruitSkill(room, p, 'dash', now, payload.aimX, payload.aimY);
+    if (!p || !p.alive) return;
+    let vx = Number(payload.vx) || 0;
+    let vy = Number(payload.vy) || 0;
+    const mag = Math.hypot(vx, vy);
+    if (mag > 1) { vx /= mag; vy /= mag; }
+    p.inputX = vx;
+    p.inputY = vy;
   });
 
-  socket.on('fruit:chat', (payload = {}) => {
+  socket.on('bomb:dash', () => {
     const auth = getBumperSocketAuth(socket);
     if (!auth) return;
-    const room = findFruitRoomByUser(auth.telegramId);
+    const room = findBombRoomByUser(auth.telegramId);
+    if (!room || room.phase !== 'playing') return;
+    const p = room.players.get(String(auth.telegramId));
+    if (!p || !p.alive) return;
+    const now = Date.now();
+    if (now < p.dashCooldownUntil) return;
+    p.dashUntil = now + 220;
+    p.dashCooldownUntil = now + 1800;
+
+    // Nếu đang giữ bom và có đối thủ gần trong tầm 68px thì chuyền ngay
+    if (room.bombHolderId === p.id && now >= room.passImmuneUntil) {
+      let target = null;
+      let minD = 68;
+      for (const t of room.players.values()) {
+        if (!t.alive || t.id === p.id) continue;
+        const d = Math.hypot(t.x - p.x, t.y - p.y);
+        if (d < minD) { minD = d; target = t; }
+      }
+      if (target) {
+        room.bombHolderId = target.id;
+        room.passImmuneUntil = now + 650;
+        io.to(`bomb:room:${room.id}`).emit('bomb:vfx', { type: 'pass', x: target.x, y: target.y });
+      }
+    }
+  });
+
+  socket.on('bomb:chat', (payload = {}) => {
+    const auth = getBumperSocketAuth(socket);
+    if (!auth) return;
+    const room = findBombRoomByUser(auth.telegramId);
     if (!room) return;
     const text = String(payload.text || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 80);
     if (!text) return;
-    const p = room.players.get(String(auth.telegramId));
     const msg = {
       id: room.nextChatId++,
       senderName: auth.name || 'Người chơi',
-      team: p ? p.team : 'spec',
       text,
       sentAt: Date.now(),
     };
     room.chatMessages.push(msg);
     if (room.chatMessages.length > 30) room.chatMessages.shift();
-    io.to(`fruit:room:${room.id}`).emit('fruit:chatMsg', msg);
+    io.to(`bomb:room:${room.id}`).emit('bomb:chatMsg', msg);
   });
 
-  socket.on('fruit:leaveRoom', () => {
+  socket.on('bomb:leaveRoom', () => {
     const auth = getBumperSocketAuth(socket);
     if (!auth) return;
-    const room = findFruitRoomByUser(auth.telegramId);
+    const room = findBombRoomByUser(auth.telegramId);
     if (!room) return;
     const tid = String(auth.telegramId);
-    socket.leave(`fruit:room:${room.id}`);
+    socket.leave(`bomb:room:${room.id}`);
     room.spectators.delete(tid);
     room.players.delete(tid);
     const humansLeft = Array.from(room.players.values()).filter((p) => !p.isBot);
     if (humansLeft.length === 0) {
       clearInterval(room.tickTimer);
       clearTimeout(room.resetTimer);
-      fruitRooms.delete(room.id);
+      bombRooms.delete(room.id);
     } else {
       if (room.hostId === tid) room.hostId = humansLeft[0].id;
-      broadcastFruitRoom(room);
+      broadcastBombRoom(room);
     }
-    broadcastFruitLobby();
-    socket.emit('fruit:left');
+    broadcastBombLobby();
+    socket.emit('bomb:left');
   });
 
   socket.on('disconnect', (reason) => {
