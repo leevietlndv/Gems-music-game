@@ -5372,9 +5372,9 @@ body[data-theme="christmas_victorian"] .bc-game-tab {
   /* Kiểu 1: Chế độ Game — Trái (1fr, cột chính): Game/Chat | Phải (370px): Trình phát -> Vòng quay -> Danh sách + Chặn */
   body.layout-mode-game .app-shell-grid {
     grid-template-columns: minmax(0, 1fr) minmax(330px, 370px);
-    grid-template-rows: min-content min-content 1fr;
+    grid-template-rows: auto min-content min-content min-content 1fr;
   }
-  body.layout-mode-game .app-panel-community { grid-column: 1; grid-row: 2 / span 3; }
+  body.layout-mode-game .app-panel-community { grid-column: 1; grid-row: 2 / span 4; align-self: start; }
   body.layout-mode-game .app-panel-player { grid-column: 2; grid-row: 2; }
   body.layout-mode-game .app-panel-wheel { grid-column: 2; grid-row: 3; }
   body.layout-mode-game .app-panel-songlist { grid-column: 2; grid-row: 4; align-self: start; }
@@ -5382,12 +5382,12 @@ body[data-theme="christmas_victorian"] .bc-game-tab {
   /* Kiểu 2: Chế độ Nhạc — Trái (1fr, cột chính): Trình phát -> Danh sách + Chặn | Phải (370px): Game/Chat -> Vòng quay */
   body.layout-mode-music .app-shell-grid {
     grid-template-columns: minmax(0, 1fr) minmax(330px, 370px);
+    grid-template-rows: auto min-content min-content;
   }
-  /* Player span 2 hàng (hàng 2 + 3) để chiều cao Player không kéo giãn hàng 2 và không đẩy Vòng quay xuống */
-  body.layout-mode-music .app-panel-player { grid-column: 1; grid-row: 2 / span 2; }
-  body.layout-mode-music .app-panel-songlist { grid-column: 1; grid-row: 4; }
-  body.layout-mode-music .app-panel-community { grid-column: 2; grid-row: 2; }
-  body.layout-mode-music .app-panel-wheel { grid-column: 2; grid-row: 3; }
+  body.layout-mode-music .app-panel-player { grid-column: 1; grid-row: 2; align-self: start; }
+  body.layout-mode-music .app-panel-songlist { grid-column: 1; grid-row: 3; align-self: start; }
+  body.layout-mode-music .app-panel-community { grid-column: 2; grid-row: 2; align-self: start; }
+  body.layout-mode-music .app-panel-wheel { grid-column: 2; grid-row: 3; align-self: start; }
 
   /* Khi chưa có bài hát (#playerCard ẩn), đẩy Danh sách bài hát lên đầu cột Trái để không có khoảng trống */
   body.layout-mode-music:has(#playerCard[style*="display: none"]) .app-panel-songlist,

@@ -21,6 +21,38 @@
     }
   }
 
+  const playerPanel = document.querySelector('.app-panel-player');
+  const communityPanel = document.querySelector('.app-panel-community');
+  const songlistPanel = document.querySelector('.app-panel-songlist');
+  const wheelPanel = document.querySelector('.app-panel-wheel');
+
+  function syncMusicColumnFlow() {
+    if (!songlistPanel || !wheelPanel || !playerPanel || !communityPanel) return;
+    if (!document.body.classList.contains('layout-mode-music')) {
+      songlistPanel.style.marginTop = '';
+      wheelPanel.style.marginTop = '';
+      return;
+    }
+    const playerH = playerPanel.offsetHeight;
+    const commH = communityPanel.offsetHeight;
+    if (playerH <= 0) {
+      songlistPanel.style.marginTop = '';
+      wheelPanel.style.marginTop = '';
+      return;
+    }
+    const diff = playerH - commH;
+    if (diff > 1) {
+      wheelPanel.style.marginTop = `${-diff}px`;
+      songlistPanel.style.marginTop = '';
+    } else if (diff < -1) {
+      songlistPanel.style.marginTop = `${diff}px`;
+      wheelPanel.style.marginTop = '';
+    } else {
+      songlistPanel.style.marginTop = '';
+      wheelPanel.style.marginTop = '';
+    }
+  }
+
   function applyLayoutMode(mode) {
     const desktop = isDesktopViewport();
     const activeMode = desktop ? mode : 'compact';
@@ -33,10 +65,21 @@
       btn.classList.toggle('is-active', isActive);
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     }
+    requestAnimationFrame(syncMusicColumnFlow);
   }
 
   let currentMode = getSavedMode();
   applyLayoutMode(currentMode);
+
+  if (typeof ResizeObserver === 'function') {
+    const ro = new ResizeObserver(() => requestAnimationFrame(syncMusicColumnFlow));
+    if (playerPanel) ro.observe(playerPanel);
+    if (communityPanel) ro.observe(communityPanel);
+  }
+  if (playerPanel && typeof MutationObserver === 'function') {
+    new MutationObserver(() => requestAnimationFrame(syncMusicColumnFlow))
+      .observe(playerPanel, { attributes: true, attributeFilter: ['style'] });
+  }
 
   switcher.addEventListener('click', (evt) => {
     const btn = evt.target.closest('[data-layout-mode]');
