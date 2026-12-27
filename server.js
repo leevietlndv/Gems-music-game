@@ -13154,25 +13154,21 @@ function computeValidCanGuaMoves(table, seatIndex, diceInput) {
     dieOptions.push({ steps: diceValues[0], usedDice: [diceValues[0]], label: `Đi ${diceValues[0]} ô` });
   }
 
+  const isPair = diceValues.length >= 2 && diceValues[0] === diceValues[1];
+  const isOneSix = diceValues.length >= 2 && ((diceValues[0] === 1 && diceValues[1] === 6) || (diceValues[0] === 6 && diceValues[1] === 1));
+  const canDeploy = isPair || isOneSix;
+
   for (const pc of seat.pieces) {
     if (pc.state === 'yard') {
-      let deployUsed = null;
-      let deployLabel = '';
-      if (diceValues.includes(6)) { deployUsed = [6]; deployLabel = 'Ra quân (dùng 6)'; }
-      else if (diceValues.includes(1)) { deployUsed = [1]; deployLabel = 'Ra quân (dùng 1)'; }
-      else if (diceValues.length >= 2 && diceValues[0] === diceValues[1]) {
-        deployUsed = [diceValues[0], diceValues[1]];
-        deployLabel = `Ra quân (đôi ${diceValues[0]})`;
-      }
-      if (deployUsed) {
+      if (canDeploy) {
         const occ = findAtOuter(startOuter);
         if (!occ || occ.seatIndex !== seatIndex) {
           moves.push({
             moveId: `${pc.id}_deploy`,
             pieceIndex: pc.id,
             kind: occ ? 'kick' : 'deploy',
-            usedDice: deployUsed,
-            label: deployLabel,
+            usedDice: [diceValues[0], diceValues[1]],
+            label: isPair ? `Ra quân (đôi ${diceValues[0]})` : 'Ra quân (cặp 1-6)',
             targetState: 'ring',
             targetSteps: 0,
             targetOuter: startOuter,
@@ -13242,17 +13238,22 @@ function computeValidCanGuaMoves(table, seatIndex, diceInput) {
 
     if (pc.state === 'home') {
       const nextSlot = pc.homeSlot + 1;
+      const targetNum = nextSlot + 1;
       if (nextSlot <= 5 && !seat.pieces.some((other) => other.state === 'home' && other.homeSlot === nextSlot)) {
-        const minDie = Math.min(...diceValues);
-        moves.push({
-          moveId: `${pc.id}_adv_${minDie}`,
-          pieceIndex: pc.id,
-          kind: 'advance_home',
-          usedDice: [minDie],
-          label: `Tiến ô ${nextSlot + 1} (dùng ${minDie})`,
-          targetState: 'home',
-          targetHomeSlot: nextSlot,
-        });
+        const advOpt = dieOptions
+          .filter((o) => o.steps >= targetNum && o.steps <= 6)
+          .sort((a, b) => a.usedDice.length - b.usedDice.length || a.steps - b.steps)[0];
+        if (advOpt) {
+          moves.push({
+            moveId: `${pc.id}_adv_${advOpt.usedDice.join('+')}`,
+            pieceIndex: pc.id,
+            kind: 'advance_home',
+            usedDice: advOpt.usedDice,
+            label: `Tiến ô ${targetNum} (${advOpt.usedDice.join('+')})`,
+            targetState: 'home',
+            targetHomeSlot: nextSlot,
+          });
+        }
       }
     }
   }
@@ -13367,20 +13368,26 @@ function runCanGuaBotTurn(table) {
   const seat = table.seats[table.turnIndex];
   if (!seat || !seat.isBot) return;
 
+  const pickAndMove = () => {
+    if (table.phase !== 'playing' || !table.canMove || !table.validMoves?.length) return;
+    const ranked = [...table.validMoves].sort((a, b) => {
+      const score = (m) => (m.kind === 'kick' ? 100 : m.kind === 'enter_home' ? 80 : m.kind === 'advance_home' ? 60 : m.kind === 'deploy' ? 50 : (m.targetSteps || 0));
+      return score(b) - score(a);
+    });
+    performCanGuaMove(table, seat.seatIndex, ranked[0].pieceIndex, ranked[0].moveId || null);
+  };
+
   if (table.canRoll) {
     performCanGuaRoll(table, seat.seatIndex);
     if (table.phase === 'playing' && table.canMove && table.validMoves.length > 0) {
       clearTimeout(table.turnTimer);
       // Chờ 3.25s (1.5s lăn + giữ kết quả ở giữa) rồi Bot mới đi quân
-      table.turnTimer = setTimeout(() => {
-        if (table.phase !== 'playing') return;
-        const ranked = [...table.validMoves].sort((a, b) => {
-          const score = (m) => (m.kind === 'kick' ? 100 : m.kind === 'enter_home' ? 80 : m.kind === 'advance_home' ? 60 : m.kind === 'deploy' ? 50 : (m.targetSteps || 0));
-          return score(b) - score(a);
-        });
-        performCanGuaMove(table, seat.seatIndex, ranked[0].pieceIndex);
-      }, 3250);
+      table.turnTimer = setTimeout(pickAndMove, 3250);
     }
+  } else if (table.canMove && table.validMoves?.length > 0) {
+    clearTimeout(table.turnTimer);
+    // Còn viên xúc xắc thứ 2 sau khi tách lẻ: chờ 900ms rồi Bot đi tiếp
+    table.turnTimer = setTimeout(pickAndMove, 900);
   }
 }
 
@@ -13390,13 +13397,15 @@ function performCanGuaRoll(table, seatIndex) {
   const d2 = Math.floor(Math.random() * 6) + 1;
   const dice = d1 + d2;
   const isDouble = d1 === d2;
+  const isOneSix = (d1 === 1 && d2 === 6) || (d1 === 6 && d2 === 1);
+  const isSpecialRoll = isDouble || isOneSix;
   table.rollSeq = (table.rollSeq || 0) + 1;
   table.diceValues = [d1, d2];
   table.pendingDice = [d1, d2];
-  table.turnBonusGranted = isDouble;
+  table.turnBonusGranted = isSpecialRoll;
   table.diceValue = dice;
   table.canRoll = false;
-  if (isDouble) {
+  if (isSpecialRoll) {
     table.consecutiveSixes += 1;
     if (table.consecutiveSixes >= 3) {
       io.to(getCanGuaTableRoom(table.id)).emit('cangua:action', { type: 'triple_six', seatIndex, dice, diceValues: [d1, d2] });
@@ -13420,7 +13429,7 @@ function performCanGuaRoll(table, seatIndex) {
     clearTimeout(table.turnTimer);
     table.turnTimer = setTimeout(() => {
       if (table.phase !== 'playing' || table.turnIndex !== seatIndex) return;
-      if (isDouble) {
+      if (isSpecialRoll) {
         table.canRoll = true;
         table.canMove = false;
         scheduleCanGuaTurn(table);
