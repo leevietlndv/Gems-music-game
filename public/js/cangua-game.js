@@ -710,6 +710,35 @@
           drawDie3D(SIZE - 44, 44, 48, dv[0], 0, 0.96);
         }
       }
+
+      if (tbl.phase === 'finished' && tbl.winnerSeatIndex !== null && tbl.winnerSeatIndex !== undefined) {
+        const w = tbl.seats?.[tbl.winnerSeatIndex];
+        if (w) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.68)';
+          ctx.fillRect(0, 0, SIZE, SIZE);
+          ctx.fillStyle = 'rgba(30, 41, 59, 0.94)';
+          ctx.strokeStyle = '#fbbf24';
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.roundRect(SIZE / 2 - 205, SIZE / 2 - 74, 410, 148, 18);
+          ctx.fill();
+          ctx.stroke();
+          ctx.textAlign = 'center';
+          ctx.font = '900 18px "Be Vietnam Pro", sans-serif';
+          ctx.fillStyle = '#fde047';
+          ctx.fillText('🏆 NGƯỜI CHIẾN THẮNG', SIZE / 2, SIZE / 2 - 32);
+          ctx.font = '900 26px "Be Vietnam Pro", sans-serif';
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(String(w.playerName || 'Người chơi'), SIZE / 2, SIZE / 2 + 6);
+          ctx.font = '700 14px "Be Vietnam Pro", sans-serif';
+          ctx.fillStyle = '#4ade80';
+          const potVal = Number(tbl.pot || 0);
+          const sub = potVal > 0 ? `${w.pet?.name || 'Pet'} · +${formatNumber(potVal)} Xu!` : `${w.pet?.name || 'Pet'} về đích đầu tiên!`;
+          ctx.fillText(sub, SIZE / 2, SIZE / 2 + 40);
+          ctx.restore();
+        }
+      }
     }
 
     ctx.restore();
