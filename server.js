@@ -12099,6 +12099,9 @@ function stepBumperPhysics() {
       if (target.id === pr.ownerId) continue;
       if (Math.hypot(target.x - pr.x, target.y - pr.y) < 28) {
         target.slowUntil = now + 3500;
+        target.vx += pr.vx * 0.35;
+        target.vy += pr.vy * 0.35;
+        io.to(BUMPER_ARENA_ROOM).emit('bumper:event', { type: 'icehit', x: pr.x, y: pr.y });
         hit = true;
         break;
       }
@@ -12141,26 +12144,27 @@ function stepBumperPhysics() {
 
         if (aDash && !bDash) {
           const powerMult = now < (a.powerUntil || 0) ? 1.45 : 1;
-          const knock = 380 * (ta.mass / tb.mass) * powerMult;
+          const knock = 440 * (ta.mass / tb.mass) * powerMult;
           b.vx = nx * knock;
           b.vy = ny * knock;
-          b.stunUntil = now + 450;
+          b.stunUntil = now + 520;
           b.lastHitById = a.id;
           b.lastHitAt = now;
           a.vx *= -0.25;
           a.vy *= -0.25;
         } else if (bDash && !aDash) {
           const powerMult = now < (b.powerUntil || 0) ? 1.45 : 1;
-          const knock = 380 * (tb.mass / ta.mass) * powerMult;
+          const knock = 440 * (tb.mass / ta.mass) * powerMult;
           a.vx = -nx * knock;
           a.vy = -ny * knock;
-          a.stunUntil = now + 450;
+          a.stunUntil = now + 520;
           a.lastHitById = b.id;
           a.lastHitAt = now;
           b.vx *= -0.25;
           b.vy *= -0.25;
         } else {
-          const bounce = 185;
+          const bothDash = aDash && bDash;
+          const bounce = bothDash ? 290 : 195;
           a.vx -= nx * bounce;
           a.vy -= ny * bounce;
           b.vx += nx * bounce;
@@ -12169,6 +12173,13 @@ function stepBumperPhysics() {
           a.lastHitAt = now;
           b.lastHitById = a.id;
           b.lastHitAt = now;
+          if (bothDash) {
+            io.to(BUMPER_ARENA_ROOM).emit('bumper:event', {
+              type: 'clash',
+              x: Math.round((a.x + b.x) / 2),
+              y: Math.round((a.y + b.y) / 2),
+            });
+          }
         }
       }
     }
@@ -12475,12 +12486,7 @@ const BOMB_MIN_Y = 44;
 const BOMB_MAX_Y = 404;
 const BOMB_PLAYER_R = 20;
 const BOMB_ALLOWED_BETS = new Set([0, 100, 300, 500]);
-const BOMB_OBSTACLES = [
-  { x: 185, y: 120, w: 62, h: 48 },
-  { x: 513, y: 120, w: 62, h: 48 },
-  { x: 185, y: 272, w: 62, h: 48 },
-  { x: 513, y: 272, w: 62, h: 48 },
-];
+const BOMB_OBSTACLES = [];
 const BOMB_POWERUP_TYPES = ['speed', 'reflect', 'freeze'];
 
 const bombRooms = new Map();
@@ -13037,7 +13043,7 @@ async function finishBumperMatch() {
 
 // ==================== CỜ CÁ NGỰA PET (LUDO PET MULTIPLAYER) ====================
 const CANGUA_LOBBY_ROOM = 'cangua:lobby';
-const CANGUA_RING_LEN = 56;
+const CANGUA_RING_LEN = 64;
 const CANGUA_COLORS = ['red', 'blue', 'yellow', 'green'];
 const CANGUA_COLOR_LABELS = {
   red: 'Nhà Đỏ',
@@ -13045,13 +13051,13 @@ const CANGUA_COLOR_LABELS = {
   yellow: 'Nhà Vàng',
   green: 'Nhà Xanh Lá',
 };
-// Clockwise start indices on 56-tile outer ring matching cangua-board-pixel.webp:
-// Blue (Top →) = 0, Green (Right ↓) = 14, Yellow (Bottom ←) = 28, Red (Left ↑) = 42
+// Clockwise start indices on 64-tile outer ring matching cangua-board-pixel.webp:
+// Blue (Top →) = 0, Green (Right ↓) = 16, Yellow (Bottom ←) = 32, Red (Left ↑) = 48
 const CANGUA_START_INDEX = {
   blue: 0,
-  green: 14,
-  yellow: 28,
-  red: 42,
+  green: 16,
+  yellow: 32,
+  red: 48,
 };
 
 const canguaTables = new Map();

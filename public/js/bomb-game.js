@@ -304,36 +304,7 @@
     ctx.lineWidth = 4;
     ctx.strokeRect(18, 22, W - 36, H - 44);
 
-    // 4 Trụ vật cản đá cổ có khối 3D + bóng đổ
-    const obstacles = r?.obstacles || [
-      { x: 185, y: 120, w: 62, h: 48 },
-      { x: 513, y: 120, w: 62, h: 48 },
-      { x: 185, y: 272, w: 62, h: 48 },
-      { x: 513, y: 272, w: 62, h: 48 },
-    ];
-    for (const ob of obstacles) {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-      ctx.beginPath();
-      ctx.roundRect(ob.x + 4, ob.y + 8, ob.w, ob.h, 10);
-      ctx.fill();
-
-      const grad = ctx.createLinearGradient(ob.x, ob.y, ob.x, ob.y + ob.h);
-      grad.addColorStop(0, '#475569');
-      grad.addColorStop(1, '#1e293b');
-      ctx.fillStyle = grad;
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(ob.x, ob.y, ob.w, ob.h, 10);
-      ctx.fill();
-      ctx.stroke();
-
-      // Mặt trên trụ
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.22)';
-      ctx.beginPath();
-      ctx.roundRect(ob.x + 5, ob.y + 4, ob.w - 10, ob.h - 16, 6);
-      ctx.fill();
-    }
+    // (Không còn trụ vật cản — sân đấu mở hoàn toàn)
 
     // Power-ups lơ lửng phát sáng
     for (const pu of (r?.powerups || [])) {
@@ -590,6 +561,30 @@
     }
     drawArena(now, dt);
     drawPlayers(now);
+    if (state.room?.phase === 'finished' && state.room?.winner) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.92)';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(W / 2 - 220, H / 2 - 66, 440, 132, 18);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.font = '900 18px "Be Vietnam Pro", sans-serif';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText('🏆 NGƯỜI CHIẾN THẮNG', W / 2, H / 2 - 24);
+      ctx.font = '900 28px "Be Vietnam Pro", sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(String(state.room.winner.name || 'Người chơi'), W / 2, H / 2 + 12);
+      const payout = Number(state.room.lastPayout || 0);
+      ctx.font = '700 15px "Be Vietnam Pro", sans-serif';
+      ctx.fillStyle = '#4ade80';
+      ctx.fillText(payout > 0 ? `+${payout.toLocaleString('vi-VN')} Xu vào ví!` : 'Sống sót cuối cùng!', W / 2, H / 2 + 44);
+      ctx.restore();
+    }
     if (now < state.flashUntil) {
       ctx.fillStyle = `rgba(255, 240, 200, ${((state.flashUntil - now) / 180) * 0.45})`;
       ctx.fillRect(0, 0, W, H);

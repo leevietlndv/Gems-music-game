@@ -50,70 +50,78 @@
     return spriteCache.get(url);
   }
 
-  // Exact 56-tile CLOCKWISE outer ring coordinates (normalized 0..1) calibrated to cangua-board-pixel.webp
+  // Exact 64-tile CLOCKWISE outer ring coordinates (normalized 0..1) measured on cangua-board-pixel.webp
   const Q0 = [
-    [0.553, 0.068], // 0: Blue →
-    [0.602, 0.074], // 1: Wood
-    [0.602, 0.132], // 2: Stone
-    [0.602, 0.192], // 3: Wood
-    [0.602, 0.250], // 4: Stone
-    [0.602, 0.308], // 5: Wood
-    [0.602, 0.362], // 6: Stone
-    [0.644, 0.402], // 7: Wood
-    [0.698, 0.402], // 8: Stone
-    [0.754, 0.402], // 9: Wood
-    [0.810, 0.402], // 10: Stone
-    [0.864, 0.402], // 11: Wood
-    [0.916, 0.402], // 12: Stone
-    [0.932, 0.455], // 13: Stone above Green ↓
+    [0.553, 0.073], // 0: Blue →
+    [0.604, 0.075], // 1: Wood
+    [0.604, 0.121], // 2: Stone
+    [0.606, 0.172], // 3: Wood
+    [0.607, 0.218], // 4: Stone
+    [0.606, 0.266], // 5: Wood
+    [0.606, 0.313], // 6: Stone
+    [0.648, 0.352], // 7: Wood corner
+    [0.691, 0.394], // 8: Stone
+    [0.734, 0.396], // 9: Wood
+    [0.781, 0.396], // 10: Stone
+    [0.830, 0.396], // 11: Wood
+    [0.877, 0.396], // 12: Stone
+    [0.927, 0.398], // 13: Wood corner
+    [0.928, 0.448], // 14: Stone
+    [0.928, 0.499], // 15: Green door Stone
   ];
   const Q1 = [
-    [0.932, 0.553], // 14: Green ↓
-    [0.918, 0.602], // 15: Stone
-    [0.864, 0.602], // 16: Wood
-    [0.810, 0.602], // 17: Stone
-    [0.754, 0.602], // 18: Wood
-    [0.698, 0.602], // 19: Stone
-    [0.644, 0.602], // 20: Wood
-    [0.602, 0.644], // 21: Stone
-    [0.602, 0.698], // 22: Wood
-    [0.602, 0.754], // 23: Stone
-    [0.602, 0.810], // 24: Wood
-    [0.602, 0.864], // 25: Stone
-    [0.602, 0.920], // 26: Wood
-    [0.545, 0.932], // 27: Stone right of Yellow 1
+    [0.927, 0.551], // 16: Green ↓
+    [0.925, 0.602], // 17: Wood corner
+    [0.878, 0.605], // 18: Stone
+    [0.829, 0.605], // 19: Wood
+    [0.781, 0.605], // 20: Stone
+    [0.732, 0.605], // 21: Wood
+    [0.688, 0.607], // 22: Stone
+    [0.649, 0.651], // 23: Wood corner
+    [0.607, 0.691], // 24: Stone
+    [0.606, 0.737], // 25: Wood
+    [0.606, 0.785], // 26: Stone
+    [0.606, 0.832], // 27: Wood
+    [0.606, 0.881], // 28: Stone
+    [0.604, 0.930], // 29: Wood corner
+    [0.553, 0.930], // 30: Stone
+    [0.500, 0.931], // 31: Yellow door Stone
   ];
   const Q2 = [
-    [0.447, 0.932], // 28: Yellow ←
-    [0.398, 0.920], // 29: Wood
-    [0.398, 0.864], // 30: Stone
-    [0.398, 0.810], // 31: Wood
-    [0.398, 0.754], // 32: Stone
-    [0.398, 0.698], // 33: Wood
-    [0.398, 0.644], // 34: Stone
-    [0.356, 0.602], // 35: Wood
-    [0.302, 0.602], // 36: Stone
-    [0.248, 0.602], // 37: Wood
-    [0.194, 0.602], // 38: Stone
-    [0.140, 0.602], // 39: Wood
-    [0.088, 0.592], // 40: Stone
-    [0.070, 0.545], // 41: Stone below Red 1
+    [0.447, 0.930], // 32: Yellow ←
+    [0.396, 0.929], // 33: Wood corner
+    [0.393, 0.880], // 34: Stone
+    [0.393, 0.831], // 35: Wood
+    [0.394, 0.785], // 36: Stone
+    [0.393, 0.739], // 37: Wood
+    [0.393, 0.691], // 38: Stone
+    [0.351, 0.651], // 39: Wood corner
+    [0.312, 0.607], // 40: Stone
+    [0.266, 0.607], // 41: Wood
+    [0.218, 0.606], // 42: Stone
+    [0.168, 0.606], // 43: Wood
+    [0.121, 0.606], // 44: Stone
+    [0.074, 0.601], // 45: Wood corner
+    [0.073, 0.550], // 46: Stone
+    [0.072, 0.499], // 47: Red door Stone
   ];
   const Q3 = [
-    [0.070, 0.434], // 42: Red ↑
-    [0.095, 0.376], // 43: Wood above Red ↑
-    [0.144, 0.402], // 44: Stone
-    [0.200, 0.402], // 45: Wood
-    [0.256, 0.402], // 46: Stone
-    [0.312, 0.402], // 47: Wood
-    [0.358, 0.358], // 48: Wood diagonal (around bush)
-    [0.402, 0.308], // 49: Wood above bush
-    [0.402, 0.250], // 50: Stone
-    [0.402, 0.192], // 51: Wood
-    [0.402, 0.132], // 52: Stone
-    [0.402, 0.072], // 53: Wood
-    [0.452, 0.068], // 54: Stone left of Blue 1
-    [0.500, 0.072], // 55: Cửa chuồng Blue (giữa 54 và Blue →)
+    [0.073, 0.449], // 48: Red ↑
+    [0.073, 0.398], // 49: Wood corner
+    [0.121, 0.396], // 50: Stone
+    [0.172, 0.395], // 51: Wood
+    [0.220, 0.396], // 52: Stone
+    [0.266, 0.396], // 53: Wood
+    [0.312, 0.394], // 54: Stone
+    [0.352, 0.352], // 55: Wood corner
+    [0.393, 0.312], // 56: Stone
+    [0.394, 0.264], // 57: Wood
+    [0.394, 0.216], // 58: Stone
+    [0.394, 0.171], // 59: Wood
+    [0.393, 0.121], // 60: Stone
+    [0.396, 0.075], // 61: Wood corner
+    [0.449, 0.072], // 62: Stone
+    [0.500, 0.073], // 63: Blue door Stone
   ];
   function rotCW([x, y]) {
     return [1 - y, x];
@@ -151,7 +159,7 @@
     yellow: '#eab308',
     green: '#22c55e',
   };
-  const START_INDEX = { blue: 0, green: 14, yellow: 28, red: 42 };
+  const START_INDEX = { blue: 0, green: 16, yellow: 32, red: 48 };
 
   const state = {
     isTabActive: false,
@@ -188,7 +196,7 @@
       return YARD_SLOTS[seat.color][pc.id % 4];
     }
     if (pc.state === 'ring') {
-      const idx = (START_INDEX[seat.color] + pc.steps) % 56;
+      const idx = (START_INDEX[seat.color] + pc.steps) % 64;
       return OUTER_RING[idx];
     }
     return HOME_LANES[seat.color][Math.max(0, Math.min(5, pc.homeSlot))];
@@ -761,11 +769,11 @@
           path.push(OUTER_RING[startOuter]);
         } else if (act.fromSteps >= 0 && act.targetState === 'ring') {
           for (let st = act.fromSteps; st <= act.targetSteps; st++) {
-            path.push(OUTER_RING[(startOuter + st) % 56]);
+            path.push(OUTER_RING[(startOuter + st) % 64]);
           }
         } else if (act.targetState === 'home') {
-          if (act.fromSteps >= 0 && act.fromSteps < 56) {
-            path.push(OUTER_RING[(startOuter + act.fromSteps) % 56]);
+          if (act.fromSteps >= 0 && act.fromSteps < 64) {
+            path.push(OUTER_RING[(startOuter + act.fromSteps) % 64]);
             for (let sl = 0; sl <= act.targetHomeSlot; sl++) {
               path.push(HOME_LANES[act.color][sl]);
             }

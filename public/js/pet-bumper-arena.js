@@ -566,6 +566,32 @@
         }
       }
 
+      // Cảnh báo mép đấu trường khi đứng quá sát rìa
+      const distEdge = Math.hypot(rp.x - 300, rp.y - 300);
+      const arenaR = Number(srv?.arenaRadius || 235);
+      if (distEdge > arenaR - 32 && srv?.phase === 'playing') {
+        const pulse = 0.45 + 0.4 * Math.abs(Math.sin(tSec * 10));
+        ctx.beginPath();
+        ctx.arc(sx, sy, 29, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(239, 68, 68, ${pulse})`;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+
+      // Bụi chân khi chạy nhanh
+      if (!p.dashing && Math.hypot(p.vx || 0, p.vy || 0) > 85 && Math.random() < 0.28) {
+        state.particles.push({
+          x: rp.x + (Math.random() - 0.5) * 12,
+          y: rp.y + 15,
+          vx: -(p.vx || 0) * 0.15 + (Math.random() - 0.5) * 20,
+          vy: -(p.vy || 0) * 0.15 - 8,
+          r: 2.5 + Math.random() * 2,
+          color: 'rgba(226, 232, 240, 0.55)',
+          life: 0.22,
+          maxLife: 0.22,
+        });
+      }
+
       // Shadow
       ctx.beginPath();
       ctx.ellipse(sx, sy + 16, 20, 8, 0, 0, Math.PI * 2);
@@ -612,9 +638,11 @@
         else if (Math.hypot(p.vx || 0, p.vy || 0) > 16) row = 3;
         const frame = Math.floor(tSec * (p.dashing || p.stunned ? 5 : 6)) % 4;
 
+        const sqX = p.dashing ? 1.2 : (p.stunned ? 0.85 : 1);
+        const sqY = p.dashing ? 0.84 : (p.stunned ? 1.15 : 1);
         ctx.save();
         ctx.translate(sx, sy - 6);
-        if ((p.dirX || 1) < 0) ctx.scale(-1, 1);
+        ctx.scale(((p.dirX || 1) < 0 ? -1 : 1) * sqX, sqY);
         ctx.drawImage(img, frame * fw, row * fh, fw, fh, -28, -28, 56, 56);
         ctx.restore();
       }
@@ -676,7 +704,13 @@
       if (!evt) return;
       if (evt.type === 'ringout') {
         const rp = Array.from(state.renderPos.values())[0];
-        if (rp) spawnSplash(rp.x, rp.y, '#bae6fd', 14);
+        if (rp) spawnSplash(rp.x, rp.y, '#bae6fd', 18);
+        state.shakeUntil = performance.now() + 260;
+      } else if (evt.type === 'clash' && Number.isFinite(evt.x) && Number.isFinite(evt.y)) {
+        spawnImpactVfx(evt.x, evt.y, { color: '#fde047', secondary: '#fb923c', icon: '💥' }, true);
+        spawnSplash(evt.x, evt.y, '#fde047', 16);
+      } else if (evt.type === 'icehit' && Number.isFinite(evt.x) && Number.isFinite(evt.y)) {
+        spawnSplash(evt.x, evt.y, '#67e8f9', 14);
       }
     });
   }
