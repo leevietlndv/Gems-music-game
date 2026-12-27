@@ -1088,6 +1088,27 @@ function detectDeviceType(deviceInfo = {}) {
   return 'phone';
 }
 
+async function refreshOnlineUserPet(telegramId) {
+  const tid = String(telegramId || '');
+  const entry = onlineUsers.get(tid);
+  if (!entry) return false;
+  try {
+    const pRes = await pool.query(
+      'SELECT pet_id FROM user_pets WHERE telegram_id = $1 ORDER BY is_equipped DESC, purchased_at DESC LIMIT 1',
+      [tid]
+    );
+    const petId = pRes.rows[0]?.pet_id || null;
+    const pet = petId ? PET_CATALOG_MAP.get(petId) : null;
+    const nextPet = pet ? { id: pet.id, name: pet.name, spriteUrl: pet.spriteUrl, spriteRows: pet.spriteRows || 6 } : null;
+    const changed = JSON.stringify(entry.pet || null) !== JSON.stringify(nextPet);
+    entry.pet = nextPet;
+    return changed;
+  } catch (err) {
+    console.warn('⚠️ Không thể lấy pet online cho', tid, err?.message);
+    return false;
+  }
+}
+
 async function addOnlineUser(socket, authUser, deviceInfo = {}, adminRole = undefined) {
   const telegramId = String(authUser.id);
   const userName =
@@ -1114,16 +1135,7 @@ async function addOnlineUser(socket, authUser, deviceInfo = {}, adminRole = unde
     entry.name = userName;
   }
 
-  try {
-    const wRes = await pool.query('SELECT equipped_pet_id FROM baucua_wallets WHERE telegram_id = $1', [telegramId]);
-    let petId = wRes.rows[0]?.equipped_pet_id || null;
-    if (!petId) {
-      const pRes = await pool.query('SELECT pet_id FROM user_pets WHERE telegram_id = $1 ORDER BY acquired_at DESC LIMIT 1', [telegramId]);
-      petId = pRes.rows[0]?.pet_id || null;
-    }
-    const pet = petId ? PET_CATALOG_MAP.get(petId) : null;
-    entry.pet = pet ? { id: pet.id, name: pet.name, spriteUrl: pet.spriteUrl, spriteRows: pet.spriteRows || 6 } : null;
-  } catch (_) {}
+  await refreshOnlineUserPet(telegramId);
 
   entry.connections.set(socket.id, {
     device: detectDeviceType(deviceInfo)
@@ -8139,6 +8151,9 @@ app.post('/api/pet-shop/buy', async (req, res) => {
     });
 
     const state = await getUserPetShopState(telegramId);
+    refreshOnlineUserPet(telegramId).then((changed) => {
+      if (changed) broadcastOnlineSummary();
+    }).catch(() => {});
     return res.json({
       success: true,
       message: autoEquip
@@ -8190,6 +8205,9 @@ app.post('/api/pet-shop/equip', async (req, res) => {
     await client.query('COMMIT');
 
     const state = await getUserPetShopState(telegramId);
+    refreshOnlineUserPet(telegramId).then((changed) => {
+      if (changed) broadcastOnlineSummary();
+    }).catch(() => {});
     const petName = petId ? (PET_CATALOG_MAP.get(petId)?.name || 'Pet') : '';
     return res.json({
       success: true,
@@ -8266,6 +8284,9 @@ app.post('/api/pet-shop/upgrade', async (req, res) => {
     });
 
     const state = await getUserPetShopState(telegramId);
+    refreshOnlineUserPet(telegramId).then((changed) => {
+      if (changed) broadcastOnlineSummary();
+    }).catch(() => {});
     return res.json({
       success: true,
       message: `✨ Đã nâng cấp ${pet.name} lên Lv.${nextLevel}!`,
@@ -8305,6 +8326,9 @@ app.post('/api/pet-shop/rename', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Bạn chưa sở hữu Pet này!' });
     }
     const state = await getUserPetShopState(telegramId);
+    refreshOnlineUserPet(telegramId).then((changed) => {
+      if (changed) broadcastOnlineSummary();
+    }).catch(() => {});
     io.to('petheaven:world').emit('petheaven:petUpdated', { telegramId, petId, nickname });
     return res.json({
       success: true,
@@ -8365,6 +8389,9 @@ app.post('/api/pet-shop/buy-food', async (req, res) => {
     });
 
     const state = await getUserPetShopState(telegramId);
+    refreshOnlineUserPet(telegramId).then((changed) => {
+      if (changed) broadcastOnlineSummary();
+    }).catch(() => {});
     return res.json({
       success: true,
       message: `${food.emoji} Đã mua ${qty}x ${food.name} (-${formatCoinVi(totalCost)} Xu)!`,
@@ -8430,6 +8457,9 @@ app.post('/api/pet-shop/buy-house', async (req, res) => {
     });
 
     const state = await getUserPetShopState(telegramId);
+    refreshOnlineUserPet(telegramId).then((changed) => {
+      if (changed) broadcastOnlineSummary();
+    }).catch(() => {});
     return res.json({
       success: true,
       message: `${house.emoji} Chúc mừng! Bạn đã mua ${house.name}. Vào Pet Heaven để kéo thả đặt nhà nhé!`,
@@ -14762,6 +14792,17 @@ io.on('connection', (socket) => {
     broadcastNemDepState();
   });
 
+  socket.on('nemdep:removeBot', () => {
+    if (socket.authenticated !== true || !socket.telegramId || nemDepRoom.phase !== 'lobby') return;
+    for (let i = nemDepRoom.players.length - 1; i >= 0; i--) {
+      if (nemDepRoom.players[i]?.isBot) {
+        nemDepRoom.players[i] = null;
+        broadcastNemDepState();
+        return;
+      }
+    }
+  });
+
   socket.on('nemdep:selectPet', (payload = {}) => {
     if (socket.authenticated !== true || !socket.telegramId || nemDepRoom.phase !== 'lobby') return;
     const tid = String(socket.telegramId);
@@ -14775,12 +14816,34 @@ io.on('connection', (socket) => {
     broadcastNemDepState();
   });
 
+  socket.on('nemdep:removeBot', () => {
+    if (socket.authenticated !== true || !socket.telegramId || nemDepRoom.phase !== 'lobby') return;
+    for (let i = nemDepRoom.players.length - 1; i >= 0; i--) {
+      if (nemDepRoom.players[i]?.isBot) {
+        nemDepRoom.players[i] = null;
+        broadcastNemDepState();
+        return;
+      }
+    }
+  });
+
   socket.on('nemdep:setBet', (payload = {}) => {
     if (socket.authenticated !== true || !socket.telegramId || nemDepRoom.phase !== 'lobby') return;
     const bet = Number(payload.bet) || 0;
     if (!NEMDEP_ALLOWED_BETS.has(bet)) return;
     nemDepRoom.entryBet = bet;
     broadcastNemDepState();
+  });
+
+  socket.on('nemdep:removeBot', () => {
+    if (socket.authenticated !== true || !socket.telegramId || nemDepRoom.phase !== 'lobby') return;
+    for (let i = nemDepRoom.players.length - 1; i >= 0; i--) {
+      if (nemDepRoom.players[i]?.isBot) {
+        nemDepRoom.players[i] = null;
+        broadcastNemDepState();
+        return;
+      }
+    }
   });
 
   socket.on('nemdep:addBot', () => {
@@ -14801,6 +14864,17 @@ io.on('connection', (socket) => {
       goldLeft: 1,
     };
     broadcastNemDepState();
+  });
+
+  socket.on('nemdep:removeBot', () => {
+    if (socket.authenticated !== true || !socket.telegramId || nemDepRoom.phase !== 'lobby') return;
+    for (let i = nemDepRoom.players.length - 1; i >= 0; i--) {
+      if (nemDepRoom.players[i]?.isBot) {
+        nemDepRoom.players[i] = null;
+        broadcastNemDepState();
+        return;
+      }
+    }
   });
 
   socket.on('nemdep:leave', () => {
@@ -14828,8 +14902,8 @@ io.on('connection', (socket) => {
     }
     const bet = nemDepRoom.entryBet;
     let pot = 0;
-    if (bet > 0) {
-      const humans = nemDepRoom.players.filter((p) => !p.isBot);
+    const humans = nemDepRoom.players.filter((p) => !p.isBot);
+    if (bet > 0 && humans.length > 0) {
       const debited = [];
       for (const h of humans) {
         await ensureGameWallet(h.id);
@@ -15175,6 +15249,13 @@ io.on('connection', (socket) => {
   socket.on('fruit:getLobby', () => {
     socket.join('fruit:lobby');
     socket.emit('fruit:lobby', { rooms: getFruitLobbyList() });
+    if (socket.telegramId) {
+      const activeRoom = findFruitRoomByUser(socket.telegramId);
+      if (activeRoom) {
+        socket.join(`fruit:room:${activeRoom.id}`);
+        socket.emit('fruit:state', getFruitRoomPublicState(activeRoom));
+      }
+    }
   });
 
   socket.on('fruit:createRoom', (payload = {}) => {

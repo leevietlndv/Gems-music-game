@@ -17,6 +17,7 @@
     playersRow: document.getElementById('nemDepPlayersRow'),
     joinBtn: document.getElementById('nemDepJoinBtn'),
     addBotBtn: document.getElementById('nemDepAddBotBtn'),
+    removeBotBtn: document.getElementById('nemDepRemoveBotBtn'),
     startBtn: document.getElementById('nemDepStartBtn'),
     leaveBtn: document.getElementById('nemDepLeaveBtn'),
     chatModePet: document.getElementById('nemDepChatModePet'),
@@ -127,10 +128,10 @@
 
     if (el.turnBadge) {
       el.turnBadge.textContent = srv.phase === 'playing'
-        ? `🩴 Lượt: ${curPlayer?.name || '...'}`
+        ? `👡 Lượt: ${curPlayer?.name || '...'}`
         : srv.phase === 'finished'
           ? `🏆 ${srv.lastWinner?.name || 'Kết thúc'} thắng!`
-          : '🩴 Sảnh Ném Dép (1v1)';
+          : '👡 Sảnh Ném Dép (1v1)';
     }
     if (el.windBadge) {
       const w = Number(srv.wind || 0);
@@ -153,8 +154,9 @@
     if (el.petSelect) el.petSelect.disabled = !inLobby;
     if (el.joinBtn) el.joinBtn.hidden = !inLobby || Boolean(me) || (srv.players[0] && srv.players[1]);
     if (el.addBotBtn) el.addBotBtn.hidden = !inLobby || (srv.players[0] && srv.players[1]);
+    if (el.removeBotBtn) el.removeBotBtn.hidden = !inLobby || !srv.players.some((p) => p && p.isBot);
     if (el.startBtn) {
-      el.startBtn.hidden = !inLobby || !me;
+      el.startBtn.hidden = !inLobby || !(srv.players[0] && srv.players[1]);
       el.startBtn.disabled = !(srv.players[0] && srv.players[1]);
     }
     if (el.leaveBtn) el.leaveBtn.hidden = !me;
@@ -166,7 +168,7 @@
       el.chargeBtn.disabled = !isMyTurn();
     }
     if (el.skillDouble && me) {
-      el.skillDouble.textContent = `🩴×2 Ném Đôi (${me.doubleLeft})`;
+      el.skillDouble.textContent = `👡×2 Ném Đôi (${me.doubleLeft})`;
       el.skillDouble.disabled = me.doubleLeft <= 0 || !isMyTurn();
       el.skillDouble.classList.toggle('is-active', state.selectedSkill === 'double');
     }
@@ -530,6 +532,10 @@
   el.addBotBtn?.addEventListener('click', () => {
     bindSocket();
     state.boundSocket?.emit('nemdep:addBot');
+  });
+  el.removeBotBtn?.addEventListener('click', () => {
+    bindSocket();
+    state.boundSocket?.emit('nemdep:removeBot');
   });
   el.startBtn?.addEventListener('click', () => state.boundSocket?.emit('nemdep:start'));
   el.leaveBtn?.addEventListener('click', () => state.boundSocket?.emit('nemdep:leave'));

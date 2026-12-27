@@ -720,10 +720,10 @@
   });
   el.petSelect?.addEventListener('change', () => state.boundSocket?.emit('fruit:selectPet', { petId: el.petSelect.value }));
   el.addBotBtn?.addEventListener('click', () => state.boundSocket?.emit('fruit:addBot'));
-  el.removeBotBtn?.addEventListener('click', () => state.boundSocket?.emit('fruit:removeBots'));
+  el.removeBotBtn?.addEventListener('click', () => state.boundSocket?.emit('fruit:removeBot'));
   el.readyBtn?.addEventListener('click', () => state.boundSocket?.emit('fruit:ready'));
   el.startBtn?.addEventListener('click', () => state.boundSocket?.emit('fruit:start'));
-  el.leaveBtn?.addEventListener('click', () => state.boundSocket?.emit('fruit:leave'));
+  el.leaveBtn?.addEventListener('click', () => state.boundSocket?.emit('fruit:leaveRoom'));
   el.chatForm?.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = (el.chatInput?.value || '').trim();
@@ -737,7 +737,7 @@
     state.isTabActive = active;
     if (active) {
       bindSocket();
-      state.boundSocket?.emit('fruit:joinLobby');
+      state.boundSocket?.emit('fruit:getLobby');
       if (!state.rafId) { state.lastTs = performance.now(); state.rafId = requestAnimationFrame(drawFrame); }
     } else if (state.rafId) {
       cancelAnimationFrame(state.rafId);
