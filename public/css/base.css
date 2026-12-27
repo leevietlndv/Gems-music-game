@@ -5382,10 +5382,18 @@ body[data-theme="christmas_victorian"] .bc-game-tab {
   body.layout-mode-music .app-shell-grid {
     grid-template-columns: minmax(0, 1fr) minmax(330px, 370px);
   }
-  body.layout-mode-music .app-panel-player { grid-column: 1; grid-row: 2; }
-  body.layout-mode-music .app-panel-songlist { grid-column: 1; grid-row: 3; }
+  /* Player span 2 hàng (hàng 2 + 3) để chiều cao Player không kéo giãn hàng 2 và không đẩy Vòng quay xuống */
+  body.layout-mode-music .app-panel-player { grid-column: 1; grid-row: 2 / span 2; }
+  body.layout-mode-music .app-panel-songlist { grid-column: 1; grid-row: 4; }
   body.layout-mode-music .app-panel-community { grid-column: 2; grid-row: 2; }
   body.layout-mode-music .app-panel-wheel { grid-column: 2; grid-row: 3; }
+
+  /* Khi chưa có bài hát (#playerCard ẩn), đẩy Danh sách bài hát lên đầu cột Trái để không có khoảng trống */
+  body.layout-mode-music:has(#playerCard[style*="display: none"]) .app-panel-songlist,
+  body.layout-mode-music.is-player-hidden .app-panel-songlist {
+    grid-column: 1;
+    grid-row: 2 / span 2;
+  }
 
   /* Giới hạn kích thước các sân chơi Game ở chế độ Full để không phóng quá khổ */
   body.layout-desktop-wide .flappy-stage,
