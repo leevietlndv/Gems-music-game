@@ -1106,12 +1106,24 @@ async function addOnlineUser(socket, authUser, deviceInfo = {}, adminRole = unde
     entry = {
       telegramId,
       name: userName,
+      pet: null,
       connections: new Map()
     };
     onlineUsers.set(telegramId, entry);
   } else {
     entry.name = userName;
   }
+
+  try {
+    const wRes = await pool.query('SELECT equipped_pet_id FROM baucua_wallets WHERE telegram_id = $1', [telegramId]);
+    let petId = wRes.rows[0]?.equipped_pet_id || null;
+    if (!petId) {
+      const pRes = await pool.query('SELECT pet_id FROM user_pets WHERE telegram_id = $1 ORDER BY acquired_at DESC LIMIT 1', [telegramId]);
+      petId = pRes.rows[0]?.pet_id || null;
+    }
+    const pet = petId ? PET_CATALOG_MAP.get(petId) : null;
+    entry.pet = pet ? { id: pet.id, name: pet.name, spriteUrl: pet.spriteUrl, spriteRows: pet.spriteRows || 6 } : null;
+  } catch (_) {}
 
   entry.connections.set(socket.id, {
     device: detectDeviceType(deviceInfo)
@@ -1242,7 +1254,10 @@ function getOnlineSummary() {
   return {
     users: onlineUsers.size,
     connections,
-    devices
+    devices,
+    roster: Array.from(onlineUsers.values())
+      .map(e => ({ telegramId: e.telegramId, name: e.name, pet: e.pet || null }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'vi'))
   };
 }
 

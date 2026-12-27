@@ -5049,20 +5049,84 @@ body[data-theme="christmas_victorian"] .bc-game-tab.is-active .bc-game-tab-icon 
   width: 100%;
   align-items: center;
   min-width: 0;
+  gap: 14px;
+}
+
+.app-shell-grid .card,
+.app-shell-grid .blacklist-bar,
+.app-shell-grid .blacklist-details {
+  margin-bottom: 0 !important;
 }
 
 .app-panel-submit { order: 1; width: 100%; min-width: 0; }
-.app-panel-online { order: 2; width: 100%; min-width: 0; }
-.app-panel-community { order: 3; width: 100%; min-width: 0; }
-.app-panel-player { order: 4; width: 100%; min-width: 0; }
-.app-panel-wheel { order: 5; width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; }
-.app-panel-songlist { order: 6; width: 100%; min-width: 0; }
+.app-panel-community { order: 2; width: 100%; min-width: 0; }
+.app-panel-player { order: 3; width: 100%; min-width: 0; }
+.app-panel-wheel { order: 4; width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.app-panel-songlist { order: 5; width: 100%; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
 
-.app-panel-mascots {
-  width: 100%;
-  max-width: 480px;
-  padding: 0 16px;
-  margin-bottom: 20px;
+/* Online Pet Strip (gộp vào trên Form gửi bài hát) */
+.online-pet-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.24);
+}
+.online-pet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.online-pet-strip {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 4px 2px 2px;
+  scrollbar-width: thin;
+}
+.online-pet-empty {
+  font-size: 11.5px;
+  opacity: 0.72;
+}
+.online-pet-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 54px;
+  max-width: 68px;
+  flex: 0 0 auto;
+}
+.online-pet-avatar {
+  width: 34px !important;
+  height: 34px !important;
+  flex: 0 0 34px;
+}
+.online-pet-silhouette {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(148, 163, 184, 0.16);
+  color: rgba(148, 163, 184, 0.78);
+  border: 1.5px dashed rgba(148, 163, 184, 0.45);
+}
+.online-pet-name {
+  font-size: 10.5px;
+  font-weight: 700;
+  max-width: 66px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  line-height: 1.2;
 }
 
 /* 3-mode Switcher trên Navbar máy tính */
@@ -5254,46 +5318,67 @@ body[data-theme="christmas_victorian"] .bc-game-tab {
   body.layout-desktop-wide .online-bar,
   body.layout-desktop-wide .online-details,
   body.layout-desktop-wide .card,
-  body.layout-desktop-wide .app-panel-mascots,
+  body.layout-desktop-wide .blacklist-bar,
+  body.layout-desktop-wide .blacklist-details,
   body.layout-desktop-wide #playerCard,
   body.layout-desktop-wide .community-chat-card,
   body.layout-desktop-wide .community-chat-section {
     max-width: 100% !important;
-    width: 100%;
+    width: 100% !important;
+  }
+
+  body.layout-desktop-wide .app-navbar {
+    margin: 0 0 14px !important;
+  }
+  body.layout-desktop-wide .header {
+    margin-bottom: 14px !important;
   }
 
   body.layout-desktop-wide .app-shell-grid {
     display: grid;
-    gap: 18px;
+    gap: 14px;
     align-items: start;
     grid-auto-flow: dense;
   }
 
-  body.layout-desktop-wide .app-panel-online {
+  /* Form gửi bài + Online Pet Strip nằm trên cùng toàn chiều rộng ở cả 2 chế độ Full */
+  body.layout-desktop-wide .app-panel-submit {
     grid-column: 1 / -1;
     grid-row: 1;
     order: initial;
   }
+  body.layout-desktop-wide .app-submit-input-row {
+    flex-direction: row !important;
+    align-items: stretch;
+  }
+  body.layout-desktop-wide .app-submit-input-row input {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  body.layout-desktop-wide .app-submit-input-row .btn-submit {
+    width: auto !important;
+    flex: 0 0 auto;
+    padding: 0 22px;
+    white-space: nowrap;
+  }
 
-  /* Kiểu 1: Ưu tiên Chơi Game (Cột trái 360px Mini Player + Công cụ, Cột phải 1fr Game & Chat) */
+  /* Kiểu 1: Ưu tiên Chơi Game (Trên: Gửi bài + Pet Online | Trái: Mini Player + Vòng quay + Danh sách | Phải: Game & Chat) */
   body.layout-mode-game .app-shell-grid {
     grid-template-columns: minmax(330px, 370px) minmax(0, 1fr);
   }
-  body.layout-mode-game .app-panel-submit { grid-column: 1; grid-row: 2; }
-  body.layout-mode-game .app-panel-player { grid-column: 1; grid-row: 3; }
-  body.layout-mode-game .app-panel-wheel { grid-column: 1; grid-row: 4; }
-  body.layout-mode-game .app-panel-songlist { grid-column: 1; grid-row: 5; }
-  body.layout-mode-game .app-panel-community { grid-column: 2; grid-row: 2 / span 4; }
+  body.layout-mode-game .app-panel-player { grid-column: 1; grid-row: 2; }
+  body.layout-mode-game .app-panel-wheel { grid-column: 1; grid-row: 3; }
+  body.layout-mode-game .app-panel-songlist { grid-column: 1; grid-row: 4; }
+  body.layout-mode-game .app-panel-community { grid-column: 2; grid-row: 2 / span 3; }
 
-  /* Kiểu 2: Ưu tiên Nghe Nhạc (Cột trái 1fr Trình phát MV lớn + Danh sách, Cột phải 390px Chat & Mini Game) */
+  /* Kiểu 2: Ưu tiên Nghe Nhạc (Trên: Gửi bài + Pet Online | Trái: Chat/Game + Vòng quay | Giữa: Trình phát | Phải: Danh sách + Chặn) */
   body.layout-mode-music .app-shell-grid {
-    grid-template-columns: minmax(0, 1fr) minmax(360px, 410px);
+    grid-template-columns: minmax(310px, 360px) minmax(0, 1fr) minmax(290px, 350px);
   }
-  body.layout-mode-music .app-panel-player { grid-column: 1; grid-row: 2; }
-  body.layout-mode-music .app-panel-submit { grid-column: 1; grid-row: 3; }
-  body.layout-mode-music .app-panel-songlist { grid-column: 1; grid-row: 4; }
-  body.layout-mode-music .app-panel-wheel { grid-column: 1; grid-row: 5; }
-  body.layout-mode-music .app-panel-community { grid-column: 2; grid-row: 2 / span 4; }
+  body.layout-mode-music .app-panel-community { grid-column: 1; grid-row: 2; }
+  body.layout-mode-music .app-panel-wheel { grid-column: 1; grid-row: 3; }
+  body.layout-mode-music .app-panel-player { grid-column: 2; grid-row: 2 / span 2; }
+  body.layout-mode-music .app-panel-songlist { grid-column: 3; grid-row: 2 / span 2; }
 
   /* Giới hạn kích thước các sân chơi Game ở chế độ Full để không phóng quá khổ */
   body.layout-desktop-wide .flappy-stage,

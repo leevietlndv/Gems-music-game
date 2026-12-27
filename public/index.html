@@ -319,19 +319,32 @@
 
   <main class="app-shell-grid">
   <div class="app-panel-submit">
-  <div class="card">
-    
-    <!-- 1. Hàng trên cùng: Div chứa 5 Mascot (Đã được đưa lên trên) -->
-    <div id="formMascots" class="form-mascots" aria-label="Mascot GEMS Radio">
-      <span class="form-mascot" data-mascot="bear" role="img" aria-label="Mascot gấu"></span>
-      <span class="form-mascot" data-mascot="pug" role="img" aria-label="Mascot chó"></span>
-      <span class="form-mascot" data-mascot="cat" role="img" aria-label="Mascot mèo"></span>
-      <span class="form-mascot" data-mascot="fox" role="img" aria-label="Mascot cáo"></span>
-      <span class="form-mascot" data-mascot="panda" role="img" aria-label="Mascot gấu trúc"></span>
+  <div class="card app-submit-card">
+    <!-- Hàng User Online + Pet sở hữu (thay thế 5 mascot cũ & thanh online cũ) -->
+    <div id="onlinePetBar" class="online-pet-bar">
+      <div class="online-pet-head">
+        <div class="online-summary">
+          <span>🟢</span>
+          <span>Đang online:</span>
+          <strong id="onlineUserCount">0</strong>
+          <span>user</span>
+        </div>
+        <button id="onlineDetailsToggle" class="online-details-toggle admin-only" type="button"
+          title="Xem chi tiết người đang online" aria-expanded="false" aria-controls="onlineDetails"><span
+            id="onlineToggleIcon" class="online-toggle-icon" aria-hidden="true">▼</span></button>
+      </div>
+      <div id="onlinePetStrip" class="online-pet-strip" aria-label="Người dùng đang online và Pet"></div>
+      <div id="onlineDetails" class="online-details admin-only">
+        <div class="online-detail-title">👥 Chi tiết kết nối</div>
+        <div id="onlineUserList" class="online-user-list"></div>
+        <div id="onlineConnectionDetails" class="online-connections">
+          📱 Connections: <strong>0</strong>
+        </div>
+      </div>
     </div>
 
-    <!-- 2. Hàng dưới cùng: Ô nhập link -->
-    <div class="input-group">
+    <!-- Ô nhập link + nút Gửi -->
+    <div class="input-group app-submit-input-row">
       <input type="text" id="songUrl" placeholder="https://www.youtube.com/watch?v=..." />
       <button id="btnSubmit" class="btn-submit">🚀 Gửi bài hát</button>
     </div>
@@ -566,19 +579,7 @@
     <div class="pointer"></div>
     <canvas id="wheelCanvas" width="500" height="500"></canvas>
   </div>
-
-  <!-- BẮT ĐẦU: Hàng mascot bổ sung (Đã đưa ra ngoài vòng quay và căn lề) -->
-  <div class="app-panel-mascots">
-    <div class="form-mascots" style="margin: 0 5px;">
-      <span class="form-mascot" data-mascot="sloth" role="img" aria-label="Mascot sloth"></span>
-      <span class="form-mascot" data-mascot="raccoon" role="img" aria-label="Mascot raccoon"></span>
-      <span class="form-mascot" data-mascot="penguin" role="img" aria-label="Mascot penguin"></span>
-      <span class="form-mascot" data-mascot="otter" role="img" aria-label="Mascot otter"></span>
-      <span class="form-mascot" data-mascot="redpanda" role="img" aria-label="Mascot redpanda"></span>
-    </div>
   </div>
-  </div>
-  <!-- KẾT THÚC: Hàng mascot bổ sung -->
 
   <div class="app-panel-songlist">
     <div class="card">
@@ -637,29 +638,7 @@
 
   </div>
 
-  <div class="app-panel-online">
-  <div id="onlineBar" class="online-bar">
-    <div class="online-summary">
-      <span>🟢</span>
-      <span>Đang online:</span>
-      <strong id="onlineUserCount">0</strong>
-      <span>user</span>
-    </div>
-
-    <button id="onlineDetailsToggle" class="online-details-toggle admin-only" type="button"
-      title="Xem chi tiết người đang online" aria-expanded="false" aria-controls="onlineDetails"><span
-        id="onlineToggleIcon" class="online-toggle-icon" aria-hidden="true">▼</span></button>
   </div>
-
-  <div id="onlineDetails" class="online-details admin-only">
-    <div class="online-detail-title">👥 Người dùng đang online</div>
-    <div id="onlineUserList" class="online-user-list"></div>
-    <div id="onlineConnectionDetails" class="online-connections">
-      📱 Connections: <strong>0</strong>
-    </div>
-  </div>
-  </div>
-
   <section id="communityChatCard" class="card community-chat-card app-panel-community" aria-label="Community Chat">
     <div class="community-chat-heading">
       <div id="communityChatTitleLabel" class="community-chat-title">💬 Community</div>

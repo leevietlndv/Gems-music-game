@@ -320,6 +320,7 @@
     const playbackCurrentTime = document.getElementById('playbackCurrentTime');
     const playbackDuration = document.getElementById('playbackDuration');
     const onlineUserCount = document.getElementById('onlineUserCount');
+    const onlinePetStrip = document.getElementById('onlinePetStrip');
     const onlineDetailsToggle = document.getElementById('onlineDetailsToggle');
     const onlineToggleIcon = document.getElementById('onlineToggleIcon');
     const onlineDetails = document.getElementById('onlineDetails');
@@ -550,6 +551,21 @@
       const count = Number(summary.users) || 0;
       if (onlineUserCount) {
         onlineUserCount.textContent = String(count);
+      }
+      if (onlinePetStrip) {
+        const roster = Array.isArray(summary.roster) ? summary.roster : [];
+        if (!roster.length) {
+          onlinePetStrip.innerHTML = '<div class="online-pet-empty">Chưa có người dùng online</div>';
+        } else {
+          const silhouetteSvg = '<svg viewBox="0 0 36 36" width="32" height="32" fill="currentColor" aria-hidden="true"><path d="M10.5 11.5c0-2.5 2-4.5 4-4.5 1.4 0 2.2 1 3.5 1s2.1-1 3.5-1c2 0 4 2 4 4.5 0 1.4-.5 2.6-1.2 3.6 1.8 1.4 2.7 3.7 2.7 6.4 0 4.2-3 7.5-9 7.5s-9-3.3-9-7.5c0-2.7.9-5 2.7-6.4-.7-1-1.2-2.2-1.2-3.6z"/></svg>';
+          onlinePetStrip.innerHTML = roster.map((u) => {
+            const uname = escapeHtml(u.name || 'Người dùng');
+            const petHtml = u.pet && u.pet.spriteUrl
+              ? `<span class="online-pet-avatar gems-pet-mini" data-rows="${Number(u.pet.spriteRows) || 6}" data-anim="idle" style="background-image:url('${escapeHtml(u.pet.spriteUrl)}')" title="${escapeHtml(u.pet.name || '')}"></span>`
+              : `<span class="online-pet-silhouette" title="Chưa sở hữu Pet">${silhouetteSvg}</span>`;
+            return `<div class="online-pet-item" title="${uname}">${petHtml}<span class="online-pet-name">${uname}</span></div>`;
+          }).join('');
+        }
       }
     }
 
