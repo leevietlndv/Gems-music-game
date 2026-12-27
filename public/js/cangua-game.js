@@ -313,8 +313,11 @@
       } else if (isDiceRolling && curSeat) {
         el.turnText.textContent = `🎲 ${curSeat.playerName} đang tung xúc xắc...`;
       } else if (curSeat) {
+        const pd = Array.isArray(tbl.pendingDice) && tbl.pendingDice.length ? tbl.pendingDice : null;
         const dv = Array.isArray(tbl.diceValues) && tbl.diceValues.length === 2 ? tbl.diceValues : null;
-        const diceTxt = tbl.diceValue > 0 ? (dv ? ` · Ra ${dv[0]}+${dv[1]}=${tbl.diceValue}` : ` · Ra ${tbl.diceValue}`) : '';
+        const diceTxt = tbl.diceValue > 0
+          ? (pd && pd.length === 1 ? ` · Còn viên ${pd[0]}` : (dv ? ` · Ra ${dv[0]}+${dv[1]}=${tbl.diceValue}` : ` · Ra ${tbl.diceValue}`))
+          : '';
         el.turnText.textContent = isMyTurn
           ? (tbl.canRoll
             ? '⚡ Tới lượt bạn! Hãy đổ xúc xắc'
@@ -736,8 +739,35 @@
         bestPiece = pc.id;
       }
     }
+    let choiceBar = document.getElementById('canguaDiceChoiceBar');
+    if (!choiceBar && el.turnText?.parentElement) {
+      choiceBar = document.createElement('div');
+      choiceBar.id = 'canguaDiceChoiceBar';
+      choiceBar.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:6px;';
+      choiceBar.hidden = true;
+      el.turnText.parentElement.appendChild(choiceBar);
+    }
+    if (choiceBar) {
+      choiceBar.hidden = true;
+      choiceBar.innerHTML = '';
+    }
+
     if (bestPiece !== null) {
-      state.boundSocket?.emit('cangua:move', { pieceIndex: bestPiece });
+      const pieceMoves = (tbl.validMoves || []).filter((m) => m.pieceIndex === bestPiece);
+      if (pieceMoves.length <= 1) {
+        state.boundSocket?.emit('cangua:move', { pieceIndex: bestPiece, moveId: pieceMoves[0]?.moveId });
+      } else if (choiceBar) {
+        choiceBar.hidden = false;
+        choiceBar.innerHTML = pieceMoves.map((m) =>
+          `<button type="button" class="bc-mini-btn" data-cg-move-id="${escapeHtml(m.moveId)}">${escapeHtml(m.label || 'Đi')}</button>`
+        ).join('');
+        choiceBar.querySelectorAll('[data-cg-move-id]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            choiceBar.hidden = true;
+            state.boundSocket?.emit('cangua:move', { pieceIndex: bestPiece, moveId: btn.dataset.cgMoveId });
+          });
+        });
+      }
     }
   }
 
@@ -755,7 +785,7 @@
       state.table = tbl;
       if (tbl && tbl.phase === 'playing' && tbl.diceValue > 0 && tbl.canMove) {
         const dv = Array.isArray(tbl.diceValues) && tbl.diceValues.length === 2 ? tbl.diceValues : [tbl.diceValue, tbl.diceValue];
-        const sig = `${tbl.turnIndex}_${dv.join('+')}_${tbl.consecutiveSixes}_${(tbl.validMoves || []).length}`;
+        const sig = `${tbl.rollSeq || 0}_${tbl.turnIndex}_${dv.join('+')}`;
         if (sig !== prevSig) {
           state.lastDiceSig = sig;
           state.diceAnim = {

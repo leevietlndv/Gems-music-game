@@ -13123,9 +13123,9 @@ function isSeatFinished(seat, mode) {
 function computeValidCanGuaMoves(table, seatIndex, diceInput) {
   const seat = table.seats[seatIndex];
   if (!seat || !seat.playerId) return [];
-  const diceValues = Array.isArray(diceInput) ? diceInput : [Number(diceInput) || 1];
-  const dice = diceValues.reduce((sum, v) => sum + v, 0);
-  const canDeploy = diceValues.some((v) => v === 1 || v === 6) || (diceValues.length >= 2 && diceValues[0] === diceValues[1]);
+  const diceValues = (Array.isArray(diceInput) ? diceInput : [Number(diceInput) || 1]).filter((v) => v >= 1 && v <= 6);
+  if (!diceValues.length) return [];
+
   const moves = [];
   const startOuter = CANGUA_START_INDEX[seat.color];
 
@@ -13141,14 +13141,38 @@ function computeValidCanGuaMoves(table, seatIndex, diceInput) {
     return null;
   };
 
+  // Tạo các tổ hợp xúc xắc có thể dùng: từng viên lẻ hoặc tổng cả 2 viên
+  const dieOptions = [];
+  if (diceValues.length >= 2) {
+    const [d1, d2] = diceValues;
+    dieOptions.push({ steps: d1 + d2, usedDice: [d1, d2], label: `Đi cả ${d1}+${d2}=${d1 + d2} ô` });
+    dieOptions.push({ steps: d1, usedDice: [d1], label: `Dùng viên ${d1}` });
+    if (d2 !== d1) {
+      dieOptions.push({ steps: d2, usedDice: [d2], label: `Dùng viên ${d2}` });
+    }
+  } else {
+    dieOptions.push({ steps: diceValues[0], usedDice: [diceValues[0]], label: `Đi ${diceValues[0]} ô` });
+  }
+
   for (const pc of seat.pieces) {
     if (pc.state === 'yard') {
-      if (canDeploy) {
+      let deployUsed = null;
+      let deployLabel = '';
+      if (diceValues.includes(6)) { deployUsed = [6]; deployLabel = 'Ra quân (dùng 6)'; }
+      else if (diceValues.includes(1)) { deployUsed = [1]; deployLabel = 'Ra quân (dùng 1)'; }
+      else if (diceValues.length >= 2 && diceValues[0] === diceValues[1]) {
+        deployUsed = [diceValues[0], diceValues[1]];
+        deployLabel = `Ra quân (đôi ${diceValues[0]})`;
+      }
+      if (deployUsed) {
         const occ = findAtOuter(startOuter);
         if (!occ || occ.seatIndex !== seatIndex) {
           moves.push({
+            moveId: `${pc.id}_deploy`,
             pieceIndex: pc.id,
             kind: occ ? 'kick' : 'deploy',
+            usedDice: deployUsed,
+            label: deployLabel,
             targetState: 'ring',
             targetSteps: 0,
             targetOuter: startOuter,
@@ -13160,32 +13184,38 @@ function computeValidCanGuaMoves(table, seatIndex, diceInput) {
     }
 
     if (pc.state === 'ring') {
-      const nextSteps = pc.steps + dice;
-      if (nextSteps < CANGUA_RING_LEN) {
-        let blocked = false;
-        for (let st = pc.steps + 1; st < nextSteps; st++) {
-          if (findAtOuter(getOuterTileIndex(seat.color, st))) {
-            blocked = true;
-            break;
+      const seenRingTarget = new Set();
+      const seenHomeTarget = new Set();
+      for (const opt of dieOptions) {
+        const nextSteps = pc.steps + opt.steps;
+        if (nextSteps < CANGUA_RING_LEN) {
+          if (seenRingTarget.has(nextSteps)) continue;
+          let blocked = false;
+          for (let st = pc.steps + 1; st < nextSteps; st++) {
+            if (findAtOuter(getOuterTileIndex(seat.color, st))) {
+              blocked = true;
+              break;
+            }
           }
-        }
-        if (blocked) continue;
-        const targetOuter = getOuterTileIndex(seat.color, nextSteps);
-        const occ = findAtOuter(targetOuter);
-        if (occ && occ.seatIndex === seatIndex) continue;
-        moves.push({
-          pieceIndex: pc.id,
-          kind: occ ? 'kick' : 'walk',
-          targetState: 'ring',
-          targetSteps: nextSteps,
-          targetOuter,
-          victim: occ || null,
-        });
-      } else if (pc.steps === CANGUA_RING_LEN - 1) {
-        // Ở cửa chuồng với 2 xúc xắc: ưu tiên tổng <= 6, nếu > 6 có thể dùng viên lớn/nhỏ để vào ô 1..6
-        const candidates = [...new Set([dice, Math.max(...diceValues), Math.min(...diceValues)].filter((v) => v >= 1 && v <= 6))];
-        for (const v of candidates) {
-          const targetSlot = v - 1;
+          if (blocked) continue;
+          const targetOuter = getOuterTileIndex(seat.color, nextSteps);
+          const occ = findAtOuter(targetOuter);
+          if (occ && occ.seatIndex === seatIndex) continue;
+          seenRingTarget.add(nextSteps);
+          moves.push({
+            moveId: `${pc.id}_ring_${opt.usedDice.join('+')}`,
+            pieceIndex: pc.id,
+            kind: occ ? 'kick' : 'walk',
+            usedDice: opt.usedDice,
+            label: opt.label,
+            targetState: 'ring',
+            targetSteps: nextSteps,
+            targetOuter,
+            victim: occ || null,
+          });
+        } else if (pc.steps === CANGUA_RING_LEN - 1 && opt.steps >= 1 && opt.steps <= 6) {
+          const targetSlot = opt.steps - 1;
+          if (seenHomeTarget.has(targetSlot)) continue;
           let blocked = false;
           for (let sl = 0; sl <= targetSlot; sl++) {
             if (seat.pieces.some((other) => other.state === 'home' && other.homeSlot === sl)) {
@@ -13194,13 +13224,16 @@ function computeValidCanGuaMoves(table, seatIndex, diceInput) {
             }
           }
           if (!blocked) {
+            seenHomeTarget.add(targetSlot);
             moves.push({
+              moveId: `${pc.id}_home_${opt.usedDice.join('+')}`,
               pieceIndex: pc.id,
               kind: 'enter_home',
+              usedDice: opt.usedDice,
+              label: `Vào chuồng ô ${opt.steps}`,
               targetState: 'home',
               targetHomeSlot: targetSlot,
             });
-            break;
           }
         }
       }
@@ -13210,9 +13243,13 @@ function computeValidCanGuaMoves(table, seatIndex, diceInput) {
     if (pc.state === 'home') {
       const nextSlot = pc.homeSlot + 1;
       if (nextSlot <= 5 && !seat.pieces.some((other) => other.state === 'home' && other.homeSlot === nextSlot)) {
+        const minDie = Math.min(...diceValues);
         moves.push({
+          moveId: `${pc.id}_adv_${minDie}`,
           pieceIndex: pc.id,
           kind: 'advance_home',
+          usedDice: [minDie],
+          label: `Tiến ô ${nextSlot + 1} (dùng ${minDie})`,
           targetState: 'home',
           targetHomeSlot: nextSlot,
         });
@@ -13244,8 +13281,10 @@ function buildCanGuaTablePayload(table) {
     phase: table.phase,
     pot: table.pot,
     turnIndex: table.turnIndex,
+    rollSeq: table.rollSeq || 0,
     diceValue: table.diceValue,
     diceValues: table.diceValues || [],
+    pendingDice: table.pendingDice || [],
     canRoll: table.canRoll,
     canMove: table.canMove,
     consecutiveSixes: table.consecutiveSixes,
@@ -13351,7 +13390,10 @@ function performCanGuaRoll(table, seatIndex) {
   const d2 = Math.floor(Math.random() * 6) + 1;
   const dice = d1 + d2;
   const isDouble = d1 === d2;
+  table.rollSeq = (table.rollSeq || 0) + 1;
   table.diceValues = [d1, d2];
+  table.pendingDice = [d1, d2];
+  table.turnBonusGranted = isDouble;
   table.diceValue = dice;
   table.canRoll = false;
   if (isDouble) {
@@ -13447,9 +13489,10 @@ async function finishCanGuaMatch(table, winnerSeatIndex) {
   }, 5500);
 }
 
-function performCanGuaMove(table, seatIndex, pieceIndex) {
+function performCanGuaMove(table, seatIndex, pieceIndex, moveId = null) {
   if (table.phase !== 'playing' || table.turnIndex !== seatIndex || !table.canMove) return;
-  const move = (table.validMoves || []).find((m) => m.pieceIndex === pieceIndex);
+  const move = (moveId ? (table.validMoves || []).find((m) => m.moveId === moveId) : null)
+    || (table.validMoves || []).find((m) => m.pieceIndex === pieceIndex);
   if (!move) return;
 
   const seat = table.seats[seatIndex];
@@ -13510,12 +13553,32 @@ function performCanGuaMove(table, seatIndex, pieceIndex) {
     return;
   }
 
-  const isDouble = Array.isArray(table.diceValues) && table.diceValues.length >= 2 && table.diceValues[0] === table.diceValues[1];
-  const bonusTurn = isDouble || move.kind === 'kick';
-  if (bonusTurn) {
+  if (move.kind === 'kick') table.turnBonusGranted = true;
+  const pending = Array.isArray(table.pendingDice) ? [...table.pendingDice] : [];
+  for (const ud of (move.usedDice || [])) {
+    const idx = pending.indexOf(ud);
+    if (idx !== -1) pending.splice(idx, 1);
+  }
+  table.pendingDice = pending;
+
+  if (pending.length > 0) {
+    const nextMoves = computeValidCanGuaMoves(table, seatIndex, pending);
+    if (nextMoves.length > 0) {
+      table.validMoves = nextMoves;
+      table.canRoll = false;
+      table.canMove = true;
+      scheduleCanGuaTurn(table);
+      broadcastCanGuaTable(table);
+      return;
+    }
+  }
+
+  if (table.turnBonusGranted) {
     table.canRoll = true;
     table.canMove = false;
     table.validMoves = [];
+    table.pendingDice = [];
+    table.turnBonusGranted = false;
     scheduleCanGuaTurn(table);
     broadcastCanGuaTable(table);
   } else {
@@ -15244,7 +15307,7 @@ io.on('connection', (socket) => {
     if (!table || table.phase !== 'playing') return;
     const seat = table.seats.find((s) => s.playerId === auth.telegramId);
     if (!seat) return;
-    performCanGuaMove(table, seat.seatIndex, Number(payload.pieceIndex));
+    performCanGuaMove(table, seat.seatIndex, Number(payload.pieceIndex), payload.moveId ? String(payload.moveId) : null);
   });
 
   socket.on('cangua:chat', (payload = {}) => {
