@@ -162,6 +162,53 @@
       sheet.canvas = off;
       sheet.cellW = w / cols;
       sheet.cellH = h / rows;
+
+      // AUTO-NORMALIZE: Quét khung bao thực tế (tight bounding box) của từng ô (r, c)
+      // để đồng bộ 100% chiều cao & điểm neo chân giữa Idle / Run / Attack / Death!
+      const finalData = octx.getImageData(0, 0, w, h).data;
+      const boxes = [];
+      const heights = [];
+      const pad = sheet.inset || 0;
+      for (let r = 0; r < rows; r++) {
+        const rowArr = [];
+        for (let c = 0; c < cols; c++) {
+          const x0 = Math.floor(c * sheet.cellW) + pad;
+          const y0 = Math.floor(r * sheet.cellH) + pad;
+          const x1 = Math.floor((c + 1) * sheet.cellW) - pad;
+          const y1 = Math.floor((r + 1) * sheet.cellH) - pad;
+          let minX = x1, minY = y1, maxX = x0, maxY = y0;
+          for (let py = y0; py < y1; py++) {
+            const rowOff = py * w;
+            for (let px = x0; px < x1; px++) {
+              if (finalData[(rowOff + px) * 4 + 3] > 24) {
+                if (px < minX) minX = px;
+                if (px > maxX) maxX = px;
+                if (py < minY) minY = py;
+                if (py > maxY) maxY = py;
+              }
+            }
+          }
+          if (maxX > minX && maxY > minY) {
+            const bw = maxX - minX + 1;
+            const bh = maxY - minY + 1;
+            rowArr.push({ sx: minX, sy: minY, sw: bw, sh: bh });
+            heights.push(bh);
+          } else {
+            rowArr.push({ sx: x0, sy: y0, sw: Math.max(1, x1 - x0), sh: Math.max(1, y1 - y0) });
+          }
+        }
+        boxes.push(rowArr);
+      }
+      sheet.boxes = boxes;
+      // Dùng chiều cao trung vị (hoặc frame 0 cho bộ 1x4 Death) làm chuẩn scale đồng nhất
+      if (rows === 1 && boxes[0]?.[0]) {
+        sheet.refH = boxes[0][0].sh;
+      } else if (heights.length > 0) {
+        heights.sort((a, b) => a - b);
+        sheet.refH = heights[Math.floor(heights.length * 0.5)];
+      } else {
+        sheet.refH = sheet.cellH;
+      }
       sheet.ready = true;
     };
     img.src = url;
@@ -227,7 +274,7 @@
     cdMult: 1,
     speed: 275,
     radius: 22,
-    size: 116,
+    size: 86, // Chiều cao thực tế (pixel) của Nhân vật chính — đồng nhất 100% giữa Idle/Run/Attack/Death!
     dir: DIR_TABLE[2],
     animTime: 0,
     isMoving: false,
@@ -259,7 +306,7 @@
     y: hero.y + 18,
     vx: 0,
     vy: 0,
-    size: 58,
+    size: 44, // Đúng bằng 1/2 chiều cao thực tế Nhân vật chính!
     dir: DIR_TABLE[2],
     animTime: 0,
     isMoving: false,
@@ -1267,20 +1314,21 @@
     if (alpha >= 0.99) {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
       ctx.beginPath();
-      ctx.ellipse(x, y + 2, size * 0.24, size * 0.11, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y + 2, size * 0.30, size * 0.13, 0, 0, Math.PI * 2);
       ctx.fill();
     }
     if (!sheet.ready) return;
 
-    const inset = sheet.inset || 0;
-    const sx = frame * sheet.cellW + inset;
-    const sy = dir.row * sheet.cellH + inset;
-    const sw = sheet.cellW - inset * 2;
-    const sh = sheet.cellH - inset * 2;
-    // Giữ nguyên tỉ lệ gốc (aspect ratio) để KHÔNG BAO GIỜ bị kéo dãn (đặc biệt với hero-death 16:9)!
-    const aspect = sw / sh;
-    const dh = size;
-    const dw = size * aspect;
+    const box = sheet.boxes?.[dir.row]?.[frame];
+    const sx = box ? box.sx : frame * sheet.cellW;
+    const sy = box ? box.sy : dir.row * sheet.cellH;
+    const sw = box ? box.sw : sheet.cellW;
+    const sh = box ? box.sh : sheet.cellH;
+
+    // Scale theo refH chuẩn của sheet -> Idle / Run / Attack / Death luôn CÙNG 1 kích thước thực!
+    const scale = size / (sheet.refH || sh);
+    const dw = sw * scale;
+    const dh = sh * scale;
 
     ctx.save();
     ctx.globalAlpha = flash ? 0.55 : alpha;
@@ -1288,7 +1336,8 @@
     if (dir.flip) ctx.scale(-1, 1);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(sheet.canvas, sx, sy, sw, sh, -dw / 2, -dh * 0.84, dw, dh);
+    // Neo chính xác đáy-giữa của khung bao nhân vật xuống mặt đất (x, y)
+    ctx.drawImage(sheet.canvas, sx, sy, sw, sh, -dw / 2, -dh, dw, dh);
     ctx.restore();
   }
 
