@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Sindes — 2.5D Co-op Action Roguelike</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;700;800;900&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <style>
@@ -11,7 +14,7 @@
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
       background: #0f172a; color: #f8fafc;
-      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
       user-select: none; -webkit-user-select: none; touch-action: none;
     }
     #sindesCanvas { display: block; width: 100vw; height: 100vh; touch-action: none; cursor: crosshair; }
@@ -89,11 +92,15 @@
     .sindes-modal-sub { margin: 0 0 14px; font-size: 13px; color: #cbd5e1; }
 
     .sindes-primary-btn {
-      padding: 10px 24px; border-radius: 999px; border: none;
-      background: linear-gradient(135deg, #f59e0b, #ea580c); color: #fff;
-      font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 6px 16px rgba(234,88,12,0.4);
+      padding: 11px 28px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,0.28);
+      background: linear-gradient(135deg, #f59e0b, #ea580c); color: #ffffff;
+      font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+      font-weight: 800; font-size: 14.5px; letter-spacing: 0.2px; cursor: pointer;
+      box-shadow: 0 6px 16px rgba(234,88,12,0.4);
+      transition: transform 0.12s ease, opacity 0.15s ease, filter 0.15s ease;
     }
-    .sindes-primary-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .sindes-primary-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
+    .sindes-primary-btn:disabled { opacity: 0.65; filter: grayscale(0.55); cursor: not-allowed; box-shadow: none; }
 
     .sindes-lobby-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; text-align: left; }
     .sindes-room-row {
@@ -218,7 +225,7 @@
       <p class="sindes-modal-sub">Di chuột để xem biểu cảm · Chọn 1 trong 5 chiến binh với vũ khí riêng</p>
       <div id="sindesHeroRow" class="sindes-hero-row"></div>
       <div style="margin-top:10px;display:flex;justify-content:center;gap:10px;">
-        <button id="sindesStartBtn" type="button" class="sindes-primary-btn" disabled>▶ Bắt đầu</button>
+        <button id="sindesStartBtn" type="button" class="sindes-primary-btn" disabled>Chọn 1 nhân vật để bắt đầu</button>
       </div>
     </div>
   </div>

@@ -76,7 +76,7 @@
       atkName: 'Phi Bài', sk1Name: 'Tứ Quý', ultName: 'Bão Bài',
     },
     {
-      id: 'leon', name: 'Leon', role: 'Tay đấm', wpnCol: 0, wpnRow: 1, vfxRow: 4,
+      id: 'leon', name: 'Leon', role: 'Tay đấm', wpnCol: 4, wpnRow: 0, vfxRow: 4,
       color: '#f59e0b', desc: 'Mạnh mẽ, uy lực · Xung kích & Địa chấn',
       atkName: 'Đấm', sk1Name: 'Xung Kích', ultName: 'Địa Chấn',
     },
@@ -84,7 +84,12 @@
   const HERO_MAP = new Map(HEROES.map((h) => [h.id, h]));
 
   function loadSpriteSheet(url, rows, cols, opts = {}) {
-    const sheet = { ready: false, canvas: null, rows, cols, cellW: 0, cellH: 0, inset: opts.inset || 0 };
+    const sheet = {
+      ready: false, canvas: null, rows, cols, cellW: 0, cellH: 0,
+      inset: opts.inset || 0, boxes: [], refH: 1,
+      anchorBottom: opts.anchorBottom !== false,
+      additive: Boolean(opts.stripBlack),
+    };
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
@@ -96,58 +101,137 @@
       const octx = off.getContext('2d', { willReadFrequently: true });
       octx.drawImage(img, 0, 0);
 
-      if (opts.stripWhite || /\.jpe?g(\?|$)/i.test(url)) {
-        const imgData = octx.getImageData(0, 0, w, h);
-        const d = imgData.data;
+      const imgData = octx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      const cw = w / cols;
+      const ch = h / rows;
+      const ins = sheet.inset;
+
+      if (opts.stripBlack) {
+        // Keying nền đen cho VFX: nền #000000 -> alpha 0, giữ nguyên độ sáng phát quang
+        for (let i = 0; i < d.length; i += 4) {
+          const mx = Math.max(d[i], d[i + 1], d[i + 2]);
+          if (mx <= 14) {
+            d[i + 3] = 0;
+          } else {
+            d[i + 3] = Math.min(255, Math.round((mx - 14) * 1.35));
+          }
+        }
+      } else if (opts.stripWhite || /\.jpe?g(\?|$)/i.test(url)) {
+        // Tách nền từng ô riêng biệt (bỏ sạch viền kẻ xám giữa các ô & nền trắng/kem bên trong)
         const visited = new Uint8Array(w * h);
         const queue = new Int32Array(w * h);
-        let qHead = 0, qTail = 0;
-        const isBg = (i4) => d[i4] > 232 && d[i4 + 1] > 232 && d[i4 + 2] > 232;
-        for (let x = 0; x < w; x++) {
-          for (const y of [0, h - 1]) {
-            const p = y * w + x;
-            if (!visited[p] && isBg(p * 4)) { visited[p] = 1; queue[qTail++] = p; }
-          }
-        }
-        for (let y = 0; y < h; y++) {
-          for (const x of [0, w - 1]) {
-            const p = y * w + x;
-            if (!visited[p] && isBg(p * 4)) { visited[p] = 1; queue[qTail++] = p; }
-          }
-        }
-        while (qHead < qTail) {
-          const cur = queue[qHead++];
-          d[cur * 4 + 3] = 0;
-          const cx = cur % w;
-          const cy = (cur - cx) / w;
-          if (cx > 0 && !visited[cur - 1] && isBg((cur - 1) * 4)) { visited[cur - 1] = 1; queue[qTail++] = cur - 1; }
-          if (cx + 1 < w && !visited[cur + 1] && isBg((cur + 1) * 4)) { visited[cur + 1] = 1; queue[qTail++] = cur + 1; }
-          if (cy > 0 && !visited[cur - w] && isBg((cur - w) * 4)) { visited[cur - w] = 1; queue[qTail++] = cur - w; }
-          if (cy + 1 < h && !visited[cur + w] && isBg((cur + w) * 4)) { visited[cur + w] = 1; queue[qTail++] = cur + w; }
-        }
-        octx.putImageData(imgData, 0, 0);
-      }
+        const isNeutralBg = (i4) => {
+          const r = d[i4], g = d[i4 + 1], b = d[i4 + 2];
+          return r > 212 && g > 212 && b > 208 && (Math.max(r, g, b) - Math.min(r, g, b)) < 28;
+        };
 
+        for (let r = 0; r < rows; r++) {
+          const y0 = Math.floor(r * ch);
+          const y1 = Math.min(h - 1, Math.floor((r + 1) * ch) - 1);
+          for (let c = 0; c < cols; c++) {
+            const x0 = Math.floor(c * cw);
+            const x1 = Math.min(w - 1, Math.floor((c + 1) * cw) - 1);
+            // Xóa sạch dải viền inset quanh mỗi ô để không bao giờ dính vạch kẻ xám
+            const ix0 = Math.min(x1, x0 + ins);
+            const ix1 = Math.max(ix0, x1 - ins);
+            const iy0 = Math.min(y1, y0 + ins);
+            const iy1 = Math.max(iy0, y1 - ins);
+            for (let yy = y0; yy <= y1; yy++) {
+              for (let xx = x0; xx <= x1; xx++) {
+                if (xx < ix0 || xx > ix1 || yy < iy0 || yy > iy1) {
+                  d[(yy * w + xx) * 4 + 3] = 0;
+                  visited[yy * w + xx] = 1;
+                }
+              }
+            }
+
+            // Flood-fill từ toàn bộ chu vi bên trong mỗi ô
+            let qHead = 0, qTail = 0;
+            const push = (px, py) => {
+              const p = py * w + px;
+              if (!visited[p] && isNeutralBg(p * 4)) {
+                visited[p] = 1;
+                queue[qTail++] = p;
+              }
+            };
+            for (let xx = ix0; xx <= ix1; xx++) { push(xx, iy0); push(xx, iy1); }
+            for (let yy = iy0; yy <= iy1; yy++) { push(ix0, yy); push(ix1, yy); }
+
+            while (qHead < qTail) {
+              const cur = queue[qHead++];
+              d[cur * 4 + 3] = 0;
+              const cx = cur % w;
+              const cy = (cur - cx) / w;
+              if (cx > ix0) push(cx - 1, cy);
+              if (cx < ix1) push(cx + 1, cy);
+              if (cy > iy0) push(cx, cy - 1);
+              if (cy < iy1) push(cx, cy + 1);
+            }
+          }
+        }
+      }
+      octx.putImageData(imgData, 0, 0);
+
+      // Tính bounding box thực tế của từng ô để neo nhân vật đồng nhất, chống giật khung hình
+      const boxes = [];
+      const heights = [];
+      for (let r = 0; r < rows; r++) {
+        const y0 = Math.floor(r * ch) + ins;
+        const y1 = Math.min(h - 1, Math.floor((r + 1) * ch) - 1 - ins);
+        for (let c = 0; c < cols; c++) {
+          const x0 = Math.floor(c * cw) + ins;
+          const x1 = Math.min(w - 1, Math.floor((c + 1) * cw) - 1 - ins);
+          let minX = x1, maxX = x0, minY = y1, maxY = y0;
+          let found = false;
+          for (let yy = y0; yy <= y1; yy++) {
+            for (let xx = x0; xx <= x1; xx++) {
+              if (d[(yy * w + xx) * 4 + 3] > 28) {
+                if (xx < minX) minX = xx;
+                if (xx > maxX) maxX = xx;
+                if (yy < minY) minY = yy;
+                if (yy > maxY) maxY = yy;
+                found = true;
+              }
+            }
+          }
+          const box = found
+            ? { sx: minX, sy: minY, sw: Math.max(1, maxX - minX + 1), sh: Math.max(1, maxY - minY + 1) }
+            : { sx: x0, sy: y0, sw: Math.max(1, x1 - x0 + 1), sh: Math.max(1, y1 - y0 + 1) };
+          boxes[r * cols + c] = box;
+          if (found) heights.push(box.sh);
+        }
+      }
+      heights.sort((a, b) => a - b);
+      sheet.boxes = boxes;
+      sheet.refH = heights.length ? heights[Math.floor(heights.length * 0.5)] : ch;
       sheet.canvas = off;
-      sheet.cellW = w / cols;
-      sheet.cellH = h / rows;
+      sheet.cellW = cw;
+      sheet.cellH = ch;
       sheet.ready = true;
     };
     img.src = url;
     return sheet;
   }
 
-  function drawSheetCell(targetCtx, sheet, row, col, dx, dy, dw, dh, flipX = false) {
+  function drawSheetCell(targetCtx, sheet, row, col, dx, dy, targetH, flipX = false, centerInBox = false) {
     if (!sheet?.ready || !sheet.canvas) return;
-    const ins = sheet.inset || 0;
-    const sx = col * sheet.cellW + ins;
-    const sy = row * sheet.cellH + ins;
-    const sw = Math.max(1, sheet.cellW - ins * 2);
-    const sh = Math.max(1, sheet.cellH - ins * 2);
+    const box = sheet.boxes[row * sheet.cols + col];
+    if (!box) return;
+    const scale = centerInBox ? (targetH / Math.max(box.sw, box.sh)) : (targetH / Math.max(1, sheet.refH));
+    const dw = box.sw * scale;
+    const dh = box.sh * scale;
+
     targetCtx.save();
+    if (sheet.additive) targetCtx.globalCompositeOperation = 'lighter';
     targetCtx.translate(dx, dy);
     if (flipX) targetCtx.scale(-1, 1);
-    targetCtx.drawImage(sheet.canvas, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
+    if (centerInBox || !sheet.anchorBottom) {
+      targetCtx.drawImage(sheet.canvas, box.sx, box.sy, box.sw, box.sh, -dw / 2, -dh / 2, dw, dh);
+    } else {
+      // Neo chân ở đáy (dy) để mọi animation idle/run/attack/char khớp khít, không nhảy giật
+      targetCtx.drawImage(sheet.canvas, box.sx, box.sy, box.sw, box.sh, -dw / 2, -dh, dw, dh);
+    }
     targetCtx.restore();
   }
 
@@ -155,29 +239,33 @@
   for (const h of HEROES) {
     const cap = h.name;
     heroSheets[h.id] = {
-      idle: loadSpriteSheet(`/img/sindes/${cap}-idle.jpg?v=20261231a`, 5, 4),
-      run: loadSpriteSheet(`/img/sindes/${cap}-run.jpg?v=20261231a`, 5, 4),
-      attack: loadSpriteSheet(`/img/sindes/${cap}-attack.jpg?v=20261231a`, 5, 4),
-      char: loadSpriteSheet(`/img/sindes/${cap}-char.jpg?v=20261231a`, 5, 4),
+      idle: loadSpriteSheet(`/img/sindes/${cap}-idle.jpg?v=20261231b`, 5, 4, { inset: 6 }),
+      run: loadSpriteSheet(`/img/sindes/${cap}-run.jpg?v=20261231b`, 5, 4, { inset: 6 }),
+      attack: loadSpriteSheet(`/img/sindes/${cap}-attack.jpg?v=20261231b`, 5, 4, { inset: 6 }),
+      char: loadSpriteSheet(`/img/sindes/${cap}-char.jpg?v=20261231b`, 5, 4, { inset: 6 }),
     };
   }
-  const weaponsSheet = loadSpriteSheet('/img/sindes/Weapons.webp?v=20261231a', 2, 4, { stripWhite: true, inset: 22 });
-  const vfxSheet = loadSpriteSheet('/img/sindes/vfx-heroes.png?v=20261231a', 5, 4);
+  const weaponsSheet = loadSpriteSheet('/img/sindes/weapons-sync.jpg?v=20261231b', 1, 5, { stripWhite: true, inset: 4, anchorBottom: false });
+  const vfxSheet = loadSpriteSheet('/img/sindes/vfx-heroes-black.jpg?v=20261231b', 5, 4, { stripBlack: true, inset: 4, anchorBottom: false });
 
   const state = {
     socket: null,
     myId: null,
     room: null,
     selectedHeroId: null,
-    hoverStates: new Map(), // heroId -> { mode: 'idle'|'hover'|'shy', shyUntil: 0 }
-    vfxList: [], // { heroId, type, x, y, dx, dy, bornAt, dur, dmg }
+    hoverStates: new Map(),
+    renderPos: new Map(), // id -> { x, y } nội suy 60fps
+    vfxList: [],
     camX: WORLD_W / 2,
     camY: WORLD_H / 2,
+    mouseClientX: window.innerWidth / 2,
+    mouseClientY: window.innerHeight / 2,
     keys: new Set(),
     joyVec: { x: 0, y: 0 },
     moveTarget: null,
     lastInputAt: 0,
     lastSentVec: { x: 0, y: 0 },
+    lastFrameAt: 0,
   };
 
   function buildHeroSelectCards() {
@@ -187,7 +275,7 @@
         <div class="sindes-hero-name">${h.name}</div>
         <div class="sindes-hero-role">${h.role}</div>
         <canvas class="sindes-hero-preview" width="110" height="118" data-preview-hero="${h.id}"></canvas>
-        <canvas class="sindes-hero-wpn" width="34" height="34" data-wpn-hero="${h.id}"></canvas>
+        <canvas class="sindes-hero-wpn" width="38" height="38" data-wpn-hero="${h.id}"></canvas>
         <div class="sindes-hero-desc">${h.desc}</div>
       </div>
     `).join('');
@@ -195,12 +283,9 @@
     heroRow.querySelectorAll('.sindes-hero-card').forEach((card) => {
       const hid = card.dataset.heroId;
       state.hoverStates.set(hid, { mode: 'idle', shyUntil: 0 });
-      const enter = () => {
-        state.hoverStates.set(hid, { mode: 'hover', shyUntil: 0 });
-      };
+      const enter = () => state.hoverStates.set(hid, { mode: 'hover', shyUntil: 0 });
       const leave = () => {
         if (state.selectedHeroId !== hid) {
-          // Lướt qua không chọn -> dùng dãy 3 animation char (xấu hổ)
           state.hoverStates.set(hid, { mode: 'shy', shyUntil: performance.now() + 1400 });
         } else {
           state.hoverStates.set(hid, { mode: 'idle', shyUntil: 0 });
@@ -215,7 +300,10 @@
         heroRow.querySelectorAll('.sindes-hero-card').forEach((c) => {
           c.classList.toggle('is-selected', c.dataset.heroId === hid);
         });
-        if (startBtn) startBtn.disabled = false;
+        if (startBtn) {
+          startBtn.disabled = false;
+          startBtn.textContent = '▶ Bắt đầu';
+        }
       });
     });
   }
@@ -265,8 +353,6 @@
       const h = HERO_MAP.get(me.heroId);
       weaponBadge.textContent = `${h?.name || ''} · ${h?.role || ''}`;
       atkLabel.textContent = h?.atkName || 'Đánh';
-      sk1Label.textContent = h?.sk1Name || 'Chiêu A';
-      ultLabel.textContent = h?.ultName || 'Ult W';
       const pct = Math.max(0, Math.min(100, ((me.hp || 0) / (me.maxHp || 100)) * 100));
       hpFill.style.width = `${pct}%`;
       hpText.textContent = `${me.hp}/${me.maxHp}`;
@@ -293,13 +379,15 @@
       if (initData) sock.emit('auth', { initData });
       sock.emit('sindes:getLobby');
     });
-    sock.on('sindes:lobby', (data) => {
-      renderLobbyList(data?.rooms || []);
-    });
+    sock.on('sindes:lobby', (data) => renderLobbyList(data?.rooms || []));
     sock.on('sindes:joined', (data) => {
       state.myId = data?.myId || null;
       state.selectedHeroId = null;
-      if (startBtn) startBtn.disabled = true;
+      state.renderPos.clear();
+      if (startBtn) {
+        startBtn.disabled = true;
+        startBtn.textContent = 'Chọn 1 nhân vật để bắt đầu';
+      }
       heroRow?.querySelectorAll('.sindes-hero-card').forEach((c) => c.classList.remove('is-selected'));
     });
     sock.on('sindes:state', (room) => {
@@ -326,7 +414,7 @@
     });
     sock.on('sindes:vfx', (evt) => {
       if (!evt) return;
-      state.vfxList.push({ ...evt, bornAt: performance.now(), dur: evt.type === 'ult' ? 650 : 380 });
+      state.vfxList.push({ ...evt, bornAt: performance.now(), dur: evt.type === 'ult' ? 680 : 380 });
     });
     sock.on('sindes:gameover', (data) => {
       boonModal.hidden = true;
@@ -337,9 +425,7 @@
         : 'Hãy vượt qua thêm quái để nhận thưởng Xu!';
       overModal.hidden = false;
     });
-    sock.on('sindes:error', (err) => {
-      if (err?.message) alert(err.message);
-    });
+    sock.on('sindes:error', (err) => { if (err?.message) alert(err.message); });
   }
   connectSocket();
 
@@ -362,23 +448,41 @@
     state.socket?.emit('sindes:getLobby');
   });
 
-  function triggerAction(type) {
-    if (!state.room || state.room.phase !== 'playing') return;
-    state.socket?.emit('sindes:action', { type });
+  function getAimVector() {
+    const me = state.room?.players?.find((p) => String(p.id) === String(state.myId));
+    if (!me) return {};
+    const rect = canvas.getBoundingClientRect();
+    const wx = state.mouseClientX - rect.left - canvas.clientWidth / 2 + state.camX;
+    const wy = state.mouseClientY - rect.top - canvas.clientHeight / 2 + state.camY;
+    const dx = wx - me.x;
+    const dy = wy - me.y;
+    if (Math.hypot(dx, dy) > 4) return { aimX: dx, aimY: dy };
+    return {};
   }
-  atkBtn?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerAction('atk'); });
-  sk1Btn?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerAction('sk1'); });
-  ultBtn?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerAction('ult'); });
-  shieldBtn?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerAction('shield'); });
-  dashBtn?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerAction('dash'); });
+
+  function triggerAction(type, useMouseAim = true) {
+    if (!state.room || state.room.phase !== 'playing') return;
+    const aim = useMouseAim ? getAimVector() : {};
+    state.socket?.emit('sindes:action', { type, ...aim });
+  }
+  atkBtn?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerAction('atk', false); });
+  sk1Btn?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerAction('sk1', false); });
+  ultBtn?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerAction('ult', false); });
+  shieldBtn?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerAction('shield', false); });
+  dashBtn?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerAction('dash', false); });
+
+  window.addEventListener('mousemove', (e) => {
+    state.mouseClientX = e.clientX;
+    state.mouseClientY = e.clientY;
+  });
 
   window.addEventListener('keydown', (e) => {
     if (!state.room || state.room.phase !== 'playing') return;
-    if (e.code === 'KeyS') { e.preventDefault(); triggerAction('atk'); return; }
-    if (e.code === 'KeyA') { e.preventDefault(); triggerAction('sk1'); return; }
-    if (e.code === 'KeyW') { e.preventDefault(); triggerAction('ult'); return; }
-    if (e.code === 'KeyD') { e.preventDefault(); triggerAction('shield'); return; }
-    if (e.code === 'Space') { e.preventDefault(); triggerAction('dash'); return; }
+    if (e.code === 'KeyS') { e.preventDefault(); triggerAction('atk', true); return; }
+    if (e.code === 'KeyA') { e.preventDefault(); triggerAction('sk1', true); return; }
+    if (e.code === 'KeyW') { e.preventDefault(); triggerAction('ult', true); return; }
+    if (e.code === 'KeyD') { e.preventDefault(); triggerAction('shield', true); return; }
+    if (e.code === 'Space') { e.preventDefault(); triggerAction('dash', true); return; }
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
       state.moveTarget = null;
       state.keys.add(e.code);
@@ -388,16 +492,19 @@
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('pointerdown', (e) => {
+    state.mouseClientX = e.clientX;
+    state.mouseClientY = e.clientY;
     if (!state.room || state.room.phase !== 'playing') return;
     if (e.button === 2) {
       const rect = canvas.getBoundingClientRect();
       const wx = e.clientX - rect.left - canvas.clientWidth / 2 + state.camX;
       const wy = e.clientY - rect.top - canvas.clientHeight / 2 + state.camY;
       state.moveTarget = { x: wx, y: wy };
+    } else if (e.button === 0 && e.pointerType === 'mouse') {
+      triggerAction('atk', true);
     }
   });
 
-  // Joystick
   let joyPid = null;
   function updateJoy(cx, cy) {
     const rect = joyEl.getBoundingClientRect();
@@ -458,7 +565,7 @@
       if (wcv && weaponsSheet.ready) {
         const wctx = wcv.getContext('2d');
         wctx.clearRect(0, 0, wcv.width, wcv.height);
-        drawSheetCell(wctx, weaponsSheet, h.wpnRow, h.wpnCol, 17, 17, 30, 30, false);
+        drawSheetCell(wctx, weaponsSheet, h.wpnRow, h.wpnCol, 19, 19, 32, false, true);
       }
       if (!cv) continue;
       const pctx = cv.getContext('2d');
@@ -471,18 +578,29 @@
       let row = 0;
       if (st.mode === 'hover') {
         sheet = hs.char;
-        // Dãy 1 & 2 (row 0 và 1)
         row = Math.floor(now / 720) % 2;
       } else if (st.mode === 'shy') {
         sheet = hs.char;
-        // Dãy 3 (row 2): xấu hổ
         row = 2;
       }
-      drawSheetCell(pctx, sheet, row, frame, 55, 62, 102, 110, false);
+      drawSheetCell(pctx, sheet, row, frame, 55, 112, 92, false, false);
     }
   }
 
-  function drawArenaAndWorld(now) {
+  function lerpEntity(key, tx, ty, dt) {
+    let rp = state.renderPos.get(key);
+    if (!rp) {
+      rp = { x: tx, y: ty };
+      state.renderPos.set(key, rp);
+    } else {
+      const k = Math.min(1, dt * 18);
+      rp.x += (tx - rp.x) * k;
+      rp.y += (ty - rp.y) * k;
+    }
+    return rp;
+  }
+
+  function drawArenaAndWorld(now, dt) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -497,8 +615,9 @@
     const r = state.room;
     const me = r?.players?.find((p) => String(p.id) === String(state.myId));
     if (me) {
-      state.camX += (me.x - state.camX) * 0.14;
-      state.camY += (me.y - state.camY) * 0.14;
+      const meRp = lerpEntity(`p_${me.id}`, me.x, me.y, dt);
+      state.camX += (meRp.x - state.camX) * 0.16;
+      state.camY += (meRp.y - state.camY) * 0.16;
     }
 
     ctx.fillStyle = '#0b1020';
@@ -507,7 +626,6 @@
     ctx.save();
     ctx.translate(vw / 2 - state.camX, vh / 2 - state.camY);
 
-    // Sân đấu
     const floorGrad = ctx.createRadialGradient(WORLD_W / 2, WORLD_H / 2, 60, WORLD_W / 2, WORLD_H / 2, 900);
     floorGrad.addColorStop(0, '#1e293b');
     floorGrad.addColorStop(1, '#0f172a');
@@ -526,7 +644,6 @@
     ctx.lineWidth = 4;
     ctx.strokeRect(ARENA_PAD, ARENA_PAD, WORLD_W - ARENA_PAD * 2, WORLD_H - ARENA_PAD * 2);
 
-    // 4 Trụ đá
     for (const pil of PILLARS) {
       ctx.fillStyle = 'rgba(0,0,0,0.45)';
       ctx.beginPath(); ctx.ellipse(pil.x, pil.y + 8, pil.r + 6, pil.r * 0.65, 0, 0, Math.PI * 2); ctx.fill();
@@ -538,87 +655,73 @@
 
     if (!r) { ctx.restore(); return; }
 
-    // Quái
     for (const m of r.monsters || []) {
+      const mp = lerpEntity(`m_${m.id}`, m.x, m.y, dt);
       ctx.save();
-      ctx.translate(m.x, m.y);
+      ctx.translate(mp.x, mp.y);
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.beginPath(); ctx.ellipse(0, m.r * 0.85, m.r, m.r * 0.4, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = m.hit ? '#ffffff' : (m.kind === 'boss' ? '#dc2626' : (m.kind === 'ranger' ? '#9333ea' : '#22c55e'));
       ctx.beginPath(); ctx.arc(0, 0, m.r, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.5; ctx.stroke();
-      // HP bar
       const bw = m.r * 2.1;
       ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(-bw / 2, -m.r - 12, bw, 5);
       ctx.fillStyle = '#ef4444'; ctx.fillRect(-bw / 2, -m.r - 12, bw * Math.max(0, m.hp / m.maxHp), 5);
       ctx.restore();
     }
 
-    // Người chơi
-    const frame = Math.floor(now / 140) % 4;
+    const frame = Math.floor(now / 155) % 4;
     for (const p of (r.players || []).slice().sort((a, b) => a.y - b.y)) {
       if (!p.heroId) continue;
+      const rp = lerpEntity(`p_${p.id}`, p.x, p.y, dt);
       const h = HERO_MAP.get(p.heroId) || HEROES[0];
       const hs = heroSheets[h.id];
       const moving = Math.hypot(p.vx || 0, p.vy || 0) > 14;
       let sheet = hs.idle;
       let row = 0;
-      if (!p.alive) {
-        // Dãy 5 animation char: death
-        sheet = hs.char;
-        row = 4;
-      } else if (p.hitStun) {
-        // Dãy 4 animation char: trúng đòn đẩy lùi
-        sheet = hs.char;
-        row = 3;
-      } else if (p.attacking) {
-        sheet = hs.attack;
-      } else if (moving) {
-        sheet = hs.run;
-      }
+      if (!p.alive) { sheet = hs.char; row = 4; }
+      else if (p.hitStun) { sheet = hs.char; row = 3; }
+      else if (p.attacking) { sheet = hs.attack; }
+      else if (moving) { sheet = hs.run; }
 
       ctx.save();
-      ctx.translate(p.x, p.y);
+      ctx.translate(rp.x, rp.y);
       ctx.fillStyle = 'rgba(0,0,0,0.4)';
       ctx.beginPath(); ctx.ellipse(0, 22, 22, 9, 0, 0, Math.PI * 2); ctx.fill();
 
-      drawSheetCell(ctx, sheet, row, p.alive ? frame : 3, 0, -6, 86, 94, p.facing < 0);
+      drawSheetCell(ctx, sheet, row, p.alive ? frame : 3, 0, 22, 78, p.facing < 0, false);
 
-      // Vũ khí riêng cạnh nhân vật
       if (p.alive && weaponsSheet.ready) {
-        drawSheetCell(ctx, weaponsSheet, h.wpnRow, h.wpnCol, p.facing < 0 ? -24 : 24, -4, 34, 34, p.facing < 0);
+        drawSheetCell(ctx, weaponsSheet, h.wpnRow, h.wpnCol, p.facing < 0 ? -24 : 24, -10, 32, p.facing < 0, true);
       }
 
-      // Khiên 3s (nút D)
       if (p.alive && p.shielded) {
         ctx.strokeStyle = h.color;
         ctx.fillStyle = `${h.color}28`;
         ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(0, -4, 42, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, -14, 42, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
 
-      // Tên trên đầu
-      ctx.font = '800 12px system-ui, sans-serif';
+      ctx.font = '800 12px "Be Vietnam Pro", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
-      ctx.strokeText(p.name, 0, -56);
+      ctx.strokeText(p.name, 0, -64);
       ctx.fillStyle = String(p.id) === String(state.myId) ? '#fde047' : '#f8fafc';
-      ctx.fillText(p.name, 0, -56);
+      ctx.fillText(p.name, 0, -64);
       ctx.restore();
     }
 
-    // Đạn bay (dùng VFX sprite từ vfx-heroes.png)
     for (const pr of r.projectiles || []) {
       const h = HERO_MAP.get(pr.heroId) || HEROES[0];
       const vCol = pr.kind === 'ult' ? 2 : (pr.kind === 'sk1' ? 1 : 0);
-      const sz = pr.kind === 'ult' ? 92 : 44;
+      const sz = pr.kind === 'ult' ? 96 : 46;
       const ang = Math.atan2(pr.vy || 0, pr.vx || 1);
       ctx.save();
       ctx.translate(pr.x, pr.y);
       ctx.rotate(ang);
       if (vfxSheet.ready && !pr.fromMonster) {
-        drawSheetCell(ctx, vfxSheet, h.vfxRow, vCol, 0, 0, sz, sz, false);
+        drawSheetCell(ctx, vfxSheet, h.vfxRow, vCol, 0, 0, sz, false, true);
       } else {
         ctx.fillStyle = pr.fromMonster ? '#f43f5e' : h.color;
         ctx.beginPath(); ctx.arc(0, 0, pr.r, 0, Math.PI * 2); ctx.fill();
@@ -626,14 +729,13 @@
       ctx.restore();
     }
 
-    // Hiệu ứng VFX tung đòn / trúng đòn
     for (let i = state.vfxList.length - 1; i >= 0; i--) {
       const v = state.vfxList[i];
       const age = (now - v.bornAt) / v.dur;
       if (age >= 1) { state.vfxList.splice(i, 1); continue; }
       const h = HERO_MAP.get(v.heroId) || HEROES[0];
       const col = v.type === 'hit' ? 3 : (v.type === 'ult' ? 2 : (v.type === 'sk1' ? 1 : 0));
-      const baseSz = v.type === 'ult' ? 190 : (v.type === 'sk1' ? 130 : (v.type === 'hit' ? 68 : 84));
+      const baseSz = v.type === 'ult' ? 195 : (v.type === 'sk1' ? 135 : (v.type === 'hit' ? 72 : 88));
       ctx.save();
       ctx.globalAlpha = 1 - age * 0.85;
       if (v.type === 'shield' || v.type === 'block') {
@@ -641,10 +743,16 @@
         ctx.lineWidth = 4;
         ctx.beginPath(); ctx.arc(v.x, v.y, 38 + age * 26, 0, Math.PI * 2); ctx.stroke();
       } else if (vfxSheet.ready) {
-        drawSheetCell(ctx, vfxSheet, h.vfxRow, col, v.x, v.y, baseSz * (0.85 + age * 0.35), baseSz * (0.85 + age * 0.35), false);
+        const ang = (v.dx !== undefined && v.dy !== undefined && (v.type === 'atk' || v.type === 'sk1'))
+          ? Math.atan2(v.dy, v.dx) : 0;
+        ctx.save();
+        ctx.translate(v.x, v.y);
+        if (ang) ctx.rotate(ang);
+        drawSheetCell(ctx, vfxSheet, h.vfxRow, col, 0, 0, baseSz * (0.85 + age * 0.35), false, true);
+        ctx.restore();
       }
       if (v.type === 'hit' && v.dmg) {
-        ctx.font = '900 15px system-ui, sans-serif';
+        ctx.font = '900 15px "Be Vietnam Pro", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = '#fde047';
         ctx.fillText(`-${v.dmg}`, v.x, v.y - 24 - age * 24);
@@ -656,9 +764,11 @@
   }
 
   function loop(now) {
+    const dt = Math.min(0.05, Math.max(0.001, (now - (state.lastFrameAt || now)) / 1000));
+    state.lastFrameAt = now;
     renderHeroPreviews(now);
     sendMovement(now);
-    drawArenaAndWorld(now);
+    drawArenaAndWorld(now, dt);
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
