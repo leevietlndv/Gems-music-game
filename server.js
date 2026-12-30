@@ -9188,7 +9188,7 @@ function getSindesRoomState(room) {
     players: Array.from(room.players.values()).map((p) => ({
       id: p.id, name: p.name, heroId: p.heroId, alive: p.alive,
       x: Math.round(p.x), y: Math.round(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy),
-      facing: p.facing, hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp, r: p.r,
+      facing: p.facing, aimX: p.aimX, aimY: p.aimY, hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp, r: p.r,
       kills: p.kills,
       shielded: now < p.shieldUntil,
       dashing: now < p.dashUntil,

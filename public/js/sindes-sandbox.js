@@ -83,6 +83,27 @@
   ];
   const HERO_MAP = new Map(HEROES.map((h) => [h.id, h]));
 
+  function applyEdgeFeather(d, w, h) {
+    // Khử răng cưa 1px quanh viền alpha === 0 để viền nhân vật và vũ khí mịn mượt
+    const origAlpha = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) origAlpha[i] = d[i * 4 + 3];
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const idx = y * w + x;
+        if (origAlpha[idx] === 0) continue;
+        const adjZero =
+          origAlpha[idx - 1] === 0 || origAlpha[idx + 1] === 0 ||
+          origAlpha[idx - w] === 0 || origAlpha[idx + w] === 0;
+        if (!adjZero) continue;
+        const i4 = idx * 4;
+        const lum = (d[i4] + d[i4 + 1] + d[i4 + 2]) / 3;
+        if (lum > 145) {
+          d[i4 + 3] = Math.max(0, Math.min(255, Math.round((228 - lum) * 2.8)));
+        }
+      }
+    }
+  }
+
   function loadSpriteSheet(url, rows, cols, opts = {}) {
     const sheet = {
       ready: false, canvas: null, rows, cols, cellW: 0, cellH: 0,
@@ -108,17 +129,60 @@
       const ins = sheet.inset;
 
       if (opts.stripBlack) {
-        // Keying nền đen cho VFX: nền #000000 -> alpha 0, giữ nguyên độ sáng phát quang
         for (let i = 0; i < d.length; i += 4) {
           const mx = Math.max(d[i], d[i + 1], d[i + 2]);
-          if (mx <= 14) {
+          d[i + 3] = mx <= 14 ? 0 : Math.min(255, Math.round((mx - 14) * 1.4));
+        }
+      } else if (opts.islandWeapons) {
+        // Tách nền trắng toàn cục (kể cả lỗ kín bên trong dây cung) rồi tìm 5 cụm vũ khí theo trục X
+        for (let i = 0; i < d.length; i += 4) {
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          if (r > 224 && g > 224 && b > 220 && (Math.max(r, g, b) - Math.min(r, g, b)) < 24) {
             d[i + 3] = 0;
-          } else {
-            d[i + 3] = Math.min(255, Math.round((mx - 14) * 1.35));
           }
         }
+        applyEdgeFeather(d, w, h);
+        octx.putImageData(imgData, 0, 0);
+
+        const colHasInk = new Uint8Array(w);
+        for (let x = 0; x < w; x++) {
+          for (let y = 0; y < h; y++) {
+            if (d[(y * w + x) * 4 + 3] > 28) { colHasInk[x] = 1; break; }
+          }
+        }
+        const islands = [];
+        let inIsland = false, ix0 = 0;
+        for (let x = 0; x < w; x++) {
+          if (colHasInk[x] && !inIsland) { inIsland = true; ix0 = x; }
+          else if (!colHasInk[x] && inIsland) {
+            inIsland = false;
+            if (x - ix0 > 24) islands.push([ix0, x - 1]);
+          }
+        }
+        if (inIsland && w - ix0 > 24) islands.push([ix0, w - 1]);
+
+        const boxes = [];
+        for (let c = 0; c < cols; c++) {
+          const [bx0, bx1] = islands[c] || [Math.floor(c * cw), Math.floor((c + 1) * cw) - 1];
+          let minY = h - 1, maxY = 0;
+          for (let y = 0; y < h; y++) {
+            for (let x = bx0; x <= bx1; x++) {
+              if (d[(y * w + x) * 4 + 3] > 28) {
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+              }
+            }
+          }
+          boxes[c] = { sx: bx0, sy: minY, sw: Math.max(1, bx1 - bx0 + 1), sh: Math.max(1, maxY - minY + 1) };
+        }
+        sheet.boxes = boxes;
+        sheet.refH = h;
+        sheet.canvas = off;
+        sheet.cellW = cw;
+        sheet.cellH = ch;
+        sheet.ready = true;
+        return;
       } else if (opts.stripWhite || /\.jpe?g(\?|$)/i.test(url)) {
-        // Tách nền từng ô riêng biệt (bỏ sạch viền kẻ xám giữa các ô & nền trắng/kem bên trong)
         const visited = new Uint8Array(w * h);
         const queue = new Int32Array(w * h);
         const isNeutralBg = (i4) => {
@@ -132,7 +196,6 @@
           for (let c = 0; c < cols; c++) {
             const x0 = Math.floor(c * cw);
             const x1 = Math.min(w - 1, Math.floor((c + 1) * cw) - 1);
-            // Xóa sạch dải viền inset quanh mỗi ô để không bao giờ dính vạch kẻ xám
             const ix0 = Math.min(x1, x0 + ins);
             const ix1 = Math.max(ix0, x1 - ins);
             const iy0 = Math.min(y1, y0 + ins);
@@ -145,8 +208,6 @@
                 }
               }
             }
-
-            // Flood-fill từ toàn bộ chu vi bên trong mỗi ô
             let qHead = 0, qTail = 0;
             const push = (px, py) => {
               const p = py * w + px;
@@ -157,7 +218,6 @@
             };
             for (let xx = ix0; xx <= ix1; xx++) { push(xx, iy0); push(xx, iy1); }
             for (let yy = iy0; yy <= iy1; yy++) { push(ix0, yy); push(ix1, yy); }
-
             while (qHead < qTail) {
               const cur = queue[qHead++];
               d[cur * 4 + 3] = 0;
@@ -170,10 +230,10 @@
             }
           }
         }
+        applyEdgeFeather(d, w, h);
       }
       octx.putImageData(imgData, 0, 0);
 
-      // Tính bounding box thực tế của từng ô để neo nhân vật đồng nhất, chống giật khung hình
       const boxes = [];
       const heights = [];
       for (let r = 0; r < rows; r++) {
@@ -229,24 +289,42 @@
     if (centerInBox || !sheet.anchorBottom) {
       targetCtx.drawImage(sheet.canvas, box.sx, box.sy, box.sw, box.sh, -dw / 2, -dh / 2, dw, dh);
     } else {
-      // Neo chân ở đáy (dy) để mọi animation idle/run/attack/char khớp khít, không nhảy giật
       targetCtx.drawImage(sheet.canvas, box.sx, box.sy, box.sw, box.sh, -dw / 2, -dh, dw, dh);
     }
     targetCtx.restore();
+  }
+
+  // Ánh xạ 8 hướng (aim/move) sang 5 hàng sprite + lật ngang
+  function dirToRowAndFlip(dx, dy) {
+    const mag = Math.hypot(dx || 0, dy || 0);
+    if (mag < 0.01) return { row: 0, flip: false };
+    const ang = Math.atan2(dy, dx); // -PI..PI, 0=phải, PI/2=xuống
+    const flip = Math.abs(ang) > Math.PI * 0.52;
+    const ax = Math.abs(dx / mag);
+    const uy = dy / mag;
+    let row = 2;
+    if (uy > 0.86) row = 0;       // Xuống
+    else if (uy > 0.34) row = 1;  // Chéo xuống
+    else if (uy < -0.86) row = 4; // Lên
+    else if (uy < -0.34) row = 3; // Chéo lên
+    else row = 2;                 // Ngang
+    return { row, flip: (row === 0 || row === 4) ? false : (ax > 0.15 ? flip : false) };
   }
 
   const heroSheets = {};
   for (const h of HEROES) {
     const cap = h.name;
     heroSheets[h.id] = {
-      idle: loadSpriteSheet(`/img/sindes/${cap}-idle.jpg?v=20261231b`, 5, 4, { inset: 6 }),
-      run: loadSpriteSheet(`/img/sindes/${cap}-run.jpg?v=20261231b`, 5, 4, { inset: 6 }),
-      attack: loadSpriteSheet(`/img/sindes/${cap}-attack.jpg?v=20261231b`, 5, 4, { inset: 6 }),
-      char: loadSpriteSheet(`/img/sindes/${cap}-char.jpg?v=20261231b`, 5, 4, { inset: 6 }),
+      idle: loadSpriteSheet(`/img/sindes/${cap}-idle.jpg?v=20261231c`, 5, 4, { inset: 6 }),
+      run: loadSpriteSheet(`/img/sindes/${cap}-run.jpg?v=20261231c`, 5, 4, { inset: 6 }),
+      attack: loadSpriteSheet(`/img/sindes/${cap}-attack.jpg?v=20261231c`, 5, 4, { inset: 6 }),
+      char: loadSpriteSheet(`/img/sindes/${cap}-char.jpg?v=20261231c`, 5, 4, { inset: 6 }),
     };
   }
-  const weaponsSheet = loadSpriteSheet('/img/sindes/weapons-sync.jpg?v=20261231b', 1, 5, { stripWhite: true, inset: 4, anchorBottom: false });
-  const vfxSheet = loadSpriteSheet('/img/sindes/vfx-heroes-black.jpg?v=20261231b', 5, 4, { stripBlack: true, inset: 4, anchorBottom: false });
+  const weaponsSheet = loadSpriteSheet('/img/sindes/weapons-sync.jpg?v=20261231c', 1, 5, { islandWeapons: true, anchorBottom: false });
+  // Kết hợp vfx-pack.jpg (4-frame slash & impact burst mượt như bản cũ) + vfx-heroes-black.jpg (skill riêng)
+  const vfxPackSheet = loadSpriteSheet('/img/sindes/vfx-pack.jpg?v=20261231c', 2, 4, { stripBlack: true, inset: 2, anchorBottom: false });
+  const vfxHeroSheet = loadSpriteSheet('/img/sindes/vfx-heroes-black.jpg?v=20261231c', 5, 4, { stripBlack: true, inset: 4, anchorBottom: false });
 
   const state = {
     socket: null,
@@ -254,7 +332,7 @@
     room: null,
     selectedHeroId: null,
     hoverStates: new Map(),
-    renderPos: new Map(), // id -> { x, y } nội suy 60fps
+    renderPos: new Map(),
     vfxList: [],
     camX: WORLD_W / 2,
     camY: WORLD_H / 2,
@@ -275,7 +353,7 @@
         <div class="sindes-hero-name">${h.name}</div>
         <div class="sindes-hero-role">${h.role}</div>
         <canvas class="sindes-hero-preview" width="110" height="118" data-preview-hero="${h.id}"></canvas>
-        <canvas class="sindes-hero-wpn" width="38" height="38" data-wpn-hero="${h.id}"></canvas>
+        <canvas class="sindes-hero-wpn" width="40" height="40" data-wpn-hero="${h.id}"></canvas>
         <div class="sindes-hero-desc">${h.desc}</div>
       </div>
     `).join('');
@@ -414,7 +492,7 @@
     });
     sock.on('sindes:vfx', (evt) => {
       if (!evt) return;
-      state.vfxList.push({ ...evt, bornAt: performance.now(), dur: evt.type === 'ult' ? 680 : 380 });
+      state.vfxList.push({ ...evt, bornAt: performance.now(), dur: evt.type === 'ult' ? 620 : 340 });
     });
     sock.on('sindes:gameover', (data) => {
       boonModal.hidden = true;
@@ -451,11 +529,12 @@
   function getAimVector() {
     const me = state.room?.players?.find((p) => String(p.id) === String(state.myId));
     if (!me) return {};
+    const meRp = state.renderPos.get(`p_${me.id}`) || me;
     const rect = canvas.getBoundingClientRect();
     const wx = state.mouseClientX - rect.left - canvas.clientWidth / 2 + state.camX;
     const wy = state.mouseClientY - rect.top - canvas.clientHeight / 2 + state.camY;
-    const dx = wx - me.x;
-    const dy = wy - me.y;
+    const dx = wx - meRp.x;
+    const dy = wy - meRp.y;
     if (Math.hypot(dx, dy) > 4) return { aimX: dx, aimY: dy };
     return {};
   }
@@ -565,7 +644,7 @@
       if (wcv && weaponsSheet.ready) {
         const wctx = wcv.getContext('2d');
         wctx.clearRect(0, 0, wcv.width, wcv.height);
-        drawSheetCell(wctx, weaponsSheet, h.wpnRow, h.wpnCol, 19, 19, 32, false, true);
+        drawSheetCell(wctx, weaponsSheet, h.wpnRow, h.wpnCol, 20, 20, 32, false, true);
       }
       if (!cv) continue;
       const pctx = cv.getContext('2d');
@@ -677,10 +756,17 @@
       const h = HERO_MAP.get(p.heroId) || HEROES[0];
       const hs = heroSheets[h.id];
       const moving = Math.hypot(p.vx || 0, p.vy || 0) > 14;
+      const isMe = String(p.id) === String(state.myId);
+      const aim = isMe ? getAimVector() : {};
+      const dirX = aim.aimX ?? (p.aimX ?? p.facing ?? 1);
+      const dirY = aim.aimY ?? (p.aimY ?? 0);
+      const dir = dirToRowAndFlip(dirX, dirY);
+
       let sheet = hs.idle;
-      let row = 0;
-      if (!p.alive) { sheet = hs.char; row = 4; }
-      else if (p.hitStun) { sheet = hs.char; row = 3; }
+      let row = dir.row;
+      let flip = dir.flip;
+      if (!p.alive) { sheet = hs.char; row = 4; flip = false; }
+      else if (p.hitStun) { sheet = hs.char; row = 3; flip = p.facing < 0; }
       else if (p.attacking) { sheet = hs.attack; }
       else if (moving) { sheet = hs.run; }
 
@@ -689,10 +775,19 @@
       ctx.fillStyle = 'rgba(0,0,0,0.4)';
       ctx.beginPath(); ctx.ellipse(0, 22, 22, 9, 0, 0, Math.PI * 2); ctx.fill();
 
-      drawSheetCell(ctx, sheet, row, p.alive ? frame : 3, 0, 22, 78, p.facing < 0, false);
+      drawSheetCell(ctx, sheet, row, p.alive ? frame : 3, 0, 22, 78, flip, false);
 
+      // Vũ khí gắn vào tay xoay góc theo 8 hướng + vung khi đánh
       if (p.alive && weaponsSheet.ready) {
-        drawSheetCell(ctx, weaponsSheet, h.wpnRow, h.wpnCol, p.facing < 0 ? -24 : 24, -10, 32, p.facing < 0, true);
+        const aimAng = Math.atan2(dirY, dirX);
+        const handX = Math.cos(aimAng) * 18;
+        const handY = -12 + Math.sin(aimAng) * 14;
+        const swingOffset = p.attacking ? Math.sin(now * 0.03) * 0.85 : 0;
+        ctx.save();
+        ctx.translate(handX, handY);
+        ctx.rotate(aimAng + Math.PI * 0.25 + swingOffset);
+        drawSheetCell(ctx, weaponsSheet, h.wpnRow, h.wpnCol, 6, -6, 30, false, true);
+        ctx.restore();
       }
 
       if (p.alive && p.shielded) {
@@ -707,7 +802,7 @@
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
       ctx.strokeText(p.name, 0, -64);
-      ctx.fillStyle = String(p.id) === String(state.myId) ? '#fde047' : '#f8fafc';
+      ctx.fillStyle = isMe ? '#fde047' : '#f8fafc';
       ctx.fillText(p.name, 0, -64);
       ctx.restore();
     }
@@ -720,8 +815,8 @@
       ctx.save();
       ctx.translate(pr.x, pr.y);
       ctx.rotate(ang);
-      if (vfxSheet.ready && !pr.fromMonster) {
-        drawSheetCell(ctx, vfxSheet, h.vfxRow, vCol, 0, 0, sz, false, true);
+      if (vfxHeroSheet.ready && !pr.fromMonster) {
+        drawSheetCell(ctx, vfxHeroSheet, h.vfxRow, vCol, 0, 0, sz, false, true);
       } else {
         ctx.fillStyle = pr.fromMonster ? '#f43f5e' : h.color;
         ctx.beginPath(); ctx.arc(0, 0, pr.r, 0, Math.PI * 2); ctx.fill();
@@ -734,21 +829,32 @@
       const age = (now - v.bornAt) / v.dur;
       if (age >= 1) { state.vfxList.splice(i, 1); continue; }
       const h = HERO_MAP.get(v.heroId) || HEROES[0];
-      const col = v.type === 'hit' ? 3 : (v.type === 'ult' ? 2 : (v.type === 'sk1' ? 1 : 0));
-      const baseSz = v.type === 'ult' ? 195 : (v.type === 'sk1' ? 135 : (v.type === 'hit' ? 72 : 88));
+      const animFrame = Math.min(3, Math.floor(age * 4));
       ctx.save();
-      ctx.globalAlpha = 1 - age * 0.85;
+      ctx.globalAlpha = 1 - age * 0.65;
       if (v.type === 'shield' || v.type === 'block') {
         ctx.strokeStyle = h.color;
         ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.arc(v.x, v.y, 38 + age * 26, 0, Math.PI * 2); ctx.stroke();
-      } else if (vfxSheet.ready) {
-        const ang = (v.dx !== undefined && v.dy !== undefined && (v.type === 'atk' || v.type === 'sk1'))
-          ? Math.atan2(v.dy, v.dx) : 0;
+        ctx.beginPath(); ctx.arc(v.x, v.y, 38 + age * 28, 0, Math.PI * 2); ctx.stroke();
+      } else if (v.type === 'atk' && vfxPackSheet.ready) {
+        // Dùng lại animation chém 4 frame cực mượt của vfx-pack.jpg (hàng 0)
+        const ang = (v.dx !== undefined && v.dy !== undefined) ? Math.atan2(v.dy, v.dx) : 0;
+        ctx.save();
+        ctx.translate(v.x, v.y);
+        ctx.rotate(ang);
+        drawSheetCell(ctx, vfxPackSheet, 0, animFrame, 0, 0, 96, false, true);
+        ctx.restore();
+      } else if (v.type === 'hit' && vfxPackSheet.ready) {
+        // Dùng lại animation nổ trúng đòn 4 frame mượt của vfx-pack.jpg (hàng 1)
+        drawSheetCell(ctx, vfxPackSheet, 1, animFrame, v.x, v.y, 72, false, true);
+      } else if (vfxHeroSheet.ready) {
+        const col = v.type === 'ult' ? 2 : 1;
+        const baseSz = v.type === 'ult' ? 195 : 135;
+        const ang = (v.dx !== undefined && v.dy !== undefined && v.type === 'sk1') ? Math.atan2(v.dy, v.dx) : 0;
         ctx.save();
         ctx.translate(v.x, v.y);
         if (ang) ctx.rotate(ang);
-        drawSheetCell(ctx, vfxSheet, h.vfxRow, col, 0, 0, baseSz * (0.85 + age * 0.35), false, true);
+        drawSheetCell(ctx, vfxHeroSheet, h.vfxRow, col, 0, 0, baseSz * (0.85 + age * 0.3), false, true);
         ctx.restore();
       }
       if (v.type === 'hit' && v.dmg) {
