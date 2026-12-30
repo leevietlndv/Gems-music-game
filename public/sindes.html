@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Sindes — Movement Sandbox (2.5D)</title>
+  <title>Sindes — 2.5D Action Roguelike</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -26,6 +26,7 @@
       width: 100vw;
       height: 100vh;
       touch-action: none;
+      cursor: crosshair;
     }
 
     .sindes-topbar {
@@ -36,7 +37,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      flex-wrap: wrap;
+      gap: 6px;
       pointer-events: none;
       z-index: 20;
     }
@@ -46,59 +48,65 @@
       align-items: center;
       gap: 6px;
       pointer-events: auto;
+      flex-wrap: wrap;
     }
 
     .sindes-pill {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 6px 11px;
+      padding: 5px 10px;
       border-radius: 999px;
-      background: rgba(15, 23, 42, 0.78);
+      background: rgba(15, 23, 42, 0.82);
       border: 1px solid rgba(255, 255, 255, 0.16);
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
       color: #f8fafc;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 700;
       text-decoration: none;
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
     }
 
-    .sindes-back-btn {
-      cursor: pointer;
-      transition: transform 0.12s ease, background 0.15s ease;
+    .sindes-back-btn { cursor: pointer; }
+    .sindes-title { color: #fbbf24; letter-spacing: 0.4px; }
+    .sindes-hp-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
-    .sindes-back-btn:active { transform: scale(0.95); }
-
-    .sindes-title {
-      color: #fbbf24;
-      letter-spacing: 0.4px;
+    .sindes-hp-bar {
+      width: 96px;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.15);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.2);
     }
-
-    .sindes-hud {
-      font-variant-numeric: tabular-nums;
-      font-size: 12px;
-      color: #cbd5e1;
+    .sindes-hp-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ef4444, #22c55e);
+      transition: width 0.12s ease;
     }
-    .sindes-hud strong { color: #38bdf8; }
 
     .sindes-controls {
       position: fixed;
-      left: 16px;
-      right: 16px;
-      bottom: max(18px, env(safe-area-inset-bottom));
+      left: 14px;
+      right: 14px;
+      bottom: max(14px, env(safe-area-inset-bottom));
       display: flex;
       align-items: flex-end;
       justify-content: space-between;
+      gap: 10px;
       pointer-events: none;
       z-index: 20;
     }
 
     .sindes-joystick {
       position: relative;
-      width: 112px;
-      height: 112px;
+      width: 104px;
+      height: 104px;
       border-radius: 50%;
       background: rgba(15, 23, 42, 0.45);
       border: 2px solid rgba(255, 255, 255, 0.22);
@@ -108,11 +116,12 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      flex: 0 0 auto;
     }
 
     .sindes-joystick-knob {
-      width: 46px;
-      height: 46px;
+      width: 42px;
+      height: 42px;
       border-radius: 50%;
       background: radial-gradient(circle at 35% 35%, #fef08a, #f59e0b);
       border: 2px solid #ffffff;
@@ -124,38 +133,128 @@
       pointer-events: none;
       padding: 6px 12px;
       border-radius: 999px;
-      background: rgba(15, 23, 42, 0.65);
-      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       font-size: 11.5px;
       color: #cbd5e1;
       text-align: center;
     }
+    .sindes-hint strong { color: #fde047; }
 
-    .sindes-dash-btn {
+    .sindes-skill-bar {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
       pointer-events: auto;
+      flex: 0 0 auto;
+    }
+
+    .sindes-skill-btn {
+      position: relative;
       touch-action: manipulation;
-      width: 76px;
-      height: 76px;
-      border-radius: 50%;
-      border: 2px solid rgba(255, 255, 255, 0.85);
-      background: linear-gradient(135deg, #f97316, #dc2626);
+      width: 58px;
+      height: 58px;
+      border-radius: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.78);
       color: #ffffff;
       font-weight: 800;
-      font-size: 13px;
+      font-size: 11px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 2px;
+      gap: 1px;
       cursor: pointer;
-      box-shadow: 0 6px 20px rgba(220, 38, 38, 0.45);
-      transition: transform 0.1s ease, opacity 0.15s ease;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+      transition: transform 0.08s ease, opacity 0.12s ease;
     }
-    .sindes-dash-btn:active { transform: scale(0.92); }
-    .sindes-dash-btn.is-cd { opacity: 0.48; }
+    .sindes-skill-btn:active { transform: scale(0.92); }
+    .sindes-skill-btn.is-cd { opacity: 0.45; }
+    .sindes-skill-btn .key-badge {
+      position: absolute;
+      top: -7px;
+      left: -5px;
+      padding: 1px 5px;
+      border-radius: 6px;
+      background: #0f172a;
+      border: 1px solid rgba(255,255,255,0.45);
+      font-size: 10px;
+      color: #fde047;
+    }
+    .btn-atk { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+    .btn-sk1 { background: linear-gradient(135deg, #9333ea, #6b21a8); }
+    .btn-sk2 { background: linear-gradient(135deg, #0d9488, #0f766e); }
+    .btn-dash { background: linear-gradient(135deg, #f97316, #dc2626); border-radius: 50%; width: 64px; height: 64px; }
+    .btn-pick { background: linear-gradient(135deg, #eab308, #ca8a04); color: #0f172a; }
 
-    @media (max-width: 640px) {
+    /* Modal Phúc Lợi (Boon) & Tổng kết */
+    .sindes-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+    }
+    .sindes-modal[hidden] { display: none; }
+    .sindes-modal-card {
+      width: min(520px, 100%);
+      background: linear-gradient(180deg, #1e293b, #0f172a);
+      border: 2px solid rgba(251, 191, 36, 0.5);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      text-align: center;
+    }
+    .sindes-modal-title {
+      margin: 0 0 6px;
+      font-size: 20px;
+      color: #fde047;
+    }
+    .sindes-modal-sub {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+    .sindes-boon-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .sindes-boon-btn {
+      background: rgba(30, 41, 59, 0.9);
+      border: 1.5px solid rgba(148, 163, 184, 0.35);
+      border-radius: 12px;
+      padding: 12px 8px;
+      color: #f8fafc;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .sindes-boon-btn:hover { transform: translateY(-2px); border-color: #fbbf24; }
+    .sindes-primary-btn {
+      margin-top: 12px;
+      padding: 10px 22px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #fff;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    @media (max-width: 720px) {
       .sindes-hint { display: none; }
+      .sindes-boon-grid { grid-template-columns: 1fr; }
+      .sindes-skill-btn { width: 52px; height: 52px; font-size: 10px; }
+      .btn-dash { width: 58px; height: 58px; }
     }
   </style>
 </head>
@@ -165,10 +264,17 @@
   <div class="sindes-topbar">
     <div class="sindes-topbar-group">
       <a class="sindes-pill sindes-back-btn" href="/">← Radio</a>
-      <div class="sindes-pill sindes-title">⚔️ SINDES · Sandbox</div>
+      <div class="sindes-pill sindes-title">⚔️ SINDES</div>
+      <div id="sindesWaveBadge" class="sindes-pill">Wave 1 · 👾 0</div>
+      <div id="sindesWeaponBadge" class="sindes-pill">⚔️ Kiếm Cổ</div>
     </div>
     <div class="sindes-topbar-group">
-      <div id="sindesHud" class="sindes-pill sindes-hud">FPS: <strong>60</strong> · Hướng: <strong>S</strong> · IDLE</div>
+      <div class="sindes-pill sindes-hp-wrap">
+        <span>❤️</span>
+        <div class="sindes-hp-bar"><div id="sindesHpFill" class="sindes-hp-fill"></div></div>
+        <span id="sindesHpText">100/100</span>
+      </div>
+      <div id="sindesHud" class="sindes-pill">FPS: 60</div>
     </div>
   </div>
 
@@ -178,15 +284,57 @@
     </div>
 
     <div class="sindes-hint">
-      <strong>WASD</strong> / Mũi tên di chuyển 8 hướng · <strong>Space</strong> Dash né đòn
+      <strong>Chuột phải</strong>: Di chuyển · <strong>D</strong>: Đánh thường · <strong>W / A</strong>: Chiêu thức · <strong>Space</strong>: Lướt · <strong>E</strong>: Nhặt vũ khí
     </div>
 
-    <button id="sindesDashBtn" type="button" class="sindes-dash-btn" aria-label="Dash né đòn">
-      <span style="font-size:20px;line-height:1;">⚡</span>
-      <span id="sindesDashLabel">DASH</span>
-    </button>
+    <div class="sindes-skill-bar">
+      <button id="sindesPickBtn" type="button" class="sindes-skill-btn btn-pick" hidden>
+        <span class="key-badge">E</span>
+        <span style="font-size:18px;line-height:1;">🤚</span>
+        <span>Nhặt</span>
+      </button>
+      <button id="sindesAtkBtn" type="button" class="sindes-skill-btn btn-atk">
+        <span class="key-badge">D</span>
+        <span style="font-size:18px;line-height:1;">⚔️</span>
+        <span id="sindesAtkLabel">Đánh</span>
+      </button>
+      <button id="sindesSk1Btn" type="button" class="sindes-skill-btn btn-sk1">
+        <span class="key-badge">W</span>
+        <span style="font-size:18px;line-height:1;">🌀</span>
+        <span id="sindesSk1Label">Chiêu W</span>
+      </button>
+      <button id="sindesSk2Btn" type="button" class="sindes-skill-btn btn-sk2">
+        <span class="key-badge">A</span>
+        <span style="font-size:18px;line-height:1;">⚡</span>
+        <span id="sindesSk2Label">Chiêu A</span>
+      </button>
+      <button id="sindesDashBtn" type="button" class="sindes-skill-btn btn-dash">
+        <span class="key-badge">SPC</span>
+        <span style="font-size:18px;line-height:1;">💨</span>
+        <span id="sindesDashLabel">Lướt</span>
+      </button>
+    </div>
   </div>
 
-  <script defer src="/js/sindes-sandbox.js?v=20261230a"></script>
+  <!-- Modal chọn Phúc Lợi (Boon) sau mỗi Wave -->
+  <div id="sindesBoonModal" class="sindes-modal" hidden>
+    <div class="sindes-modal-card">
+      <h2 id="sindesBoonTitle" class="sindes-modal-title">✨ Hoàn thành Wave 1!</h2>
+      <p class="sindes-modal-sub">Chọn 1 Phúc Lợi để cường hóa cho đợt quái tiếp theo:</p>
+      <div id="sindesBoonGrid" class="sindes-boon-grid"></div>
+    </div>
+  </div>
+
+  <!-- Modal Tổng kết & Thưởng Xu -->
+  <div id="sindesOverModal" class="sindes-modal" hidden>
+    <div class="sindes-modal-card">
+      <h2 class="sindes-modal-title">💀 KẾT THÚC LƯỢT CHƠI</h2>
+      <p id="sindesOverStats" class="sindes-modal-sub">Wave đã vượt: 0 · Hạ gục: 0</p>
+      <p id="sindesOverReward" class="sindes-modal-sub" style="color:#4ade80;font-weight:700;"></p>
+      <button id="sindesRestartBtn" type="button" class="sindes-primary-btn">🔄 Chơi lại</button>
+    </div>
+  </div>
+
+  <script defer src="/js/sindes-sandbox.js?v=20261230c"></script>
 </body>
 </html>

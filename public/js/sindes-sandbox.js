@@ -4,10 +4,30 @@
   const canvas = document.getElementById('sindesCanvas');
   const ctx = canvas.getContext('2d');
   const hudEl = document.getElementById('sindesHud');
+  const waveBadge = document.getElementById('sindesWaveBadge');
+  const weaponBadge = document.getElementById('sindesWeaponBadge');
+  const hpFill = document.getElementById('sindesHpFill');
+  const hpText = document.getElementById('sindesHpText');
+
   const joyEl = document.getElementById('sindesJoystick');
   const knobEl = document.getElementById('sindesJoystickKnob');
+  const pickBtn = document.getElementById('sindesPickBtn');
+  const atkBtn = document.getElementById('sindesAtkBtn');
+  const sk1Btn = document.getElementById('sindesSk1Btn');
+  const sk2Btn = document.getElementById('sindesSk2Btn');
   const dashBtn = document.getElementById('sindesDashBtn');
+  const atkLabel = document.getElementById('sindesAtkLabel');
+  const sk1Label = document.getElementById('sindesSk1Label');
+  const sk2Label = document.getElementById('sindesSk2Label');
   const dashLabel = document.getElementById('sindesDashLabel');
+
+  const boonModal = document.getElementById('sindesBoonModal');
+  const boonTitle = document.getElementById('sindesBoonTitle');
+  const boonGrid = document.getElementById('sindesBoonGrid');
+  const overModal = document.getElementById('sindesOverModal');
+  const overStats = document.getElementById('sindesOverStats');
+  const overReward = document.getElementById('sindesOverReward');
+  const restartBtn = document.getElementById('sindesRestartBtn');
 
   if (window.Telegram?.WebApp) {
     try {
@@ -21,7 +41,6 @@
   const WORLD_H = 1100;
   const ARENA_PAD = 90;
 
-  // 4 cột đá cổ để test va chạm & Y-sorting (đi sau bị che, đi trước nổi lên)
   const PILLARS = [
     { x: 520, y: 380, rx: 36, ry: 22, h: 120 },
     { x: 1080, y: 380, rx: 36, ry: 22, h: 120 },
@@ -29,10 +48,53 @@
     { x: 1080, y: 740, rx: 36, ry: 22, h: 120 },
   ];
 
-  // ==================== SPRITE LOADER (AUTO CHROMA-KEY FOR JPG MOCKUPS) ====================
-  // Hỗ trợ cả .webp nền trong suốt (khi bạn vẽ bản chính thức) lẫn .jpg phôi mẫu nền #F4F4F6.
+  // ==================== WEAPONS CATALOG ====================
+  const WEAPONS = {
+    sword: {
+      id: 'sword',
+      name: 'Kiếm Cổ',
+      icon: '⚔️',
+      color: '#38bdf8',
+      atkCd: 0.34,
+      sk1Cd: 4.0,
+      sk2Cd: 5.0,
+      sk1Name: 'Xoáy',
+      sk2Name: 'Kiếm Khí',
+    },
+    bow: {
+      id: 'bow',
+      name: 'Cung Linh',
+      icon: '🏹',
+      color: '#4ade80',
+      atkCd: 0.38,
+      sk1Cd: 4.2,
+      sk2Cd: 5.5,
+      sk1Name: 'Mưa Tên',
+      sk2Name: 'Xuyên Phá',
+    },
+    hammer: {
+      id: 'hammer',
+      name: 'Búa Lôi',
+      icon: '🔨',
+      color: '#facc15',
+      atkCd: 0.62,
+      sk1Cd: 4.8,
+      sk2Cd: 6.0,
+      sk1Name: 'Sấm Sét',
+      sk2Name: 'Chấn Động',
+    },
+  };
+
+  // 3 bệ vũ khí đặt ở phía trên trung tâm để người chơi lại gần nhặt / đổi bất cứ lúc nào
+  const WEAPON_PEDESTALS = [
+    { id: 'sword', x: WORLD_W / 2 - 140, y: WORLD_H / 2 - 165 },
+    { id: 'bow', x: WORLD_W / 2, y: WORLD_H / 2 - 185 },
+    { id: 'hammer', x: WORLD_W / 2 + 140, y: WORLD_H / 2 - 165 },
+  ];
+
+  // ==================== SPRITE LOADER ====================
   function loadSpriteSheet(url, rows, cols) {
-    const sheet = { ready: false, canvas: null, rows, cols, cellW: 0, cellH: 0 };
+    const sheet = { ready: false, canvas: null, rows, cols, cellW: 0, cellH: 0, inset: 0 };
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
@@ -44,7 +106,6 @@
       const octx = off.getContext('2d', { willReadFrequently: true });
       octx.drawImage(img, 0, 0);
 
-      // Nếu là ảnh JPG phôi mẫu (không có kênh alpha), tự động tách nền sáng #F4F4F6 + kẻ lưới
       if (/\.jpe?g(\?|$)/i.test(url)) {
         const imgData = octx.getImageData(0, 0, w, h);
         const d = imgData.data;
@@ -59,7 +120,7 @@
           const b = d[idx4 + 2];
           const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
           const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
-          return mn >= 204 && (mx - mn) <= 24;
+          return mn >= 175 && (mx - mn) <= 26;
         };
 
         const seed = (x, y) => {
@@ -74,7 +135,6 @@
 
         for (let x = 0; x < w; x++) { seed(x, 0); seed(x, h - 1); }
         for (let y = 0; y < h; y++) { seed(0, y); seed(w - 1, y); }
-        // Seed thêm các góc trong của từng ô 5x4 để xóa sạch nền từng ô
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
             const sx = Math.floor((c + 0.06) * (w / cols));
@@ -95,8 +155,8 @@
           if (y - 1 >= 0) seed(x, y - 1);
         }
 
-        // Làm mềm nhẹ viền (1px anti-alias)
         octx.putImageData(imgData, 0, 0);
+        sheet.inset = 5;
       }
 
       sheet.canvas = off;
@@ -108,49 +168,66 @@
     return sheet;
   }
 
-  const heroSheet = loadSpriteSheet('/img/sindes/hero-run.jpg?v=20261230a', 5, 4);
-  const petSheet = loadSpriteSheet('/img/sindes/pet-monkey-run.jpg?v=20261230a', 5, 4);
+  const heroSheet = loadSpriteSheet('/img/sindes/hero-run.jpg?v=20261230b', 5, 4);
+  const petSheet = loadSpriteSheet('/img/sindes/pet-monkey-run.jpg?v=20261230b', 5, 4);
 
   // ==================== 5-ROW -> 8-DIRECTION MAPPER ====================
-  // Row 0: S (Down), Row 1: SE (Down-Right), Row 2: E (Right), Row 3: NE (Up-Right), Row 4: N (Up)
-  // Flip X cho SW, W, NW
   const DIR_TABLE = [
-    { name: 'E',  row: 2, flip: false }, // 0 deg
-    { name: 'SE', row: 1, flip: false }, // 45 deg
-    { name: 'S',  row: 0, flip: false }, // 90 deg
-    { name: 'SW', row: 1, flip: true  }, // 135 deg
-    { name: 'W',  row: 2, flip: true  }, // 180 deg
-    { name: 'NW', row: 3, flip: true  }, // -135 deg
-    { name: 'N',  row: 4, flip: false }, // -90 deg
-    { name: 'NE', row: 3, flip: false }, // -45 deg
+    { name: 'E',  row: 2, flip: false },
+    { name: 'SE', row: 1, flip: false },
+    { name: 'S',  row: 0, flip: false },
+    { name: 'SW', row: 1, flip: true  },
+    { name: 'W',  row: 2, flip: true  },
+    { name: 'NW', row: 3, flip: true  },
+    { name: 'N',  row: 4, flip: false },
+    { name: 'NE', row: 3, flip: false },
   ];
 
   function vectorToDir(vx, vy) {
-    const angle = Math.atan2(vy, vx); // -PI..PI, 0 = East, PI/2 = South
+    const angle = Math.atan2(vy, vx);
     const octant = (Math.round(angle / (Math.PI / 4)) + 8) % 8;
     return DIR_TABLE[octant];
   }
 
-  // ==================== ENTITIES ====================
+  // ==================== GAME STATE ====================
+  let gameState = 'playing'; // 'playing' | 'boon' | 'gameover'
+  let wave = 1;
+  let kills = 0;
+  let hitStop = 0;
+  let shakeTime = 0;
+  let shakeMag = 0;
+  let nearbyPedestal = null;
+
   const hero = {
     x: WORLD_W / 2,
     y: WORLD_H / 2 + 40,
     vx: 0,
     vy: 0,
-    speed: 270,
+    hp: 100,
+    maxHp: 100,
+    dmgMult: 1,
+    cdMult: 1,
+    speed: 275,
     radius: 22,
-    size: 116, // Chiều cao hiển thị Nhân vật chính
-    dir: DIR_TABLE[2], // Mặc định nhìn thẳng S
+    size: 116,
+    dir: DIR_TABLE[2],
     animTime: 0,
     isMoving: false,
-    // Dash kiểu Hades
+    weaponId: 'sword',
+    // MOBA move target (chuột phải)
+    moveTarget: null,
+    // Timers
+    atkCd: 0,
+    sk1Cd: 0,
+    sk2Cd: 0,
     dashTimer: 0,
     dashDuration: 0.19,
     dashSpeed: 760,
     dashCd: 0,
-    dashCooldownMax: 0.8,
+    dashCooldownMax: 0.85,
     dashDirX: 0,
     dashDirY: 1,
+    hurtFlash: 0,
     afterImages: [],
     afterImageTick: 0,
   };
@@ -160,70 +237,102 @@
     y: hero.y + 18,
     vx: 0,
     vy: 0,
-    size: 58, // Đúng bằng 1/2 chiều cao Nhân vật chính!
+    size: 58,
     dir: DIR_TABLE[2],
     animTime: 0,
     isMoving: false,
+    attackCd: 2.0,
   };
 
   const camera = { x: hero.x, y: hero.y };
+  const enemies = [];
+  const projectiles = [];
+  const slashes = [];
+  const shockwaves = [];
+  const popups = [];
+  const clickMarkers = [];
 
-  // ==================== INPUT (WASD + ARROWS + JOYSTICK + DASH) ====================
-  const keysDown = new Set();
-  const MOVE_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+  // ==================== MOUSE & JOYSTICK INPUT (MOBA STYLE) ====================
+  let mouseScreenX = window.innerWidth / 2;
+  let mouseScreenY = window.innerHeight / 2;
+  let rightMouseDown = false;
   let joyX = 0;
   let joyY = 0;
   let joyPointerId = null;
 
-  function triggerDash() {
-    if (hero.dashCd > 0 || hero.dashTimer > 0) return;
-    const inp = getMoveInput();
-    let dx = inp.x;
-    let dy = inp.y;
-    if (Math.hypot(dx, dy) < 0.1) {
-      // Nếu đang đứng yên, Dash theo hướng đang nhìn
-      const map = {
-        E: [1, 0], SE: [0.707, 0.707], S: [0, 1], SW: [-0.707, 0.707],
-        W: [-1, 0], NW: [-0.707, -0.707], N: [0, -1], NE: [0.707, -0.707],
-      };
-      [dx, dy] = map[hero.dir.name] || [0, 1];
-    } else {
-      const len = Math.hypot(dx, dy);
-      dx /= len;
-      dy /= len;
+  let viewW = window.innerWidth;
+  let viewH = window.innerHeight;
+  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function getCamOrigin() {
+    const camX = Math.max(viewW / 2 - 80, Math.min(WORLD_W - viewW / 2 + 80, camera.x));
+    const camY = Math.max(viewH / 2 - 80, Math.min(WORLD_H - viewH / 2 + 80, camera.y));
+    return { ox: viewW / 2 - camX, oy: viewH / 2 - camY };
+  }
+
+  function screenToWorld(sx, sy) {
+    const { ox, oy } = getCamOrigin();
+    return { x: sx - ox, y: sy - oy };
+  }
+
+  function getAimAngle() {
+    // Trên mobile nếu đang dùng joystick -> tự động khóa quái gần nhất trong tầm 420px
+    if (joyPointerId !== null || ('ontouchstart' in window && window.innerWidth <= 820)) {
+      let best = null;
+      let bestD = 420;
+      for (const e of enemies) {
+        const d = Math.hypot(e.x - hero.x, e.y - hero.y);
+        if (d < bestD) { bestD = d; best = e; }
+      }
+      if (best) return Math.atan2(best.y - hero.y, best.x - hero.x);
+      if (Math.hypot(joyX, joyY) > 0.1) return Math.atan2(joyY, joyX);
     }
-    hero.dashDirX = dx;
-    hero.dashDirY = dy;
-    hero.dir = vectorToDir(dx, dy);
-    hero.dashTimer = hero.dashDuration;
-    hero.dashCd = hero.dashCooldownMax;
-    hero.afterImageTick = 0;
+    const mw = screenToWorld(mouseScreenX, mouseScreenY);
+    return Math.atan2(mw.y - hero.y, mw.x - hero.x);
   }
 
-  function getMoveInput() {
-    let x = joyX;
-    let y = joyY;
-    if (keysDown.has('KeyA') || keysDown.has('ArrowLeft')) x -= 1;
-    if (keysDown.has('KeyD') || keysDown.has('ArrowRight')) x += 1;
-    if (keysDown.has('KeyW') || keysDown.has('ArrowUp')) y -= 1;
-    if (keysDown.has('KeyS') || keysDown.has('ArrowDown')) y += 1;
-    const len = Math.hypot(x, y);
-    if (len > 1) { x /= len; y /= len; }
-    return { x, y };
-  }
-
-  window.addEventListener('keydown', (e) => {
-    if (MOVE_CODES.has(e.code)) {
-      if (e.code.startsWith('Arrow')) e.preventDefault();
-      keysDown.add(e.code);
-    } else if (e.code === 'Space') {
-      e.preventDefault();
-      triggerDash();
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  canvas.addEventListener('mousemove', (e) => {
+    mouseScreenX = e.clientX;
+    mouseScreenY = e.clientY;
+    if (rightMouseDown && gameState === 'playing') {
+      const w = screenToWorld(e.clientX, e.clientY);
+      hero.moveTarget = {
+        x: Math.max(ARENA_PAD, Math.min(WORLD_W - ARENA_PAD, w.x)),
+        y: Math.max(ARENA_PAD, Math.min(WORLD_H - ARENA_PAD, w.y)),
+      };
     }
   });
-  window.addEventListener('keyup', (e) => { keysDown.delete(e.code); });
-  window.addEventListener('blur', () => { keysDown.clear(); });
+  canvas.addEventListener('mousedown', (e) => {
+    mouseScreenX = e.clientX;
+    mouseScreenY = e.clientY;
+    if (gameState !== 'playing') return;
+    if (e.button === 2) {
+      e.preventDefault();
+      rightMouseDown = true;
+      const w = screenToWorld(e.clientX, e.clientY);
+      hero.moveTarget = {
+        x: Math.max(ARENA_PAD, Math.min(WORLD_W - ARENA_PAD, w.x)),
+        y: Math.max(ARENA_PAD, Math.min(WORLD_H - ARENA_PAD, w.y)),
+      };
+      clickMarkers.push({ x: hero.moveTarget.x, y: hero.moveTarget.y, life: 0.4, maxLife: 0.4 });
+    }
+  });
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 2) rightMouseDown = false;
+  });
 
+  // Phím MOBA theo yêu cầu: D = Đánh thường, W = Chiêu 1, A = Chiêu 2, Space = Lướt, E = Nhặt vũ khí
+  window.addEventListener('keydown', (e) => {
+    if (gameState !== 'playing') return;
+    if (e.code === 'KeyD') { e.preventDefault(); castBasicAttack(); }
+    else if (e.code === 'KeyW') { e.preventDefault(); castSkill1(); }
+    else if (e.code === 'KeyA') { e.preventDefault(); castSkill2(); }
+    else if (e.code === 'Space') { e.preventDefault(); triggerDash(); }
+    else if (e.code === 'KeyE') { e.preventDefault(); pickupWeapon(); }
+  });
+
+  // Joystick Mobile
   function updateJoy(e) {
     const rect = joyEl.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
@@ -232,22 +341,17 @@
     let dx = e.clientX - cx;
     let dy = e.clientY - cy;
     const dist = Math.hypot(dx, dy);
-    if (dist > maxR) {
-      dx = (dx / dist) * maxR;
-      dy = (dy / dist) * maxR;
-    }
+    if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
     joyX = dx / maxR;
     joyY = dy / maxR;
+    hero.moveTarget = null;
     knobEl.style.transform = `translate(${dx}px, ${dy}px)`;
   }
-
   function resetJoy() {
     joyPointerId = null;
-    joyX = 0;
-    joyY = 0;
+    joyX = 0; joyY = 0;
     knobEl.style.transform = 'translate(0px, 0px)';
   }
-
   joyEl.addEventListener('pointerdown', (e) => {
     joyPointerId = e.pointerId;
     joyEl.setPointerCapture(e.pointerId);
@@ -256,7 +360,307 @@
   joyEl.addEventListener('pointermove', (e) => { if (e.pointerId === joyPointerId) updateJoy(e); });
   joyEl.addEventListener('pointerup', (e) => { if (e.pointerId === joyPointerId) resetJoy(); });
   joyEl.addEventListener('pointercancel', resetJoy);
+
+  atkBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); castBasicAttack(); });
+  sk1Btn.addEventListener('pointerdown', (e) => { e.preventDefault(); castSkill1(); });
+  sk2Btn.addEventListener('pointerdown', (e) => { e.preventDefault(); castSkill2(); });
   dashBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerDash(); });
+  pickBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); pickupWeapon(); });
+
+  // ==================== COMBAT & SKILLS ====================
+  function addShake(time, mag) {
+    shakeTime = Math.max(shakeTime, time);
+    shakeMag = Math.max(shakeMag, mag);
+  }
+
+  function damageEnemy(e, dmg, knockX = 0, knockY = 0, color = '#fde047') {
+    const finalDmg = Math.max(1, Math.round(dmg * hero.dmgMult));
+    e.hp -= finalDmg;
+    e.hitFlash = 0.12;
+    e.vx += knockX;
+    e.vy += knockY;
+    popups.push({ x: e.x + (Math.random() - 0.5) * 18, y: e.y - e.radius - 12, text: `-${finalDmg}`, color, life: 0.65, maxLife: 0.65 });
+    if (e.hp <= 0) {
+      kills++;
+      shockwaves.push({ x: e.x, y: e.y, r: 8, maxR: e.radius * 2.2, color: e.color, life: 0.25, maxLife: 0.25 });
+    }
+  }
+
+  function damageHero(dmg) {
+    if (hero.dashTimer > 0 || gameState !== 'playing') return; // i-frame khi đang Lướt!
+    hero.hp = Math.max(0, hero.hp - dmg);
+    hero.hurtFlash = 0.2;
+    addShake(0.14, 7);
+    popups.push({ x: hero.x, y: hero.y - 78, text: `-${dmg}`, color: '#f87171', life: 0.75, maxLife: 0.75 });
+    if (hero.hp <= 0) endGame();
+  }
+
+  function pickupWeapon() {
+    if (!nearbyPedestal || gameState !== 'playing') return;
+    hero.weaponId = nearbyPedestal.id;
+    const w = WEAPONS[hero.weaponId];
+    weaponBadge.textContent = `${w.icon} ${w.name}`;
+    sk1Label.textContent = w.sk1Name;
+    sk2Label.textContent = w.sk2Name;
+    shockwaves.push({ x: hero.x, y: hero.y - 20, r: 12, maxR: 85, color: w.color, life: 0.35, maxLife: 0.35 });
+    popups.push({ x: hero.x, y: hero.y - 90, text: `${w.icon} ${w.name}!`, color: w.color, life: 1.0, maxLife: 1.0 });
+  }
+
+  function triggerDash() {
+    if (hero.dashCd > 0 || hero.dashTimer > 0 || gameState !== 'playing') return;
+    const ang = getAimAngle();
+    hero.dashDirX = Math.cos(ang);
+    hero.dashDirY = Math.sin(ang);
+    hero.dir = vectorToDir(hero.dashDirX, hero.dashDirY);
+    hero.dashTimer = hero.dashDuration;
+    hero.dashCd = hero.dashCooldownMax * hero.cdMult;
+    hero.afterImageTick = 0;
+    hero.moveTarget = null;
+  }
+
+  // Phím D: Đòn đánh thường
+  function castBasicAttack() {
+    if (hero.atkCd > 0 || gameState !== 'playing') return;
+    const w = WEAPONS[hero.weaponId];
+    const ang = getAimAngle();
+    const dx = Math.cos(ang);
+    const dy = Math.sin(ang);
+    hero.dir = vectorToDir(dx, dy);
+    hero.atkCd = w.atkCd * hero.cdMult;
+
+    if (hero.weaponId === 'sword') {
+      slashes.push({ x: hero.x, y: hero.y - 26, angle: ang, radius: 108, arc: 1.9, color: '#38bdf8', life: 0.16, maxLife: 0.16 });
+      for (const e of enemies) {
+        const d = Math.hypot(e.x - hero.x, e.y - hero.y);
+        if (d <= 116 + e.radius) {
+          const ea = Math.atan2(e.y - hero.y, e.x - hero.x);
+          const diff = Math.abs(Math.atan2(Math.sin(ea - ang), Math.cos(ea - ang)));
+          if (diff <= 1.05) {
+            damageEnemy(e, 24, Math.cos(ea) * 180, Math.sin(ea) * 180);
+            hitStop = 0.025;
+          }
+        }
+      }
+    } else if (hero.weaponId === 'bow') {
+      projectiles.push({
+        from: 'hero', x: hero.x + dx * 26, y: hero.y - 26 + dy * 26,
+        vx: dx * 680, vy: dy * 680, r: 8, dmg: 20, color: '#4ade80', life: 1.2, pierce: false,
+      });
+    } else if (hero.weaponId === 'hammer') {
+      const hx = hero.x + dx * 65;
+      const hy = hero.y + dy * 65;
+      shockwaves.push({ x: hx, y: hy, r: 14, maxR: 110, color: '#facc15', life: 0.28, maxLife: 0.28 });
+      addShake(0.12, 6);
+      for (const e of enemies) {
+        const d = Math.hypot(e.x - hx, e.y - hy);
+        if (d <= 110 + e.radius) {
+          const ea = Math.atan2(e.y - hero.y, e.x - hero.x);
+          damageEnemy(e, 38, Math.cos(ea) * 260, Math.sin(ea) * 260, '#facc15');
+          hitStop = 0.035;
+        }
+      }
+    }
+  }
+
+  // Phím W: Chiêu thức 1
+  function castSkill1() {
+    if (hero.sk1Cd > 0 || gameState !== 'playing') return;
+    const w = WEAPONS[hero.weaponId];
+    const ang = getAimAngle();
+    hero.dir = vectorToDir(Math.cos(ang), Math.sin(ang));
+    hero.sk1Cd = w.sk1Cd * hero.cdMult;
+
+    if (hero.weaponId === 'sword') {
+      // Xoáy Kiếm 360°
+      slashes.push({ x: hero.x, y: hero.y - 24, angle: 0, radius: 138, arc: Math.PI * 2, color: '#a855f7', life: 0.25, maxLife: 0.25 });
+      addShake(0.12, 5);
+      for (const e of enemies) {
+        const d = Math.hypot(e.x - hero.x, e.y - hero.y);
+        if (d <= 145 + e.radius) {
+          const ea = Math.atan2(e.y - hero.y, e.x - hero.x);
+          damageEnemy(e, 45, Math.cos(ea) * 300, Math.sin(ea) * 300, '#c084fc');
+        }
+      }
+    } else if (hero.weaponId === 'bow') {
+      // Mưa 5 Mũi Tên hình quạt
+      for (let i = -2; i <= 2; i++) {
+        const a = ang + i * 0.16;
+        projectiles.push({
+          from: 'hero', x: hero.x + Math.cos(a) * 24, y: hero.y - 24 + Math.sin(a) * 24,
+          vx: Math.cos(a) * 650, vy: Math.sin(a) * 650, r: 8, dmg: 22, color: '#a855f7', life: 1.1, pierce: false,
+        });
+      }
+    } else if (hero.weaponId === 'hammer') {
+      // Đập Sấm Sét diện rộng quanh Hero
+      shockwaves.push({ x: hero.x, y: hero.y, r: 18, maxR: 175, color: '#facc15', life: 0.35, maxLife: 0.35 });
+      addShake(0.2, 10);
+      for (const e of enemies) {
+        const d = Math.hypot(e.x - hero.x, e.y - hero.y);
+        if (d <= 175 + e.radius) {
+          const ea = Math.atan2(e.y - hero.y, e.x - hero.x);
+          damageEnemy(e, 58, Math.cos(ea) * 360, Math.sin(ea) * 360, '#fde047');
+        }
+      }
+    }
+  }
+
+  // Phím A: Chiêu thức 2
+  function castSkill2() {
+    if (hero.sk2Cd > 0 || gameState !== 'playing') return;
+    const w = WEAPONS[hero.weaponId];
+    const ang = getAimAngle();
+    const dx = Math.cos(ang);
+    const dy = Math.sin(ang);
+    hero.dir = vectorToDir(dx, dy);
+    hero.sk2Cd = w.sk2Cd * hero.cdMult;
+
+    if (hero.weaponId === 'sword') {
+      // Phóng Kiếm Khí xuyên mục tiêu
+      projectiles.push({
+        from: 'hero', x: hero.x + dx * 30, y: hero.y - 24 + dy * 30,
+        vx: dx * 560, vy: dy * 560, r: 22, dmg: 42, color: '#2dd4bf', life: 1.0, pierce: true, hitSet: new Set(),
+      });
+    } else if (hero.weaponId === 'bow') {
+      // Mũi Tên Xuyên Phá tốc độ cao
+      projectiles.push({
+        from: 'hero', x: hero.x + dx * 28, y: hero.y - 24 + dy * 28,
+        vx: dx * 920, vy: dy * 920, r: 12, dmg: 55, color: '#2dd4bf', life: 1.1, pierce: true, hitSet: new Set(),
+      });
+      addShake(0.1, 4);
+    } else if (hero.weaponId === 'hammer') {
+      // Chấn Động đẩy văng + làm chậm xung quanh
+      shockwaves.push({ x: hero.x, y: hero.y, r: 15, maxR: 210, color: '#2dd4bf', life: 0.38, maxLife: 0.38 });
+      addShake(0.16, 8);
+      for (const e of enemies) {
+        const d = Math.hypot(e.x - hero.x, e.y - hero.y);
+        if (d <= 210 + e.radius) {
+          const ea = Math.atan2(e.y - hero.y, e.x - hero.x);
+          damageEnemy(e, 34, Math.cos(ea) * 440, Math.sin(ea) * 440, '#2dd4bf');
+        }
+      }
+    }
+  }
+
+  // ==================== WAVE & ENEMY SPAWNER ====================
+  function spawnWave(wNum) {
+    enemies.length = 0;
+    const count = 4 + wNum * 2;
+    for (let i = 0; i < count; i++) {
+      const side = Math.floor(Math.random() * 4);
+      let ex = ARENA_PAD + 40;
+      let ey = ARENA_PAD + 40;
+      if (side === 0) { ex = ARENA_PAD + Math.random() * (WORLD_W - ARENA_PAD * 2); ey = ARENA_PAD + 20; }
+      else if (side === 1) { ex = ARENA_PAD + Math.random() * (WORLD_W - ARENA_PAD * 2); ey = WORLD_H - ARENA_PAD - 20; }
+      else if (side === 2) { ex = ARENA_PAD + 20; ey = ARENA_PAD + Math.random() * (WORLD_H - ARENA_PAD * 2); }
+      else { ex = WORLD_W - ARENA_PAD - 20; ey = ARENA_PAD + Math.random() * (WORLD_H - ARENA_PAD * 2); }
+
+      const isRanged = i % 3 === 2;
+      enemies.push({
+        type: isRanged ? 'ranged' : 'melee',
+        x: ex,
+        y: ey,
+        vx: 0,
+        vy: 0,
+        radius: isRanged ? 18 : 20,
+        hp: (isRanged ? 48 : 65) + wNum * 16,
+        maxHp: (isRanged ? 48 : 65) + wNum * 16,
+        speed: isRanged ? 115 : 140 + Math.min(50, wNum * 5),
+        color: isRanged ? '#c084fc' : '#f43f5e',
+        atkCd: 1.0 + Math.random(),
+        windup: 0,
+        hitFlash: 0,
+      });
+    }
+
+    // Mini-Boss mỗi Wave chia hết cho 3
+    if (wNum % 3 === 0) {
+      enemies.push({
+        type: 'boss',
+        x: WORLD_W / 2,
+        y: ARENA_PAD + 60,
+        vx: 0,
+        vy: 0,
+        radius: 36,
+        hp: 260 + wNum * 65,
+        maxHp: 260 + wNum * 65,
+        speed: 120,
+        color: '#f97316',
+        atkCd: 1.8,
+        windup: 0,
+        hitFlash: 0,
+      });
+    }
+  }
+
+  function showBoonChoices() {
+    gameState = 'boon';
+    boonTitle.textContent = `✨ Hoàn thành Wave ${wave}!`;
+    const options = [
+      { icon: '🔥', title: '+25% Sát thương', desc: 'Mọi đòn đánh & chiêu thức mạnh hơn', apply: () => { hero.dmgMult += 0.25; } },
+      { icon: '⚡', title: '+15% Tốc & Hồi chiêu', desc: 'Chạy nhanh hơn & giảm hồi chiêu', apply: () => { hero.speed += 32; hero.cdMult = Math.max(0.55, hero.cdMult * 0.88); } },
+      { icon: '❤️', title: '+35 HP & Hồi Máu', desc: 'Tăng máu tối đa và hồi 45 HP ngay', apply: () => { hero.maxHp += 35; hero.hp = Math.min(hero.maxHp, hero.hp + 45); } },
+    ];
+    boonGrid.innerHTML = '';
+    for (const opt of options) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sindes-boon-btn';
+      btn.innerHTML = `<span style="font-size:28px;">${opt.icon}</span><strong>${opt.title}</strong><span style="font-size:11.5px;color:#94a3b8;">${opt.desc}</span>`;
+      btn.onclick = () => {
+        opt.apply();
+        boonModal.hidden = true;
+        wave++;
+        gameState = 'playing';
+        spawnWave(wave);
+      };
+      boonGrid.appendChild(btn);
+    }
+    boonModal.hidden = false;
+  }
+
+  async function endGame() {
+    gameState = 'gameover';
+    const wavesCleared = Math.max(0, wave - 1);
+    overStats.textContent = `Wave đã vượt: ${wavesCleared} · Hạ gục: ${kills} quái`;
+    overReward.textContent = 'Đang tổng kết Xu thưởng...';
+    overModal.hidden = false;
+
+    const initData = window.Telegram?.WebApp?.initData || '';
+    if (!initData) {
+      overReward.textContent = 'Mở trong Telegram Mini App để nhận Xu thưởng vào ví!';
+      return;
+    }
+    try {
+      const res = await fetch('/api/sindes/reward', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ initData, wavesCleared, kills }),
+      });
+      const data = await res.json();
+      overReward.textContent = data.message || 'Đã tổng kết lượt chơi!';
+    } catch {
+      overReward.textContent = 'Không thể kết nối máy chủ nhận Xu lúc này.';
+    }
+  }
+
+  restartBtn.addEventListener('click', () => {
+    overModal.hidden = true;
+    wave = 1;
+    kills = 0;
+    hero.x = WORLD_W / 2;
+    hero.y = WORLD_H / 2 + 40;
+    hero.hp = 100;
+    hero.maxHp = 100;
+    hero.dmgMult = 1;
+    hero.cdMult = 1;
+    hero.speed = 275;
+    hero.moveTarget = null;
+    projectiles.length = 0;
+    slashes.length = 0;
+    shockwaves.length = 0;
+    gameState = 'playing';
+    spawnWave(1);
+  });
 
   // ==================== COLLISION HELPER ====================
   function resolveCollisions(ent, radius) {
@@ -276,8 +680,17 @@
 
   // ==================== UPDATE LOOP ====================
   function update(dt) {
-    if (hero.dashCd > 0) hero.dashCd = Math.max(0, hero.dashCd - dt);
+    if (gameState !== 'playing') return;
+    if (hitStop > 0) { hitStop -= dt; return; }
+    if (shakeTime > 0) shakeTime = Math.max(0, shakeTime - dt);
 
+    hero.atkCd = Math.max(0, hero.atkCd - dt);
+    hero.sk1Cd = Math.max(0, hero.sk1Cd - dt);
+    hero.sk2Cd = Math.max(0, hero.sk2Cd - dt);
+    hero.dashCd = Math.max(0, hero.dashCd - dt);
+    hero.hurtFlash = Math.max(0, hero.hurtFlash - dt);
+
+    // Di chuyển: Dash > Joystick Mobile > Chuột phải MOBA
     if (hero.dashTimer > 0) {
       hero.dashTimer = Math.max(0, hero.dashTimer - dt);
       hero.vx = hero.dashDirX * hero.dashSpeed;
@@ -287,55 +700,63 @@
       hero.afterImageTick -= dt;
       if (hero.afterImageTick <= 0) {
         hero.afterImageTick = 0.045;
-        hero.afterImages.push({
-          x: hero.x,
-          y: hero.y,
-          dir: hero.dir,
-          frame: Math.floor(hero.animTime) % 4,
-          alpha: 0.48,
-        });
+        hero.afterImages.push({ x: hero.x, y: hero.y, dir: hero.dir, frame: Math.floor(hero.animTime) % 4, alpha: 0.48 });
+      }
+    } else if (Math.hypot(joyX, joyY) > 0.08) {
+      const mag = Math.min(1, Math.hypot(joyX, joyY));
+      hero.vx = (joyX / mag) * hero.speed * mag;
+      hero.vy = (joyY / mag) * hero.speed * mag;
+      hero.dir = vectorToDir(hero.vx, hero.vy);
+      hero.isMoving = true;
+      hero.animTime += dt * (8 + mag * 3);
+    } else if (hero.moveTarget) {
+      const dx = hero.moveTarget.x - hero.x;
+      const dy = hero.moveTarget.y - hero.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 10) {
+        hero.moveTarget = null;
+        hero.vx = 0;
+        hero.vy = 0;
+        hero.isMoving = false;
+      } else {
+        hero.vx = (dx / dist) * hero.speed;
+        hero.vy = (dy / dist) * hero.speed;
+        hero.dir = vectorToDir(hero.vx, hero.vy);
+        hero.isMoving = true;
+        hero.animTime += dt * 10;
       }
     } else {
-      const inp = getMoveInput();
-      const mag = Math.hypot(inp.x, inp.y);
-      if (mag > 0.06) {
-        hero.vx = inp.x * hero.speed;
-        hero.vy = inp.y * hero.speed;
-        hero.dir = vectorToDir(inp.x, inp.y);
-        hero.isMoving = true;
-        hero.animTime += dt * (8 + mag * 3);
-      } else {
-        hero.vx *= 0.72;
-        hero.vy *= 0.72;
-        hero.isMoving = false;
-        hero.animTime = 0;
-      }
+      hero.vx *= 0.72;
+      hero.vy *= 0.72;
+      hero.isMoving = false;
+      hero.animTime = 0;
     }
 
     hero.x += hero.vx * dt;
     hero.y += hero.vy * dt;
     resolveCollisions(hero, hero.radius);
 
-    // Cập nhật bóng mờ Dash
-    for (let i = hero.afterImages.length - 1; i >= 0; i--) {
-      hero.afterImages[i].alpha -= dt * 2.4;
-      if (hero.afterImages[i].alpha <= 0) hero.afterImages.splice(i, 1);
+    // Kiểm tra bệ vũ khí gần nhất
+    nearbyPedestal = null;
+    for (const ped of WEAPON_PEDESTALS) {
+      if (ped.id !== hero.weaponId && Math.hypot(hero.x - ped.x, hero.y - ped.y) < 72) {
+        nearbyPedestal = ped;
+        break;
+      }
     }
+    pickBtn.hidden = !nearbyPedestal;
 
-    // Pet Trợ Thủ bám theo Hero (giữ khoảng cách ~74px, tự tăng tốc khi bị bỏ xa)
+    // Pet Trợ Thủ bám theo + tự bắn cầu năng lượng mỗi 3.2s
     const pdx = hero.x - pet.x;
     const pdy = hero.y - pet.y;
     const pdist = Math.hypot(pdx, pdy);
-    const followDist = 74;
-    if (pdist > followDist) {
+    if (pdist > 76) {
       const petSpeed = pdist > 180 ? 380 : 250;
-      const nx = pdx / pdist;
-      const ny = pdy / pdist;
-      pet.vx = nx * petSpeed;
-      pet.vy = ny * petSpeed;
+      pet.vx = (pdx / pdist) * petSpeed;
+      pet.vy = (pdy / pdist) * petSpeed;
       pet.x += pet.vx * dt;
       pet.y += pet.vy * dt;
-      pet.dir = vectorToDir(nx, ny);
+      pet.dir = vectorToDir(pet.vx, pet.vy);
       pet.isMoving = true;
       pet.animTime += dt * 10;
     } else {
@@ -344,26 +765,172 @@
     }
     resolveCollisions(pet, 14);
 
+    pet.attackCd -= dt;
+    if (pet.attackCd <= 0 && enemies.length > 0) {
+      let target = null;
+      let minD = 380;
+      for (const e of enemies) {
+        const d = Math.hypot(e.x - pet.x, e.y - pet.y);
+        if (d < minD) { minD = d; target = e; }
+      }
+      if (target) {
+        pet.attackCd = 3.2;
+        const a = Math.atan2(target.y - pet.y, target.x - pet.x);
+        pet.dir = vectorToDir(Math.cos(a), Math.sin(a));
+        projectiles.push({
+          from: 'pet', x: pet.x, y: pet.y - 18,
+          vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, r: 9, dmg: 18, color: '#fbbf24', life: 1.0, pierce: false,
+        });
+      }
+    }
+
+    // Cập nhật Quái
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      if (e.hp <= 0) { enemies.splice(i, 1); continue; }
+      e.hitFlash = Math.max(0, e.hitFlash - dt);
+      e.atkCd = Math.max(0, e.atkCd - dt);
+
+      const dx = hero.x - e.x;
+      const dy = hero.y - e.y;
+      const dist = Math.hypot(dx, dy) || 1;
+
+      if (e.windup > 0) {
+        e.windup -= dt;
+        e.vx *= 0.8;
+        e.vy *= 0.8;
+        if (e.windup <= 0) {
+          if (e.type === 'melee' && dist <= e.radius + hero.radius + 36) {
+            damageHero(12);
+          } else if (e.type === 'boss') {
+            // Boss bắn 8 viên đạn vòng tròn
+            for (let k = 0; k < 8; k++) {
+              const a = (Math.PI * 2 * k) / 8;
+              projectiles.push({
+                from: 'enemy', x: e.x, y: e.y - 16,
+                vx: Math.cos(a) * 300, vy: Math.sin(a) * 300, r: 9, dmg: 14, color: '#fb923c', life: 2.2,
+              });
+            }
+          }
+          e.atkCd = e.type === 'boss' ? 2.4 : 1.5;
+        }
+      } else if (e.type === 'ranged') {
+        if (dist > 280) {
+          e.vx = (dx / dist) * e.speed;
+          e.vy = (dy / dist) * e.speed;
+        } else if (dist < 170) {
+          e.vx = -(dx / dist) * e.speed * 0.8;
+          e.vy = -(dy / dist) * e.speed * 0.8;
+        } else {
+          e.vx *= 0.82;
+          e.vy *= 0.82;
+        }
+        if (e.atkCd <= 0 && dist < 440) {
+          e.atkCd = 2.0;
+          projectiles.push({
+            from: 'enemy', x: e.x, y: e.y - 14,
+            vx: (dx / dist) * 320, vy: (dy / dist) * 320, r: 8, dmg: 10, color: '#e879f9', life: 2.2,
+          });
+        }
+      } else {
+        // Melee & Boss
+        if (dist > e.radius + hero.radius + 14) {
+          e.vx += ((dx / dist) * e.speed - e.vx) * Math.min(1, dt * 6);
+          e.vy += ((dy / dist) * e.speed - e.vy) * Math.min(1, dt * 6);
+        } else if (e.atkCd <= 0) {
+          e.windup = 0.42;
+        }
+      }
+
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      resolveCollisions(e, e.radius);
+    }
+
+    // Cập nhật Đạn
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const pr = projectiles[i];
+      pr.life -= dt;
+      pr.x += pr.vx * dt;
+      pr.y += pr.vy * dt;
+      let remove = pr.life <= 0 || pr.x < ARENA_PAD - 20 || pr.x > WORLD_W - ARENA_PAD + 20 || pr.y < ARENA_PAD - 20 || pr.y > WORLD_H - ARENA_PAD + 20;
+
+      // Đạn va vào cột đá -> biến mất (trừ đạn xuyên)
+      if (!remove && !pr.pierce) {
+        for (const p of PILLARS) {
+          if (Math.hypot(pr.x - p.x, pr.y - p.y) < p.rx * 0.85) { remove = true; break; }
+        }
+      }
+
+      if (!remove && pr.from === 'enemy') {
+        if (Math.hypot(pr.x - hero.x, pr.y - (hero.y - 20)) < hero.radius + pr.r) {
+          damageHero(pr.dmg);
+          remove = true;
+        }
+      } else if (!remove && (pr.from === 'hero' || pr.from === 'pet')) {
+        for (const e of enemies) {
+          if (pr.hitSet && pr.hitSet.has(e)) continue;
+          if (Math.hypot(pr.x - e.x, pr.y - e.y) < e.radius + pr.r) {
+            const len = Math.hypot(pr.vx, pr.vy) || 1;
+            damageEnemy(e, pr.dmg, (pr.vx / len) * 140, (pr.vy / len) * 140, pr.color);
+            if (pr.pierce) pr.hitSet.add(e);
+            else { remove = true; break; }
+          }
+        }
+      }
+      if (remove) projectiles.splice(i, 1);
+    }
+
+    // Hiệu ứng VFX
+    for (let i = hero.afterImages.length - 1; i >= 0; i--) {
+      hero.afterImages[i].alpha -= dt * 2.4;
+      if (hero.afterImages[i].alpha <= 0) hero.afterImages.splice(i, 1);
+    }
+    for (let i = slashes.length - 1; i >= 0; i--) {
+      slashes[i].life -= dt;
+      if (slashes[i].life <= 0) slashes.splice(i, 1);
+    }
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      shockwaves[i].life -= dt;
+      if (shockwaves[i].life <= 0) shockwaves.splice(i, 1);
+    }
+    for (let i = popups.length - 1; i >= 0; i--) {
+      popups[i].life -= dt;
+      popups[i].y -= dt * 36;
+      if (popups[i].life <= 0) popups.splice(i, 1);
+    }
+    for (let i = clickMarkers.length - 1; i >= 0; i--) {
+      clickMarkers[i].life -= dt;
+      if (clickMarkers[i].life <= 0) clickMarkers.splice(i, 1);
+    }
+
+    // Hết quái trong Wave -> mở chọn Phúc Lợi (Boon)
+    if (enemies.length === 0 && gameState === 'playing') {
+      showBoonChoices();
+    }
+
     // Camera bám mượt
     const lerp = 1 - Math.exp(-8 * dt);
     camera.x += (hero.x - camera.x) * lerp;
     camera.y += (hero.y - camera.y) * lerp;
 
-    // Cập nhật nút Dash
-    if (hero.dashCd > 0) {
-      dashBtn.classList.add('is-cd');
-      dashLabel.textContent = `${hero.dashCd.toFixed(1)}s`;
-    } else {
-      dashBtn.classList.remove('is-cd');
-      dashLabel.textContent = 'DASH';
-    }
+    // Cập nhật HUD & nút kỹ năng
+    hpFill.style.width = `${Math.max(0, (hero.hp / hero.maxHp) * 100)}%`;
+    hpText.textContent = `${Math.ceil(hero.hp)}/${hero.maxHp}`;
+    waveBadge.textContent = `Wave ${wave} · 👾 ${enemies.length}`;
+
+    const w = WEAPONS[hero.weaponId];
+    atkBtn.classList.toggle('is-cd', hero.atkCd > 0);
+    atkLabel.textContent = hero.atkCd > 0 ? `${hero.atkCd.toFixed(1)}s` : 'Đánh';
+    sk1Btn.classList.toggle('is-cd', hero.sk1Cd > 0);
+    sk1Label.textContent = hero.sk1Cd > 0 ? `${hero.sk1Cd.toFixed(1)}s` : w.sk1Name;
+    sk2Btn.classList.toggle('is-cd', hero.sk2Cd > 0);
+    sk2Label.textContent = hero.sk2Cd > 0 ? `${hero.sk2Cd.toFixed(1)}s` : w.sk2Name;
+    dashBtn.classList.toggle('is-cd', hero.dashCd > 0);
+    dashLabel.textContent = hero.dashCd > 0 ? `${hero.dashCd.toFixed(1)}s` : 'Lướt';
   }
 
   // ==================== RENDERING ====================
-  let viewW = window.innerWidth;
-  let viewH = window.innerHeight;
-  let dpr = Math.min(window.devicePixelRatio || 1, 2);
-
   function resize() {
     viewW = window.innerWidth;
     viewH = window.innerHeight;
@@ -375,11 +942,9 @@
   resize();
 
   function drawArenaFloor() {
-    // Nền ngoài đấu trường (vực tối kiểu Hades)
     ctx.fillStyle = '#0b1020';
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 
-    // Sàn đá cổ 2.5D
     const grad = ctx.createRadialGradient(WORLD_W / 2, WORLD_H / 2, 120, WORLD_W / 2, WORLD_H / 2, 860);
     grad.addColorStop(0, '#3b3248');
     grad.addColorStop(0.65, '#272235');
@@ -387,46 +952,61 @@
     ctx.fillStyle = grad;
     ctx.fillRect(ARENA_PAD - 26, ARENA_PAD - 26, WORLD_W - (ARENA_PAD - 26) * 2, WORLD_H - (ARENA_PAD - 26) * 2);
 
-    // Lưới gạch đá isometric nhẹ
     ctx.save();
     ctx.strokeStyle = 'rgba(255, 235, 200, 0.06)';
     ctx.lineWidth = 1.5;
-    const tile = 72;
-    for (let x = ARENA_PAD - 26; x <= WORLD_W - ARENA_PAD + 26; x += tile) {
-      ctx.beginPath();
-      ctx.moveTo(x, ARENA_PAD - 26);
-      ctx.lineTo(x, WORLD_H - ARENA_PAD + 26);
-      ctx.stroke();
+    for (let x = ARENA_PAD - 26; x <= WORLD_W - ARENA_PAD + 26; x += 72) {
+      ctx.beginPath(); ctx.moveTo(x, ARENA_PAD - 26); ctx.lineTo(x, WORLD_H - ARENA_PAD + 26); ctx.stroke();
     }
-    for (let y = ARENA_PAD - 26; y <= WORLD_H - ARENA_PAD + 26; y += tile) {
-      ctx.beginPath();
-      ctx.moveTo(ARENA_PAD - 26, y);
-      ctx.lineTo(WORLD_W - ARENA_PAD + 26, y);
-      ctx.stroke();
+    for (let y = ARENA_PAD - 26; y <= WORLD_H - ARENA_PAD + 26; y += 72) {
+      ctx.beginPath(); ctx.moveTo(ARENA_PAD - 26, y); ctx.lineTo(WORLD_W - ARENA_PAD + 26, y); ctx.stroke();
     }
-
-    // Vòng tròn trung tâm đấu trường
     ctx.strokeStyle = 'rgba(251, 191, 36, 0.22)';
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.ellipse(WORLD_W / 2, WORLD_H / 2, 160, 110, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Viền tường đá bao quanh
     ctx.strokeStyle = '#64567a';
     ctx.lineWidth = 8;
     ctx.strokeRect(ARENA_PAD - 26, ARENA_PAD - 26, WORLD_W - (ARENA_PAD - 26) * 2, WORLD_H - (ARENA_PAD - 26) * 2);
     ctx.restore();
   }
 
+  function drawPedestals(ts) {
+    const bob = Math.sin(ts / 260) * 4;
+    for (const ped of WEAPON_PEDESTALS) {
+      const w = WEAPONS[ped.id];
+      const isEquipped = hero.weaponId === ped.id;
+      const isNear = nearbyPedestal === ped;
+
+      ctx.save();
+      ctx.fillStyle = isNear ? 'rgba(250, 204, 21, 0.28)' : 'rgba(15, 23, 42, 0.6)';
+      ctx.beginPath();
+      ctx.ellipse(ped.x, ped.y, 32, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = isEquipped ? '#4ade80' : w.color;
+      ctx.lineWidth = isNear ? 3 : 2;
+      ctx.stroke();
+
+      ctx.font = '26px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(w.icon, ped.x, ped.y - 20 + bob);
+
+      ctx.font = '700 11px system-ui, sans-serif';
+      ctx.fillStyle = isNear ? '#fde047' : '#cbd5e1';
+      ctx.fillText(isNear ? `[E] Nhặt ${w.name}` : w.name, ped.x, ped.y + 24);
+      ctx.restore();
+    }
+  }
+
   function drawPillar(p) {
-    // Bóng đổ dưới chân cột
     ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
     ctx.beginPath();
     ctx.ellipse(p.x + 8, p.y + 6, p.rx + 8, p.ry + 6, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Thân cột 2.5D
     const bodyGrad = ctx.createLinearGradient(p.x - p.rx, p.y, p.x + p.rx, p.y);
     bodyGrad.addColorStop(0, '#475569');
     bodyGrad.addColorStop(0.45, '#94a3b8');
@@ -434,12 +1014,10 @@
     ctx.fillStyle = bodyGrad;
     ctx.fillRect(p.x - p.rx, p.y - p.h, p.rx * 2, p.h);
 
-    // Đáy cong cột
     ctx.beginPath();
     ctx.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, Math.PI);
     ctx.fill();
 
-    // Đỉnh cột 2.5D
     ctx.fillStyle = '#cbd5e1';
     ctx.beginPath();
     ctx.ellipse(p.x, p.y - p.h, p.rx + 4, p.ry + 2, 0, 0, Math.PI * 2);
@@ -449,106 +1027,205 @@
     ctx.stroke();
   }
 
-  function drawSpriteEntity(sheet, x, y, size, dir, frame, alpha = 1, shadowScale = 1) {
-    // Bóng elip mềm dưới chân
+  function drawEnemy(e) {
+    // Vòng đỏ cảnh báo trước khi vung đòn
+    if (e.windup > 0) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.radius + (e.type === 'boss' ? 44 : 26), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+    ctx.beginPath();
+    ctx.ellipse(e.x, e.y + 4, e.radius * 0.9, e.radius * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : e.color;
+    ctx.beginPath();
+    ctx.arc(e.x, e.y - e.radius * 0.6, e.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    // Icon loại quái
+    ctx.font = `${Math.round(e.radius * 1.1)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(e.type === 'boss' ? '👹' : (e.type === 'ranged' ? '🧙' : '👾'), e.x, e.y - e.radius * 0.6);
+
+    // Thanh máu quái
+    const bw = e.radius * 2.1;
+    const bx = e.x - bw / 2;
+    const by = e.y - e.radius * 1.9 - 6;
+    ctx.fillStyle = 'rgba(15,23,42,0.75)';
+    ctx.fillRect(bx, by, bw, 5);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(bx, by, bw * Math.max(0, e.hp / e.maxHp), 5);
+  }
+
+  function drawSpriteEntity(sheet, x, y, size, dir, frame, alpha = 1, flash = false) {
     if (alpha >= 0.99) {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
       ctx.beginPath();
-      ctx.ellipse(x, y + 2, size * 0.24 * shadowScale, size * 0.11 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(x, y + 2, size * 0.24, size * 0.11, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+    if (!sheet.ready) return;
 
-    if (!sheet.ready) {
-      ctx.fillStyle = '#fbbf24';
-      ctx.beginPath();
-      ctx.arc(x, y - size * 0.4, size * 0.25, 0, Math.PI * 2);
-      ctx.fill();
-      return;
-    }
-
-    const sx = frame * sheet.cellW;
-    const sy = dir.row * sheet.cellH;
+    const inset = sheet.inset || 0;
+    const sx = frame * sheet.cellW + inset;
+    const sy = dir.row * sheet.cellH + inset;
+    const sw = sheet.cellW - inset * 2;
+    const sh = sheet.cellH - inset * 2;
 
     ctx.save();
-    ctx.globalAlpha = alpha;
+    ctx.globalAlpha = flash ? 0.55 : alpha;
     ctx.translate(x, y);
     if (dir.flip) ctx.scale(-1, 1);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    // Neo chân tại mốc ~86% chiều cao ô
-    ctx.drawImage(
-      sheet.canvas,
-      sx, sy, sheet.cellW, sheet.cellH,
-      -size / 2, -size * 0.86, size, size
-    );
+    ctx.drawImage(sheet.canvas, sx, sy, sw, sh, -size / 2, -size * 0.86, size, size);
     ctx.restore();
   }
 
-  function render() {
+  function render(ts) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, viewW, viewH);
 
-    // Camera clamp nhẹ
-    const camX = Math.max(viewW / 2 - 80, Math.min(WORLD_W - viewW / 2 + 80, camera.x));
-    const camY = Math.max(viewH / 2 - 80, Math.min(WORLD_H - viewH / 2 + 80, camera.y));
+    const { ox, oy } = getCamOrigin();
+    const sxShake = shakeTime > 0 ? (Math.random() - 0.5) * shakeMag * 2 : 0;
+    const syShake = shakeTime > 0 ? (Math.random() - 0.5) * shakeMag * 2 : 0;
 
     ctx.save();
-    ctx.translate(Math.round(viewW / 2 - camX), Math.round(viewH / 2 - camY));
+    ctx.translate(Math.round(ox + sxShake), Math.round(oy + syShake));
 
     drawArenaFloor();
+    drawPedestals(ts);
 
-    // Vẽ bóng mờ Dash
-    for (const ai of hero.afterImages) {
-      drawSpriteEntity(heroSheet, ai.x, ai.y, hero.size, ai.dir, ai.frame, ai.alpha, 0);
+    // Vẽ dấu click chuột phải MOBA
+    for (const cm of clickMarkers) {
+      const p = 1 - cm.life / cm.maxLife;
+      ctx.save();
+      ctx.strokeStyle = `rgba(74, 222, 128, ${1 - p})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.ellipse(cm.x, cm.y, 10 + p * 22, 6 + p * 12, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
     }
 
-    // Y-Sorting: sắp xếp cột, Hero, Pet theo tọa độ Y để che khuất đúng chiều sâu 2.5D
+    // Vẽ sóng xung kích
+    for (const sw of shockwaves) {
+      const p = 1 - sw.life / sw.maxLife;
+      ctx.save();
+      ctx.strokeStyle = sw.color;
+      ctx.globalAlpha = 1 - p;
+      ctx.lineWidth = 4 * (1 - p) + 1;
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.r + (sw.maxR - sw.r) * p, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Bóng mờ Dash
+    for (const ai of hero.afterImages) {
+      drawSpriteEntity(heroSheet, ai.x, ai.y, hero.size, ai.dir, ai.frame, ai.alpha, false);
+    }
+
+    // Y-Sorting
     const drawList = [
       ...PILLARS.map((p) => ({ y: p.y, draw: () => drawPillar(p) })),
+      ...enemies.map((e) => ({ y: e.y, draw: () => drawEnemy(e) })),
       {
         y: pet.y,
         draw: () => {
           const f = pet.isMoving ? Math.floor(pet.animTime) % 4 : 0;
           const bob = pet.isMoving ? 0 : Math.sin(pet.animTime * 1.6) * 2;
-          drawSpriteEntity(petSheet, pet.x, pet.y + bob, pet.size, pet.dir, f, 1, 1);
+          drawSpriteEntity(petSheet, pet.x, pet.y + bob, pet.size, pet.dir, f, 1, false);
         },
       },
       {
         y: hero.y,
         draw: () => {
           const f = hero.isMoving ? Math.floor(hero.animTime) % 4 : 0;
-          drawSpriteEntity(heroSheet, hero.x, hero.y, hero.size, hero.dir, f, 1, 1);
+          drawSpriteEntity(heroSheet, hero.x, hero.y, hero.size, hero.dir, f, 1, hero.hurtFlash > 0);
         },
       },
     ];
     drawList.sort((a, b) => a.y - b.y);
     for (const item of drawList) item.draw();
 
+    // Vẽ vệt chém Slash
+    for (const sl of slashes) {
+      const a = sl.life / sl.maxLife;
+      ctx.save();
+      ctx.globalAlpha = a * 0.85;
+      ctx.strokeStyle = sl.color;
+      ctx.lineWidth = 14 * a + 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(sl.x, sl.y, sl.radius, sl.angle - sl.arc / 2, sl.angle + sl.arc / 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Vẽ Đạn
+    for (const pr of projectiles) {
+      ctx.save();
+      ctx.fillStyle = pr.color;
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y, pr.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Số sát thương nhảy lên
+    for (const pop of popups) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pop.life / pop.maxLife);
+      ctx.font = '800 15px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 3.5;
+      ctx.strokeText(pop.text, pop.x, pop.y);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y);
+      ctx.restore();
+    }
+
     ctx.restore();
   }
 
-  // ==================== MAIN LOOP & FPS HUD ====================
+  // ==================== MAIN LOOP ====================
+  spawnWave(1);
   let lastTs = performance.now();
   let fpsFrames = 0;
   let fpsLast = performance.now();
-  let currentFps = 60;
 
   function loop(ts) {
     const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
     lastTs = ts;
 
     update(dt);
-    render();
+    render(ts);
 
     fpsFrames++;
     if (ts - fpsLast >= 400) {
-      currentFps = Math.round((fpsFrames * 1000) / (ts - fpsLast));
+      const fps = Math.round((fpsFrames * 1000) / (ts - fpsLast));
       fpsFrames = 0;
       fpsLast = ts;
-      const st = hero.dashTimer > 0 ? 'DASH' : (hero.isMoving ? 'RUN' : 'IDLE');
-      hudEl.innerHTML = `FPS: <strong>${currentFps}</strong> · Hướng: <strong>${hero.dir.name}</strong> · ${st}`;
+      hudEl.textContent = `FPS: ${fps} · ☠️ ${kills}`;
     }
-
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);

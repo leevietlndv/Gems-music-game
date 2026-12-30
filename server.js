@@ -9010,6 +9010,60 @@ app.post('/api/pet-heaven/claim-income', async (req, res) => {
   }
 });
 
+// ==================== SINDES (2.5D ACTION ROGUELIKE) REWARD API ====================
+const sindesRewardCooldownMap = new Map();
+app.post('/api/sindes/reward', async (req, res) => {
+  const auth = validateTelegramInitData(req.body?.initData || '');
+  if (!auth.valid) {
+    return res.status(401).json({ success: false, message: `Xác thực Telegram thất bại: ${auth.message}` });
+  }
+  const telegramId = String(auth.user.id);
+  const now = Date.now();
+  const lastClaim = sindesRewardCooldownMap.get(telegramId) || 0;
+  if (now - lastClaim < 20000) {
+    return res.status(429).json({ success: false, message: 'Vui lòng chờ vài giây trước khi nhận thưởng lượt mới.' });
+  }
+
+  const wavesCleared = Math.max(0, Math.min(30, Number.parseInt(req.body?.wavesCleared, 10) || 0));
+  const kills = Math.max(0, Math.min(500, Number.parseInt(req.body?.kills, 10) || 0));
+  const reward = Math.min(500, wavesCleared * 35 + Math.floor(kills * 2));
+  if (reward <= 0) {
+    return res.json({ success: true, reward: 0, message: 'Hãy vượt qua ít nhất 1 đợt quái hoặc hạ gục quái để nhận Xu!' });
+  }
+
+  sindesRewardCooldownMap.set(telegramId, now);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await ensureGameWallet(telegramId, client);
+    const upd = await client.query(`
+      UPDATE game_wallets
+      SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP
+      WHERE telegram_id = $1
+      RETURNING balance, matches_won AS "matchesWon"
+    `, [telegramId, reward]);
+    await client.query('COMMIT');
+    const newBalance = Math.max(0, Number(upd.rows[0]?.balance) || 0);
+    io.to(`myplaylist:${telegramId}`).emit('baucua:wallet', {
+      telegramId,
+      balance: newBalance,
+      matchesWon: Number(upd.rows[0]?.matchesWon) || 0,
+    });
+    return res.json({
+      success: true,
+      reward,
+      newBalance,
+      message: `💰 Nhận +${formatCoinVi(reward)} Xu từ Sindes (Wave ${wavesCleared} · ${kills} hạ gục)!`,
+    });
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    console.error('❌ Lỗi thưởng Xu Sindes:', error);
+    return res.status(500).json({ success: false, message: 'Không thể cộng Xu thưởng lúc này.' });
+  } finally {
+    client.release();
+  }
+});
+
 // ==================== PET RACE PHASE 4 (ĐUA PET CỘNG ĐỒNG) ====================
 const PETRACE_BET_DURATION_MS = 20 * 1000;
 const PETRACE_TICK_MS = 250;
