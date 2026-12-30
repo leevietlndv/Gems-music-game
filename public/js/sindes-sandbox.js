@@ -168,8 +168,20 @@
     return sheet;
   }
 
-  const heroSheet = loadSpriteSheet('/img/sindes/hero-run.jpg?v=20261230b', 5, 4);
-  const petSheet = loadSpriteSheet('/img/sindes/pet-monkey-run.jpg?v=20261230b', 5, 4);
+  const heroSheet = loadSpriteSheet('/img/sindes/hero-run.jpg?v=20261230d', 5, 4);
+  const petSheet = loadSpriteSheet('/img/sindes/pet-monkey-run.jpg?v=20261230d', 5, 4);
+  const weaponsSheet = loadSpriteSheet('/img/sindes/weapons-pack.jpg?v=20261230d', 1, 3);
+
+  // VFX nền đen thuần (#000000) -> không cần chroma-key, vẽ bằng globalCompositeOperation = 'lighter'
+  const vfxSheet = { ready: false, img: new Image(), rows: 2, cols: 4, cellW: 0, cellH: 0 };
+  vfxSheet.img.onload = () => {
+    vfxSheet.cellW = vfxSheet.img.naturalWidth / 4;
+    vfxSheet.cellH = vfxSheet.img.naturalHeight / 2;
+    vfxSheet.ready = true;
+  };
+  vfxSheet.img.src = '/img/sindes/vfx-pack.jpg?v=20261230d';
+
+  const WEAPON_COL = { sword: 0, bow: 1, hammer: 2 };
 
   // ==================== 5-ROW -> 8-DIRECTION MAPPER ====================
   const DIR_TABLE = [
@@ -228,6 +240,10 @@
     dashDirX: 0,
     dashDirY: 1,
     hurtFlash: 0,
+    swingTimer: 0,
+    swingDuration: 0.22,
+    swingAngle: 0,
+    swingSign: 1,
     afterImages: [],
     afterImageTick: 0,
   };
@@ -248,6 +264,8 @@
   const enemies = [];
   const projectiles = [];
   const slashes = [];
+  const spriteVfx = [];
+  const particles = [];
   const shockwaves = [];
   const popups = [];
   const clickMarkers = [];
@@ -373,15 +391,28 @@
     shakeMag = Math.max(shakeMag, mag);
   }
 
+  function spawnSparks(x, y, color, count = 8) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const spd = 90 + Math.random() * 190;
+      particles.push({
+        x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+        r: 2 + Math.random() * 2.5, color, life: 0.28 + Math.random() * 0.16, maxLife: 0.44,
+      });
+    }
+  }
+
   function damageEnemy(e, dmg, knockX = 0, knockY = 0, color = '#fde047') {
     const finalDmg = Math.max(1, Math.round(dmg * hero.dmgMult));
     e.hp -= finalDmg;
     e.hitFlash = 0.12;
     e.vx += knockX;
     e.vy += knockY;
+    spawnSparks(e.x, e.y - e.radius * 0.5, color, 7);
     popups.push({ x: e.x + (Math.random() - 0.5) * 18, y: e.y - e.radius - 12, text: `-${finalDmg}`, color, life: 0.65, maxLife: 0.65 });
     if (e.hp <= 0) {
       kills++;
+      spriteVfx.push({ row: 1, x: e.x, y: e.y - 12, angle: Math.random() * Math.PI, size: e.radius * 4.5, life: 0.26, maxLife: 0.26 });
       shockwaves.push({ x: e.x, y: e.y, r: 8, maxR: e.radius * 2.2, color: e.color, life: 0.25, maxLife: 0.25 });
     }
   }
@@ -427,8 +458,12 @@
     const dy = Math.sin(ang);
     hero.dir = vectorToDir(dx, dy);
     hero.atkCd = w.atkCd * hero.cdMult;
+    hero.swingTimer = hero.swingDuration;
+    hero.swingAngle = ang;
+    hero.swingSign = -hero.swingSign;
 
     if (hero.weaponId === 'sword') {
+      spriteVfx.push({ row: 0, x: hero.x + dx * 38, y: hero.y - 26 + dy * 38, angle: ang, size: 175, life: 0.2, maxLife: 0.2 });
       slashes.push({ x: hero.x, y: hero.y - 26, angle: ang, radius: 108, arc: 1.9, color: '#38bdf8', life: 0.16, maxLife: 0.16 });
       for (const e of enemies) {
         const d = Math.hypot(e.x - hero.x, e.y - hero.y);
@@ -449,6 +484,7 @@
     } else if (hero.weaponId === 'hammer') {
       const hx = hero.x + dx * 65;
       const hy = hero.y + dy * 65;
+      spriteVfx.push({ row: 1, x: hx, y: hy - 10, angle: 0, size: 220, life: 0.3, maxLife: 0.3 });
       shockwaves.push({ x: hx, y: hy, r: 14, maxR: 110, color: '#facc15', life: 0.28, maxLife: 0.28 });
       addShake(0.12, 6);
       for (const e of enemies) {
@@ -472,6 +508,10 @@
 
     if (hero.weaponId === 'sword') {
       // Xoáy Kiếm 360°
+      hero.swingTimer = 0.28;
+      hero.swingAngle = ang;
+      spriteVfx.push({ row: 0, x: hero.x, y: hero.y - 24, angle: ang, size: 240, life: 0.24, maxLife: 0.24 });
+      spriteVfx.push({ row: 0, x: hero.x, y: hero.y - 24, angle: ang + Math.PI, size: 240, life: 0.24, maxLife: 0.24 });
       slashes.push({ x: hero.x, y: hero.y - 24, angle: 0, radius: 138, arc: Math.PI * 2, color: '#a855f7', life: 0.25, maxLife: 0.25 });
       addShake(0.12, 5);
       for (const e of enemies) {
@@ -492,6 +532,9 @@
       }
     } else if (hero.weaponId === 'hammer') {
       // Đập Sấm Sét diện rộng quanh Hero
+      hero.swingTimer = 0.28;
+      hero.swingAngle = ang;
+      spriteVfx.push({ row: 1, x: hero.x, y: hero.y - 12, angle: 0, size: 340, life: 0.36, maxLife: 0.36 });
       shockwaves.push({ x: hero.x, y: hero.y, r: 18, maxR: 175, color: '#facc15', life: 0.35, maxLife: 0.35 });
       addShake(0.2, 10);
       for (const e of enemies) {
@@ -689,6 +732,7 @@
     hero.sk2Cd = Math.max(0, hero.sk2Cd - dt);
     hero.dashCd = Math.max(0, hero.dashCd - dt);
     hero.hurtFlash = Math.max(0, hero.hurtFlash - dt);
+    hero.swingTimer = Math.max(0, hero.swingTimer - dt);
 
     // Di chuyển: Dash > Joystick Mobile > Chuột phải MOBA
     if (hero.dashTimer > 0) {
@@ -890,6 +934,19 @@
       slashes[i].life -= dt;
       if (slashes[i].life <= 0) slashes.splice(i, 1);
     }
+    for (let i = spriteVfx.length - 1; i >= 0; i--) {
+      spriteVfx[i].life -= dt;
+      if (spriteVfx[i].life <= 0) spriteVfx.splice(i, 1);
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.life -= dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.vx *= 0.9;
+      pt.vy *= 0.9;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
     for (let i = shockwaves.length - 1; i >= 0; i--) {
       shockwaves[i].life -= dt;
       if (shockwaves[i].life <= 0) shockwaves.splice(i, 1);
@@ -989,10 +1046,21 @@
       ctx.lineWidth = isNear ? 3 : 2;
       ctx.stroke();
 
-      ctx.font = '26px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(w.icon, ped.x, ped.y - 20 + bob);
+      if (weaponsSheet.ready) {
+        const col = WEAPON_COL[ped.id] ?? 0;
+        const inset = weaponsSheet.inset || 0;
+        ctx.drawImage(
+          weaponsSheet.canvas,
+          col * weaponsSheet.cellW + inset, inset,
+          weaponsSheet.cellW - inset * 2, weaponsSheet.cellH - inset * 2,
+          ped.x - 28, ped.y - 52 + bob, 56, 56
+        );
+      } else {
+        ctx.font = '26px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(w.icon, ped.x, ped.y - 20 + bob);
+      }
 
       ctx.font = '700 11px system-ui, sans-serif';
       ctx.fillStyle = isNear ? '#fde047' : '#cbd5e1';
@@ -1068,6 +1136,40 @@
     ctx.fillRect(bx, by, bw, 5);
     ctx.fillStyle = '#ef4444';
     ctx.fillRect(bx, by, bw * Math.max(0, e.hp / e.maxHp), 5);
+  }
+
+  function drawHeldWeapon() {
+    if (!weaponsSheet.ready) return;
+    const col = WEAPON_COL[hero.weaponId] ?? 0;
+    const inset = weaponsSheet.inset || 0;
+    const aim = hero.swingTimer > 0 ? hero.swingAngle : getAimAngle();
+
+    // Tính độ vung cung chém khi đang ra đòn
+    let swingOffset = 0;
+    if (hero.swingTimer > 0 && hero.weaponId !== 'bow') {
+      const p = 1 - hero.swingTimer / hero.swingDuration; // 0 -> 1
+      swingOffset = (-1.1 + p * 2.2) * hero.swingSign;
+    }
+
+    const handDist = hero.weaponId === 'bow' ? 24 : 20;
+    const hx = hero.x + Math.cos(aim + swingOffset * 0.4) * handDist;
+    const hy = hero.y - 28 + Math.sin(aim + swingOffset * 0.4) * (handDist * 0.7);
+    const wSize = hero.weaponId === 'hammer' ? 68 : 60;
+
+    ctx.save();
+    ctx.translate(hx, hy);
+    // Kiếm & Búa vẽ hướng thẳng lên (-PI/2), Cung vẽ hướng sang phải (0)
+    const baseRot = hero.weaponId === 'bow' ? 0 : Math.PI / 2;
+    ctx.rotate(aim + swingOffset + baseRot);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(
+      weaponsSheet.canvas,
+      col * weaponsSheet.cellW + inset, inset,
+      weaponsSheet.cellW - inset * 2, weaponsSheet.cellH - inset * 2,
+      -wSize / 2, hero.weaponId === 'bow' ? -wSize / 2 : -wSize * 0.78, wSize, wSize
+    );
+    ctx.restore();
   }
 
   function drawSpriteEntity(sheet, x, y, size, dir, frame, alpha = 1, flash = false) {
@@ -1155,7 +1257,10 @@
         y: hero.y,
         draw: () => {
           const f = hero.isMoving ? Math.floor(hero.animTime) % 4 : 0;
+          const behind = hero.dir.row >= 3; // N, NE, NW -> vẽ vũ khí sau lưng
+          if (behind) drawHeldWeapon();
           drawSpriteEntity(heroSheet, hero.x, hero.y, hero.size, hero.dir, f, 1, hero.hurtFlash > 0);
+          if (!behind) drawHeldWeapon();
         },
       },
     ];
@@ -1166,13 +1271,46 @@
     for (const sl of slashes) {
       const a = sl.life / sl.maxLife;
       ctx.save();
-      ctx.globalAlpha = a * 0.85;
+      ctx.globalAlpha = a * 0.65;
       ctx.strokeStyle = sl.color;
-      ctx.lineWidth = 14 * a + 4;
+      ctx.lineWidth = 10 * a + 3;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.arc(sl.x, sl.y, sl.radius, sl.angle - sl.arc / 2, sl.angle + sl.arc / 2);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Vẽ Sprite VFX phát sáng (Additive 'lighter' blending kiểu Hades!)
+    if (vfxSheet.ready && spriteVfx.length > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const fx of spriteVfx) {
+        const progress = 1 - Math.max(0, fx.life / fx.maxLife);
+        const frame = Math.min(3, Math.floor(progress * 4));
+        ctx.save();
+        ctx.translate(fx.x, fx.y);
+        ctx.rotate(fx.angle);
+        ctx.globalAlpha = Math.min(1, (fx.life / fx.maxLife) * 1.4);
+        ctx.drawImage(
+          vfxSheet.img,
+          frame * vfxSheet.cellW, fx.row * vfxSheet.cellH,
+          vfxSheet.cellW, vfxSheet.cellH,
+          -fx.size / 2, -fx.size / 2, fx.size, fx.size
+        );
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // Vẽ tia lửa particles
+    for (const pt of particles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
