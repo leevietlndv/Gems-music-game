@@ -93,7 +93,7 @@
   ];
 
   // ==================== SPRITE LOADER ====================
-  function loadSpriteSheet(url, rows, cols) {
+  function loadSpriteSheet(url, rows, cols, opts = {}) {
     const sheet = { ready: false, canvas: null, rows, cols, cellW: 0, cellH: 0, inset: 0 };
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -153,6 +153,19 @@
           if (x - 1 >= 0) seed(x - 1, y);
           if (y + 1 < h) seed(x, y + 1);
           if (y - 1 >= 0) seed(x, y - 1);
+        }
+
+        // Xóa sạch mảng trắng/xám sáng bị bao kín bên trong (như khoảng trống giữa dây cung & thân Cung Linh)
+        if (opts.removeInnerWhite) {
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i + 3] === 0) continue;
+            const r = d[i], g = d[i + 1], b = d[i + 2];
+            const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+            const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+            if (mn >= 214 && (mx - mn) <= 18) {
+              d[i + 3] = 0;
+            }
+          }
         }
 
         octx.putImageData(imgData, 0, 0);
@@ -241,7 +254,7 @@
   const heroAttackSheet = loadSpriteSheet('/img/sindes/hero-attack.jpg?v=20261230e', 5, 4);
   const heroDeathSheet = loadSpriteSheet('/img/sindes/hero-death.jpg?v=20261230e', 1, 4);
   const petSheet = loadSpriteSheet('/img/sindes/pet-monkey-run.jpg?v=20261230e', 5, 4);
-  const weaponsSheet = loadSpriteSheet('/img/sindes/weapons-pack.jpg?v=20261230e', 1, 3);
+  const weaponsSheet = loadSpriteSheet('/img/sindes/weapons-pack.jpg?v=20261230i', 1, 3, { removeInnerWhite: true });
 
   // VFX nền đen thuần (#000000) -> không cần chroma-key, vẽ bằng globalCompositeOperation = 'lighter'
   const vfxSheet = { ready: false, img: new Image(), rows: 2, cols: 4, cellW: 0, cellH: 0 };
@@ -314,6 +327,7 @@
     dashDirX: 0,
     dashDirY: 1,
     hurtFlash: 0,
+    hurtTimer: 0,
     swingTimer: 0,
     swingDuration: 0.22,
     swingAngle: 0,
@@ -494,8 +508,13 @@
   function damageHero(dmg) {
     if (hero.dashTimer > 0 || gameState !== 'playing') return; // i-frame khi đang Lướt!
     hero.hp = Math.max(0, hero.hp - dmg);
-    hero.hurtFlash = 0.2;
-    addShake(0.14, 7);
+    hero.hurtFlash = 0.22;
+    hero.hurtTimer = 0.26; // Kích hoạt trạng thái bị trúng đòn (Hurt)
+    addShake(0.15, 7);
+    // Hit VFX khi nhân vật bị trúng đòn: sóng đỏ + tia lửa va chạm + chớp sáng
+    shockwaves.push({ x: hero.x, y: hero.y - 34, r: 10, maxR: 62, color: '#ef4444', life: 0.24, maxLife: 0.24 });
+    spawnSparks(hero.x, hero.y - 34, '#f87171', 10);
+    spawnSparks(hero.x, hero.y - 34, '#ffffff', 5);
     popups.push({ x: hero.x, y: hero.y - 78, text: `-${dmg}`, color: '#f87171', life: 0.75, maxLife: 0.75 });
     if (hero.hp <= 0) {
       // Chuyển sang trạng thái DYING: diễn hết 4 frame ngã + rơi vũ khí rồi mới hiện bảng Game Over
@@ -858,6 +877,7 @@
     hero.sk2Cd = Math.max(0, hero.sk2Cd - dt);
     hero.dashCd = Math.max(0, hero.dashCd - dt);
     hero.hurtFlash = Math.max(0, hero.hurtFlash - dt);
+    hero.hurtTimer = Math.max(0, hero.hurtTimer - dt);
     hero.swingTimer = Math.max(0, hero.swingTimer - dt);
 
     // Di chuyển: Dash > Joystick Mobile > Chuột phải MOBA
@@ -1268,66 +1288,66 @@
     ctx.fillRect(bx, by, bw * Math.max(0, e.hp / e.maxHp), 5);
   }
 
-  // Tọa độ khớp tay (Hand Socket) ôm sát thân nhân vật theo 5 hàng hướng (S, SE, E, NE, N)
+  // Tọa độ bàn tay thật + góc cầm tự nhiên theo 5 hàng hướng (S, SE, E, NE, N)
   const HAND_SOCKETS = [
-    { x: 11, y: -24 }, // 0: S (mặt trước)
-    { x: 13, y: -25 }, // 1: SE (3/4 trước)
-    { x: 12, y: -26 }, // 2: E (ngang)
-    { x: 10, y: -27 }, // 3: NE (3/4 sau)
-    { x: 8,  y: -26 }, // 4: N (sau lưng)
+    { x: 14, y: -23, restAngle: 0.45 },  // 0: S (mặt trước — cầm chéo xuống sẵn sàng)
+    { x: 15, y: -24, restAngle: 0.25 },  // 1: SE (3/4 trước)
+    { x: 13, y: -25, restAngle: 0.05 },  // 2: E (nhìn ngang — chĩa theo hướng chạy)
+    { x: 11, y: -26, restAngle: -0.35 }, // 3: NE (3/4 sau)
+    { x: 12, y: -25, restAngle: -0.55 }, // 4: N (sau lưng)
   ];
 
   function drawHeldWeapon() {
     if (!weaponsSheet.ready || gameState === 'dying' || gameState === 'gameover') return;
     const col = WEAPON_COL[hero.weaponId] ?? 0;
-    const inset = weaponsSheet.inset || 0;
-    const sw = weaponsSheet.cellW - inset * 2;
-    const sh = weaponsSheet.cellH - inset * 2;
-    const aspect = sw / sh; // Giữ nguyên tỉ lệ ảnh gốc, không bị kéo dãn!
-    const aim = hero.swingTimer > 0 ? hero.swingAngle : getAimAngle();
+    const box = weaponsSheet.boxes?.[0]?.[col];
+    const sx = box ? box.sx : col * weaponsSheet.cellW;
+    const sy = box ? box.sy : 0;
+    const sw = box ? box.sw : weaponsSheet.cellW;
+    const sh = box ? box.sh : weaponsSheet.cellH;
+    const aspect = sw / sh;
 
-    // Tính độ vung cung chém (Cận chiến) hoặc độ giật lùi (Cung)
+    const sock = HAND_SOCKETS[hero.dir.row] || HAND_SOCKETS[0];
+    const isAttacking = hero.swingTimer > 0;
+
+    // Khi Đứng/Chạy: giữ góc cầm tự nhiên theo 8 hướng; khi Tấn công: xoay nhanh theo hướng chuột!
+    let weaponAngle;
     let swingOffset = 0;
     let recoil = 0;
-    if (hero.swingTimer > 0) {
+    if (isAttacking) {
+      weaponAngle = hero.swingAngle;
       const p = 1 - hero.swingTimer / hero.swingDuration;
       if (hero.weaponId === 'bow') {
         recoil = -Math.sin(p * Math.PI) * 7;
       } else {
         swingOffset = (-1.15 + p * 2.3) * hero.swingSign;
       }
+    } else {
+      weaponAngle = hero.dir.flip ? (Math.PI - sock.restAngle) : sock.restAngle;
     }
 
-    const sock = HAND_SOCKETS[hero.dir.row] || HAND_SOCKETS[0];
-    const hx = hero.x + (hero.dir.flip ? -sock.x : sock.x) + Math.cos(aim) * (recoil + 4);
-    const hy = hero.y + sock.y + Math.sin(aim) * (recoil * 0.6) + (hero.isMoving ? Math.sin(hero.animTime * 1.5) * 1.6 : Math.sin(hero.animTime) * 0.8);
-    const dh = hero.weaponId === 'hammer' ? 68 : 62;
+    const bob = hero.isMoving ? Math.sin(hero.animTime * 1.6) * 1.8 : Math.sin(hero.animTime) * 0.9;
+    const hx = hero.x + (hero.dir.flip ? -sock.x : sock.x) + (isAttacking ? Math.cos(weaponAngle) * (recoil + 5) : 0);
+    const hy = hero.y + sock.y + bob + (isAttacking ? Math.sin(weaponAngle) * (recoil * 0.6) : 0);
+
+    const dh = hero.weaponId === 'hammer' ? 54 : (hero.weaponId === 'bow' ? 46 : 52);
     const dw = dh * aspect;
 
     ctx.save();
     ctx.translate(hx, hy);
     const baseRot = hero.weaponId === 'bow' ? 0 : Math.PI / 2;
-    ctx.rotate(aim + swingOffset + baseRot);
+    ctx.rotate(weaponAngle + swingOffset + baseRot);
+    if (hero.weaponId === 'bow' && Math.cos(weaponAngle) < 0) {
+      ctx.scale(1, -1); // Lật Cung đúng chiều khi nhắm sang trái
+    }
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
+    // Đặt tâm xoay (0, 0) đúng tại chuôi vũ khí (82% từ trên xuống cho Kiếm/Búa, tâm cung cho Cung)
     ctx.drawImage(
       weaponsSheet.canvas,
-      col * weaponsSheet.cellW + inset, inset, sw, sh,
-      -dw / 2, hero.weaponId === 'bow' ? -dh / 2 : -dh * 0.78, dw, dh
+      sx, sy, sw, sh,
+      -dw / 2, hero.weaponId === 'bow' ? -dh / 2 : -dh * 0.82, dw, dh
     );
-
-    // MODULAR GRIP: Vẽ găng tay nâu ôm đè trực tiếp lên chuôi vũ khí!
-    ctx.fillStyle = '#5c3a24';
-    ctx.strokeStyle = '#1f120b';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 5.5, 4.6, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#8b5e3c';
-    ctx.beginPath();
-    ctx.arc(-1.2, -1.2, 1.8, 0, Math.PI * 2);
-    ctx.fill();
     ctx.restore();
   }
 
@@ -1441,10 +1461,15 @@
             return;
           }
 
-          // State Machine: ATTACK > RUN/DASH > IDLE
+          // State Machine: HURT > ATTACK > RUN/DASH > IDLE
           let activeSheet = heroIdleSheet.ready ? heroIdleSheet : heroSheet;
+          let activeDir = hero.dir;
           let frame = Math.floor(hero.animTime) % 4;
-          if (hero.swingTimer > 0 && heroAttackSheet.ready) {
+          if (hero.hurtTimer > 0 && heroDeathSheet.ready) {
+            activeSheet = heroDeathSheet;
+            activeDir = { row: 0, flip: hero.dir.flip };
+            frame = 0; // Tư thế giật mình bị trúng đòn
+          } else if (hero.swingTimer > 0 && heroAttackSheet.ready) {
             activeSheet = heroAttackSheet;
             const p = 1 - hero.swingTimer / hero.swingDuration;
             frame = Math.min(3, Math.floor(p * 4));
@@ -1454,7 +1479,7 @@
 
           const behind = hero.dir.row >= 3; // N, NE, NW -> vẽ vũ khí sau lưng
           if (behind) drawHeldWeapon();
-          drawSpriteEntity(activeSheet, hero.x, hero.y, hero.size, hero.dir, frame, 1, hero.hurtFlash > 0);
+          drawSpriteEntity(activeSheet, hero.x, hero.y, hero.size, activeDir, frame, 1, hero.hurtFlash > 0);
           if (!behind) drawHeldWeapon();
         },
       },
