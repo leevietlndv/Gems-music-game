@@ -163,19 +163,40 @@
       sheet.cellW = w / cols;
       sheet.cellH = h / rows;
 
-      // AUTO-NORMALIZE: Quét khung bao thực tế (tight bounding box) của từng ô (r, c)
-      // để đồng bộ 100% chiều cao & điểm neo chân giữa Idle / Run / Attack / Death!
+      // AUTO-NORMALIZE:
+      // Bước 1: Quét khung bao tổng (gMinX..gMaxX, gMinY..gMaxY) để loại bỏ hoàn toàn lề thừa bên ngoài ảnh!
       const finalData = octx.getImageData(0, 0, w, h).data;
+      let gMinX = w, gMinY = h, gMaxX = 0, gMaxY = 0;
+      const pad = sheet.inset || 0;
+      for (let py = pad; py < h - pad; py++) {
+        const rowOff = py * w;
+        for (let px = pad; px < w - pad; px++) {
+          if (finalData[(rowOff + px) * 4 + 3] > 24) {
+            if (px < gMinX) gMinX = px;
+            if (px > gMaxX) gMaxX = px;
+            if (py < gMinY) gMinY = py;
+            if (py > gMaxY) gMaxY = py;
+          }
+        }
+      }
+      if (gMaxX <= gMinX || gMaxY <= gMinY) {
+        gMinX = 0; gMinY = 0; gMaxX = w - 1; gMaxY = h - 1;
+      }
+
+      // Bước 2: Chia đều vùng nội dung thực thành (rows x cols) ô và quét khung bao khít của từng ô
+      const contentW = gMaxX - gMinX + 1;
+      const contentH = gMaxY - gMinY + 1;
+      const stepW = contentW / cols;
+      const stepH = contentH / rows;
       const boxes = [];
       const heights = [];
-      const pad = sheet.inset || 0;
       for (let r = 0; r < rows; r++) {
         const rowArr = [];
         for (let c = 0; c < cols; c++) {
-          const x0 = Math.floor(c * sheet.cellW) + pad;
-          const y0 = Math.floor(r * sheet.cellH) + pad;
-          const x1 = Math.floor((c + 1) * sheet.cellW) - pad;
-          const y1 = Math.floor((r + 1) * sheet.cellH) - pad;
+          const x0 = Math.floor(gMinX + c * stepW);
+          const y0 = Math.floor(gMinY + r * stepH);
+          const x1 = Math.min(w, Math.ceil(gMinX + (c + 1) * stepW));
+          const y1 = Math.min(h, Math.ceil(gMinY + (r + 1) * stepH));
           let minX = x1, minY = y1, maxX = x0, maxY = y0;
           for (let py = y0; py < y1; py++) {
             const rowOff = py * w;
