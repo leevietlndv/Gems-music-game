@@ -155,15 +155,21 @@
           if (y - 1 >= 0) seed(x, y - 1);
         }
 
-        // Xóa sạch mảng trắng/xám sáng bị bao kín bên trong (như khoảng trống giữa dây cung & thân Cung Linh)
-        if (opts.removeInnerWhite) {
-          for (let i = 0; i < d.length; i += 4) {
-            if (d[i + 3] === 0) continue;
-            const r = d[i], g = d[i + 1], b = d[i + 2];
-            const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
-            const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
-            if (mn >= 214 && (mx - mn) <= 18) {
-              d[i + 3] = 0;
+        // Chỉ xóa mảng trắng bị bao kín bên trong ở cột được chỉ định (ví dụ cột 1 = Cung Linh) để KHÔNG ăn vào ánh kim lưỡi Kiếm!
+        if (typeof opts.removeInnerWhiteCol === 'number') {
+          const cx0 = Math.floor(opts.removeInnerWhiteCol * (w / cols));
+          const cx1 = Math.floor((opts.removeInnerWhiteCol + 1) * (w / cols));
+          for (let py = 0; py < h; py++) {
+            const rowOff = py * w;
+            for (let px = cx0; px < cx1; px++) {
+              const i = (rowOff + px) * 4;
+              if (d[i + 3] === 0) continue;
+              const r = d[i], g = d[i + 1], b = d[i + 2];
+              const mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+              const mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+              if (mn >= 218 && (mx - mn) <= 16) {
+                d[i + 3] = 0;
+              }
             }
           }
         }
@@ -234,8 +240,11 @@
         boxes.push(rowArr);
       }
       sheet.boxes = boxes;
-      // Dùng chiều cao trung vị (hoặc frame 0 cho bộ 1x4 Death) làm chuẩn scale đồng nhất
-      if (rows === 1 && boxes[0]?.[0]) {
+      // Dùng chiều cao trung vị (hoặc hàng 0 của bộ Hurt/Death 2x4) làm chuẩn scale đồng nhất
+      if (opts.useRow0Ref && boxes[0]?.length) {
+        const r0h = boxes[0].map((b) => b.sh).sort((a, b) => a - b);
+        sheet.refH = r0h[Math.floor(r0h.length * 0.5)];
+      } else if (rows === 1 && boxes[0]?.[0]) {
         sheet.refH = boxes[0][0].sh;
       } else if (heights.length > 0) {
         heights.sort((a, b) => a - b);
@@ -252,9 +261,9 @@
   const heroIdleSheet = loadSpriteSheet('/img/sindes/hero-idle.jpg?v=20261230e', 5, 4);
   const heroSheet = loadSpriteSheet('/img/sindes/hero-run.jpg?v=20261230e', 5, 4);
   const heroAttackSheet = loadSpriteSheet('/img/sindes/hero-attack.jpg?v=20261230e', 5, 4);
-  const heroDeathSheet = loadSpriteSheet('/img/sindes/hero-death.jpg?v=20261230e', 1, 4);
+  const heroDeathSheet = loadSpriteSheet('/img/sindes/hero-hurt-death.jpg?v=20261230j', 2, 4, { useRow0Ref: true });
   const petSheet = loadSpriteSheet('/img/sindes/pet-monkey-run.jpg?v=20261230e', 5, 4);
-  const weaponsSheet = loadSpriteSheet('/img/sindes/weapons-pack.jpg?v=20261230i', 1, 3, { removeInnerWhite: true });
+  const weaponsSheet = loadSpriteSheet('/img/sindes/weapons-pack.jpg?v=20261230j', 1, 3, { removeInnerWhiteCol: 1 });
 
   // VFX nền đen thuần (#000000) -> không cần chroma-key, vẽ bằng globalCompositeOperation = 'lighter'
   const vfxSheet = { ready: false, img: new Image(), rows: 2, cols: 4, cellW: 0, cellH: 0 };
@@ -1443,7 +1452,7 @@
         draw: () => {
           if (gameState === 'dying' || gameState === 'gameover') {
             const df = Math.min(3, Math.floor((deathTimer / DEATH_DURATION) * 4));
-            drawSpriteEntity(heroDeathSheet, hero.x, hero.y, hero.size, { row: 0, flip: hero.dir.flip }, df, 1, false);
+            drawSpriteEntity(heroDeathSheet, hero.x, hero.y, hero.size, { row: 1, flip: hero.dir.flip }, df, 1, false);
             if (droppedWeapon && weaponsSheet.ready) {
               const col = WEAPON_COL[droppedWeapon.id] ?? 0;
               const inset = weaponsSheet.inset || 0;
@@ -1468,7 +1477,7 @@
           if (hero.hurtTimer > 0 && heroDeathSheet.ready) {
             activeSheet = heroDeathSheet;
             activeDir = { row: 0, flip: hero.dir.flip };
-            frame = 0; // Tư thế giật mình bị trúng đòn
+            frame = Math.min(3, Math.floor((1 - hero.hurtTimer / 0.26) * 4));
           } else if (hero.swingTimer > 0 && heroAttackSheet.ready) {
             activeSheet = heroAttackSheet;
             const p = 1 - hero.swingTimer / hero.swingDuration;
