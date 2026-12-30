@@ -9064,6 +9064,420 @@ app.post('/api/sindes/reward', async (req, res) => {
   }
 });
 
+// ==================== SINDES CO-OP MULTIPLAYER ENGINE ====================
+const SINDES_W = 1600;
+const SINDES_H = 1100;
+const SINDES_PAD = 90;
+const SINDES_PILLARS = [
+  { x: 520, y: 380, r: 34 },
+  { x: 1080, y: 380, r: 34 },
+  { x: 520, y: 740, r: 34 },
+  { x: 1080, y: 740, r: 34 },
+];
+const SINDES_HEROES = {
+  alaric:   { id: 'alaric',   name: 'Alaric',   role: 'Pháp sư',  maxHp: 95,  speed: 265, r: 22, atkCd: 380, sk1Cd: 4500, ultCd: 12000, shieldCd: 9000, dashCd: 2200, dmg: 24 },
+  kael:     { id: 'kael',     name: 'Kael',     role: 'Kiếm sĩ',  maxHp: 130, speed: 285, r: 23, atkCd: 320, sk1Cd: 4200, ultCd: 11000, shieldCd: 9000, dashCd: 2000, dmg: 28 },
+  lyra:     { id: 'lyra',     name: 'Lyra',     role: 'Cung thủ', maxHp: 100, speed: 295, r: 21, atkCd: 300, sk1Cd: 4000, ultCd: 11500, shieldCd: 9000, dashCd: 1900, dmg: 21 },
+  scarlett: { id: 'scarlett', name: 'Scarlett', role: 'Thần bài', maxHp: 100, speed: 285, r: 21, atkCd: 340, sk1Cd: 4400, ultCd: 12000, shieldCd: 9000, dashCd: 2000, dmg: 25 },
+  leon:     { id: 'leon',     name: 'Leon',     role: 'Tay đấm',  maxHp: 150, speed: 275, r: 24, atkCd: 360, sk1Cd: 4500, ultCd: 12000, shieldCd: 9000, dashCd: 2100, dmg: 30 },
+};
+const SINDES_BOONS = [
+  { id: 'atk_up',   icon: '⚔️', title: 'Cuồng Nộ',    desc: '+22% Sát thương đòn đánh & chiêu' },
+  { id: 'hp_up',    icon: '❤️', title: 'Sinh Lực',    desc: '+35 Máu tối đa & hồi 40 HP' },
+  { id: 'spd_up',   icon: '💨', title: 'Thần Hành',   desc: '+18% Tốc độ di chuyển' },
+  { id: 'cdr_up',   icon: '⚡', title: 'Thông Tuệ',   desc: '-18% Thời gian hồi chiêu' },
+];
+
+const sindesRooms = new Map();
+let nextSindesRoomId = 1;
+let nextSindesEntityId = 1;
+
+function createSindesPlayer(id, name) {
+  return {
+    id: String(id),
+    name: name || 'Chiến binh',
+    heroId: null,
+    alive: true,
+    x: SINDES_W / 2 + (Math.random() - 0.5) * 120,
+    y: SINDES_H / 2 + 40 + (Math.random() - 0.5) * 80,
+    vx: 0, vy: 0, kvx: 0, kvy: 0,
+    inputX: 0, inputY: 0,
+    aimX: 1, aimY: 0,
+    facing: 1,
+    hp: 100, maxHp: 100, speed: 275, r: 22,
+    dmgMult: 1, cdMult: 1,
+    kills: 0,
+    atkCdUntil: 0, sk1CdUntil: 0, ultCdUntil: 0, shieldCdUntil: 0, dashCdUntil: 0,
+    shieldUntil: 0, dashUntil: 0, hitUntil: 0, atkAnimUntil: 0,
+    boonPicked: false,
+  };
+}
+
+function applySindesHeroStats(p, heroId) {
+  const cfg = SINDES_HEROES[heroId] || SINDES_HEROES.kael;
+  p.heroId = cfg.id;
+  p.maxHp = cfg.maxHp;
+  p.hp = cfg.maxHp;
+  p.speed = cfg.speed;
+  p.r = cfg.r;
+  p.alive = true;
+}
+
+function findSindesRoomByUser(tid) {
+  const id = String(tid || '');
+  for (const r of sindesRooms.values()) {
+    if (r.players.has(id)) return r;
+  }
+  return null;
+}
+
+function getSindesLobbyList() {
+  return Array.from(sindesRooms.values()).map((r) => ({
+    id: r.id,
+    hostName: r.hostName,
+    wave: r.wave,
+    phase: r.phase,
+    playerCount: r.players.size,
+    maxPlayers: 4,
+    players: Array.from(r.players.values()).map((p) => ({ name: p.name, heroId: p.heroId })),
+  }));
+}
+
+function broadcastSindesLobby() {
+  io.to('sindes:lobby').emit('sindes:lobby', { rooms: getSindesLobbyList() });
+}
+
+function spawnSindesWave(room, waveNum) {
+  room.wave = waveNum;
+  room.monsters = [];
+  room.projectiles = [];
+  const pCount = Math.max(1, room.players.size);
+  const count = 4 + waveNum * 2 + (pCount - 1) * 2;
+  const isBossWave = waveNum % 3 === 0;
+  for (let i = 0; i < count; i++) {
+    const edge = i % 4;
+    let mx = SINDES_PAD + 40;
+    let my = SINDES_PAD + 40;
+    if (edge === 0) { mx = SINDES_PAD + Math.random() * (SINDES_W - SINDES_PAD * 2); my = SINDES_PAD + 30; }
+    else if (edge === 1) { mx = SINDES_W - SINDES_PAD - 30; my = SINDES_PAD + Math.random() * (SINDES_H - SINDES_PAD * 2); }
+    else if (edge === 2) { mx = SINDES_PAD + Math.random() * (SINDES_W - SINDES_PAD * 2); my = SINDES_H - SINDES_PAD - 30; }
+    else { mx = SINDES_PAD + 30; my = SINDES_PAD + Math.random() * (SINDES_H - SINDES_PAD * 2); }
+    const isElite = isBossWave && i === 0;
+    const baseHp = (52 + waveNum * 18) * (isElite ? 3.2 : 1);
+    room.monsters.push({
+      id: nextSindesEntityId++,
+      kind: isElite ? 'boss' : (i % 3 === 0 ? 'ranger' : 'slime'),
+      x: mx, y: my, vx: 0, vy: 0, kvx: 0, kvy: 0,
+      r: isElite ? 32 : 20,
+      hp: Math.round(baseHp), maxHp: Math.round(baseHp),
+      speed: isElite ? 130 : (115 + Math.min(80, waveNum * 6)),
+      dmg: isElite ? 22 : (11 + waveNum * 2),
+      atkCdUntil: 0, hitUntil: 0, facing: 1,
+    });
+  }
+}
+
+function getSindesRoomState(room) {
+  const now = Date.now();
+  return {
+    id: room.id,
+    hostId: room.hostId,
+    hostName: room.hostName,
+    phase: room.phase,
+    wave: room.wave,
+    players: Array.from(room.players.values()).map((p) => ({
+      id: p.id, name: p.name, heroId: p.heroId, alive: p.alive,
+      x: Math.round(p.x), y: Math.round(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy),
+      facing: p.facing, hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp, r: p.r,
+      kills: p.kills,
+      shielded: now < p.shieldUntil,
+      dashing: now < p.dashUntil,
+      hitStun: now < p.hitUntil,
+      attacking: now < p.atkAnimUntil,
+      cds: {
+        atk: Math.max(0, p.atkCdUntil - now),
+        sk1: Math.max(0, p.sk1CdUntil - now),
+        ult: Math.max(0, p.ultCdUntil - now),
+        shield: Math.max(0, p.shieldCdUntil - now),
+        dash: Math.max(0, p.dashCdUntil - now),
+      },
+      boonPicked: p.boonPicked,
+    })),
+    monsters: room.monsters.map((m) => ({
+      id: m.id, kind: m.kind, x: Math.round(m.x), y: Math.round(m.y),
+      r: m.r, hp: Math.max(0, Math.round(m.hp)), maxHp: m.maxHp,
+      facing: m.facing, hit: now < m.hitUntil,
+    })),
+    projectiles: room.projectiles.map((pr) => ({
+      id: pr.id, heroId: pr.heroId, kind: pr.kind, fromMonster: Boolean(pr.fromMonster),
+      x: Math.round(pr.x), y: Math.round(pr.y), vx: Math.round(pr.vx), vy: Math.round(pr.vy), r: pr.r,
+    })),
+  };
+}
+
+function broadcastSindesRoom(room) {
+  io.to(`sindes:room:${room.id}`).emit('sindes:state', getSindesRoomState(room));
+}
+
+function resolveSindesCircleObstacles(ent) {
+  ent.x = Math.max(SINDES_PAD + ent.r, Math.min(SINDES_W - SINDES_PAD - ent.r, ent.x));
+  ent.y = Math.max(SINDES_PAD + ent.r, Math.min(SINDES_H - SINDES_PAD - ent.r, ent.y));
+  for (const pil of SINDES_PILLARS) {
+    const dx = ent.x - pil.x;
+    const dy = ent.y - pil.y;
+    const d = Math.hypot(dx, dy);
+    const minD = ent.r + pil.r;
+    if (d < minD) {
+      const nx = d > 0.01 ? dx / d : 1;
+      const ny = d > 0.01 ? dy / d : 0;
+      ent.x = pil.x + nx * minD;
+      ent.y = pil.y + ny * minD;
+    }
+  }
+}
+
+function separateSindesPair(a, b, pushA = 0.5, pushB = 0.5) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const d = Math.hypot(dx, dy);
+  const minD = a.r + b.r;
+  if (d < minD) {
+    const nx = d > 0.01 ? dx / d : 1;
+    const ny = d > 0.01 ? dy / d : 0;
+    const overlap = minD - d;
+    a.x -= nx * overlap * pushA;
+    a.y -= ny * overlap * pushA;
+    b.x += nx * overlap * pushB;
+    b.y += ny * overlap * pushB;
+    return true;
+  }
+  return false;
+}
+
+function damageSindesMonster(room, m, dmg, killer, kx = 0, ky = 0, now = Date.now()) {
+  if (!m || m.hp <= 0) return;
+  m.hp -= dmg;
+  m.hitUntil = now + 180;
+  m.kvx += kx;
+  m.kvy += ky;
+  io.to(`sindes:room:${room.id}`).emit('sindes:vfx', {
+    type: 'hit', heroId: killer?.heroId || 'kael', x: m.x, y: m.y, dmg: Math.round(dmg),
+  });
+  if (m.hp <= 0 && killer) killer.kills += 1;
+}
+
+async function finishSindesRoom(room) {
+  if (room.phase === 'gameover') return;
+  room.phase = 'gameover';
+  clearInterval(room.tickTimer);
+  room.tickTimer = null;
+  const wavesCleared = Math.max(0, room.wave - 1);
+  const results = [];
+  for (const p of room.players.values()) {
+    const reward = Math.min(500, wavesCleared * 35 + Math.floor((p.kills || 0) * 2));
+    if (reward > 0 && !p.id.startsWith('guest_')) {
+      try {
+        await ensureGameWallet(p.id);
+        const upd = await pool.query(
+          'UPDATE game_wallets SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP WHERE telegram_id = $1 RETURNING balance, matches_won AS "matchesWon"',
+          [p.id, reward]
+        );
+        if (upd.rows.length) {
+          io.to(`myplaylist:${p.id}`).emit('baucua:wallet', {
+            telegramId: p.id,
+            balance: Math.max(0, Number(upd.rows[0].balance) || 0),
+            matchesWon: Number(upd.rows[0].matchesWon) || 0,
+          });
+        }
+      } catch (err) {
+        console.error('❌ Sindes co-op reward error:', err);
+      }
+    }
+    results.push({ id: p.id, name: p.name, heroId: p.heroId, kills: p.kills, reward });
+  }
+  io.to(`sindes:room:${room.id}`).emit('sindes:gameover', { wavesCleared, results });
+  broadcastSindesRoom(room);
+  broadcastSindesLobby();
+}
+
+function tickSindesRoom(room) {
+  if (room.phase !== 'playing') return;
+  const now = Date.now();
+  const dt = 0.05;
+  const activePlayers = Array.from(room.players.values()).filter((p) => p.heroId);
+  const alivePlayers = activePlayers.filter((p) => p.alive);
+
+  if (activePlayers.length > 0 && alivePlayers.length === 0) {
+    finishSindesRoom(room);
+    return;
+  }
+
+  // 1. Di chuyển người chơi
+  for (const p of alivePlayers) {
+    const spd = now < p.dashUntil ? p.speed * 2.2 : p.speed;
+    const tvx = now < p.hitUntil ? 0 : p.inputX * spd;
+    const tvy = now < p.hitUntil ? 0 : p.inputY * spd;
+    p.vx += (tvx - p.vx) * 0.45;
+    p.vy += (tvy - p.vy) * 0.45;
+    p.kvx *= 0.78;
+    p.kvy *= 0.78;
+    if (Math.abs(p.vx) > 8) p.facing = p.vx > 0 ? 1 : -1;
+    p.x += (p.vx + p.kvx) * dt;
+    p.y += (p.vy + p.kvy) * dt;
+    resolveSindesCircleObstacles(p);
+  }
+
+  // 2. Va chạm cứng giữa người chơi - người chơi (không xuyên người)
+  for (let i = 0; i < alivePlayers.length; i++) {
+    for (let j = i + 1; j < alivePlayers.length; j++) {
+      separateSindesPair(alivePlayers[i], alivePlayers[j], 0.5, 0.5);
+    }
+  }
+
+  // 3. Quái di chuyển & tấn công
+  for (const m of room.monsters) {
+    let target = null;
+    let minD = Infinity;
+    for (const p of alivePlayers) {
+      const d = Math.hypot(p.x - m.x, p.y - m.y);
+      if (d < minD) { minD = d; target = p; }
+    }
+    m.kvx *= 0.78;
+    m.kvy *= 0.78;
+    if (target) {
+      const dx = target.x - m.x;
+      const dy = target.y - m.y;
+      const d = Math.hypot(dx, dy) || 1;
+      m.facing = dx >= 0 ? 1 : -1;
+      const keepDist = m.kind === 'ranger' ? 220 : (m.r + target.r + 2);
+      if (d > keepDist) {
+        m.x += ((dx / d) * m.speed + m.kvx) * dt;
+        m.y += ((dy / d) * m.speed + m.kvy) * dt;
+      } else {
+        m.x += m.kvx * dt;
+        m.y += m.kvy * dt;
+      }
+      if (m.kind === 'ranger' && d < 360 && now >= m.atkCdUntil) {
+        m.atkCdUntil = now + 1800;
+        room.projectiles.push({
+          id: nextSindesEntityId++, fromMonster: true, heroId: 'alaric', kind: 'orb',
+          x: m.x, y: m.y, vx: (dx / d) * 330, vy: (dy / d) * 330, r: 10, dmg: m.dmg, ttl: now + 2200,
+        });
+      } else if (m.kind !== 'ranger' && d <= m.r + target.r + 12 && now >= m.atkCdUntil) {
+        m.atkCdUntil = now + 950;
+        if (now >= target.shieldUntil) {
+          target.hp -= m.dmg;
+          target.hitUntil = now + 380;
+          target.kvx += (dx / d) * 260;
+          target.kvy += (dy / d) * 260;
+          if (target.hp <= 0) { target.hp = 0; target.alive = false; }
+        } else {
+          io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'block', heroId: target.heroId, x: target.x, y: target.y });
+        }
+      }
+    }
+    resolveSindesCircleObstacles(m);
+  }
+
+  // 4. Va chạm cứng Quái - Quái và Quái - Người chơi (không xuyên người nhau)
+  for (let i = 0; i < room.monsters.length; i++) {
+    for (let j = i + 1; j < room.monsters.length; j++) {
+      separateSindesPair(room.monsters[i], room.monsters[j], 0.5, 0.5);
+    }
+    for (const p of alivePlayers) {
+      separateSindesPair(p, room.monsters[i], 0.55, 0.45);
+    }
+  }
+
+  // 5. Đạn bay
+  for (let i = room.projectiles.length - 1; i >= 0; i--) {
+    const pr = room.projectiles[i];
+    if (now >= pr.ttl) { room.projectiles.splice(i, 1); continue; }
+    pr.x += pr.vx * dt;
+    pr.y += pr.vy * dt;
+    let hitWall = pr.x < SINDES_PAD || pr.x > SINDES_W - SINDES_PAD || pr.y < SINDES_PAD || pr.y > SINDES_H - SINDES_PAD;
+    if (!hitWall) {
+      for (const pil of SINDES_PILLARS) {
+        if (Math.hypot(pr.x - pil.x, pr.y - pil.y) < pil.r + pr.r) { hitWall = true; break; }
+      }
+    }
+    if (hitWall && !pr.pierce) { room.projectiles.splice(i, 1); continue; }
+
+    if (pr.fromMonster) {
+      let hitP = false;
+      for (const p of alivePlayers) {
+        if (Math.hypot(p.x - pr.x, p.y - pr.y) < p.r + pr.r) {
+          if (now >= p.shieldUntil) {
+            p.hp -= pr.dmg;
+            p.hitUntil = now + 380;
+            const d = Math.hypot(pr.vx, pr.vy) || 1;
+            p.kvx += (pr.vx / d) * 200;
+            p.kvy += (pr.vy / d) * 200;
+            if (p.hp <= 0) { p.hp = 0; p.alive = false; }
+          } else {
+            io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'block', heroId: p.heroId, x: p.x, y: p.y });
+          }
+          hitP = true;
+          break;
+        }
+      }
+      if (hitP) room.projectiles.splice(i, 1);
+    } else {
+      const owner = room.players.get(pr.ownerId);
+      let hitM = false;
+      for (const m of room.monsters) {
+        if (pr.hitSet && pr.hitSet.has(m.id)) continue;
+        if (Math.hypot(m.x - pr.x, m.y - pr.y) < m.r + pr.r) {
+          const d = Math.hypot(pr.vx, pr.vy) || 1;
+          damageSindesMonster(room, m, pr.dmg, owner, (pr.vx / d) * 140, (pr.vy / d) * 140, now);
+          if (pr.hitSet) pr.hitSet.add(m.id);
+          if (!pr.pierce) { hitM = true; break; }
+        }
+      }
+      if (hitM) room.projectiles.splice(i, 1);
+    }
+  }
+
+  room.monsters = room.monsters.filter((m) => m.hp > 0);
+  if (room.monsters.length === 0 && room.phase === 'playing') {
+    room.phase = 'boon';
+    for (const p of room.players.values()) p.boonPicked = false;
+    const choices = [...SINDES_BOONS].sort(() => Math.random() - 0.5).slice(0, 3);
+    io.to(`sindes:room:${room.id}`).emit('sindes:boonPrompt', { wave: room.wave, choices });
+    clearTimeout(room.boonTimer);
+    room.boonTimer = setTimeout(() => {
+      if (room.phase === 'boon') {
+        room.phase = 'playing';
+        spawnSindesWave(room, room.wave + 1);
+        broadcastSindesRoom(room);
+      }
+    }, 12000);
+  }
+
+  broadcastSindesRoom(room);
+}
+
+function removeUserFromSindes(tid) {
+  const id = String(tid || '');
+  const room = findSindesRoomByUser(id);
+  if (!room) return;
+  room.players.delete(id);
+  if (room.players.size === 0) {
+    clearInterval(room.tickTimer);
+    clearTimeout(room.boonTimer);
+    sindesRooms.delete(room.id);
+  } else {
+    if (room.hostId === id) {
+      const next = Array.from(room.players.values())[0];
+      room.hostId = next.id;
+      room.hostName = next.name;
+    }
+    broadcastSindesRoom(room);
+  }
+  broadcastSindesLobby();
+}
+
+
 // ==================== PET RACE PHASE 4 (ĐUA PET CỘNG ĐỒNG) ====================
 const PETRACE_BET_DURATION_MS = 20 * 1000;
 const PETRACE_TICK_MS = 250;
@@ -13777,6 +14191,7 @@ io.on('connection', (socket) => {
     // Nếu credential mới không hợp lệ, socket trở về view-only thay vì giữ quyền cũ.
     if (socket.authenticated === true || socketAuth.has(socket.id)) {
       removeOnlineUser(socket.id, true);
+    removeUserFromSindes(`guest_${socket.id}`);
     }
     // Re-authenticate phải xóa toàn bộ room gắn với identity cũ. Đặc biệt
     // myplaylist:<telegramId> là room riêng dùng để gửi dữ liệu cá nhân; nếu
@@ -15638,6 +16053,213 @@ io.on('connection', (socket) => {
     socket.emit('bomb:left');
   });
 
+  // ==================== SINDES CO-OP SOCKET HANDLERS ====================
+  socket.on('sindes:getLobby', () => {
+    socket.join('sindes:lobby');
+    socket.emit('sindes:lobby', { rooms: getSindesLobbyList() });
+  });
+
+  socket.on('sindes:createRoom', () => {
+    const auth = getBumperSocketAuth(socket) || { telegramId: `guest_${socket.id}`, name: 'Khách' };
+    if (findSindesRoomByUser(auth.telegramId)) removeUserFromSindes(auth.telegramId);
+    const id = String(nextSindesRoomId++);
+    const room = {
+      id,
+      hostId: String(auth.telegramId),
+      hostName: auth.name || 'Chiến binh',
+      phase: 'select',
+      wave: 1,
+      players: new Map(),
+      monsters: [],
+      projectiles: [],
+      tickTimer: null,
+      boonTimer: null,
+    };
+    room.players.set(String(auth.telegramId), createSindesPlayer(auth.telegramId, auth.name));
+    sindesRooms.set(id, room);
+    socket.join(`sindes:room:${id}`);
+    socket.emit('sindes:joined', { roomId: id, myId: String(auth.telegramId) });
+    broadcastSindesRoom(room);
+    broadcastSindesLobby();
+  });
+
+  socket.on('sindes:joinRoom', (payload = {}) => {
+    const auth = getBumperSocketAuth(socket) || { telegramId: `guest_${socket.id}`, name: 'Khách' };
+    const room = sindesRooms.get(String(payload.roomId || ''));
+    if (!room) return socket.emit('sindes:error', { message: 'Phòng không tồn tại hoặc đã đóng!' });
+    if (room.players.size >= 4 && !room.players.has(String(auth.telegramId))) {
+      return socket.emit('sindes:error', { message: 'Phòng đã đủ 4 người!' });
+    }
+    if (!room.players.has(String(auth.telegramId))) {
+      room.players.set(String(auth.telegramId), createSindesPlayer(auth.telegramId, auth.name));
+    }
+    socket.join(`sindes:room:${room.id}`);
+    socket.emit('sindes:joined', { roomId: room.id, myId: String(auth.telegramId) });
+    broadcastSindesRoom(room);
+    broadcastSindesLobby();
+  });
+
+  socket.on('sindes:selectHero', (payload = {}) => {
+    const auth = getBumperSocketAuth(socket) || { telegramId: `guest_${socket.id}`, name: 'Khách' };
+    const room = findSindesRoomByUser(auth.telegramId);
+    if (!room) return;
+    const p = room.players.get(String(auth.telegramId));
+    const heroId = SINDES_HEROES[String(payload.heroId || '')] ? String(payload.heroId) : 'kael';
+    if (!p) return;
+    applySindesHeroStats(p, heroId);
+    if (room.phase === 'select' && room.hostId === p.id) {
+      room.phase = 'playing';
+      spawnSindesWave(room, 1);
+      clearInterval(room.tickTimer);
+      room.tickTimer = setInterval(() => tickSindesRoom(room), 50);
+    }
+    broadcastSindesRoom(room);
+    broadcastSindesLobby();
+  });
+
+  socket.on('sindes:input', (payload = {}) => {
+    const auth = getBumperSocketAuth(socket) || { telegramId: `guest_${socket.id}` };
+    const room = findSindesRoomByUser(auth.telegramId);
+    if (!room || room.phase !== 'playing') return;
+    const p = room.players.get(String(auth.telegramId));
+    if (!p || !p.alive) return;
+    let vx = Number(payload.vx) || 0;
+    let vy = Number(payload.vy) || 0;
+    const m = Math.hypot(vx, vy);
+    if (m > 1) { vx /= m; vy /= m; }
+    p.inputX = vx;
+    p.inputY = vy;
+    if (m > 0.1) { p.aimX = vx; p.aimY = vy; }
+  });
+
+  socket.on('sindes:action', (payload = {}) => {
+    const auth = getBumperSocketAuth(socket) || { telegramId: `guest_${socket.id}` };
+    const room = findSindesRoomByUser(auth.telegramId);
+    if (!room || room.phase !== 'playing') return;
+    const p = room.players.get(String(auth.telegramId));
+    if (!p || !p.alive || !p.heroId) return;
+    const cfg = SINDES_HEROES[p.heroId] || SINDES_HEROES.kael;
+    const now = Date.now();
+    const act = String(payload.type || '');
+    const ax = Number.isFinite(Number(payload.aimX)) ? Number(payload.aimX) : p.aimX;
+    const ay = Number.isFinite(Number(payload.aimY)) ? Number(payload.aimY) : p.aimY;
+    const al = Math.hypot(ax, ay) || 1;
+    const dx = ax / al;
+    const dy = ay / al;
+    if (Math.abs(dx) > 0.1) p.facing = dx >= 0 ? 1 : -1;
+
+    if (act === 'shield') {
+      if (now < p.shieldCdUntil) return;
+      p.shieldCdUntil = now + cfg.shieldCd * p.cdMult;
+      p.shieldUntil = now + 3000;
+      io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'shield', heroId: p.heroId, x: p.x, y: p.y });
+    } else if (act === 'dash') {
+      if (now < p.dashCdUntil) return;
+      p.dashCdUntil = now + cfg.dashCd * p.cdMult;
+      p.dashUntil = now + 220;
+      p.kvx += dx * 420;
+      p.kvy += dy * 420;
+      io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'dash', heroId: p.heroId, x: p.x, y: p.y });
+    } else if (act === 'atk') {
+      if (now < p.atkCdUntil) return;
+      p.atkCdUntil = now + cfg.atkCd * p.cdMult;
+      p.atkAnimUntil = now + 260;
+      const dmg = cfg.dmg * p.dmgMult;
+      if (p.heroId === 'kael' || p.heroId === 'leon') {
+        io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'atk', heroId: p.heroId, x: p.x + dx * 44, y: p.y + dy * 44, dx, dy });
+        for (const m of room.monsters) {
+          if (Math.hypot(m.x - (p.x + dx * 44), m.y - (p.y + dy * 44)) <= 68 + m.r) {
+            damageSindesMonster(room, m, dmg, p, dx * 210, dy * 210, now);
+          }
+        }
+      } else {
+        room.projectiles.push({
+          id: nextSindesEntityId++, ownerId: p.id, heroId: p.heroId, kind: 'atk',
+          x: p.x + dx * 24, y: p.y + dy * 24, vx: dx * 560, vy: dy * 560, r: 14, dmg, ttl: now + 1500,
+        });
+      }
+    } else if (act === 'sk1') {
+      if (now < p.sk1CdUntil) return;
+      p.sk1CdUntil = now + cfg.sk1Cd * p.cdMult;
+      p.atkAnimUntil = now + 320;
+      const dmg = cfg.dmg * 1.65 * p.dmgMult;
+      io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'sk1', heroId: p.heroId, x: p.x, y: p.y, dx, dy });
+      if (p.heroId === 'lyra' || p.heroId === 'scarlett') {
+        const count = p.heroId === 'lyra' ? 5 : 4;
+        const baseAng = Math.atan2(dy, dx);
+        for (let k = 0; k < count; k++) {
+          const ang = baseAng + (k - (count - 1) / 2) * 0.18;
+          room.projectiles.push({
+            id: nextSindesEntityId++, ownerId: p.id, heroId: p.heroId, kind: 'sk1',
+            x: p.x + Math.cos(ang) * 20, y: p.y + Math.sin(ang) * 20,
+            vx: Math.cos(ang) * 520, vy: Math.sin(ang) * 520, r: 14, dmg: dmg * 0.68, ttl: now + 1300,
+          });
+        }
+      } else {
+        if (p.heroId === 'leon') { p.kvx += dx * 520; p.kvy += dy * 520; }
+        const cx = p.heroId === 'alaric' ? p.x + dx * 150 : p.x;
+        const cy = p.heroId === 'alaric' ? p.y + dy * 150 : p.y;
+        for (const m of room.monsters) {
+          if (Math.hypot(m.x - cx, m.y - cy) <= 135 + m.r) {
+            damageSindesMonster(room, m, dmg, p, dx * 260, dy * 260, now);
+          }
+        }
+      }
+    } else if (act === 'ult') {
+      if (now < p.ultCdUntil) return;
+      p.ultCdUntil = now + cfg.ultCd * p.cdMult;
+      p.atkAnimUntil = now + 420;
+      const dmg = cfg.dmg * 3.1 * p.dmgMult;
+      const cx = (p.heroId === 'alaric' || p.heroId === 'scarlett') ? p.x + dx * 170 : p.x;
+      const cy = (p.heroId === 'alaric' || p.heroId === 'scarlett') ? p.y + dy * 170 : p.y;
+      io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'ult', heroId: p.heroId, x: cx, y: cy, dx, dy });
+      if (p.heroId === 'kael' || p.heroId === 'lyra') {
+        room.projectiles.push({
+          id: nextSindesEntityId++, ownerId: p.id, heroId: p.heroId, kind: 'ult', pierce: true, hitSet: new Set(),
+          x: p.x + dx * 24, y: p.y + dy * 24, vx: dx * 480, vy: dy * 480, r: 44, dmg, ttl: now + 1600,
+        });
+      } else {
+        for (const m of room.monsters) {
+          const md = Math.hypot(m.x - cx, m.y - cy);
+          if (md <= 210 + m.r) {
+            const nx = (m.x - cx) / (md || 1);
+            const ny = (m.y - cy) / (md || 1);
+            damageSindesMonster(room, m, dmg, p, nx * 320, ny * 320, now);
+          }
+        }
+      }
+    }
+  });
+
+  socket.on('sindes:chooseBoon', (payload = {}) => {
+    const auth = getBumperSocketAuth(socket) || { telegramId: `guest_${socket.id}` };
+    const room = findSindesRoomByUser(auth.telegramId);
+    if (!room || room.phase !== 'boon') return;
+    const p = room.players.get(String(auth.telegramId));
+    if (!p || p.boonPicked) return;
+    p.boonPicked = true;
+    const bid = String(payload.boonId || '');
+    if (bid === 'atk_up') p.dmgMult += 0.22;
+    else if (bid === 'hp_up') { p.maxHp += 35; p.hp = Math.min(p.maxHp, p.hp + 40); }
+    else if (bid === 'spd_up') p.speed = Math.round(p.speed * 1.18);
+    else if (bid === 'cdr_up') p.cdMult = Math.max(0.45, p.cdMult * 0.82);
+
+    const allPicked = Array.from(room.players.values()).every((x) => !x.heroId || x.boonPicked);
+    if (allPicked) {
+      clearTimeout(room.boonTimer);
+      room.phase = 'playing';
+      spawnSindesWave(room, room.wave + 1);
+    }
+    broadcastSindesRoom(room);
+  });
+
+  socket.on('sindes:leaveRoom', () => {
+    const auth = getBumperSocketAuth(socket) || { telegramId: `guest_${socket.id}` };
+    const room = findSindesRoomByUser(auth.telegramId);
+    if (room) socket.leave(`sindes:room:${room.id}`);
+    removeUserFromSindes(auth.telegramId);
+  });
+
   socket.on('disconnect', (reason) => {
     console.log(`🔌 Socket disconnected: ${socket.id} | ${reason}`);
 
@@ -15649,6 +16271,7 @@ io.on('connection', (socket) => {
     if (socket.telegramId) {
       removeBumperPlayer(String(socket.telegramId));
       removeUserFromCanGua(String(socket.telegramId));
+      removeUserFromSindes(String(socket.telegramId));
     }
 
     if (socket.id === autoPlayControllerSocketId) {
