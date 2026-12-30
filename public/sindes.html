@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Sindes — Movement Sandbox (2.5D)</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #sindesCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+    }
+
+    .sindes-topbar {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: 10px;
+      right: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .sindes-topbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .sindes-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #f8fafc;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-decoration: none;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+    }
+
+    .sindes-back-btn {
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .sindes-back-btn:active { transform: scale(0.95); }
+
+    .sindes-title {
+      color: #fbbf24;
+      letter-spacing: 0.4px;
+    }
+
+    .sindes-hud {
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .sindes-hud strong { color: #38bdf8; }
+
+    .sindes-controls {
+      position: fixed;
+      left: 16px;
+      right: 16px;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .sindes-joystick {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.45);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(4px);
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sindes-joystick-knob {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fef08a, #f59e0b);
+      border: 2px solid #ffffff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      will-change: transform;
+    }
+
+    .sindes-hint {
+      pointer-events: none;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 11.5px;
+      color: #cbd5e1;
+      text-align: center;
+    }
+
+    .sindes-dash-btn {
+      pointer-events: auto;
+      touch-action: manipulation;
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      background: linear-gradient(135deg, #f97316, #dc2626);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(220, 38, 38, 0.45);
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+    .sindes-dash-btn:active { transform: scale(0.92); }
+    .sindes-dash-btn.is-cd { opacity: 0.48; }
+
+    @media (max-width: 640px) {
+      .sindes-hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="sindesCanvas"></canvas>
+
+  <div class="sindes-topbar">
+    <div class="sindes-topbar-group">
+      <a class="sindes-pill sindes-back-btn" href="/">← Radio</a>
+      <div class="sindes-pill sindes-title">⚔️ SINDES · Sandbox</div>
+    </div>
+    <div class="sindes-topbar-group">
+      <div id="sindesHud" class="sindes-pill sindes-hud">FPS: <strong>60</strong> · Hướng: <strong>S</strong> · IDLE</div>
+    </div>
+  </div>
+
+  <div class="sindes-controls">
+    <div id="sindesJoystick" class="sindes-joystick" aria-label="Joystick di chuyển 8 hướng">
+      <div id="sindesJoystickKnob" class="sindes-joystick-knob"></div>
+    </div>
+
+    <div class="sindes-hint">
+      <strong>WASD</strong> / Mũi tên di chuyển 8 hướng · <strong>Space</strong> Dash né đòn
+    </div>
+
+    <button id="sindesDashBtn" type="button" class="sindes-dash-btn" aria-label="Dash né đòn">
+      <span style="font-size:20px;line-height:1;">⚡</span>
+      <span id="sindesDashLabel">DASH</span>
+    </button>
+  </div>
+
+  <script defer src="/js/sindes-sandbox.js?v=20261230a"></script>
+</body>
+</html>
