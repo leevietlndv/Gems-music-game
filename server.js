@@ -9311,7 +9311,7 @@ async function finishSindesRoom(room) {
 function tickSindesRoom(room) {
   if (room.phase !== 'playing') return;
   const now = Date.now();
-  const dt = 0.05;
+  const dt = 0.033;
   const activePlayers = Array.from(room.players.values()).filter((p) => p.heroId);
   const alivePlayers = activePlayers.filter((p) => p.alive);
 
@@ -9325,10 +9325,10 @@ function tickSindesRoom(room) {
     const spd = now < p.dashUntil ? p.speed * 2.2 : p.speed;
     const tvx = now < p.hitUntil ? 0 : p.inputX * spd;
     const tvy = now < p.hitUntil ? 0 : p.inputY * spd;
-    p.vx += (tvx - p.vx) * 0.45;
-    p.vy += (tvy - p.vy) * 0.45;
-    p.kvx *= 0.78;
-    p.kvy *= 0.78;
+    p.vx += (tvx - p.vx) * 0.68;
+    p.vy += (tvy - p.vy) * 0.68;
+    p.kvx *= 0.84;
+    p.kvy *= 0.84;
     if (Math.abs(p.vx) > 8) p.facing = p.vx > 0 ? 1 : -1;
     p.x += (p.vx + p.kvx) * dt;
     p.y += (p.vy + p.kvy) * dt;
@@ -12525,7 +12525,7 @@ function stepBumperPhysics() {
     return;
   }
   const now = Date.now();
-  const dt = 0.05;
+  const dt = 0.033;
   const elapsed = Math.max(0, now - bumperArenaState.matchStartAt);
   const progress = Math.min(1, elapsed / BUMPER_MATCH_DURATION_MS);
   bumperArenaState.arenaRadius = BUMPER_BASE_RADIUS - (BUMPER_BASE_RADIUS - BUMPER_MIN_RADIUS) * progress;
@@ -13302,7 +13302,7 @@ async function finishBombMatch(room, winnerPlayer) {
 function tickBombRoom(room) {
   if (room.phase !== 'playing') return;
   const now = Date.now();
-  const dt = 0.05;
+  const dt = 0.033;
   const alive = Array.from(room.players.values()).filter((p) => p.alive);
 
   if (alive.length <= 1) {
@@ -16174,7 +16174,7 @@ io.on('connection', (socket) => {
       room.phase = 'playing';
       spawnSindesWave(room, 1);
       clearInterval(room.tickTimer);
-      room.tickTimer = setInterval(() => tickSindesRoom(room), 50);
+      room.tickTimer = setInterval(() => tickSindesRoom(room), 33);
     }
     broadcastSindesRoom(room);
     broadcastSindesLobby();

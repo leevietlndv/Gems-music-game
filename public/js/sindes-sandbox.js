@@ -122,23 +122,48 @@
       // TỐI ƯU FPS: File .webp đã tách nền sẵn (không cần islandWeapons / stripBlack / stripWhite)
       // -> bỏ hoàn toàn getImageData quét hàng triệu pixel, dùng thẳng img gốc siêu nhẹ!
       if (/\.webp(\?|$)/i.test(url) && !opts.islandWeapons && !opts.stripBlack && !opts.stripWhite) {
+        // Tính tight bounding-box 1 lần lúc load trên kênh alpha có sẵn (không flood-fill) để neo chân chống rung hình
         const ins = sheet.inset;
+        const off = document.createElement('canvas');
+        off.width = w;
+        off.height = h;
+        const octx = off.getContext('2d', { willReadFrequently: true });
+        octx.drawImage(img, 0, 0);
+        const d = octx.getImageData(0, 0, w, h).data;
         const boxes = [];
+        const heights = [];
         for (let r = 0; r < rows; r++) {
+          const y0 = Math.floor(r * ch) + ins;
+          const y1 = Math.min(h - 1, Math.floor((r + 1) * ch) - 1 - ins);
           for (let c = 0; c < cols; c++) {
-            boxes[r * cols + c] = {
-              sx: Math.floor(c * cw) + ins,
-              sy: Math.floor(r * ch) + ins,
-              sw: Math.max(1, Math.floor(cw) - ins * 2),
-              sh: Math.max(1, Math.floor(ch) - ins * 2),
-            };
+            const x0 = Math.floor(c * cw) + ins;
+            const x1 = Math.min(w - 1, Math.floor((c + 1) * cw) - 1 - ins);
+            let minX = x1, maxX = x0, minY = y1, maxY = y0;
+            let found = false;
+            for (let yy = y0; yy <= y1; yy++) {
+              for (let xx = x0; xx <= x1; xx++) {
+                if (d[(yy * w + xx) * 4 + 3] > 28) {
+                  if (xx < minX) minX = xx;
+                  if (xx > maxX) maxX = xx;
+                  if (yy < minY) minY = yy;
+                  if (yy > maxY) maxY = yy;
+                  found = true;
+                }
+              }
+            }
+            const box = found
+              ? { sx: minX, sy: minY, sw: Math.max(1, maxX - minX + 1), sh: Math.max(1, maxY - minY + 1) }
+              : { sx: x0, sy: y0, sw: Math.max(1, x1 - x0 + 1), sh: Math.max(1, y1 - y0 + 1) };
+            boxes[r * cols + c] = box;
+            if (found) heights.push(box.sh);
           }
         }
+        heights.sort((a, b) => a - b);
         sheet.boxes = boxes;
         sheet.canvas = img;
         sheet.cellW = cw;
         sheet.cellH = ch;
-        sheet.refH = Math.max(1, ch - ins * 2);
+        sheet.refH = heights.length ? heights[Math.floor(heights.length * 0.5)] : Math.max(1, ch - ins * 2);
         sheet.ready = true;
         return;
       }
@@ -425,6 +450,7 @@
     selectedHeroId: null,
     hoverStates: new Map(),
     renderPos: new Map(),
+    projPos: new Map(),
     vfxList: [],
     camX: WORLD_W / 2,
     camY: WORLD_H / 2,
@@ -748,7 +774,7 @@
     const m = Math.hypot(vx, vy);
     if (m > 1) { vx /= m; vy /= m; }
 
-    if (Math.hypot(vx - state.lastSentVec.x, vy - state.lastSentVec.y) > 0.08 || (m > 0.05 && now - state.lastInputAt > 90)) {
+    if (Math.hypot(vx - state.lastSentVec.x, vy - state.lastSentVec.y) > 0.06 || (m > 0.05 && now - state.lastInputAt > 33)) {
       state.lastSentVec = { x: vx, y: vy };
       state.lastInputAt = now;
       state.socket.emit('sindes:input', { vx, vy });
@@ -792,7 +818,7 @@
       rp = { x: tx, y: ty };
       state.renderPos.set(key, rp);
     } else {
-      const k = Math.min(1, dt * 18);
+      const k = Math.min(1, dt * 22);
       rp.x += (tx - rp.x) * k;
       rp.y += (ty - rp.y) * k;
     }
@@ -902,15 +928,15 @@
     let meRp = null;
     if (me) {
       meRp = lerpEntity(`p_${me.id}`, me.x, me.y, dt);
-      state.camX += (meRp.x - state.camX) * 0.16;
-      state.camY += (meRp.y - state.camY) * 0.16;
+      state.camX += (meRp.x - state.camX) * Math.min(1, dt * 14);
+      state.camY += (meRp.y - state.camY) * Math.min(1, dt * 14);
     }
 
     ctx.fillStyle = '#0b1020';
     ctx.fillRect(0, 0, vw, vh);
 
     ctx.save();
-    ctx.translate(Math.round(vw / 2 - state.camX), Math.round(vh / 2 - state.camY));
+    ctx.translate(vw / 2 - state.camX, vh / 2 - state.camY);
 
     ctx.drawImage(getFloorCache(), 0, 0);
 
@@ -930,6 +956,9 @@
       ctx.fillStyle = 'rgba(239, 68, 68, 0.32)';
       ctx.beginPath(); ctx.arc(w.x, w.y, w.r * w.pct, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
+    }
+    for (const pid of state.projPos.keys()) {
+      if (!activeProjIds.has(pid)) state.projPos.delete(pid);
     }
 
     const frame = Math.floor(now / 155) % 4;
@@ -967,6 +996,9 @@
       ctx.fillRect(-bw / 2, barY, bw * Math.max(0, m.hp / m.maxHp), 5);
       ctx.restore();
     }
+    for (const pid of state.projPos.keys()) {
+      if (!activeProjIds.has(pid)) state.projPos.delete(pid);
+    }
 
     // Vẽ vệt bóng mờ (After-image) khi nhân vật đang Lướt!
     for (let i = state.dashTrails.length - 1; i >= 0; i--) {
@@ -978,6 +1010,9 @@
       ctx.globalAlpha = (1 - age) * 0.42;
       drawSheetCell(ctx, tr.sheet, tr.row, tr.frame, 0, 22, 78, tr.flip, false);
       ctx.restore();
+    }
+    for (const pid of state.projPos.keys()) {
+      if (!activeProjIds.has(pid)) state.projPos.delete(pid);
     }
 
     for (const p of (r.players || []).slice().sort((a, b) => a.y - b.y)) {
@@ -1063,8 +1098,23 @@
       ctx.fillRect(-hpW / 2, -64, hpW * hpPct, hpH);
       ctx.restore();
     }
+    for (const pid of state.projPos.keys()) {
+      if (!activeProjIds.has(pid)) state.projPos.delete(pid);
+    }
 
+    const activeProjIds = new Set();
     for (const pr of r.projectiles || []) {
+      activeProjIds.add(pr.id);
+      let pp = state.projPos.get(pr.id);
+      if (!pp) {
+        pp = { x: pr.x, y: pr.y };
+        state.projPos.set(pr.id, pp);
+      } else {
+        pp.x += (pr.vx || 0) * dt;
+        pp.y += (pr.vy || 0) * dt;
+        pp.x += (pr.x - pp.x) * 0.25;
+        pp.y += (pr.y - pp.y) * 0.25;
+      }
       const h = HERO_MAP.get(pr.heroId) || HEROES[0];
       const hVfx = heroVfxSheets[h.id];
       // Sửa lỗi nhân bản chùm tia: đạn bay của Lyra & Scarlett (sk1) dùng Hàng 0 (1 mũi tên / 1 lá bài đơn sắc nét!)
@@ -1073,7 +1123,7 @@
       const sz = pr.kind === 'ult' ? 96 : 50;
       const ang = Math.atan2(pr.vy || 0, pr.vx || 1);
       ctx.save();
-      ctx.translate(pr.x, pr.y);
+      ctx.translate(pp.x, pp.y);
       ctx.rotate(ang);
       if (hVfx?.ready && !pr.fromMonster) {
         drawSheetCell(ctx, hVfx, vRow, frame, 0, 0, sz, false, true);
@@ -1084,6 +1134,9 @@
         ctx.beginPath(); ctx.arc(0, 0, pr.r, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
+    }
+    for (const pid of state.projPos.keys()) {
+      if (!activeProjIds.has(pid)) state.projPos.delete(pid);
     }
 
     const VFX_ROW_MAP = { atk: 0, sk1: 1, ult: 2, shield: 3, block: 3, dash: 4 };
@@ -1125,6 +1178,9 @@
         ctx.fillText(`-${v.dmg}`, v.x, v.y - 24 - age * 24);
       }
       ctx.restore();
+    }
+    for (const pid of state.projPos.keys()) {
+      if (!activeProjIds.has(pid)) state.projPos.delete(pid);
     }
 
     ctx.restore();
