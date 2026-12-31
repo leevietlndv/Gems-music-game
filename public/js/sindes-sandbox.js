@@ -957,9 +957,6 @@
       ctx.beginPath(); ctx.arc(w.x, w.y, w.r * w.pct, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
-    for (const pid of state.projPos.keys()) {
-      if (!activeProjIds.has(pid)) state.projPos.delete(pid);
-    }
 
     const frame = Math.floor(now / 155) % 4;
     for (const m of (r.monsters || []).slice().sort((a, b) => a.y - b.y)) {
@@ -996,9 +993,6 @@
       ctx.fillRect(-bw / 2, barY, bw * Math.max(0, m.hp / m.maxHp), 5);
       ctx.restore();
     }
-    for (const pid of state.projPos.keys()) {
-      if (!activeProjIds.has(pid)) state.projPos.delete(pid);
-    }
 
     // Vẽ vệt bóng mờ (After-image) khi nhân vật đang Lướt!
     for (let i = state.dashTrails.length - 1; i >= 0; i--) {
@@ -1010,9 +1004,6 @@
       ctx.globalAlpha = (1 - age) * 0.42;
       drawSheetCell(ctx, tr.sheet, tr.row, tr.frame, 0, 22, 78, tr.flip, false);
       ctx.restore();
-    }
-    for (const pid of state.projPos.keys()) {
-      if (!activeProjIds.has(pid)) state.projPos.delete(pid);
     }
 
     for (const p of (r.players || []).slice().sort((a, b) => a.y - b.y)) {
@@ -1098,9 +1089,6 @@
       ctx.fillRect(-hpW / 2, -64, hpW * hpPct, hpH);
       ctx.restore();
     }
-    for (const pid of state.projPos.keys()) {
-      if (!activeProjIds.has(pid)) state.projPos.delete(pid);
-    }
 
     const activeProjIds = new Set();
     for (const pr of r.projectiles || []) {
@@ -1178,9 +1166,6 @@
         ctx.fillText(`-${v.dmg}`, v.x, v.y - 24 - age * 24);
       }
       ctx.restore();
-    }
-    for (const pid of state.projPos.keys()) {
-      if (!activeProjIds.has(pid)) state.projPos.delete(pid);
     }
 
     ctx.restore();
