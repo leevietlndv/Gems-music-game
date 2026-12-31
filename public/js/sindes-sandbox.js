@@ -821,13 +821,13 @@
       ctx.beginPath(); ctx.ellipse(0, m.r * 0.72, m.r * 1.1, m.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
 
       if (mSheet?.ready) {
-        const mvx = m.vx || 0;
-        const mvy = m.vy || 0;
-        const flip = mvx < -6;
-        let mRow = 0; // Front 3/4 walk
-        if (m.hit) mRow = 4; // Hurt
-        else if (Math.abs(mvy) > Math.abs(mvx) && mvy < -10) mRow = 2; // Back 3/4
-        else if (Math.abs(mvx) > Math.abs(mvy) * 1.4) mRow = 1; // Side walk
+        const mvx = m.vx !== undefined ? m.vx : (m.x - mp.x) * 20;
+        const mvy = m.vy !== undefined ? m.vy : (m.y - mp.y) * 20;
+        const flip = Math.abs(mvx) > 4 ? (mvx < 0) : ((m.facing || 1) < 0);
+        let mRow = 0; // Row 0: Front 3/4 (SE / SW / S)
+        if (m.hit) mRow = 4; // Row 4: Hurt
+        else if (mvy < -18 && Math.abs(mvy) >= Math.abs(mvx) * 0.55) mRow = 2; // Row 2: Back 3/4 (NE / NW / N)
+        else if (Math.abs(mvx) > Math.abs(mvy) * 1.35) mRow = 1; // Row 1: Side (E / W)
         if (m.hit) ctx.globalAlpha = 0.72;
         drawSheetCell(ctx, mSheet, mRow, m.hit ? 0 : frame, 0, m.r * 0.75, mH, flip, false);
         ctx.globalAlpha = 1;

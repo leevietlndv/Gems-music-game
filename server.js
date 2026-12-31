@@ -9205,6 +9205,7 @@ function getSindesRoomState(room) {
     })),
     monsters: room.monsters.map((m) => ({
       id: m.id, kind: m.kind, x: Math.round(m.x), y: Math.round(m.y),
+      vx: Math.round(m.vx || 0), vy: Math.round(m.vy || 0),
       r: m.r, hp: Math.max(0, Math.round(m.hp)), maxHp: m.maxHp,
       facing: m.facing, hit: now < m.hitUntil,
     })),
