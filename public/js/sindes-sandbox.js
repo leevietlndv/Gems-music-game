@@ -122,10 +122,23 @@
       // TỐI ƯU FPS: File .webp đã tách nền sẵn (không cần islandWeapons / stripBlack / stripWhite)
       // -> bỏ hoàn toàn getImageData quét hàng triệu pixel, dùng thẳng img gốc siêu nhẹ!
       if (/\.webp(\?|$)/i.test(url) && !opts.islandWeapons && !opts.stripBlack && !opts.stripWhite) {
+        const ins = sheet.inset;
+        const boxes = [];
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            boxes[r * cols + c] = {
+              sx: Math.floor(c * cw) + ins,
+              sy: Math.floor(r * ch) + ins,
+              sw: Math.max(1, Math.floor(cw) - ins * 2),
+              sh: Math.max(1, Math.floor(ch) - ins * 2),
+            };
+          }
+        }
+        sheet.boxes = boxes;
         sheet.canvas = img;
         sheet.cellW = cw;
         sheet.cellH = ch;
-        sheet.refH = ch;
+        sheet.refH = Math.max(1, ch - ins * 2);
         sheet.ready = true;
         return;
       }
