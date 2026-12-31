@@ -16159,7 +16159,7 @@ io.on('connection', (socket) => {
       p.dashUntil = now + 220;
       p.kvx += dx * 420;
       p.kvy += dy * 420;
-      io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'dash', heroId: p.heroId, x: p.x, y: p.y });
+      io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'dash', heroId: p.heroId, x: p.x, y: p.y, dx, dy });
     } else if (act === 'atk') {
       if (now < p.atkCdUntil) return;
       p.atkCdUntil = now + cfg.atkCd * p.cdMult;
