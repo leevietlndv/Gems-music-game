@@ -9208,6 +9208,13 @@ function getSindesRoomState(room) {
       vx: Math.round(m.vx || 0), vy: Math.round(m.vy || 0),
       r: m.r, hp: Math.max(0, Math.round(m.hp)), maxHp: m.maxHp,
       facing: m.facing, hit: now < m.hitUntil,
+      attacking: now < (m.atkAnimUntil || 0),
+      windup: (m.windupUntil && m.windupUntil > now) ? {
+        x: Math.round(m.windupX),
+        y: Math.round(m.windupY),
+        r: m.windupR,
+        pct: Math.max(0, Math.min(1, (now - m.windupStart) / Math.max(1, m.windupUntil - m.windupStart))),
+      } : null,
     })),
     projectiles: room.projectiles.map((pr) => ({
       id: pr.id, heroId: pr.heroId, kind: pr.kind, fromMonster: Boolean(pr.fromMonster),
@@ -9335,7 +9342,7 @@ function tickSindesRoom(room) {
     }
   }
 
-  // 3. Quái di chuyển & tấn công
+  // 3. Quái di chuyển & tấn công (có nạp chiêu windup + vòng đỏ báo trước, không còn chạm là mất máu!)
   for (const m of room.monsters) {
     let target = null;
     let minD = Infinity;
@@ -9345,36 +9352,91 @@ function tickSindesRoom(room) {
     }
     m.kvx *= 0.78;
     m.kvy *= 0.78;
+    m.vx = 0;
+    m.vy = 0;
+
+    // Nếu đang trong giai đoạn nạp đòn (windup) -> đứng lại báo trước rồi tung đòn!
+    if (m.windupUntil && m.windupUntil > 0) {
+      if (now >= m.windupUntil) {
+        const wx = m.windupX;
+        const wy = m.windupY;
+        const wr = m.windupR || 46;
+        m.windupUntil = 0;
+        m.atkCdUntil = now + (m.kind === 'boss' ? 1650 : 1050);
+        io.to(`sindes:room:${room.id}`).emit('sindes:vfx', {
+          type: m.kind === 'boss' ? 'bossSlam' : 'monsterAtk',
+          heroId: 'kael', x: wx, y: wy, dx: m.facing, dy: 0,
+        });
+        for (const p of alivePlayers) {
+          const pd = Math.hypot(p.x - wx, p.y - wy);
+          if (pd <= wr + p.r) {
+            if (now < p.dashUntil) continue; // Né được bằng i-frame khi Lướt!
+            if (now >= p.shieldUntil) {
+              p.hp -= m.dmg;
+              p.hitUntil = now + 360;
+              const nx = (p.x - wx) / (pd || 1);
+              const ny = (p.y - wy) / (pd || 1);
+              p.kvx += nx * (m.kind === 'boss' ? 320 : 220);
+              p.kvy += ny * (m.kind === 'boss' ? 320 : 220);
+              if (p.hp <= 0) { p.hp = 0; p.alive = false; }
+            } else {
+              io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'block', heroId: p.heroId, x: p.x, y: p.y });
+            }
+          }
+        }
+      }
+      m.x += m.kvx * dt;
+      m.y += m.kvy * dt;
+      resolveSindesCircleObstacles(m);
+      continue;
+    }
+
     if (target) {
       const dx = target.x - m.x;
       const dy = target.y - m.y;
       const d = Math.hypot(dx, dy) || 1;
       m.facing = dx >= 0 ? 1 : -1;
-      const keepDist = m.kind === 'ranger' ? 220 : (m.r + target.r + 2);
+      const keepDist = m.kind === 'ranger' ? 220 : (m.r + target.r + 6);
       if (d > keepDist) {
-        m.x += ((dx / d) * m.speed + m.kvx) * dt;
-        m.y += ((dy / d) * m.speed + m.kvy) * dt;
+        m.vx = (dx / d) * m.speed;
+        m.vy = (dy / d) * m.speed;
+        m.x += (m.vx + m.kvx) * dt;
+        m.y += (m.vy + m.kvy) * dt;
       } else {
         m.x += m.kvx * dt;
         m.y += m.kvy * dt;
       }
       if (m.kind === 'ranger' && d < 360 && now >= m.atkCdUntil) {
-        m.atkCdUntil = now + 1800;
+        m.atkCdUntil = now + 1850;
+        m.atkAnimUntil = now + 360;
         room.projectiles.push({
           id: nextSindesEntityId++, fromMonster: true, heroId: 'alaric', kind: 'orb',
-          x: m.x, y: m.y, vx: (dx / d) * 330, vy: (dy / d) * 330, r: 10, dmg: m.dmg, ttl: now + 2200,
+          x: m.x, y: m.y, vx: (dx / d) * 330, vy: (dy / d) * 330, r: 9, dmg: m.dmg, ttl: now + 2200,
         });
-      } else if (m.kind !== 'ranger' && d <= m.r + target.r + 12 && now >= m.atkCdUntil) {
-        m.atkCdUntil = now + 950;
-        if (now >= target.shieldUntil) {
-          target.hp -= m.dmg;
-          target.hitUntil = now + 380;
-          target.kvx += (dx / d) * 260;
-          target.kvy += (dy / d) * 260;
-          if (target.hp <= 0) { target.hp = 0; target.alive = false; }
-        } else {
-          io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'block', heroId: target.heroId, x: target.x, y: target.y });
+      } else if (m.kind === 'boss' && d > 150 && d < 390 && now >= (m.bossVolleyCdUntil || 0)) {
+        m.bossVolleyCdUntil = now + 3600;
+        m.atkAnimUntil = now + 420;
+        for (let k = 0; k < 6; k++) {
+          const a = (Math.PI * 2 * k) / 6;
+          room.projectiles.push({
+            id: nextSindesEntityId++, fromMonster: true, heroId: 'leon', kind: 'orb',
+            x: m.x, y: m.y, vx: Math.cos(a) * 290, vy: Math.sin(a) * 290, r: 11, dmg: Math.round(m.dmg * 0.75), ttl: now + 2400,
+          });
         }
+      } else if (m.kind === 'boss' && d <= m.r + target.r + 65 && now >= m.atkCdUntil) {
+        m.windupStart = now;
+        m.windupUntil = now + 580;
+        m.windupX = m.x;
+        m.windupY = m.y;
+        m.windupR = 118;
+        m.atkAnimUntil = now + 680;
+      } else if (m.kind === 'melee' && d <= m.r + target.r + 22 && now >= m.atkCdUntil) {
+        m.windupStart = now;
+        m.windupUntil = now + 420;
+        m.windupX = m.x + (dx / d) * (m.r + 18);
+        m.windupY = m.y + (dy / d) * (m.r + 18);
+        m.windupR = 46;
+        m.atkAnimUntil = now + 520;
       }
     }
     resolveSindesCircleObstacles(m);
@@ -16167,9 +16229,11 @@ io.on('connection', (socket) => {
       p.atkAnimUntil = now + 260;
       const dmg = cfg.dmg * p.dmgMult;
       if (p.heroId === 'kael' || p.heroId === 'leon') {
-        io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'atk', heroId: p.heroId, x: p.x + dx * 44, y: p.y + dy * 44, dx, dy });
+        const ax = p.x + dx * 42;
+        const ay = p.y + dy * 42;
+        io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'atk', heroId: p.heroId, x: ax, y: ay, dx, dy });
         for (const m of room.monsters) {
-          if (Math.hypot(m.x - (p.x + dx * 44), m.y - (p.y + dy * 44)) <= 68 + m.r) {
+          if (Math.hypot(m.x - ax, m.y - ay) <= 56 + m.r) {
             damageSindesMonster(room, m, dmg, p, dx * 210, dy * 210, now);
           }
         }
@@ -16184,8 +16248,8 @@ io.on('connection', (socket) => {
       p.sk1CdUntil = now + cfg.sk1Cd * p.cdMult;
       p.atkAnimUntil = now + 320;
       const dmg = cfg.dmg * 1.65 * p.dmgMult;
-      io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'sk1', heroId: p.heroId, x: p.x, y: p.y, dx, dy });
       if (p.heroId === 'lyra' || p.heroId === 'scarlett') {
+        io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'sk1', heroId: p.heroId, x: p.x + dx * 26, y: p.y + dy * 26, dx, dy });
         const count = p.heroId === 'lyra' ? 5 : 4;
         const baseAng = Math.atan2(dy, dx);
         for (let k = 0; k < count; k++) {
@@ -16200,8 +16264,10 @@ io.on('connection', (socket) => {
         if (p.heroId === 'leon') { p.kvx += dx * 520; p.kvy += dy * 520; }
         const cx = p.heroId === 'alaric' ? p.x + dx * 150 : p.x;
         const cy = p.heroId === 'alaric' ? p.y + dy * 150 : p.y;
+        // Đồng bộ VFX đúng tại tâm (cx, cy) của hitbox (trước đó Alaric bị lệch 150px!)
+        io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'sk1', heroId: p.heroId, x: cx, y: cy, dx, dy });
         for (const m of room.monsters) {
-          if (Math.hypot(m.x - cx, m.y - cy) <= 135 + m.r) {
+          if (Math.hypot(m.x - cx, m.y - cy) <= 105 + m.r) {
             damageSindesMonster(room, m, dmg, p, dx * 260, dy * 260, now);
           }
         }
@@ -16217,12 +16283,13 @@ io.on('connection', (socket) => {
       if (p.heroId === 'kael' || p.heroId === 'lyra') {
         room.projectiles.push({
           id: nextSindesEntityId++, ownerId: p.id, heroId: p.heroId, kind: 'ult', pierce: true, hitSet: new Set(),
-          x: p.x + dx * 24, y: p.y + dy * 24, vx: dx * 480, vy: dy * 480, r: 44, dmg, ttl: now + 1600,
+          x: p.x + dx * 24, y: p.y + dy * 24, vx: dx * 480, vy: dy * 480, r: 42, dmg, ttl: now + 1600,
         });
       } else {
         for (const m of room.monsters) {
           const md = Math.hypot(m.x - cx, m.y - cy);
-          if (md <= 210 + m.r) {
+          // Đồng bộ bán kính hitbox 125px khớp 100% với đường kính VFX 250px!
+          if (md <= 125 + m.r) {
             const nx = (m.x - cx) / (md || 1);
             const ny = (m.y - cy) / (md || 1);
             damageSindesMonster(room, m, dmg, p, nx * 320, ny * 320, now);
