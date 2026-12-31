@@ -211,7 +211,10 @@
     <div class="sindes-modal-card" style="width:min(620px,100%);">
       <h2 class="sindes-modal-title">⚔️ SINDES — ĐẤU TRƯỜNG CO-OP</h2>
       <p class="sindes-modal-sub">Tạo phòng mới hoặc tham gia cùng đồng đội đang chiến đấu!</p>
-      <button id="sindesNewGameBtn" type="button" class="sindes-primary-btn">⚔️ New Game</button>
+      <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+        <button id="sindesNewGameBtn" type="button" class="sindes-primary-btn">⚔️ New Game</button>
+        <a href="/" class="sindes-primary-btn" style="background:linear-gradient(135deg,#334155,#1e293b);text-decoration:none;display:inline-flex;align-items:center;">← Về GEMS Radio</a>
+      </div>
       <div id="sindesLobbyList" class="sindes-lobby-list">
         <div style="text-align:center;color:#94a3b8;font-size:13px;">Chưa có ai đang chơi Sindes. Hãy bấm New Game!</div>
       </div>
@@ -224,6 +227,9 @@
       <h2 class="sindes-modal-title">🛡️ CHỌN NHÂN VẬT RA TRẬN</h2>
       <p class="sindes-modal-sub">Di chuột để xem biểu cảm · Chọn 1 trong 5 chiến binh với vũ khí riêng</p>
       <div id="sindesHeroRow" class="sindes-hero-row"></div>
+      <div style="margin-top:12px;">
+        <a href="/" class="sindes-pill" style="text-decoration:none;">← Về GEMS Radio</a>
+      </div>
       <div style="margin-top:10px;display:flex;justify-content:center;gap:10px;">
         <button id="sindesStartBtn" type="button" class="sindes-primary-btn" disabled>Chọn 1 nhân vật để bắt đầu</button>
       </div>
@@ -252,6 +258,6 @@
     </div>
   </div>
 
-  <script defer src="/js/sindes-sandbox.js?v=20261231a"></script>
+  <script defer src="/js/sindes-sandbox.js?v=20261231d"></script>
 </body>
 </html>

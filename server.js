@@ -16273,6 +16273,7 @@ io.on('connection', (socket) => {
       removeUserFromCanGua(String(socket.telegramId));
       removeUserFromSindes(String(socket.telegramId));
     }
+    removeUserFromSindes(`guest_${socket.id}`);
 
     if (socket.id === autoPlayControllerSocketId) {
       syncAutoPlayModeWithSongCount();

@@ -141,6 +141,33 @@
             d[i + 3] = 0;
           }
         }
+        // Dọn thêm các cụm trắng thuần bị bao kín bên trong (như vòng cung Lyra, kẽ tay/chân) >= 55px
+        const innerVis = new Uint8Array(w * h);
+        const isPureWhite = (i4) => {
+          if (d[i4 + 3] === 0) return false;
+          const r = d[i4], g = d[i4 + 1], b = d[i4 + 2];
+          return r >= 232 && g >= 232 && b >= 228 && (Math.max(r, g, b) - Math.min(r, g, b)) <= 14;
+        };
+        for (let py = 0; py < h; py++) {
+          for (let px = 0; px < w; px++) {
+            const start = py * w + px;
+            if (innerVis[start] || !isPureWhite(start * 4)) continue;
+            let qH = 0, qT = 0;
+            innerVis[start] = 1;
+            queue[qT++] = start;
+            while (qH < qT) {
+              const p = queue[qH++];
+              const cx = p % w, cy = (p - cx) / w;
+              if (cx + 1 < w && !innerVis[p + 1] && isPureWhite((p + 1) * 4)) { innerVis[p + 1] = 1; queue[qT++] = p + 1; }
+              if (cx - 1 >= 0 && !innerVis[p - 1] && isPureWhite((p - 1) * 4)) { innerVis[p - 1] = 1; queue[qT++] = p - 1; }
+              if (cy + 1 < h && !innerVis[p + w] && isPureWhite((p + w) * 4)) { innerVis[p + w] = 1; queue[qT++] = p + w; }
+              if (cy - 1 >= 0 && !innerVis[p - w] && isPureWhite((p - w) * 4)) { innerVis[p - w] = 1; queue[qT++] = p - w; }
+            }
+            if (qT >= 55) {
+              for (let k = 0; k < qT; k++) d[queue[k] * 4 + 3] = 0;
+            }
+          }
+        }
         applyEdgeFeather(d, w, h);
         octx.putImageData(imgData, 0, 0);
 
@@ -227,6 +254,33 @@
               if (cx < ix1) push(cx + 1, cy);
               if (cy > iy0) push(cx, cy - 1);
               if (cy < iy1) push(cx, cy + 1);
+            }
+          }
+        }
+        // Dọn thêm các cụm trắng thuần bị bao kín bên trong (như vòng cung Lyra, kẽ tay/chân) >= 55px
+        const innerVis = new Uint8Array(w * h);
+        const isPureWhite = (i4) => {
+          if (d[i4 + 3] === 0) return false;
+          const r = d[i4], g = d[i4 + 1], b = d[i4 + 2];
+          return r >= 232 && g >= 232 && b >= 228 && (Math.max(r, g, b) - Math.min(r, g, b)) <= 14;
+        };
+        for (let py = 0; py < h; py++) {
+          for (let px = 0; px < w; px++) {
+            const start = py * w + px;
+            if (innerVis[start] || !isPureWhite(start * 4)) continue;
+            let qH = 0, qT = 0;
+            innerVis[start] = 1;
+            queue[qT++] = start;
+            while (qH < qT) {
+              const p = queue[qH++];
+              const cx = p % w, cy = (p - cx) / w;
+              if (cx + 1 < w && !innerVis[p + 1] && isPureWhite((p + 1) * 4)) { innerVis[p + 1] = 1; queue[qT++] = p + 1; }
+              if (cx - 1 >= 0 && !innerVis[p - 1] && isPureWhite((p - 1) * 4)) { innerVis[p - 1] = 1; queue[qT++] = p - 1; }
+              if (cy + 1 < h && !innerVis[p + w] && isPureWhite((p + w) * 4)) { innerVis[p + w] = 1; queue[qT++] = p + w; }
+              if (cy - 1 >= 0 && !innerVis[p - w] && isPureWhite((p - w) * 4)) { innerVis[p - w] = 1; queue[qT++] = p - w; }
+            }
+            if (qT >= 55) {
+              for (let k = 0; k < qT; k++) d[queue[k] * 4 + 3] = 0;
             }
           }
         }
@@ -454,7 +508,10 @@
     state.socket = sock;
     sock.on('connect', () => {
       const initData = window.Telegram?.WebApp?.initData || '';
-      if (initData) sock.emit('auth', { initData });
+      if (initData) sock.emit('authenticate', { initData });
+      sock.emit('sindes:getLobby');
+    });
+    sock.on('authenticated', () => {
       sock.emit('sindes:getLobby');
     });
     sock.on('sindes:lobby', (data) => renderLobbyList(data?.rooms || []));
