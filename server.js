@@ -577,6 +577,19 @@ async function initDatabase() {
     )
   `);
 
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS sindes_scores (
+      id SERIAL PRIMARY KEY,
+      telegram_id TEXT NOT NULL,
+      player_name TEXT NOT NULL,
+      wave INTEGER NOT NULL DEFAULT 1,
+      kills INTEGER NOT NULL DEFAULT 0,
+      total_dmg INTEGER NOT NULL DEFAULT 0,
+      hero_id TEXT NOT NULL DEFAULT 'kael',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
   console.log('🗄️ PostgreSQL: Database ready');
 }
 
@@ -9082,11 +9095,31 @@ const SINDES_HEROES = {
   leon:     { id: 'leon',     name: 'Leon',     role: 'Tay đấm',  maxHp: 150, speed: 275, r: 24, atkCd: 360, sk1Cd: 4500, ultCd: 12000, shieldCd: 9000, dashCd: 2100, dmg: 30 },
 };
 const SINDES_BOONS = [
-  { id: 'atk_up',   icon: '⚔️', title: 'Cuồng Nộ',    desc: '+22% Sát thương đòn đánh & chiêu' },
-  { id: 'hp_up',    icon: '❤️', title: 'Sinh Lực',    desc: '+35 Máu tối đa & hồi 40 HP' },
-  { id: 'spd_up',   icon: '💨', title: 'Thần Hành',   desc: '+18% Tốc độ di chuyển' },
-  { id: 'cdr_up',   icon: '⚡', title: 'Thông Tuệ',   desc: '-18% Thời gian hồi chiêu' },
+  { id: 'atk_up',        icon: '⚔️', title: 'Cuồng Nộ',     desc: '+22% Sát thương đòn đánh & chiêu' },
+  { id: 'hp_up',         icon: '❤️', title: 'Sinh Lực',     desc: '+35 Máu tối đa & hồi 40 HP' },
+  { id: 'spd_up',        icon: '💨', title: 'Thần Hành',    desc: '+18% Tốc độ di chuyển' },
+  { id: 'cdr_up',        icon: '⚡', title: 'Thông Tuệ',    desc: '-18% Thời gian hồi chiêu' },
+  { id: 'vamp',          icon: '🩸', title: 'Hút Máu',      desc: 'Hồi +6 HP mỗi khi hạ quái' },
+  { id: 'thorns_shield', icon: '💥', title: 'Khiên Gai',    desc: 'Bật Khiên (D) nổ Sát thương & đẩy lùi quanh thân' },
+  { id: 'dash_bomb',     icon: '🔥', title: 'Lướt Lửa',     desc: 'Lướt (Space) để lại vụ nổ lửa gây sát thương' },
+  { id: 'crit_up',       icon: '🎯', title: 'Chí Mạng',     desc: '+25% Tỉ lệ Chí mạng (1.8× sát thương)' },
 ];
+
+async function getSindesLeaderboard() {
+  try {
+    const res = await pool.query(`
+      SELECT player_name, MAX(wave) AS max_wave, MAX(kills) AS max_kills, MAX(total_dmg) AS max_dmg
+      FROM sindes_scores
+      GROUP BY telegram_id, player_name
+      ORDER BY max_wave DESC, max_dmg DESC
+      LIMIT 5
+    `);
+    return res.rows || [];
+  } catch (err) {
+    console.error('[Sindes] getSindesLeaderboard error:', err);
+    return [];
+  }
+}
 
 const sindesRooms = new Map();
 let nextSindesRoomId = 1;
@@ -9106,7 +9139,9 @@ function createSindesPlayer(id, name) {
     facing: 1,
     hp: 100, maxHp: 100, speed: 275, r: 22,
     dmgMult: 1, cdMult: 1,
-    kills: 0,
+    kills: 0, totalDmg: 0,
+    critChance: 0, vampHeal: 0, thornsShield: false, dashBomb: false,
+    reviveProgress: 0,
     atkCdUntil: 0, sk1CdUntil: 0, ultCdUntil: 0, shieldCdUntil: 0, dashCdUntil: 0,
     shieldUntil: 0, dashUntil: 0, hitUntil: 0, atkAnimUntil: 0,
     boonPicked: false,
@@ -9151,6 +9186,7 @@ function spawnSindesWave(room, waveNum) {
   room.wave = waveNum;
   room.monsters = [];
   room.projectiles = [];
+  room.drops = [];
   const pCount = Math.max(1, room.players.size);
   const count = 4 + waveNum * 2 + (pCount - 1) * 2;
   const isBossWave = waveNum % 3 === 0;
@@ -9163,15 +9199,16 @@ function spawnSindesWave(room, waveNum) {
     else if (edge === 2) { mx = SINDES_PAD + Math.random() * (SINDES_W - SINDES_PAD * 2); my = SINDES_H - SINDES_PAD - 30; }
     else { mx = SINDES_PAD + 30; my = SINDES_PAD + Math.random() * (SINDES_H - SINDES_PAD * 2); }
     const isElite = isBossWave && i === 0;
-    const baseHp = (52 + waveNum * 18) * (isElite ? 3.2 : 1);
+    const kind = isElite ? 'boss' : (waveNum >= 2 && i % 4 === 2 ? 'bomber' : (i % 3 === 0 ? 'ranger' : 'melee'));
+    const baseHp = (52 + waveNum * 18) * (isElite ? 3.2 : (kind === 'bomber' ? 0.62 : 1));
     room.monsters.push({
       id: nextSindesEntityId++,
-      kind: isElite ? 'boss' : (i % 3 === 0 ? 'ranger' : 'slime'),
+      kind,
       x: mx, y: my, vx: 0, vy: 0, kvx: 0, kvy: 0,
-      r: isElite ? 32 : 20,
+      r: isElite ? 32 : (kind === 'bomber' ? 18 : 20),
       hp: Math.round(baseHp), maxHp: Math.round(baseHp),
-      speed: isElite ? 130 : (115 + Math.min(80, waveNum * 6)),
-      dmg: isElite ? 22 : (11 + waveNum * 2),
+      speed: isElite ? 130 : (kind === 'bomber' ? 175 + Math.min(85, waveNum * 6) : 115 + Math.min(80, waveNum * 6)),
+      dmg: isElite ? 22 : (kind === 'bomber' ? 18 + waveNum * 3 : 11 + waveNum * 2),
       atkCdUntil: 0, hitUntil: 0, facing: 1,
     });
   }
@@ -9189,7 +9226,8 @@ function getSindesRoomState(room) {
       id: p.id, name: p.name, heroId: p.heroId, alive: p.alive,
       x: Math.round(p.x), y: Math.round(p.y), vx: Math.round(p.vx), vy: Math.round(p.vy),
       facing: p.facing, aimX: p.aimX, aimY: p.aimY, hp: Math.max(0, Math.round(p.hp)), maxHp: p.maxHp, r: p.r,
-      kills: p.kills,
+      kills: p.kills, totalDmg: Math.round(p.totalDmg || 0),
+      reviveProgress: Number((p.reviveProgress || 0).toFixed(2)),
       shielded: now < p.shieldUntil,
       dashing: now < p.dashUntil,
       hitStun: now < p.hitUntil,
@@ -9203,6 +9241,7 @@ function getSindesRoomState(room) {
       },
       boonPicked: p.boonPicked,
     })),
+    drops: (room.drops || []).map((d) => ({ id: d.id, kind: d.kind, x: Math.round(d.x), y: Math.round(d.y) })),
     monsters: room.monsters.map((m) => ({
       id: m.id, kind: m.kind, x: Math.round(m.x), y: Math.round(m.y),
       vx: Math.round(m.vx || 0), vy: Math.round(m.vy || 0),
@@ -9264,14 +9303,34 @@ function separateSindesPair(a, b, pushA = 0.5, pushB = 0.5) {
 
 function damageSindesMonster(room, m, dmg, killer, kx = 0, ky = 0, now = Date.now()) {
   if (!m || m.hp <= 0) return;
-  m.hp -= dmg;
+  const isCrit = Boolean(killer && killer.critChance > 0 && Math.random() < killer.critChance);
+  const finalDmg = isCrit ? dmg * 1.8 : dmg;
+  m.hp -= finalDmg;
   m.hitUntil = now + 180;
   m.kvx += kx;
   m.kvy += ky;
+  if (killer) killer.totalDmg = (killer.totalDmg || 0) + Math.round(finalDmg);
   io.to(`sindes:room:${room.id}`).emit('sindes:vfx', {
-    type: 'hit', heroId: killer?.heroId || 'kael', x: m.x, y: m.y, dmg: Math.round(dmg),
+    type: 'hit', heroId: killer?.heroId || 'kael', x: m.x, y: m.y, dmg: Math.round(finalDmg), crit: isCrit,
   });
-  if (m.hp <= 0 && killer) killer.kills += 1;
+  if (m.hp <= 0) {
+    if (killer) {
+      killer.kills += 1;
+      if (killer.vampHeal > 0 && killer.alive) {
+        killer.hp = Math.min(killer.maxHp, killer.hp + killer.vampHeal);
+      }
+    }
+    if (!room.drops) room.drops = [];
+    if (m.kind === 'boss' || Math.random() < 0.18) {
+      room.drops.push({
+        id: nextSindesEntityId++,
+        kind: m.kind === 'boss' ? 'boss_heal' : (Math.random() < 0.65 ? 'heal' : 'cdr'),
+        x: m.x,
+        y: m.y,
+        ttl: now + 18000,
+      });
+    }
+  }
 }
 
 async function finishSindesRoom(room) {
@@ -9281,31 +9340,42 @@ async function finishSindesRoom(room) {
   room.tickTimer = null;
   const wavesCleared = Math.max(0, room.wave - 1);
   const results = [];
+  let mvpName = null;
+  let topDmg = -1;
   for (const p of room.players.values()) {
+    const td = Math.round(p.totalDmg || 0);
+    if (td > topDmg && p.heroId) { topDmg = td; mvpName = p.name; }
     const reward = Math.min(500, wavesCleared * 35 + Math.floor((p.kills || 0) * 2));
-    if (reward > 0 && !p.id.startsWith('guest_')) {
+    if (!p.id.startsWith('guest_')) {
       try {
-        await ensureGameWallet(p.id);
-        const upd = await pool.query(
-          'UPDATE game_wallets SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP WHERE telegram_id = $1 RETURNING balance, matches_won AS "matchesWon"',
-          [p.id, reward]
+        await pool.query(
+          'INSERT INTO sindes_scores (telegram_id, player_name, wave, kills, total_dmg, hero_id) VALUES ($1, $2, $3, $4, $5, $6)',
+          [p.id, p.name, Math.max(1, room.wave), p.kills || 0, td, p.heroId || 'kael']
         );
-        if (upd.rows.length) {
-          io.to(`myplaylist:${p.id}`).emit('baucua:wallet', {
-            telegramId: p.id,
-            balance: Math.max(0, Number(upd.rows[0].balance) || 0),
-            matchesWon: Number(upd.rows[0].matchesWon) || 0,
-          });
+        if (reward > 0) {
+          await ensureGameWallet(p.id);
+          const upd = await pool.query(
+            'UPDATE game_wallets SET balance = balance + $2, updated_at = CURRENT_TIMESTAMP WHERE telegram_id = $1 RETURNING balance, matches_won AS "matchesWon"',
+            [p.id, reward]
+          );
+          if (upd.rows.length) {
+            io.to(`myplaylist:${p.id}`).emit('baucua:wallet', {
+              telegramId: p.id,
+              balance: Math.max(0, Number(upd.rows[0].balance) || 0),
+              matchesWon: Number(upd.rows[0].matchesWon) || 0,
+            });
+          }
         }
       } catch (err) {
-        console.error('❌ Sindes co-op reward error:', err);
+        console.error('❌ Sindes co-op reward/score error:', err);
       }
     }
-    results.push({ id: p.id, name: p.name, heroId: p.heroId, kills: p.kills, reward });
+    results.push({ id: p.id, name: p.name, heroId: p.heroId, kills: p.kills, totalDmg: td, reward });
   }
-  io.to(`sindes:room:${room.id}`).emit('sindes:gameover', { wavesCleared, results });
+  io.to(`sindes:room:${room.id}`).emit('sindes:gameover', { wavesCleared, mvpName, results });
   broadcastSindesRoom(room);
   broadcastSindesLobby();
+  io.to('sindes:lobby').emit('sindes:leaderboard', { rows: await getSindesLeaderboard() });
 }
 
 function tickSindesRoom(room) {
@@ -9364,7 +9434,7 @@ function tickSindesRoom(room) {
         m.windupUntil = 0;
         m.atkCdUntil = now + (m.kind === 'boss' ? 1650 : 1050);
         io.to(`sindes:room:${room.id}`).emit('sindes:vfx', {
-          type: m.kind === 'boss' ? 'bossSlam' : 'monsterAtk',
+          type: m.kind === 'bomber' ? 'explode' : (m.kind === 'boss' ? 'bossSlam' : 'monsterAtk'),
           heroId: 'kael', x: wx, y: wy, dx: m.facing, dy: 0,
         });
         for (const p of alivePlayers) {
@@ -9384,11 +9454,28 @@ function tickSindesRoom(room) {
             }
           }
         }
+        if (m.kind === 'bomber') { m.hp = 0; continue; }
       }
       m.x += m.kvx * dt;
       m.y += m.kvy * dt;
       resolveSindesCircleObstacles(m);
       continue;
+    }
+
+    if (m.kind === 'boss' && !m.summonedMinions && m.hp <= m.maxHp * 0.5) {
+      m.summonedMinions = true;
+      io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'bossSlam', heroId: 'alaric', x: m.x, y: m.y, dx: 1, dy: 0 });
+      for (let k = 0; k < 2; k++) {
+        const ang = k * Math.PI;
+        room.monsters.push({
+          id: nextSindesEntityId++, kind: 'melee',
+          x: m.x + Math.cos(ang) * 52, y: m.y + Math.sin(ang) * 52,
+          vx: 0, vy: 0, kvx: 0, kvy: 0, r: 18,
+          hp: Math.round(45 + room.wave * 12), maxHp: Math.round(45 + room.wave * 12),
+          speed: 145 + Math.min(70, room.wave * 5), dmg: 10 + room.wave * 2,
+          atkCdUntil: 0, hitUntil: 0, facing: 1,
+        });
+      }
     }
 
     if (target) {
@@ -9430,6 +9517,13 @@ function tickSindesRoom(room) {
         m.windupY = m.y;
         m.windupR = 118;
         m.atkAnimUntil = now + 680;
+      } else if (m.kind === 'bomber' && d <= m.r + target.r + 36 && now >= m.atkCdUntil) {
+        m.windupStart = now;
+        m.windupUntil = now + 550;
+        m.windupX = m.x;
+        m.windupY = m.y;
+        m.windupR = 78;
+        m.atkAnimUntil = now + 560;
       } else if (m.kind === 'melee' && d <= m.r + target.r + 22 && now >= m.atkCdUntil) {
         m.windupStart = now;
         m.windupUntil = now + 420;
@@ -9498,6 +9592,47 @@ function tickSindesRoom(room) {
         }
       }
       if (hitM) room.projectiles.splice(i, 1);
+    }
+  }
+
+  // 6. Nhặt vật phẩm rơi (Heal / Giảm hồi chiêu) & Hồi sinh đồng đội
+  if (room.drops && room.drops.length > 0) {
+    for (let i = room.drops.length - 1; i >= 0; i--) {
+      const dr = room.drops[i];
+      if (now >= dr.ttl) { room.drops.splice(i, 1); continue; }
+      for (const p of alivePlayers) {
+        if (Math.hypot(p.x - dr.x, p.y - dr.y) <= p.r + 22) {
+          if (dr.kind === 'heal' || dr.kind === 'boss_heal') {
+            const healAmt = dr.kind === 'boss_heal' ? 55 : 22;
+            p.hp = Math.min(p.maxHp, p.hp + healAmt);
+          } else if (dr.kind === 'cdr') {
+            p.sk1CdUntil = Math.max(now, p.sk1CdUntil - 3000);
+            p.ultCdUntil = Math.max(now, p.ultCdUntil - 3000);
+            p.shieldCdUntil = Math.max(now, p.shieldCdUntil - 3000);
+            p.dashCdUntil = Math.max(now, p.dashCdUntil - 3000);
+          }
+          io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'pickup', heroId: p.heroId, x: dr.x, y: dr.y, kind: dr.kind });
+          room.drops.splice(i, 1);
+          break;
+        }
+      }
+    }
+  }
+
+  for (const dp of activePlayers) {
+    if (dp.alive) { dp.reviveProgress = 0; continue; }
+    const helper = alivePlayers.find((ap) => Math.hypot(ap.x - dp.x, ap.y - dp.y) <= 65);
+    if (helper) {
+      dp.reviveProgress = Math.min(1, (dp.reviveProgress || 0) + dt / 2.0);
+      if (dp.reviveProgress >= 1) {
+        dp.alive = true;
+        dp.hp = Math.round(dp.maxHp * 0.5);
+        dp.reviveProgress = 0;
+        dp.hitUntil = now + 800;
+        io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'revive', heroId: dp.heroId, x: dp.x, y: dp.y });
+      }
+    } else {
+      dp.reviveProgress = Math.max(0, (dp.reviveProgress || 0) - dt * 0.6);
     }
   }
 
@@ -16117,9 +16252,10 @@ io.on('connection', (socket) => {
   });
 
   // ==================== SINDES CO-OP SOCKET HANDLERS ====================
-  socket.on('sindes:getLobby', () => {
+  socket.on('sindes:getLobby', async () => {
     socket.join('sindes:lobby');
     socket.emit('sindes:lobby', { rooms: getSindesLobbyList() });
+    socket.emit('sindes:leaderboard', { rows: await getSindesLeaderboard() });
   });
 
   socket.on('sindes:createRoom', () => {
@@ -16216,13 +16352,33 @@ io.on('connection', (socket) => {
       p.shieldCdUntil = now + cfg.shieldCd * p.cdMult;
       p.shieldUntil = now + 3000;
       io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'shield', heroId: p.heroId, x: p.x, y: p.y });
+      if (p.thornsShield) {
+        io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'thorns', heroId: p.heroId, x: p.x, y: p.y });
+        for (const m of room.monsters) {
+          const md = Math.hypot(m.x - p.x, m.y - p.y);
+          if (md <= 115 + m.r) {
+            const nx = (m.x - p.x) / (md || 1);
+            const ny = (m.y - p.y) / (md || 1);
+            damageSindesMonster(room, m, cfg.dmg * 1.4 * p.dmgMult, p, nx * 300, ny * 300, now);
+          }
+        }
+      }
     } else if (act === 'dash') {
       if (now < p.dashCdUntil) return;
       p.dashCdUntil = now + cfg.dashCd * p.cdMult;
       p.dashUntil = now + 220;
+      const ox = p.x, oy = p.y;
       p.kvx += dx * 420;
       p.kvy += dy * 420;
       io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'dash', heroId: p.heroId, x: p.x, y: p.y, dx, dy });
+      if (p.dashBomb) {
+        io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'explode', heroId: p.heroId, x: ox, y: oy });
+        for (const m of room.monsters) {
+          if (Math.hypot(m.x - ox, m.y - oy) <= 95 + m.r) {
+            damageSindesMonster(room, m, cfg.dmg * 1.3 * p.dmgMult, p, dx * 200, dy * 200, now);
+          }
+        }
+      }
     } else if (act === 'atk') {
       if (now < p.atkCdUntil) return;
       p.atkCdUntil = now + cfg.atkCd * p.cdMult;
@@ -16311,6 +16467,10 @@ io.on('connection', (socket) => {
     else if (bid === 'hp_up') { p.maxHp += 35; p.hp = Math.min(p.maxHp, p.hp + 40); }
     else if (bid === 'spd_up') p.speed = Math.round(p.speed * 1.18);
     else if (bid === 'cdr_up') p.cdMult = Math.max(0.45, p.cdMult * 0.82);
+    else if (bid === 'vamp') p.vampHeal += 6;
+    else if (bid === 'thorns_shield') p.thornsShield = true;
+    else if (bid === 'dash_bomb') p.dashBomb = true;
+    else if (bid === 'crit_up') p.critChance = Math.min(0.75, p.critChance + 0.25);
 
     const allPicked = Array.from(room.players.values()).every((x) => !x.heroId || x.boonPicked);
     if (allPicked) {

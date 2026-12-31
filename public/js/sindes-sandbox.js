@@ -8,6 +8,7 @@
   const hpFill = document.getElementById('sindesHpFill');
   const hpText = document.getElementById('sindesHpText');
   const leaveBtn = document.getElementById('sindesLeaveBtn');
+  const muteBtn = document.getElementById('sindesMuteBtn');
   const controlsEl = document.getElementById('sindesControls');
 
   const joyEl = document.getElementById('sindesJoystick');
@@ -26,6 +27,7 @@
   const lobbyModal = document.getElementById('sindesLobbyModal');
   const newGameBtn = document.getElementById('sindesNewGameBtn');
   const lobbyList = document.getElementById('sindesLobbyList');
+  const lbList = document.getElementById('sindesLbList');
   const heroModal = document.getElementById('sindesHeroModal');
   const heroRow = document.getElementById('sindesHeroRow');
   const startBtn = document.getElementById('sindesStartBtn');
@@ -467,7 +469,94 @@
     lastInputAt: 0,
     lastSentVec: { x: 0, y: 0 },
     lastFrameAt: 0,
+    muted: localStorage.getItem('sindes_muted') === '1',
+    shakeUntil: 0,
+    shakeMag: 0,
+    wasHitStun: false,
   };
+
+  let audioCtx = null;
+  function updateMuteUi() {
+    if (muteBtn) muteBtn.textContent = state.muted ? '🔇' : '🔊';
+  }
+  updateMuteUi();
+  muteBtn?.addEventListener('click', () => {
+    state.muted = !state.muted;
+    localStorage.setItem('sindes_muted', state.muted ? '1' : '0');
+    updateMuteUi();
+  });
+
+  function playSfx(kind) {
+    if (state.muted) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      const t = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      if (kind === 'atk') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(340, t);
+        osc.frequency.exponentialRampToValueAtTime(140, t + 0.09);
+        gain.gain.setValueAtTime(0.08, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+        osc.start(t); osc.stop(t + 0.095);
+      } else if (kind === 'sk1') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(420, t);
+        osc.frequency.exponentialRampToValueAtTime(220, t + 0.14);
+        gain.gain.setValueAtTime(0.07, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+        osc.start(t); osc.stop(t + 0.145);
+      } else if (kind === 'ult' || kind === 'explode' || kind === 'bossSlam') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(kind === 'ult' ? 180 : 130, t);
+        osc.frequency.exponentialRampToValueAtTime(45, t + 0.28);
+        gain.gain.setValueAtTime(0.14, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.29);
+        osc.start(t); osc.stop(t + 0.3);
+      } else if (kind === 'shield' || kind === 'thorns' || kind === 'block') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(520, t);
+        osc.frequency.exponentialRampToValueAtTime(780, t + 0.12);
+        gain.gain.setValueAtTime(0.08, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
+        osc.start(t); osc.stop(t + 0.14);
+      } else if (kind === 'dash') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(280, t);
+        osc.frequency.exponentialRampToValueAtTime(620, t + 0.08);
+        gain.gain.setValueAtTime(0.06, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+        osc.start(t); osc.stop(t + 0.095);
+      } else if (kind === 'pickup' || kind === 'revive') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(kind === 'revive' ? 440 : 580, t);
+        osc.frequency.exponentialRampToValueAtTime(kind === 'revive' ? 880 : 960, t + 0.18);
+        gain.gain.setValueAtTime(0.09, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
+        osc.start(t); osc.stop(t + 0.2);
+      } else if (kind === 'hurt') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(160, t);
+        osc.frequency.exponentialRampToValueAtTime(70, t + 0.14);
+        gain.gain.setValueAtTime(0.09, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+        osc.start(t); osc.stop(t + 0.16);
+      } else {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(240, t);
+        osc.frequency.exponentialRampToValueAtTime(110, t + 0.06);
+        gain.gain.setValueAtTime(0.05, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
+        osc.start(t); osc.stop(t + 0.07);
+      }
+    } catch {}
+  }
 
   function buildHeroSelectCards() {
     if (!heroRow) return;
@@ -584,6 +673,20 @@
       sock.emit('sindes:getLobby');
     });
     sock.on('sindes:lobby', (data) => renderLobbyList(data?.rooms || []));
+    sock.on('sindes:leaderboard', (data) => {
+      if (!lbList) return;
+      const rows = data?.rows || [];
+      if (!rows.length) {
+        lbList.innerHTML = '<div style="color:#94a3b8;">Chưa có kỷ lục nào. Hãy là người đầu tiên!</div>';
+        return;
+      }
+      lbList.innerHTML = rows.map((r, idx) => `
+        <div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dashed rgba(148,163,184,0.16);">
+          <span><strong>#${idx + 1}</strong> ${r.player_name}</span>
+          <span style="color:#fde047;">Wave ${r.max_wave} · 👾 ${r.max_kills} · ⚔️ ${Number(r.max_dmg || 0).toLocaleString('vi-VN')}</span>
+        </div>
+      `).join('');
+    });
     sock.on('sindes:joined', (data) => {
       state.myId = data?.myId || null;
       state.selectedHeroId = null;
@@ -596,6 +699,13 @@
     });
     sock.on('sindes:state', (room) => {
       state.room = room || null;
+      const me = state.room?.players?.find((p) => String(p.id) === String(state.myId));
+      if (me?.hitStun && !state.wasHitStun) {
+        playSfx('hurt');
+        state.shakeUntil = performance.now() + 160;
+        state.shakeMag = 6;
+      }
+      state.wasHitStun = Boolean(me?.hitStun);
       syncHud();
     });
     sock.on('sindes:boonPrompt', (data) => {
@@ -618,12 +728,18 @@
     });
     sock.on('sindes:vfx', (evt) => {
       if (!evt) return;
-      state.vfxList.push({ ...evt, bornAt: performance.now(), dur: evt.type === 'ult' ? 620 : 340 });
+      playSfx(evt.type);
+      if (evt.type === 'ult' || evt.type === 'bossSlam' || evt.type === 'explode') {
+        state.shakeUntil = performance.now() + 220;
+        state.shakeMag = evt.type === 'ult' ? 7 : 9;
+      }
+      state.vfxList.push({ ...evt, bornAt: performance.now(), dur: evt.type === 'ult' ? 620 : 380 });
     });
     sock.on('sindes:gameover', (data) => {
       boonModal.hidden = true;
       const mine = (data?.results || []).find((r) => String(r.id) === String(state.myId));
-      overStats.textContent = `Wave đã vượt: ${data?.wavesCleared || 0} · Hạ gục: ${mine?.kills || 0} quái`;
+      const mvpText = data?.mvpName ? ` · 🏆 MVP: ${data.mvpName}` : '';
+      overStats.textContent = `Wave đã vượt: ${data?.wavesCleared || 0} · Hạ gục: ${mine?.kills || 0} quái · Sát thương: ${Number(mine?.totalDmg || 0).toLocaleString('vi-VN')}${mvpText}`;
       overReward.textContent = mine?.reward > 0
         ? `💰 Nhận +${Number(mine.reward).toLocaleString('vi-VN')} Xu vào ví!`
         : 'Hãy vượt qua thêm quái để nhận thưởng Xu!';
@@ -936,11 +1052,33 @@
     ctx.fillRect(0, 0, vw, vh);
 
     ctx.save();
-    ctx.translate(vw / 2 - state.camX, vh / 2 - state.camY);
+    let shakeX = 0, shakeY = 0;
+    if (now < state.shakeUntil) {
+      shakeX = (Math.random() - 0.5) * 2 * state.shakeMag;
+      shakeY = (Math.random() - 0.5) * 2 * state.shakeMag;
+    }
+    ctx.translate(vw / 2 - state.camX + shakeX, vh / 2 - state.camY + shakeY);
 
     ctx.drawImage(getFloorCache(), 0, 0);
 
     if (!r) { ctx.restore(); return; }
+
+    // Vẽ vật phẩm rơi (Heal / Hồi chiêu)
+    for (const dr of r.drops || []) {
+      const bob = Math.sin(now * 0.006 + dr.id) * 4;
+      const isHeal = dr.kind === 'heal' || dr.kind === 'boss_heal';
+      ctx.save();
+      ctx.translate(dr.x, dr.y + bob);
+      ctx.fillStyle = isHeal ? 'rgba(34, 197, 94, 0.25)' : 'rgba(56, 189, 248, 0.25)';
+      ctx.strokeStyle = isHeal ? '#4ade80' : '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, dr.kind === 'boss_heal' ? 20 : 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.font = `${dr.kind === 'boss_heal' ? 20 : 16}px system-ui`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(isHeal ? '❤️' : '⚡', 0, 1);
+      ctx.restore();
+    }
 
     if (me && meRp) drawMobaIndicator(me, meRp);
 
@@ -965,6 +1103,12 @@
       const mH = m.kind === 'boss' ? 124 : 68;
       ctx.save();
       ctx.translate(mp.x, mp.y);
+      if (m.kind === 'bomber') {
+        const pulse = 0.65 + 0.35 * Math.sin(now * 0.015);
+        ctx.strokeStyle = `rgba(249, 115, 22, ${pulse})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(0, 0, m.r + 7, 0, Math.PI * 2); ctx.stroke();
+      }
       ctx.fillStyle = 'rgba(0,0,0,0.38)';
       ctx.beginPath(); ctx.ellipse(0, m.r * 0.72, m.r * 1.1, m.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
 
@@ -989,8 +1133,12 @@
       const bw = m.kind === 'boss' ? 92 : 44;
       const barY = -mH + m.r * 0.4;
       ctx.fillStyle = 'rgba(15,23,42,0.78)'; ctx.fillRect(-bw / 2, barY, bw, 5);
-      ctx.fillStyle = m.kind === 'boss' ? '#f97316' : '#ef4444';
+      ctx.fillStyle = m.kind === 'boss' ? '#f97316' : (m.kind === 'bomber' ? '#fb923c' : '#ef4444');
       ctx.fillRect(-bw / 2, barY, bw * Math.max(0, m.hp / m.maxHp), 5);
+      if (m.kind === 'bomber') {
+        ctx.font = '12px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText('💣', 0, barY - 4);
+      }
       ctx.restore();
     }
 
@@ -1069,6 +1217,21 @@
         ctx.fillStyle = `${h.color}28`;
         ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(0, -14, 42, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      if (!p.alive) {
+        ctx.strokeStyle = 'rgba(74, 222, 128, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath(); ctx.arc(0, 0, 65, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        if ((p.reviveProgress || 0) > 0) {
+          ctx.strokeStyle = '#4ade80';
+          ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(0, 0, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p.reviveProgress); ctx.stroke();
+          ctx.font = '700 11px "Be Vietnam Pro", system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.fillStyle = '#4ade80';
+          ctx.fillText(`Hồi sinh ${Math.round(p.reviveProgress * 100)}%`, 0, 46);
+        }
       }
 
       // Tên User + Thanh Máu đi theo ngay trên đầu nhân vật
@@ -1154,16 +1317,30 @@
         if (ang) ctx.rotate(ang);
         drawSheetCell(ctx, hVfx, vRow, animFrame, 0, 0, baseSz * (0.88 + age * 0.24), false, true);
         ctx.restore();
+      } else if (v.type === 'explode' || v.type === 'thorns') {
+        ctx.strokeStyle = v.type === 'explode' ? '#f97316' : h.color;
+        ctx.fillStyle = v.type === 'explode' ? 'rgba(249,115,22,0.28)' : `${h.color}30`;
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(v.x, v.y, 26 + age * 78, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else if (v.type === 'pickup' || v.type === 'revive') {
+        const col = v.type === 'revive' ? '#4ade80' : (v.kind === 'cdr' ? '#38bdf8' : '#4ade80');
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(v.x, v.y, 18 + age * 46, 0, Math.PI * 2); ctx.stroke();
+        ctx.font = '800 13px "Be Vietnam Pro", system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.fillStyle = col;
+        const lbl = v.type === 'revive' ? '✨ HỒI SINH!' : (v.kind === 'cdr' ? '-3s CD!' : (v.kind === 'boss_heal' ? '+55 HP!' : '+22 HP!'));
+        ctx.fillText(lbl, v.x, v.y - 18 - age * 26);
       } else if (v.type === 'shield' || v.type === 'block') {
         ctx.strokeStyle = h.color;
         ctx.lineWidth = 4;
         ctx.beginPath(); ctx.arc(v.x, v.y, 38 + age * 28, 0, Math.PI * 2); ctx.stroke();
       }
       if (v.type === 'hit' && v.dmg) {
-        ctx.font = '900 15px "Be Vietnam Pro", system-ui, sans-serif';
+        ctx.font = v.crit ? '900 19px "Be Vietnam Pro", system-ui, sans-serif' : '900 15px "Be Vietnam Pro", system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#fde047';
-        ctx.fillText(`-${v.dmg}`, v.x, v.y - 24 - age * 24);
+        ctx.fillStyle = v.crit ? '#fb7185' : '#fde047';
+        ctx.fillText(v.crit ? `💥 -${v.dmg}!` : `-${v.dmg}`, v.x, v.y - 24 - age * 24);
       }
       ctx.restore();
     }
