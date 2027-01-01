@@ -9082,9 +9082,18 @@ const SINDES_W = 1650;
 const SINDES_H = 1100;
 const SINDES_PAD = 90;
 const SINDES_ZONES = [
-  { id: 0, name: 'Sân Rừng Đổ Nát',  x1: 255, x2: 1365, y1: 315, y2: 925, pillars: [] },
-  { id: 1, name: 'Hang Động Pha Lê', x1: 250, x2: 1395, y1: 305, y2: 925, pillars: [] },
-  { id: 2, name: 'Thánh Đường Boss', x1: 260, x2: 1390, y1: 315, y2: 915, pillars: [] },
+  { id: 0,  name: 'Sân Rừng Đổ Nát',   x1: 255, x2: 1365, y1: 315, y2: 925, pillars: [] },
+  { id: 1,  name: 'Hang Động Pha Lê',  x1: 250, x2: 1395, y1: 305, y2: 925, pillars: [] },
+  { id: 2,  name: 'Thánh Đường Boss',  x1: 260, x2: 1390, y1: 315, y2: 915, pillars: [] },
+  { id: 3,  name: 'Ngôi Làng Cổ',      x1: 235, x2: 1410, y1: 295, y2: 925, pillars: [] },
+  { id: 4,  name: 'Quảng Trường Làng', x1: 235, x2: 1410, y1: 295, y2: 925, pillars: [] },
+  { id: 5,  name: 'Cổng Làng Cuối',    x1: 235, x2: 1410, y1: 295, y2: 925, pillars: [] },
+  { id: 6,  name: 'Thủy Cung Ngoài',   x1: 235, x2: 1410, y1: 295, y2: 925, pillars: [] },
+  { id: 7,  name: 'Thủy Cung Sâu',     x1: 235, x2: 1410, y1: 295, y2: 925, pillars: [] },
+  { id: 8,  name: 'Điện Thần Biển',    x1: 235, x2: 1410, y1: 295, y2: 925, pillars: [] },
+  { id: 9,  name: 'Đỉnh Băng Giá',     x1: 235, x2: 1410, y1: 295, y2: 925, pillars: [] },
+  { id: 10, name: 'Bão Tuyết Cổ',      x1: 235, x2: 1410, y1: 295, y2: 925, pillars: [] },
+  { id: 11, name: 'Ngai Vàng Băng',    x1: 235, x2: 1410, y1: 295, y2: 925, pillars: [] },
 ];
 const SINDES_ALL_PILLARS = [];
 const SINDES_MAX_FLOORS = 12;
@@ -9245,33 +9254,58 @@ function spawnSindesWave(room, waveNum) {
   }
 
   const pCount = Math.max(1, room.players.size);
-  const count = 4 + waveNum * 2 + (pCount - 1) * 2;
-  const isBossWave = waveNum % 3 === 0;
-  const isFinalFloor = waveNum >= SINDES_MAX_FLOORS;
   const { hpScale, dmgScale } = getSindesMonsterScale(waveNum, pCount);
-  for (let i = 0; i < count; i++) {
-    const isElite = isBossWave && i === 0;
-    const kind = isElite ? 'boss' : (waveNum >= 2 && i % 4 === 2 ? 'bomber' : (i % 3 === 0 ? 'ranger' : 'melee'));
-    const kindHpMult = isElite
-      ? (isFinalFloor ? 4.5 : 3.2) * (1 + Math.max(0, pCount - 1) * 0.20)
-      : (kind === 'bomber' ? 0.65 : 1);
-    const baseHp = 62 * hpScale * kindHpMult;
-    const baseDmg = (kind === 'bomber' ? 19 : (isElite ? (isFinalFloor ? 25 : 20) : 11)) * dmgScale;
+  if (waveNum === 9) {
+    // Tầng 9: Chỉ xuất hiện 1 mình Boss-9 (tần suất ra đòn cao, kích thước gấp 3 lần người chơi)
+    const bHp = 62 * hpScale * 6.8 * (1 + Math.max(0, pCount - 1) * 0.25);
     room.spawnQueue.push({
       id: nextSindesEntityId++,
-      kind,
-      lv: waveNum,
-      isFinalBoss: Boolean(isElite && isFinalFloor),
-      exp: isElite ? (65 + waveNum * 10) : (kind === 'ranger' ? 12 + waveNum * 2 : 10 + waveNum * 2),
-      x: z.x2 - 80,
-      y: 590 + (Math.random() - 0.5) * 140,
+      kind: 'boss9',
+      lv: 9,
+      isFinalBoss: false,
+      exp: 180,
+      x: z.x2 - 110,
+      y: 590,
       vx: 0, vy: 0, kvx: 0, kvy: 0,
-      r: isElite ? (isFinalFloor ? 36 : 32) : (kind === 'bomber' ? 18 : 20),
-      hp: Math.round(baseHp), maxHp: Math.round(baseHp),
-      speed: isElite ? (isFinalFloor ? 142 : 130) : (kind === 'bomber' ? 175 + Math.min(75, waveNum * 5) : 115 + Math.min(70, waveNum * 5)),
-      dmg: Math.round(baseDmg),
+      r: 56,
+      hp: Math.round(bHp), maxHp: Math.round(bHp),
+      speed: 148,
+      dmg: Math.round(21 * dmgScale),
       atkCdUntil: 0, hitUntil: 0, facing: -1,
     });
+  } else {
+    const count = 4 + waveNum * 2 + (pCount - 1) * 2;
+    const isBossWave = waveNum % 3 === 0;
+    const isFinalFloor = waveNum >= SINDES_MAX_FLOORS;
+    for (let i = 0; i < count; i++) {
+      const isElite = isBossWave && i === 0;
+      let kind;
+      if (isElite) kind = 'boss';
+      else if (waveNum === 7) kind = i % 2 === 0 ? 'lizard_spear' : 'water_mage';
+      else if (waveNum === 8) kind = i % 3 === 0 ? 'water_spirit' : (i % 3 === 1 ? 'lizard_spear' : 'water_mage');
+      else kind = (waveNum >= 2 && i % 4 === 2 ? 'bomber' : (i % 3 === 0 ? 'ranger' : 'melee'));
+
+      const kindHpMult = isElite
+        ? (isFinalFloor ? 4.5 : 3.2) * (1 + Math.max(0, pCount - 1) * 0.20)
+        : (kind === 'bomber' ? 0.65 : (kind === 'water_spirit' ? 1.25 : 1));
+      const baseHp = 62 * hpScale * kindHpMult;
+      const baseDmg = (kind === 'bomber' ? 19 : (isElite ? (isFinalFloor ? 25 : 20) : (kind === 'water_spirit' ? 14 : 11))) * dmgScale;
+      room.spawnQueue.push({
+        id: nextSindesEntityId++,
+        kind,
+        lv: waveNum,
+        isFinalBoss: Boolean(isElite && isFinalFloor),
+        exp: isElite ? (65 + waveNum * 10) : ((kind === 'ranger' || kind === 'water_mage') ? 12 + waveNum * 2 : 10 + waveNum * 2),
+        x: z.x2 - 80,
+        y: 590 + (Math.random() - 0.5) * 140,
+        vx: 0, vy: 0, kvx: 0, kvy: 0,
+        r: isElite ? (isFinalFloor ? 36 : 32) : (kind === 'bomber' ? 18 : 20),
+        hp: Math.round(baseHp), maxHp: Math.round(baseHp),
+        speed: isElite ? (isFinalFloor ? 142 : 130) : (kind === 'bomber' ? 175 + Math.min(75, waveNum * 5) : 115 + Math.min(70, waveNum * 5)),
+        dmg: Math.round(baseDmg),
+        atkCdUntil: 0, hitUntil: 0, facing: -1,
+      });
+    }
   }
 }
 
@@ -9331,6 +9365,10 @@ function getSindesRoomState(room) {
         r: m.r, hp: Math.max(0, Math.round(m.hp)), maxHp: m.maxHp,
         facing: m.facing, hit: now < m.hitUntil,
         attacking: now < (m.atkAnimUntil || 0),
+        actionRow: (m.actionRow !== undefined && m.actionRow !== null) ? m.actionRow : null,
+        fireCone: (m.fireUntil && m.fireUntil > now) ? {
+          x: Math.round(m.x), y: Math.round(m.y), ang: m.fireAng || 0, active: now >= (m.fireWarnUntil || 0),
+        } : null,
         leapZ, leapFrame,
         aimLine: (m.aimUntil && m.aimUntil > now) ? { tx: Math.round(m.aimTx), ty: Math.round(m.aimTy) } : null,
         windup: (m.windupUntil && m.windupUntil > now) ? {
@@ -9538,6 +9576,51 @@ function tickSindesRoom(room) {
     m.vx = 0;
     m.vy = 0;
 
+    // Boss-9 đang gầm (dãy 4, không sát thương)
+    if (m.roarUntil && m.roarUntil > 0) {
+      if (now >= m.roarUntil) {
+        m.roarUntil = 0;
+        m.actionRow = null;
+        m.atkCdUntil = now + 750;
+      }
+      resolveSindesCircleObstacles(m, room);
+      continue;
+    }
+
+    // Boss-9 đang phun lửa hình nón 3 giây (dãy 3)
+    if (m.fireUntil && m.fireUntil > 0) {
+      if (now >= m.fireUntil) {
+        m.fireUntil = 0;
+        m.actionRow = null;
+        m.fireCdUntil = now + 5200;
+        m.atkCdUntil = now + 900;
+      } else if (now >= (m.fireWarnUntil || 0) && now >= (m.fireTickAt || 0)) {
+        m.fireTickAt = now + 400;
+        for (const p of alivePlayers) {
+          const pd = Math.hypot(p.x - m.x, p.y - m.y);
+          if (pd <= 290 + p.r) {
+            const mang = Math.atan2(p.y - m.y, p.x - m.x);
+            let diff = mang - (m.fireAng || 0);
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            if (Math.abs(diff) <= 0.58) {
+              if (now < p.dashUntil) continue;
+              if (now >= p.shieldUntil) {
+                p.hp -= Math.round(m.dmg * 0.55);
+                p.hitUntil = now + 260;
+                io.to(`sindes:room:${room.id}`).emit('sindes:vfx', {
+                  type: 'playerHurt', heroId: p.heroId, hurtKind: 'magic', x: p.x, y: p.y,
+                });
+                if (p.hp <= 0) { p.hp = 0; p.alive = false; }
+              }
+            }
+          }
+        }
+      }
+      resolveSindesCircleObstacles(m, room);
+      continue;
+    }
+
     // Nếu đang trong giai đoạn nạp đòn (windup) -> đứng lại (hoặc Boss bay parabol) báo trước rồi tung đòn!
     if (m.windupUntil && m.windupUntil > 0) {
       if (m.isJumpSlam && now < m.windupUntil) {
@@ -9560,18 +9643,26 @@ function tickSindesRoom(room) {
           m.x = wx;
           m.y = wy;
           m.postSlamUntil = now + 260;
-          m.jumpCdUntil = now + (m.isFinalBoss ? 3800 : 5200);
-          m.atkCdUntil = now + 1500;
+          m.jumpCdUntil = now + (m.kind === 'boss9' ? 3800 : (m.isFinalBoss ? 3800 : 5200));
+          m.atkCdUntil = now + (m.kind === 'boss9' ? 950 : 1500);
+          m.actionRow = null;
         } else {
-          m.atkCdUntil = now + (m.kind === 'boss' ? 1450 : 1050);
-          if (m.kind === 'melee') {
-            m.kvx += (m.windupDx ?? m.facing) * 210;
-            m.kvy += (m.windupDy ?? 0) * 210;
+          m.atkCdUntil = now + (m.kind === 'boss9' ? 850 : (m.kind === 'boss' ? 1450 : 1050));
+          m.actionRow = null;
+          if (m.kind === 'melee' || m.kind === 'lizard_spear' || m.kind === 'water_spirit') {
+            const lunge = m.kind === 'water_spirit' ? 280 : (m.kind === 'lizard_spear' ? 260 : 210);
+            m.kvx += (m.windupDx ?? m.facing) * lunge;
+            m.kvy += (m.windupDy ?? 0) * lunge;
           }
         }
         const vfxType = m.kind === 'bomber'
           ? 'explode'
-          : (wasJump ? 'bossSlam' : (m.kind === 'boss' ? 'bossCleave' : 'monsterAtk'));
+          : (wasJump
+            ? (m.kind === 'boss9' ? 'boss9Slam' : 'bossSlam')
+            : (m.kind === 'boss9' ? 'boss9Tentacle'
+              : (m.kind === 'boss' ? 'bossCleave'
+                : (m.kind === 'lizard_spear' ? 'lizardThrust'
+                  : (m.kind === 'water_spirit' ? 'waterClaw' : 'monsterAtk')))));
         io.to(`sindes:room:${room.id}`).emit('sindes:vfx', {
           type: vfxType,
           heroId: 'kael', x: wx, y: wy, dx: m.windupDx ?? m.facing, dy: m.windupDy ?? 0,
@@ -9617,8 +9708,10 @@ function tickSindesRoom(room) {
         const ady = m.aimTy - m.y;
         const ad = Math.hypot(adx, ady) || 1;
         room.projectiles.push({
-          id: nextSindesEntityId++, fromMonster: true, heroId: 'alaric', kind: 'orb',
-          x: m.x, y: m.y, vx: (adx / ad) * 340, vy: (ady / ad) * 340, r: 9, dmg: m.dmg, ttl: now + 2200,
+          id: nextSindesEntityId++, fromMonster: true,
+          heroId: m.kind === 'water_mage' ? 'lyra' : 'alaric',
+          kind: m.kind === 'water_mage' ? 'water_vortex' : 'orb',
+          x: m.x, y: m.y, vx: (adx / ad) * 340, vy: (ady / ad) * 340, r: m.kind === 'water_mage' ? 13 : 9, dmg: m.dmg, ttl: now + 2200,
         });
       }
       m.x += m.kvx * dt;
@@ -9649,8 +9742,8 @@ function tickSindesRoom(room) {
       const dy = target.y - m.y;
       const d = Math.hypot(dx, dy) || 1;
       m.facing = dx >= 0 ? 1 : -1;
-      const keepDist = m.kind === 'ranger' ? 235 : (m.r + target.r + 6);
-      if (m.kind === 'ranger' && d < 140) {
+      const keepDist = (m.kind === 'ranger' || m.kind === 'water_mage') ? 235 : (m.r + target.r + 6);
+      if ((m.kind === 'ranger' || m.kind === 'water_mage') && d < 140) {
         // Quái đánh xa lùi lại giữ khoảng cách nếu bị áp sát
         m.vx = -(dx / d) * m.speed * 0.72;
         m.vy = -(dy / d) * m.speed * 0.72;
@@ -9665,11 +9758,46 @@ function tickSindesRoom(room) {
         m.x += m.kvx * dt;
         m.y += m.kvy * dt;
       }
-      if (m.kind === 'ranger' && d < 380 && now >= m.atkCdUntil) {
+      if ((m.kind === 'ranger' || m.kind === 'water_mage') && d < 380 && now >= m.atkCdUntil) {
         m.aimUntil = now + 400;
         m.aimTx = target.x;
         m.aimTy = target.y;
         m.atkAnimUntil = now + 420;
+      } else if (m.kind === 'boss9' && now >= (m.roarCdUntil || 0) && Math.random() < 0.04) {
+        m.roarCdUntil = now + 9000;
+        m.roarUntil = now + 800;
+        m.actionRow = 3;
+        m.atkAnimUntil = now + 800;
+        io.to(`sindes:room:${room.id}`).emit('sindes:vfx', { type: 'boss9Roar', heroId: 'leon', x: m.x, y: m.y });
+      } else if (m.kind === 'boss9' && d <= 290 && now >= (m.fireCdUntil || 0) && now >= m.atkCdUntil) {
+        m.fireAng = Math.atan2(dy, dx);
+        m.fireWarnUntil = now + 500;
+        m.fireUntil = now + 3500;
+        m.fireTickAt = m.fireWarnUntil;
+        m.actionRow = 2;
+        m.atkAnimUntil = now + 3500;
+      } else if (m.kind === 'boss9' && d >= 145 && d <= 480 && now >= (m.jumpCdUntil || 0)) {
+        m.isJumpSlam = true;
+        m.actionRow = 1;
+        m.leapStartX = m.x;
+        m.leapStartY = m.y;
+        m.windupStart = now;
+        m.windupUntil = now + 900;
+        m.windupX = target.x;
+        m.windupY = target.y;
+        m.windupR = 145;
+        m.atkAnimUntil = now + 1160;
+      } else if (m.kind === 'boss9' && d <= m.r + target.r + 80 && now >= m.atkCdUntil) {
+        m.isJumpSlam = false;
+        m.actionRow = 0;
+        m.windupStart = now;
+        m.windupUntil = now + 380;
+        m.windupX = m.x + (dx / d) * 76;
+        m.windupY = m.y + (dy / d) * 76;
+        m.windupR = 92;
+        m.windupDx = dx / d;
+        m.windupDy = dy / d;
+        m.atkAnimUntil = now + 500;
       } else if (m.kind === 'boss' && d >= 135 && d <= 440 && now >= (m.jumpCdUntil || 0)) {
         m.isJumpSlam = true;
         m.leapStartX = m.x;
@@ -9697,12 +9825,12 @@ function tickSindesRoom(room) {
         m.windupY = m.y;
         m.windupR = 78;
         m.atkAnimUntil = now + 560;
-      } else if (m.kind === 'melee' && d <= m.r + target.r + 22 && now >= m.atkCdUntil) {
+      } else if ((m.kind === 'melee' || m.kind === 'lizard_spear' || m.kind === 'water_spirit') && d <= m.r + target.r + 34 && now >= m.atkCdUntil) {
         m.windupStart = now;
-        m.windupUntil = now + 420;
-        m.windupX = m.x + (dx / d) * (m.r + 18);
-        m.windupY = m.y + (dy / d) * (m.r + 18);
-        m.windupR = 46;
+        m.windupUntil = now + 400;
+        m.windupX = m.x + (dx / d) * (m.r + 24);
+        m.windupY = m.y + (dy / d) * (m.r + 24);
+        m.windupR = 50;
         m.windupDx = dx / d;
         m.windupDy = dy / d;
         m.atkAnimUntil = now + 520;

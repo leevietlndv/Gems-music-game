@@ -53,9 +53,18 @@
   const WORLD_H = 1100;
   const ARENA_PAD = 90;
   const ZONES = [
-    { id: 0, name: 'Sân Rừng Đổ Nát',  x1: 255, x2: 1365, y1: 315, y2: 925, imgUrl: '/img/sindes/arena-forest-ruins.webp?v=20270101d' },
-    { id: 1, name: 'Hang Động Pha Lê', x1: 250, x2: 1395, y1: 305, y2: 925, imgUrl: '/img/sindes/arena-crystal-cave.webp?v=20270101d' },
-    { id: 2, name: 'Thánh Đường Boss', x1: 260, x2: 1390, y1: 315, y2: 915, imgUrl: '/img/sindes/arena-boss-sanctum.webp?v=20270101d' },
+    { id: 0,  name: 'Sân Rừng Đổ Nát',   x1: 255, x2: 1365, y1: 315, y2: 925, imgUrl: '/img/sindes/arena-forest-ruins.webp?v=20270101d' },
+    { id: 1,  name: 'Hang Động Pha Lê',  x1: 250, x2: 1395, y1: 305, y2: 925, imgUrl: '/img/sindes/arena-crystal-cave.webp?v=20270101d' },
+    { id: 2,  name: 'Thánh Đường Boss',  x1: 260, x2: 1390, y1: 315, y2: 915, imgUrl: '/img/sindes/arena-boss-sanctum.webp?v=20270101d' },
+    { id: 3,  name: 'Ngôi Làng Cổ',      x1: 235, x2: 1410, y1: 295, y2: 925, imgUrl: encodeURI('/img/sindes/arena-the village-4.webp') },
+    { id: 4,  name: 'Quảng Trường Làng', x1: 235, x2: 1410, y1: 295, y2: 925, imgUrl: encodeURI('/img/sindes/arena-the village-5.webp') },
+    { id: 5,  name: 'Cổng Làng Cuối',    x1: 235, x2: 1410, y1: 295, y2: 925, imgUrl: encodeURI('/img/sindes/arena-the village-6-final.webp') },
+    { id: 6,  name: 'Thủy Cung Ngoài',   x1: 235, x2: 1410, y1: 295, y2: 925, imgUrl: '/img/sindes/arena-water7.webp' },
+    { id: 7,  name: 'Thủy Cung Sâu',     x1: 235, x2: 1410, y1: 295, y2: 925, imgUrl: '/img/sindes/arena-water8.webp' },
+    { id: 8,  name: 'Điện Thần Biển',    x1: 235, x2: 1410, y1: 295, y2: 925, imgUrl: '/img/sindes/arena-water9.webp' },
+    { id: 9,  name: 'Đỉnh Băng Giá',     x1: 235, x2: 1410, y1: 295, y2: 925, imgUrl: '/img/sindes/arena-frozen-10.webp' },
+    { id: 10, name: 'Bão Tuyết Cổ',      x1: 235, x2: 1410, y1: 295, y2: 925, imgUrl: '/img/sindes/arena-frozen-11.webp' },
+    { id: 11, name: 'Ngai Vàng Băng',    x1: 235, x2: 1410, y1: 295, y2: 925, imgUrl: '/img/sindes/arena-frozen-12.webp' },
   ];
 
   const HEROES = [
@@ -432,13 +441,20 @@
   }
   const weaponsSheet = loadSpriteSheet('/img/sindes/weapons-sync.webp?v=20261231f', 1, 5, { islandWeapons: true, anchorBottom: false });
 
-  // Bộ Concept NPC & Boss (.webp nền trong suốt, 5x4) + VFX Quái/Boss (3x4 nền đen phát sáng)
+  // Bộ Concept NPC & Boss (.webp nền trong suốt, 5x4) + VFX Quái/Boss (nền đen phát sáng)
   const monsterSheets = {
     melee: loadSpriteSheet('/img/sindes/npc-melee.webp?v=20261231g', 5, 4, { inset: 2 }),
     ranger: loadSpriteSheet('/img/sindes/npc-ranged.webp?v=20261231g', 5, 4, { inset: 2 }),
     boss: loadSpriteSheet('/img/sindes/boss-infernal.webp?v=20261231g', 5, 4, { inset: 2 }),
+    water_mage: loadSpriteSheet('/img/sindes/npc-ranged-7-8.webp', 5, 4, { inset: 2 }),
+    lizard_spear: loadSpriteSheet('/img/sindes/npc-thanlan-7-8.webp', 5, 4, { inset: 2 }),
+    water_spirit: loadSpriteSheet('/img/sindes/npc-nuoc-8-9.webp', 5, 4, { inset: 2 }),
+    boss9: loadSpriteSheet('/img/sindes/Boss-9.webp', 5, 4, { inset: 2 }),
+    boss9Run: loadSpriteSheet('/img/sindes/Boss-9-run.webp', 5, 4, { inset: 2 }),
   };
   const vfxEnemySheet = loadSpriteSheet('/img/sindes/vfx-enemies.jpg?v=20261231f', 3, 4, { stripBlack: true, inset: 4, anchorBottom: false });
+  const vfxWaterSheet = loadSpriteSheet('/img/sindes/vfx-water-npcs.jpg', 3, 4, { stripBlack: true, inset: 4, anchorBottom: false });
+  const vfxBoss9Sheet = loadSpriteSheet('/img/sindes/vfx-boss9.jpg', 4, 4, { stripBlack: true, inset: 4, anchorBottom: false });
 
   // 5 file VFX riêng biệt cho 5 tướng (5 hàng x 4 frame: 0=atk, 1=sk1, 2=ult, 3=shield, 4=dash)
   const vfxPackSheet = loadSpriteSheet('/img/sindes/vfx-pack.jpg?v=20261231f', 2, 4, { stripBlack: true, inset: 2, anchorBottom: false });
@@ -822,17 +838,21 @@
         state.fadeDur = 420;
         return;
       }
-      if (evt.type === 'bossSlam') {
+      if (evt.type === 'bossSlam' || evt.type === 'boss9Slam') {
         spawnBossDebris(evt.x, evt.y);
-        triggerRumble(0.85, 0.5, 260);
-        state.shakeUntil = performance.now() + 280;
-        state.shakeMag = 10;
+        triggerRumble(0.9, 0.55, 280);
+        state.shakeUntil = performance.now() + 290;
+        state.shakeMag = evt.type === 'boss9Slam' ? 11 : 10;
+      } else if (evt.type === 'boss9Roar') {
+        triggerRumble(0.6, 0.35, 380);
+        state.shakeUntil = performance.now() + 500;
+        state.shakeMag = 6;
       } else if (evt.type === 'chargedCone') {
         spawnBossDebris(evt.x, evt.y);
         triggerRumble(0.65, 0.35, 180);
         state.shakeUntil = performance.now() + 230;
         state.shakeMag = 8;
-      } else if (evt.type === 'ult' || evt.type === 'explode' || evt.type === 'bossCleave') {
+      } else if (evt.type === 'ult' || evt.type === 'explode' || evt.type === 'bossCleave' || evt.type === 'boss9Tentacle') {
         triggerRumble(0.45, 0.25, 150);
         state.shakeUntil = performance.now() + 220;
         state.shakeMag = evt.type === 'ult' ? 7 : 6;
@@ -1015,7 +1035,19 @@
   function triggerAction(type, useMouseAim = true, extra = {}) {
     if (!state.room || (state.room.phase !== 'playing' && state.room.phase !== 'transition')) return;
     if (state.room.phase === 'transition' && type !== 'dash') return;
-    const aim = useMouseAim ? getAimVector() : {};
+    let aim = useMouseAim ? getAimVector() : {};
+    if (useMouseAim && type === 'atk' && state.gpActive && (performance.now() - state.gpLastAt < 3000)) {
+      const me = state.room?.players?.find((p) => String(p.id) === String(state.myId));
+      const ms = state.room?.monsters || [];
+      if (me && ms.length > 0) {
+        let best = null, bestD = Infinity;
+        for (const m of ms) {
+          const d = Math.hypot(m.x - me.x, m.y - me.y);
+          if (d < bestD) { bestD = d; best = m; }
+        }
+        if (best) aim = { aimX: best.x - me.x, aimY: best.y - me.y };
+      }
+    }
     state.socket?.emit('sindes:action', { type, ...aim, ...extra });
   }
   atkBtn?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerAction('atk', false); });
@@ -1412,19 +1444,64 @@
     ctx.restore();
   }
 
+  const BUBBLES = Array.from({ length: 34 }, (_, i) => ({
+    x: 120 + ((i * 211) % (WORLD_W - 240)),
+    y: 120 + ((i * 173) % (WORLD_H - 200)),
+    sp: 28 + (i % 5) * 10,
+    r: 3 + (i % 4) * 2.2,
+    ph: i * 0.9,
+  }));
+
+  const SNOWFLAKES = Array.from({ length: 58 }, (_, i) => ({
+    x: (i * 193) % WORLD_W,
+    y: (i * 137) % WORLD_H,
+    sp: 34 + (i % 5) * 12,
+    r: 2 + (i % 3) * 1.4,
+    ph: i * 1.1,
+  }));
+
   function drawAmbientForestOverlay(now, vw, vh, r) {
-    // Đom đóm & bào tử phát sáng
-    for (const f of FIREFLIES) {
-      const fx = f.x + Math.sin(now * 0.0012 * f.sp + f.ph) * 26;
-      const fy = f.y + Math.cos(now * 0.0015 * f.sp + f.ph) * 18;
-      const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.004 + f.ph));
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = f.col;
-      ctx.shadowColor = f.col;
-      ctx.shadowBlur = 8;
-      ctx.beginPath(); ctx.arc(fx, fy, f.r, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+    const zIdx = r?.zoneIndex || 0;
+    const isWater = zIdx >= 6 && zIdx <= 8;
+    const isSnow = zIdx >= 9;
+    if (isWater) {
+      // Bong bóng nước dưới biển bay lên cho Tầng 7-8-9
+      for (const b of BUBBLES) {
+        const bx = b.x + Math.sin(now * 0.002 + b.ph) * 14;
+        const by = WORLD_H - (((now * 0.001 * b.sp + b.y) % (WORLD_H - 120)) + 60);
+        ctx.save();
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = '#bae6fd';
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(bx, by, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
+    } else if (isSnow) {
+      // Tuyết rơi nhẹ cho Tầng 10-11-12
+      for (const s of SNOWFLAKES) {
+        const sx = (s.x + Math.sin(now * 0.0015 + s.ph) * 28 + now * 0.012) % WORLD_W;
+        const sy = (s.y + now * 0.001 * s.sp) % WORLD_H;
+        ctx.save();
+        ctx.globalAlpha = 0.72;
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath(); ctx.arc(sx, sy, s.r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    } else {
+      // Đom đóm & bào tử phát sáng cho Tầng 1-6
+      for (const f of FIREFLIES) {
+        const fx = f.x + Math.sin(now * 0.0012 * f.sp + f.ph) * 26;
+        const fy = f.y + Math.cos(now * 0.0015 * f.sp + f.ph) * 18;
+        const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.004 + f.ph));
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = f.col;
+        ctx.shadowColor = f.col;
+        ctx.shadowBlur = 8;
+        ctx.beginPath(); ctx.arc(fx, fy, f.r, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
     }
     ctx.restore();
 
@@ -1577,8 +1654,24 @@
 
     if (me && meRp) drawMobaIndicator(me, meRp);
 
-    // Vẽ tia ngắm tím 0.4s của Quái đánh xa + vòng đỏ cảnh báo (Windup Telegraph)
+    // Vẽ tia ngắm tím 0.4s của Quái đánh xa + luồng phun lửa Boss 9 + vòng đỏ cảnh báo
     for (const m of r.monsters || []) {
+      if (m.fireCone) {
+        const fc = m.fireCone;
+        ctx.save();
+        ctx.translate(fc.x, fc.y - 24);
+        ctx.rotate(fc.ang);
+        if (!fc.active) {
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 290, -0.58, 0.58); ctx.closePath(); ctx.fill(); ctx.stroke();
+        } else if (vfxBoss9Sheet.ready) {
+          const fCol = Math.floor(now / 110) % 4;
+          drawSheetCell(ctx, vfxBoss9Sheet, 2, fCol, 155, 0, 250, false, true);
+        }
+        ctx.restore();
+      }
       if (m.aimLine) {
         ctx.save();
         ctx.strokeStyle = 'rgba(192, 132, 252, 0.72)';
@@ -1635,8 +1728,14 @@
     const frame = Math.floor(now / 155) % 4;
     for (const m of (r.monsters || []).slice().sort((a, b) => a.y - b.y)) {
       const mp = lerpEntity(`m_${m.id}`, m.x, m.y, dt);
-      const mSheet = monsterSheets[m.kind] || monsterSheets.melee;
-      const mH = m.kind === 'boss' ? 124 : 68;
+      const isBoss9 = m.kind === 'boss9';
+      const mvx = m.vx !== undefined ? m.vx : (m.x - mp.x) * 20;
+      const mvy = m.vy !== undefined ? m.vy : (m.y - mp.y) * 20;
+      const mMoving = Math.hypot(mvx, mvy) > 10;
+      const mSheet = isBoss9
+        ? ((m.actionRow !== null && m.actionRow !== undefined) ? monsterSheets.boss9 : (mMoving ? monsterSheets.boss9Run : monsterSheets.boss9))
+        : (monsterSheets[m.kind] || monsterSheets.melee);
+      const mH = isBoss9 ? 234 : (m.kind === 'boss' ? 124 : 68);
       const leapZ = m.leapZ || 0;
       const shadowScale = Math.max(0.4, 1 - leapZ / 160);
       ctx.save();
@@ -1652,12 +1751,23 @@
 
       ctx.translate(0, -leapZ);
       if (mSheet?.ready) {
-        const mvx = m.vx !== undefined ? m.vx : (m.x - mp.x) * 20;
-        const mvy = m.vy !== undefined ? m.vy : (m.y - mp.y) * 20;
-        const flip = Math.abs(mvx) > 4 ? (mvx < 0) : ((m.facing || 1) < 0);
+        let flip = Math.abs(mvx) > 4 ? (mvx < 0) : ((m.facing || 1) < 0);
         let mRow = 0;
         let mCol = frame;
-        if (m.leapFrame !== null && m.leapFrame !== undefined) {
+        if (isBoss9) {
+          if (m.actionRow !== null && m.actionRow !== undefined) {
+            mRow = m.actionRow;
+            mCol = (m.leapFrame !== null && m.leapFrame !== undefined) ? m.leapFrame : frame;
+            flip = (m.facing || 1) < 0;
+          } else if (mMoving) {
+            const d8 = dirToRowAndFlip(mvx, mvy);
+            mRow = d8.row;
+            flip = d8.flip;
+          } else {
+            mRow = 0;
+            mCol = 0;
+          }
+        } else if (m.leapFrame !== null && m.leapFrame !== undefined) {
           mRow = 3;
           mCol = m.leapFrame;
         } else if (m.hit) {
@@ -1674,23 +1784,23 @@
         drawSheetCell(ctx, mSheet, mRow, mCol, 0, m.r * 0.75, mH, flip, false);
         ctx.globalAlpha = 1;
       } else {
-        ctx.fillStyle = m.hit ? '#ffffff' : (m.kind === 'boss' ? '#dc2626' : (m.kind === 'ranger' ? '#9333ea' : '#22c55e'));
+        ctx.fillStyle = m.hit ? '#ffffff' : (m.kind === 'boss' || isBoss9 ? '#dc2626' : (m.kind === 'ranger' ? '#9333ea' : '#22c55e'));
         ctx.beginPath(); ctx.arc(0, 0, m.r, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.5; ctx.stroke();
       }
 
-      const bw = m.kind === 'boss' ? 92 : 44;
+      const bw = (m.kind === 'boss' || isBoss9) ? 110 : 44;
       const barY = -mH + m.r * 0.4;
       ctx.fillStyle = 'rgba(15,23,42,0.78)'; ctx.fillRect(-bw / 2, barY, bw, 5);
-      ctx.fillStyle = m.kind === 'boss' ? '#f97316' : (m.kind === 'bomber' ? '#fb923c' : '#ef4444');
+      ctx.fillStyle = (m.kind === 'boss' || isBoss9) ? '#f97316' : (m.kind === 'bomber' ? '#fb923c' : '#ef4444');
       ctx.fillRect(-bw / 2, barY, bw * Math.max(0, m.hp / m.maxHp), 5);
       if (m.kind === 'bomber') {
         ctx.font = '12px system-ui'; ctx.textAlign = 'center';
         ctx.fillText('💣', 0, barY - 4);
-      } else if (m.kind === 'boss') {
+      } else if (m.kind === 'boss' || isBoss9) {
         ctx.font = '800 11px "Be Vietnam Pro", system-ui, sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = m.isFinalBoss ? '#fde047' : '#fb923c';
-        ctx.fillText(m.isFinalBoss ? `👑 ĐẠI BOSS LV.${m.lv || 12}` : `BOSS LV.${m.lv || 1}`, 0, barY - 5);
+        ctx.fillText(isBoss9 ? '🔱 THỦY MA BOSS LV.9' : (m.isFinalBoss ? `👑 ĐẠI BOSS LV.${m.lv || 12}` : `BOSS LV.${m.lv || 1}`), 0, barY - 5);
       } else {
         ctx.font = '700 10px "Be Vietnam Pro", system-ui, sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = '#cbd5e1';
@@ -1867,6 +1977,8 @@
       ctx.rotate(ang);
       if (hVfx?.ready && !pr.fromMonster) {
         drawSheetCell(ctx, hVfx, vRow, frame, 0, 0, sz, false, true);
+      } else if (pr.fromMonster && pr.kind === 'water_vortex' && vfxWaterSheet.ready) {
+        drawSheetCell(ctx, vfxWaterSheet, 0, frame % 3, 0, 0, 56, false, true);
       } else if (pr.fromMonster && vfxEnemySheet.ready) {
         drawSheetCell(ctx, vfxEnemySheet, 1, frame, 0, 0, 44, false, true);
       } else {
@@ -1891,6 +2003,25 @@
       ctx.globalAlpha = 1 - age * 0.65;
       if (v.type === 'hit' && vfxPackSheet.ready) {
         drawSheetCell(ctx, vfxPackSheet, 1, animFrame, v.x, v.y, 72, false, true);
+      } else if ((v.type === 'lizardThrust' || v.type === 'waterClaw') && vfxWaterSheet.ready) {
+        const wRow = v.type === 'lizardThrust' ? 1 : 2;
+        const ang = Math.atan2(v.dy || 0, v.dx || 1);
+        ctx.save();
+        ctx.translate(v.x, v.y);
+        ctx.rotate(ang);
+        drawSheetCell(ctx, vfxWaterSheet, wRow, animFrame, 0, 0, 135, false, true);
+        ctx.restore();
+      } else if ((v.type === 'boss9Tentacle' || v.type === 'boss9Slam' || v.type === 'boss9Roar') && vfxBoss9Sheet.ready) {
+        const bRow = v.type === 'boss9Tentacle' ? 0 : (v.type === 'boss9Slam' ? 1 : 3);
+        const bSz = v.type === 'boss9Roar' ? 320 : (v.type === 'boss9Slam' ? 300 : 210);
+        if (v.type === 'boss9Tentacle') {
+          const ang = Math.atan2(v.dy || 0, v.dx || 1);
+          ctx.save(); ctx.translate(v.x, v.y); ctx.rotate(ang);
+          drawSheetCell(ctx, vfxBoss9Sheet, bRow, animFrame, 0, 0, bSz, false, true);
+          ctx.restore();
+        } else {
+          drawSheetCell(ctx, vfxBoss9Sheet, bRow, animFrame, v.x, v.y, bSz, false, true);
+        }
       } else if ((v.type === 'monsterAtk' || v.type === 'bossCleave' || v.type === 'bossSlam') && vfxEnemySheet.ready) {
         const eRow = v.type === 'bossSlam' ? 2 : 0;
         const eSz = v.type === 'bossSlam' ? 255 : (v.type === 'bossCleave' ? 180 : 104);
