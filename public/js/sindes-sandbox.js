@@ -51,9 +51,9 @@
   const WORLD_H = 1100;
   const ARENA_PAD = 90;
   const ZONES = [
-    { id: 0, name: 'Sân Rừng Đổ Nát',  x1: 210, x2: 1440, y1: 265, y2: 960, imgUrl: '/img/sindes/arena-forest-ruins.webp?v=20270101d' },
-    { id: 1, name: 'Hang Động Pha Lê', x1: 220, x2: 1430, y1: 275, y2: 950, imgUrl: '/img/sindes/arena-crystal-cave.webp?v=20270101d' },
-    { id: 2, name: 'Thánh Đường Boss', x1: 230, x2: 1420, y1: 280, y2: 945, imgUrl: '/img/sindes/arena-boss-sanctum.webp?v=20270101d' },
+    { id: 0, name: 'Sân Rừng Đổ Nát',  x1: 255, x2: 1365, y1: 315, y2: 925, imgUrl: '/img/sindes/arena-forest-ruins.webp?v=20270101d' },
+    { id: 1, name: 'Hang Động Pha Lê', x1: 250, x2: 1395, y1: 305, y2: 925, imgUrl: '/img/sindes/arena-crystal-cave.webp?v=20270101d' },
+    { id: 2, name: 'Thánh Đường Boss', x1: 260, x2: 1390, y1: 315, y2: 915, imgUrl: '/img/sindes/arena-boss-sanctum.webp?v=20270101d' },
   ];
 
   const HEROES = [
@@ -780,6 +780,13 @@
     });
     sock.on('sindes:boonPrompt', (data) => {
       if (!data?.choices) return;
+      state.keys.clear();
+      state.moveTarget = null;
+      state.joyVec = { x: 0, y: 0 };
+      if (knobEl) knobEl.style.transform = 'translate(0px, 0px)';
+      state.aimSkill = null;
+      state.chargeStartAt = 0;
+      state.lastSentVec = { x: 0, y: 0 };
       boonTitle.textContent = `✨ Hoàn thành Wave ${data.wave}!`;
       boonGrid.innerHTML = data.choices.map((b) => `
         <button type="button" class="sindes-boon-btn" data-boon-id="${b.id}">
@@ -992,7 +999,10 @@
 
   function sendMovement(now) {
     const r = state.room;
-    if (!r || (r.phase !== 'playing' && r.phase !== 'transition') || !state.socket?.connected) return;
+    if (!r || (r.phase !== 'playing' && r.phase !== 'transition') || !state.socket?.connected) {
+      state.moveTarget = null;
+      return;
+    }
     let vx = state.joyVec.x, vy = state.joyVec.y;
     if (state.keys.has('ArrowLeft')) vx -= 1;
     if (state.keys.has('ArrowRight')) vx += 1;
@@ -1014,7 +1024,8 @@
     if (m > 1) { vx /= m; vy /= m; }
 
     if (m <= 0.05) {
-      if (state.lastSentVec.x !== 0 || state.lastSentVec.y !== 0) {
+      const serverMoving = me && me.alive && !me.dashing && !me.hitStun && Math.hypot(me.vx || 0, me.vy || 0) > 15;
+      if (state.lastSentVec.x !== 0 || state.lastSentVec.y !== 0 || (serverMoving && now - state.lastInputAt > 250)) {
         state.lastSentVec = { x: 0, y: 0 };
         state.lastInputAt = now;
         state.socket.emit('sindes:input', { vx: 0, vy: 0 });
@@ -1375,13 +1386,18 @@
     let meRp = null;
     if (me) {
       meRp = lerpEntity(`p_${me.id}`, me.x, me.y, dt);
-      if (Math.hypot(meRp.x - state.camX, meRp.y - state.camY) > 600) {
-        state.camX = meRp.x;
-        state.camY = meRp.y;
+      let targetCamX = vw >= WORLD_W ? WORLD_W / 2 : Math.max(vw / 2, Math.min(WORLD_W - vw / 2, meRp.x));
+      let targetCamY = vh >= WORLD_H ? WORLD_H / 2 : Math.max(vh / 2, Math.min(WORLD_H - vh / 2, meRp.y));
+      if (Math.hypot(targetCamX - state.camX, targetCamY - state.camY) > 600) {
+        state.camX = targetCamX;
+        state.camY = targetCamY;
       } else {
-        state.camX += (meRp.x - state.camX) * Math.min(1, dt * 14);
-        state.camY += (meRp.y - state.camY) * Math.min(1, dt * 14);
+        state.camX += (targetCamX - state.camX) * Math.min(1, dt * 14);
+        state.camY += (targetCamY - state.camY) * Math.min(1, dt * 14);
       }
+    } else {
+      state.camX = WORLD_W / 2;
+      state.camY = WORLD_H / 2;
     }
 
     ctx.fillStyle = '#0b1020';

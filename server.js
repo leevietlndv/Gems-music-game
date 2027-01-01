@@ -9082,9 +9082,9 @@ const SINDES_W = 1650;
 const SINDES_H = 1100;
 const SINDES_PAD = 90;
 const SINDES_ZONES = [
-  { id: 0, name: 'Sân Rừng Đổ Nát',  x1: 210, x2: 1440, y1: 265, y2: 960, pillars: [] },
-  { id: 1, name: 'Hang Động Pha Lê', x1: 220, x2: 1430, y1: 275, y2: 950, pillars: [] },
-  { id: 2, name: 'Thánh Đường Boss', x1: 230, x2: 1420, y1: 280, y2: 945, pillars: [] },
+  { id: 0, name: 'Sân Rừng Đổ Nát',  x1: 255, x2: 1365, y1: 315, y2: 925, pillars: [] },
+  { id: 1, name: 'Hang Động Pha Lê', x1: 250, x2: 1395, y1: 305, y2: 925, pillars: [] },
+  { id: 2, name: 'Thánh Đường Boss', x1: 260, x2: 1390, y1: 315, y2: 915, pillars: [] },
 ];
 const SINDES_ALL_PILLARS = [];
 const SINDES_HEROES = {
@@ -9194,12 +9194,13 @@ function spawnSindesWave(room, waveNum) {
   room.nextSpawnAt = room.waveGraceUntil;
   room.spawnQueue = [];
 
-  // Đặt người chơi ở cửa trái sàn đấu và reset vận tốc cũ
+  // Đặt người chơi ở cửa trái sàn đấu và reset hoàn toàn input/vận tốc cũ
   let idx = 0;
   for (const p of room.players.values()) {
     if (!p.heroId) continue;
-    p.x = z.x1 + 95;
+    p.x = z.x1 + 85;
     p.y = 590 + (idx - 1) * 58;
+    p.inputX = 0; p.inputY = 0;
     p.vx = 0; p.vy = 0; p.kvx = 0; p.kvy = 0;
     p.dashUntil = 0;
     idx++;
@@ -9773,7 +9774,11 @@ function tickSindesRoom(room) {
   room.monsters = room.monsters.filter((m) => m.hp > 0);
   if (room.monsters.length === 0 && (!room.spawnQueue || room.spawnQueue.length === 0) && room.phase === 'playing') {
     room.phase = 'boon';
-    for (const p of room.players.values()) p.boonPicked = false;
+    for (const p of room.players.values()) {
+      p.boonPicked = false;
+      p.inputX = 0; p.inputY = 0;
+      p.vx = 0; p.vy = 0;
+    }
     const choices = [...SINDES_BOONS].sort(() => Math.random() - 0.5).slice(0, 3);
     io.to(`sindes:room:${room.id}`).emit('sindes:boonPrompt', { wave: room.wave, choices });
     clearTimeout(room.boonTimer);
