@@ -8,7 +8,8 @@
   const hpFill = document.getElementById('sindesHpFill');
   const hpText = document.getElementById('sindesHpText');
   const leaveBtn = document.getElementById('sindesLeaveBtn');
-  const muteBtn = document.getElementById('sindesMuteBtn');
+  const bgmBtn = document.getElementById('sindesBgmBtn');
+  const sfxBtn = document.getElementById('sindesSfxBtn');
   const controlsEl = document.getElementById('sindesControls');
 
   const joyEl = document.getElementById('sindesJoystick');
@@ -469,94 +470,138 @@
     lastInputAt: 0,
     lastSentVec: { x: 0, y: 0 },
     lastFrameAt: 0,
-    muted: localStorage.getItem('sindes_muted') === '1',
+    bgmMuted: localStorage.getItem('sindes_bgm_muted') === '1',
+    sfxMuted: localStorage.getItem('sindes_sfx_muted') === '1',
     shakeUntil: 0,
     shakeMag: 0,
     wasHitStun: false,
   };
 
-  let audioCtx = null;
-  function updateMuteUi() {
-    if (muteBtn) muteBtn.textContent = state.muted ? '🔇' : '🔊';
-  }
-  updateMuteUi();
-  muteBtn?.addEventListener('click', () => {
-    state.muted = !state.muted;
-    localStorage.setItem('sindes_muted', state.muted ? '1' : '0');
-    updateMuteUi();
-  });
+  const HERO_HIT_MAP = {
+    alaric: 'hit-magic',
+    kael: 'hit-blade',
+    lyra: 'hit-arrow',
+    scarlett: 'hit-card',
+    leon: 'hit-punch',
+  };
 
-  function playSfx(kind) {
-    if (state.muted) return;
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-      const t = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      if (kind === 'atk') {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(340, t);
-        osc.frequency.exponentialRampToValueAtTime(140, t + 0.09);
-        gain.gain.setValueAtTime(0.08, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-        osc.start(t); osc.stop(t + 0.095);
-      } else if (kind === 'sk1') {
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(420, t);
-        osc.frequency.exponentialRampToValueAtTime(220, t + 0.14);
-        gain.gain.setValueAtTime(0.07, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-        osc.start(t); osc.stop(t + 0.145);
-      } else if (kind === 'ult' || kind === 'explode' || kind === 'bossSlam') {
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(kind === 'ult' ? 180 : 130, t);
-        osc.frequency.exponentialRampToValueAtTime(45, t + 0.28);
-        gain.gain.setValueAtTime(0.14, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.29);
-        osc.start(t); osc.stop(t + 0.3);
-      } else if (kind === 'shield' || kind === 'thorns' || kind === 'block') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(520, t);
-        osc.frequency.exponentialRampToValueAtTime(780, t + 0.12);
-        gain.gain.setValueAtTime(0.08, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
-        osc.start(t); osc.stop(t + 0.14);
-      } else if (kind === 'dash') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(280, t);
-        osc.frequency.exponentialRampToValueAtTime(620, t + 0.08);
-        gain.gain.setValueAtTime(0.06, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-        osc.start(t); osc.stop(t + 0.095);
-      } else if (kind === 'pickup' || kind === 'revive') {
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(kind === 'revive' ? 440 : 580, t);
-        osc.frequency.exponentialRampToValueAtTime(kind === 'revive' ? 880 : 960, t + 0.18);
-        gain.gain.setValueAtTime(0.09, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
-        osc.start(t); osc.stop(t + 0.2);
-      } else if (kind === 'hurt') {
-        osc.type = 'square';
-        osc.frequency.setValueAtTime(160, t);
-        osc.frequency.exponentialRampToValueAtTime(70, t + 0.14);
-        gain.gain.setValueAtTime(0.09, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-        osc.start(t); osc.stop(t + 0.16);
-      } else {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(240, t);
-        osc.frequency.exponentialRampToValueAtTime(110, t + 0.06);
-        gain.gain.setValueAtTime(0.05, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
-        osc.start(t); osc.stop(t + 0.07);
+  const SindesAudio = (() => {
+    const howls = new Map();
+    const bgms = {};
+    let currentBgmKey = null;
+    let unlocked = false;
+
+    function getHowl(key, opts = {}) {
+      if (typeof Howl !== 'function') return null;
+      if (!howls.has(key)) {
+        howls.set(key, new Howl({
+          src: [`/audio/sindes/${key}.wav`],
+          volume: opts.volume ?? 0.55,
+          loop: Boolean(opts.loop),
+          preload: true,
+        }));
       }
-    } catch {}
-  }
+      return howls.get(key);
+    }
+
+    function ensureBgms() {
+      if (bgms.forest || typeof Howl !== 'function') return;
+      bgms.forest = getHowl('bgm-forest', { loop: true, volume: 0.28 });
+      bgms.boss = getHowl('bgm-boss', { loop: true, volume: 0.34 });
+    }
+
+    function updateUi() {
+      if (bgmBtn) bgmBtn.textContent = state.bgmMuted ? '🎵✕' : '🎵';
+      if (sfxBtn) sfxBtn.textContent = state.sfxMuted ? '🔇' : '🔊';
+    }
+
+    function syncBgm(room) {
+      ensureBgms();
+      const hasBoss = Boolean(room && room.phase === 'playing' && (room.wave % 3 === 0 || (room.monsters || []).some((m) => m.kind === 'boss')));
+      const targetKey = hasBoss ? 'boss' : 'forest';
+      const targetHowl = bgms[targetKey];
+      if (!targetHowl) return;
+
+      if (state.bgmMuted) {
+        Object.values(bgms).forEach((b) => { if (b && b.playing()) b.pause(); });
+        return;
+      }
+      if (!unlocked) return;
+
+      if (currentBgmKey !== targetKey) {
+        const prev = currentBgmKey ? bgms[currentBgmKey] : null;
+        if (prev && prev.playing()) {
+          prev.fade(prev.volume(), 0, 450);
+          setTimeout(() => { if (currentBgmKey !== (prev === bgms.forest ? 'forest' : 'boss')) prev.stop(); }, 480);
+        }
+        currentBgmKey = targetKey;
+        const targetVol = targetKey === 'boss' ? 0.34 : 0.28;
+        targetHowl.volume(0);
+        if (!targetHowl.playing()) targetHowl.play();
+        targetHowl.fade(0, targetVol, 550);
+      } else if (!targetHowl.playing()) {
+        targetHowl.volume(targetKey === 'boss' ? 0.34 : 0.28);
+        targetHowl.play();
+      }
+    }
+
+    function unlock() {
+      if (unlocked) return;
+      unlocked = true;
+      if (typeof Howler !== 'undefined' && Howler.ctx && Howler.ctx.state === 'suspended') {
+        Howler.ctx.resume().catch(() => {});
+      }
+      syncBgm(state.room);
+    }
+
+    function playSfx(key, worldX) {
+      if (state.sfxMuted || !key) return;
+      const h = getHowl(key, { volume: key.startsWith('hit-') ? 0.42 : 0.56 });
+      if (!h) return;
+      const id = h.play();
+      if (typeof worldX === 'number' && Number.isFinite(worldX)) {
+        const pan = Math.max(-0.75, Math.min(0.75, (worldX - state.camX) / Math.max(240, window.innerWidth * 0.5)));
+        h.stereo(pan, id);
+      }
+    }
+
+    function playVfxEvt(evt) {
+      if (!evt) return;
+      const t = evt.type;
+      const hid = HERO_MAP.has(evt.heroId) ? evt.heroId : 'kael';
+      if (t === 'atk' || t === 'sk1' || t === 'ult') {
+        playSfx(`${hid}-${t}`, evt.x);
+      } else if (t === 'hit') {
+        playSfx(HERO_HIT_MAP[hid] || 'hit-blade', evt.x);
+        if (evt.crit) playSfx('hit-crit', evt.x);
+      } else if (t === 'shield' || t === 'thorns' || t === 'block') {
+        playSfx('shield', evt.x);
+      } else if (t === 'bossSlam') {
+        playSfx('boss-slam', evt.x);
+      } else if (t === 'dash' || t === 'pickup' || t === 'revive' || t === 'explode') {
+        playSfx(t, evt.x);
+      }
+    }
+
+    updateUi();
+    bgmBtn?.addEventListener('click', () => {
+      state.bgmMuted = !state.bgmMuted;
+      localStorage.setItem('sindes_bgm_muted', state.bgmMuted ? '1' : '0');
+      updateUi();
+      unlock();
+      syncBgm(state.room);
+    });
+    sfxBtn?.addEventListener('click', () => {
+      state.sfxMuted = !state.sfxMuted;
+      localStorage.setItem('sindes_sfx_muted', state.sfxMuted ? '1' : '0');
+      updateUi();
+      unlock();
+    });
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+
+    return { playSfx, playVfxEvt, syncBgm, unlock };
+  })();
 
   function buildHeroSelectCards() {
     if (!heroRow) return;
@@ -701,11 +746,12 @@
       state.room = room || null;
       const me = state.room?.players?.find((p) => String(p.id) === String(state.myId));
       if (me?.hitStun && !state.wasHitStun) {
-        playSfx('hurt');
+        SindesAudio.playSfx('hurt', me.x);
         state.shakeUntil = performance.now() + 160;
         state.shakeMag = 6;
       }
       state.wasHitStun = Boolean(me?.hitStun);
+      SindesAudio.syncBgm(state.room);
       syncHud();
     });
     sock.on('sindes:boonPrompt', (data) => {
@@ -728,7 +774,7 @@
     });
     sock.on('sindes:vfx', (evt) => {
       if (!evt) return;
-      playSfx(evt.type);
+      SindesAudio.playVfxEvt(evt);
       if (evt.type === 'ult' || evt.type === 'bossSlam' || evt.type === 'explode') {
         state.shakeUntil = performance.now() + 220;
         state.shakeMag = evt.type === 'ult' ? 7 : 9;
@@ -941,42 +987,104 @@
     return rp;
   }
 
-  // Cache nền đấu trường (sàn + lưới + 4 cột đá) ra 1 offscreen canvas tĩnh để tăng mạnh FPS!
+  // Cache nền đấu trường Rừng Thần Thoại 2.5D + 4 trụ đá cổ
   let floorCacheCanvas = null;
+  let arenaMapLoaded = false;
+  const arenaMapImg = new Image();
+  arenaMapImg.onload = () => {
+    arenaMapLoaded = true;
+    floorCacheCanvas = null;
+  };
+  arenaMapImg.src = '/img/sindes/arena-forest-ruins.webp?v=20270101a';
+
+  const FIREFLIES = Array.from({ length: 28 }, (_, i) => ({
+    x: ARENA_PAD + ((i * 197) % (WORLD_W - ARENA_PAD * 2)),
+    y: ARENA_PAD + ((i * 313) % (WORLD_H - ARENA_PAD * 2)),
+    sp: 0.4 + (i % 5) * 0.16,
+    ph: i * 1.17,
+    r: 1.8 + (i % 3) * 0.9,
+    col: i % 3 === 0 ? '#a7f3d0' : '#fde68a',
+  }));
+
   function getFloorCache() {
     if (floorCacheCanvas) return floorCacheCanvas;
     const fc = document.createElement('canvas');
     fc.width = WORLD_W;
     fc.height = WORLD_H;
     const fctx = fc.getContext('2d');
-    const floorGrad = fctx.createRadialGradient(WORLD_W / 2, WORLD_H / 2, 60, WORLD_W / 2, WORLD_H / 2, 900);
-    floorGrad.addColorStop(0, '#1e293b');
-    floorGrad.addColorStop(1, '#0f172a');
-    fctx.fillStyle = floorGrad;
-    fctx.fillRect(ARENA_PAD, ARENA_PAD, WORLD_W - ARENA_PAD * 2, WORLD_H - ARENA_PAD * 2);
-
-    fctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
-    fctx.lineWidth = 1;
-    for (let x = ARENA_PAD; x <= WORLD_W - ARENA_PAD; x += 64) {
-      fctx.beginPath(); fctx.moveTo(x, ARENA_PAD); fctx.lineTo(x, WORLD_H - ARENA_PAD); fctx.stroke();
-    }
-    for (let y = ARENA_PAD; y <= WORLD_H - ARENA_PAD; y += 64) {
-      fctx.beginPath(); fctx.moveTo(ARENA_PAD, y); fctx.lineTo(WORLD_W - ARENA_PAD, y); fctx.stroke();
-    }
-    fctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
-    fctx.lineWidth = 4;
-    fctx.strokeRect(ARENA_PAD, ARENA_PAD, WORLD_W - ARENA_PAD * 2, WORLD_H - ARENA_PAD * 2);
-
-    for (const pil of PILLARS) {
-      fctx.fillStyle = 'rgba(0,0,0,0.45)';
-      fctx.beginPath(); fctx.ellipse(pil.x, pil.y + 8, pil.r + 6, pil.r * 0.65, 0, 0, Math.PI * 2); fctx.fill();
-      fctx.fillStyle = '#334155';
-      fctx.strokeStyle = '#64748b';
+    if (arenaMapLoaded && arenaMapImg.naturalWidth > 0) {
+      fctx.drawImage(arenaMapImg, 0, 0, WORLD_W, WORLD_H);
+      fctx.strokeStyle = 'rgba(251, 191, 36, 0.25)';
       fctx.lineWidth = 3;
-      fctx.beginPath(); fctx.arc(pil.x, pil.y, pil.r, 0, Math.PI * 2); fctx.fill(); fctx.stroke();
+      fctx.strokeRect(ARENA_PAD, ARENA_PAD, WORLD_W - ARENA_PAD * 2, WORLD_H - ARENA_PAD * 2);
+      for (const pil of PILLARS) {
+        fctx.strokeStyle = 'rgba(167, 243, 208, 0.28)';
+        fctx.lineWidth = 2;
+        fctx.beginPath(); fctx.arc(pil.x, pil.y, pil.r, 0, Math.PI * 2); fctx.stroke();
+      }
+    } else {
+      const floorGrad = fctx.createRadialGradient(WORLD_W / 2, WORLD_H / 2, 60, WORLD_W / 2, WORLD_H / 2, 900);
+      floorGrad.addColorStop(0, '#1e293b');
+      floorGrad.addColorStop(1, '#0f172a');
+      fctx.fillStyle = floorGrad;
+      fctx.fillRect(ARENA_PAD, ARENA_PAD, WORLD_W - ARENA_PAD * 2, WORLD_H - ARENA_PAD * 2);
+
+      fctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
+      fctx.lineWidth = 1;
+      for (let x = ARENA_PAD; x <= WORLD_W - ARENA_PAD; x += 64) {
+        fctx.beginPath(); fctx.moveTo(x, ARENA_PAD); fctx.lineTo(x, WORLD_H - ARENA_PAD); fctx.stroke();
+      }
+      for (let y = ARENA_PAD; y <= WORLD_H - ARENA_PAD; y += 64) {
+        fctx.beginPath(); fctx.moveTo(ARENA_PAD, y); fctx.lineTo(WORLD_W - ARENA_PAD, y); fctx.stroke();
+      }
+      fctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
+      fctx.lineWidth = 4;
+      fctx.strokeRect(ARENA_PAD, ARENA_PAD, WORLD_W - ARENA_PAD * 2, WORLD_H - ARENA_PAD * 2);
+
+      for (const pil of PILLARS) {
+        fctx.fillStyle = 'rgba(0,0,0,0.45)';
+        fctx.beginPath(); fctx.ellipse(pil.x, pil.y + 8, pil.r + 6, pil.r * 0.65, 0, 0, Math.PI * 2); fctx.fill();
+        fctx.fillStyle = '#334155';
+        fctx.strokeStyle = '#64748b';
+        fctx.lineWidth = 3;
+        fctx.beginPath(); fctx.arc(pil.x, pil.y, pil.r, 0, Math.PI * 2); fctx.fill(); fctx.stroke();
+      }
     }
     floorCacheCanvas = fc;
     return fc;
+  }
+
+  function drawAmbientForestOverlay(now, vw, vh) {
+    // Đom đóm & bào tử phát sáng bay lơ lửng trong không gian thế giới
+    for (const f of FIREFLIES) {
+      const fx = f.x + Math.sin(now * 0.0012 * f.sp + f.ph) * 26;
+      const fy = f.y + Math.cos(now * 0.0015 * f.sp + f.ph) * 18;
+      const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.004 + f.ph));
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = f.col;
+      ctx.shadowColor = f.col;
+      ctx.shadowBlur = 8;
+      ctx.beginPath(); ctx.arc(fx, fy, f.r, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Tia nắng xuyên tán cây + sương mù nhẹ viền màn hình (screen-space)
+    ctx.save();
+    const rayGrad = ctx.createLinearGradient(0, 0, vw * 0.65, vh * 0.75);
+    rayGrad.addColorStop(0, 'rgba(253, 230, 138, 0.11)');
+    rayGrad.addColorStop(0.55, 'rgba(167, 243, 208, 0.03)');
+    rayGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = rayGrad;
+    ctx.fillRect(0, 0, vw, vh);
+
+    const vig = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.34, vw / 2, vh / 2, Math.max(vw, vh) * 0.74);
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vig.addColorStop(1, 'rgba(6, 12, 20, 0.42)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, vw, vh);
+    ctx.restore();
   }
 
   function drawMobaIndicator(me, meRp) {
@@ -1025,7 +1133,7 @@
       ctx.fillStyle = h.color;
       ctx.fill();
     }
-    ctx.restore();
+    drawAmbientForestOverlay(now, vw, vh);
   }
 
   function drawArenaAndWorld(now, dt) {
@@ -1345,7 +1453,7 @@
       ctx.restore();
     }
 
-    ctx.restore();
+    drawAmbientForestOverlay(now, vw, vh);
   }
 
   function loop(now) {

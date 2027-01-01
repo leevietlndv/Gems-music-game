@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;700;800;900&display=swap" rel="stylesheet" />
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="/socket.io/socket.io.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/howler/2.2.4/howler.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body {
@@ -172,7 +173,8 @@
         <div class="sindes-hp-bar"><div id="sindesHpFill" class="sindes-hp-fill"></div></div>
         <span id="sindesHpText">100/100</span>
       </div>
-      <button id="sindesMuteBtn" type="button" class="sindes-pill" style="cursor:pointer;" title="Bật/Tắt âm thanh">🔊</button>
+      <button id="sindesBgmBtn" type="button" class="sindes-pill" style="cursor:pointer;" title="Bật/Tắt nhạc nền">🎵</button>
+      <button id="sindesSfxBtn" type="button" class="sindes-pill" style="cursor:pointer;" title="Bật/Tắt hiệu ứng âm thanh">🔊</button>
       <button id="sindesLeaveBtn" type="button" class="sindes-pill" style="cursor:pointer;" hidden>🚪 Rời phòng</button>
     </div>
   </div>
