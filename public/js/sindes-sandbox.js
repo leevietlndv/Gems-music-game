@@ -482,6 +482,7 @@
     gpAimVec: { x: 1, y: 0 },
     gpActive: false,
     gpLastAt: 0,
+    gpRightStickAt: 0,
     gpPrevBtns: [],
     moveTarget: null,
     aimSkill: null,
@@ -967,9 +968,10 @@
     const rm = Math.hypot(rx, ry);
     if (rm >= 0.22) {
       state.gpAimVec = { x: rx / rm, y: ry / rm };
+      state.gpRightStickAt = now;
       state.gpActive = true;
       state.gpLastAt = now;
-    } else if (lm >= dz) {
+    } else if (lm >= dz && !state.aimSkill && (now - state.gpRightStickAt > 1200)) {
       state.gpAimVec = { x: lx / lm, y: ly / lm };
     }
 
@@ -1658,8 +1660,11 @@
     for (const m of r.monsters || []) {
       if (m.fireCone) {
         const fc = m.fireCone;
+        const mp = state.renderPos.get(`m_${m.id}`) || fc;
+        const mouthX = mp.x + ((m.facing || 1) >= 0 ? 18 : -18);
+        const mouthY = mp.y - 68;
         ctx.save();
-        ctx.translate(fc.x, fc.y - 24);
+        ctx.translate(mouthX, mouthY);
         ctx.rotate(fc.ang);
         if (!fc.active) {
           ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
@@ -1668,7 +1673,7 @@
           ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 290, -0.58, 0.58); ctx.closePath(); ctx.fill(); ctx.stroke();
         } else if (vfxBoss9Sheet.ready) {
           const fCol = Math.floor(now / 110) % 4;
-          drawSheetCell(ctx, vfxBoss9Sheet, 2, fCol, 155, 0, 250, false, true);
+          drawSheetCell(ctx, vfxBoss9Sheet, 2, fCol, 118, 0, 240, false, true);
         }
         ctx.restore();
       }
@@ -1735,7 +1740,7 @@
       const mSheet = isBoss9
         ? ((m.actionRow !== null && m.actionRow !== undefined) ? monsterSheets.boss9 : (mMoving ? monsterSheets.boss9Run : monsterSheets.boss9))
         : (monsterSheets[m.kind] || monsterSheets.melee);
-      const mH = isBoss9 ? 234 : (m.kind === 'boss' ? 124 : 68);
+      const mH = isBoss9 ? (m.isClone ? 136 : 156) : (m.kind === 'boss' ? 124 : 68);
       const leapZ = m.leapZ || 0;
       const shadowScale = Math.max(0.4, 1 - leapZ / 160);
       ctx.save();
@@ -1800,12 +1805,33 @@
       } else if (m.kind === 'boss' || isBoss9) {
         ctx.font = '800 11px "Be Vietnam Pro", system-ui, sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = m.isFinalBoss ? '#fde047' : '#fb923c';
-        ctx.fillText(isBoss9 ? '🔱 THỦY MA BOSS LV.9' : (m.isFinalBoss ? `👑 ĐẠI BOSS LV.${m.lv || 12}` : `BOSS LV.${m.lv || 1}`), 0, barY - 5);
+        ctx.fillText(isBoss9 ? (m.isClone ? 'PHÂN THÂN' : '🔱 THỦY MA BOSS LV.' + (m.lv || 11)) : (m.isFinalBoss ? `👑 ĐẠI BOSS LV.${m.lv || 12}` : `BOSS LV.${m.lv || 1}`), 0, barY - 5);
       } else {
         ctx.font = '700 10px "Be Vietnam Pro", system-ui, sans-serif'; ctx.textAlign = 'center';
         ctx.fillStyle = '#cbd5e1';
         ctx.fillText(`LV.${m.lv || 1}`, 0, barY - 4);
       }
+      ctx.restore();
+    }
+
+    // Hoạt ảnh Boss bị đánh bại slow-motion nằm xuống (chờ 3 giây trước khi hiện menu Buff)
+    if (r.dyingBoss) {
+      const db = r.dyingBoss;
+      const isB9 = db.kind === 'boss9';
+      const dSheet = isB9 ? monsterSheets.boss9 : monsterSheets.boss;
+      const dH = isB9 ? 156 : 124;
+      const dCol = Math.min(3, Math.floor((db.pct || 0) * 4));
+      ctx.save();
+      ctx.translate(db.x, db.y);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath(); ctx.ellipse(0, 24, 52, 20, 0, 0, Math.PI * 2); ctx.fill();
+      if (dSheet?.ready) {
+        drawSheetCell(ctx, dSheet, 4, dCol, 0, 26, dH, (db.facing || 1) < 0, false);
+      }
+      ctx.font = '900 18px "Be Vietnam Pro", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText('⚔️ BOSS ĐÃ BỊ HẠ GỤC!', 0, -dH + 10);
       ctx.restore();
     }
 
