@@ -16348,9 +16348,11 @@ io.on('connection', (socket) => {
       hostName: auth.name || 'Chiến binh',
       phase: 'select',
       wave: 1,
+      zoneIndex: 0,
       players: new Map(),
       monsters: [],
       projectiles: [],
+      drops: [],
       tickTimer: null,
       boonTimer: null,
     };

@@ -1110,7 +1110,7 @@
 
     // Cổng năng lượng chắn hoặc Mũi tên dẫn đường sang khu vực mới
     const curZ = ZONES[r?.zoneIndex || 0];
-    if (curZ?.bridge) {
+    if (r && curZ?.bridge) {
       const gx = curZ.bridge.x1 + 10;
       if (r.phase === 'transition') {
         const pulse = 0.55 + 0.45 * Math.sin(now * 0.008);
@@ -1232,8 +1232,13 @@
     let meRp = null;
     if (me) {
       meRp = lerpEntity(`p_${me.id}`, me.x, me.y, dt);
-      state.camX += (meRp.x - state.camX) * Math.min(1, dt * 14);
-      state.camY += (meRp.y - state.camY) * Math.min(1, dt * 14);
+      if (Math.hypot(meRp.x - state.camX, meRp.y - state.camY) > 600) {
+        state.camX = meRp.x;
+        state.camY = meRp.y;
+      } else {
+        state.camX += (meRp.x - state.camX) * Math.min(1, dt * 14);
+        state.camY += (meRp.y - state.camY) * Math.min(1, dt * 14);
+      }
     }
 
     ctx.fillStyle = '#0b1020';
@@ -1543,9 +1548,13 @@
   function loop(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - (state.lastFrameAt || now)) / 1000));
     state.lastFrameAt = now;
-    renderHeroPreviews(now);
-    sendMovement(now);
-    drawArenaAndWorld(now, dt);
+    try {
+      renderHeroPreviews(now);
+      sendMovement(now);
+      drawArenaAndWorld(now, dt);
+    } catch (err) {
+      console.error('[Sindes loop]', err);
+    }
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
