@@ -465,6 +465,7 @@
     chargeStartAt: 0,
     chargeSource: null,
     moveRipples: [],
+    debrisParticles: [],
     fadeUntil: 0,
     fadeDur: 420,
     deadAtMap: new Map(),
@@ -597,8 +598,8 @@
         playSfx('gate-open', evt.x, false);
       } else if (t === 'shield' || t === 'thorns' || t === 'block') {
         playSfx('shield', evt.x, false);
-      } else if (t === 'bossSlam') {
-        playSfx('boss-slam', evt.x, false);
+      } else if (t === 'bossSlam' || t === 'bossCleave') {
+        playSfx('boss-slam', evt.x, t === 'bossCleave');
       } else if (t === 'dash' || t === 'pickup' || t === 'revive' || t === 'explode') {
         playSfx(t, evt.x, false);
       }
@@ -803,14 +804,18 @@
         state.fadeDur = 420;
         return;
       }
-      if (evt.type === 'ult' || evt.type === 'bossSlam' || evt.type === 'explode' || evt.type === 'chargedCone') {
+      if (evt.type === 'bossSlam') {
+        spawnBossDebris(evt.x, evt.y);
+        state.shakeUntil = performance.now() + 280;
+        state.shakeMag = 10;
+      } else if (evt.type === 'ult' || evt.type === 'explode' || evt.type === 'chargedCone' || evt.type === 'bossCleave') {
         state.shakeUntil = performance.now() + 220;
-        state.shakeMag = evt.type === 'ult' ? 7 : (evt.type === 'chargedCone' ? 6 : 9);
+        state.shakeMag = evt.type === 'ult' ? 7 : 6;
       } else if (evt.type === 'hit') {
         state.shakeUntil = Math.max(state.shakeUntil, performance.now() + 85);
         state.shakeMag = Math.max(state.shakeMag, evt.crit ? 4.5 : 2);
       }
-      state.vfxList.push({ ...evt, bornAt: performance.now(), dur: evt.type === 'ult' ? 620 : 380 });
+      state.vfxList.push({ ...evt, bornAt: performance.now(), dur: evt.type === 'ult' ? 620 : (evt.type === 'bossSlam' ? 560 : 380) });
     });
     sock.on('sindes:gameover', (data) => {
       boonModal.hidden = true;
@@ -1131,6 +1136,42 @@
     ctx.restore();
   }
 
+  function spawnBossDebris(x, y) {
+    const now = performance.now();
+    for (let i = 0; i < 14; i++) {
+      const ang = (Math.PI * 2 * i) / 14 + (Math.random() - 0.5) * 0.35;
+      const spd = 95 + Math.random() * 165;
+      state.debrisParticles.push({
+        kind: 'rock',
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd * 0.65,
+        z: 6,
+        vz: 180 + Math.random() * 160,
+        sz: 5 + Math.random() * 6,
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 10,
+        bornAt: now, dur: 680 + Math.random() * 220,
+      });
+    }
+    for (let i = 0; i < 10; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 45 + Math.random() * 90;
+      state.debrisParticles.push({
+        kind: 'smoke',
+        x: x + Math.cos(ang) * 18,
+        y: y + Math.sin(ang) * 12,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd * 0.6 - 18,
+        sz: 16 + Math.random() * 16,
+        bornAt: now, dur: 580 + Math.random() * 240,
+      });
+    }
+    if (state.debrisParticles.length > 90) {
+      state.debrisParticles.splice(0, state.debrisParticles.length - 90);
+    }
+  }
+
   function drawStitchedWorld(r, now) {
     const zIdx = r?.zoneIndex || 0;
     const curZ = ZONES[zIdx] || ZONES[0];
@@ -1377,8 +1418,16 @@
 
     if (me && meRp) drawMobaIndicator(me, meRp);
 
-    // Vẽ vòng đỏ cảnh báo (Windup Telegraph) của Quái cận chiến & Boss trên mặt đất
+    // Vẽ tia ngắm tím 0.4s của Quái đánh xa + vòng đỏ cảnh báo (Windup Telegraph)
     for (const m of r.monsters || []) {
+      if (m.aimLine) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.72)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath(); ctx.moveTo(m.x, m.y - 16); ctx.lineTo(m.aimLine.tx, m.aimLine.ty); ctx.stroke();
+        ctx.restore();
+      }
       if (!m.windup) continue;
       const w = m.windup;
       ctx.save();
@@ -1391,11 +1440,46 @@
       ctx.restore();
     }
 
+    // Vẽ gạch vỡ bay lên & khói bụi khi Boss bổ xuống
+    for (let i = state.debrisParticles.length - 1; i >= 0; i--) {
+      const dp = state.debrisParticles[i];
+      const age = (now - dp.bornAt) / dp.dur;
+      if (age >= 1) { state.debrisParticles.splice(i, 1); continue; }
+      if (dp.kind === 'rock') {
+        dp.x += dp.vx * dt;
+        dp.y += dp.vy * dt;
+        dp.vz -= 680 * dt;
+        dp.z = Math.max(0, dp.z + dp.vz * dt);
+        if (dp.z === 0) { dp.vx *= 0.75; dp.vy *= 0.75; }
+        dp.rot += dp.vrot * dt;
+        ctx.save();
+        ctx.globalAlpha = 1 - age * 0.65;
+        ctx.translate(dp.x, dp.y - dp.z);
+        ctx.rotate(dp.rot);
+        ctx.fillStyle = '#57534e';
+        ctx.strokeStyle = '#fb923c';
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(-dp.sz / 2, -dp.sz / 2, dp.sz, dp.sz * 0.8);
+        ctx.strokeRect(-dp.sz / 2, -dp.sz / 2, dp.sz, dp.sz * 0.8);
+        ctx.restore();
+      } else {
+        dp.x += dp.vx * dt;
+        dp.y += dp.vy * dt;
+        ctx.save();
+        ctx.globalAlpha = (1 - age) * 0.42;
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath(); ctx.arc(dp.x, dp.y, dp.sz * (0.7 + age * 0.9), 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+
     const frame = Math.floor(now / 155) % 4;
     for (const m of (r.monsters || []).slice().sort((a, b) => a.y - b.y)) {
       const mp = lerpEntity(`m_${m.id}`, m.x, m.y, dt);
       const mSheet = monsterSheets[m.kind] || monsterSheets.melee;
       const mH = m.kind === 'boss' ? 124 : 68;
+      const leapZ = m.leapZ || 0;
+      const shadowScale = Math.max(0.4, 1 - leapZ / 160);
       ctx.save();
       ctx.translate(mp.x, mp.y);
       if (m.kind === 'bomber') {
@@ -1405,19 +1489,30 @@
         ctx.beginPath(); ctx.arc(0, 0, m.r + 7, 0, Math.PI * 2); ctx.stroke();
       }
       ctx.fillStyle = 'rgba(0,0,0,0.38)';
-      ctx.beginPath(); ctx.ellipse(0, m.r * 0.72, m.r * 1.1, m.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, m.r * 0.72, m.r * 1.1 * shadowScale, m.r * 0.45 * shadowScale, 0, 0, Math.PI * 2); ctx.fill();
 
+      ctx.translate(0, -leapZ);
       if (mSheet?.ready) {
         const mvx = m.vx !== undefined ? m.vx : (m.x - mp.x) * 20;
         const mvy = m.vy !== undefined ? m.vy : (m.y - mp.y) * 20;
         const flip = Math.abs(mvx) > 4 ? (mvx < 0) : ((m.facing || 1) < 0);
-        let mRow = 0; // Row 0: Front 3/4 (SE / SW / S)
-        if (m.hit) mRow = 4; // Row 4: Hurt
-        else if (m.attacking || m.windup) mRow = 3; // Row 3: Attack animation!
-        else if (mvy < -18 && Math.abs(mvy) >= Math.abs(mvx) * 0.55) mRow = 2; // Row 2: Back 3/4 (NE / NW / N)
-        else if (Math.abs(mvx) > Math.abs(mvy) * 1.35) mRow = 1; // Row 1: Side (E / W)
+        let mRow = 0;
+        let mCol = frame;
+        if (m.leapFrame !== null && m.leapFrame !== undefined) {
+          mRow = 3;
+          mCol = m.leapFrame;
+        } else if (m.hit) {
+          mRow = 4;
+          mCol = 0;
+        } else if (m.attacking || m.windup) {
+          mRow = 3;
+        } else if (mvy < -18 && Math.abs(mvy) >= Math.abs(mvx) * 0.55) {
+          mRow = 2;
+        } else if (Math.abs(mvx) > Math.abs(mvy) * 1.35) {
+          mRow = 1;
+        }
         if (m.hit) ctx.globalAlpha = 0.72;
-        drawSheetCell(ctx, mSheet, mRow, m.hit ? 0 : frame, 0, m.r * 0.75, mH, flip, false);
+        drawSheetCell(ctx, mSheet, mRow, mCol, 0, m.r * 0.75, mH, flip, false);
         ctx.globalAlpha = 1;
       } else {
         ctx.fillStyle = m.hit ? '#ffffff' : (m.kind === 'boss' ? '#dc2626' : (m.kind === 'ranger' ? '#9333ea' : '#22c55e'));
@@ -1585,7 +1680,7 @@
       if (hVfx?.ready && !pr.fromMonster) {
         drawSheetCell(ctx, hVfx, vRow, frame, 0, 0, sz, false, true);
       } else if (pr.fromMonster && vfxEnemySheet.ready) {
-        drawSheetCell(ctx, vfxEnemySheet, pr.r >= 10 ? 2 : 1, frame, 0, 0, pr.r >= 10 ? 58 : 42, false, true);
+        drawSheetCell(ctx, vfxEnemySheet, 1, frame, 0, 0, 44, false, true);
       } else {
         ctx.fillStyle = pr.fromMonster ? '#f43f5e' : h.color;
         ctx.beginPath(); ctx.arc(0, 0, pr.r, 0, Math.PI * 2); ctx.fill();
@@ -1608,10 +1703,19 @@
       ctx.globalAlpha = 1 - age * 0.65;
       if (v.type === 'hit' && vfxPackSheet.ready) {
         drawSheetCell(ctx, vfxPackSheet, 1, animFrame, v.x, v.y, 72, false, true);
-      } else if ((v.type === 'monsterAtk' || v.type === 'bossSlam') && vfxEnemySheet.ready) {
+      } else if ((v.type === 'monsterAtk' || v.type === 'bossCleave' || v.type === 'bossSlam') && vfxEnemySheet.ready) {
         const eRow = v.type === 'bossSlam' ? 2 : 0;
-        const eSz = v.type === 'bossSlam' ? 240 : 96;
-        drawSheetCell(ctx, vfxEnemySheet, eRow, animFrame, v.x, v.y, eSz, (v.dx || 1) < 0, true);
+        const eSz = v.type === 'bossSlam' ? 255 : (v.type === 'bossCleave' ? 180 : 104);
+        if (v.type === 'bossSlam') {
+          drawSheetCell(ctx, vfxEnemySheet, eRow, animFrame, v.x, v.y, eSz, false, true);
+        } else {
+          const ang = Math.atan2(v.dy || 0, v.dx || 1);
+          ctx.save();
+          ctx.translate(v.x, v.y);
+          ctx.rotate(ang);
+          drawSheetCell(ctx, vfxEnemySheet, eRow, animFrame, 0, 0, eSz, false, true);
+          ctx.restore();
+        }
       } else if (hVfx?.ready && VFX_ROW_MAP[v.type] !== undefined) {
         const vRow = VFX_ROW_MAP[v.type];
         // Đồng bộ đường kính VFX khớp 100% với bán kính Hitbox trên server (atk=115, sk1=210, ult=250)

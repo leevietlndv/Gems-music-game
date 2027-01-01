@@ -9259,19 +9259,35 @@ function getSindesRoomState(room) {
       boonPicked: p.boonPicked,
     })),
     drops: (room.drops || []).map((d) => ({ id: d.id, kind: d.kind, x: Math.round(d.x), y: Math.round(d.y) })),
-    monsters: room.monsters.map((m) => ({
-      id: m.id, kind: m.kind, x: Math.round(m.x), y: Math.round(m.y),
-      vx: Math.round(m.vx || 0), vy: Math.round(m.vy || 0),
-      r: m.r, hp: Math.max(0, Math.round(m.hp)), maxHp: m.maxHp,
-      facing: m.facing, hit: now < m.hitUntil,
-      attacking: now < (m.atkAnimUntil || 0),
-      windup: (m.windupUntil && m.windupUntil > now) ? {
-        x: Math.round(m.windupX),
-        y: Math.round(m.windupY),
-        r: m.windupR,
-        pct: Math.max(0, Math.min(1, (now - m.windupStart) / Math.max(1, m.windupUntil - m.windupStart))),
-      } : null,
-    })),
+    monsters: room.monsters.map((m) => {
+      const leapPct = (m.isJumpSlam && m.windupUntil && m.windupUntil > now)
+        ? Math.max(0, Math.min(1, (now - m.windupStart) / Math.max(1, m.windupUntil - m.windupStart)))
+        : 0;
+      const leapZ = (m.isJumpSlam && m.windupUntil && m.windupUntil > now)
+        ? Math.round(Math.sin(leapPct * Math.PI) * 95)
+        : 0;
+      let leapFrame = null;
+      if (m.isJumpSlam && m.windupUntil && m.windupUntil > now) {
+        leapFrame = leapPct < 0.35 ? 0 : (leapPct < 0.72 ? 1 : 2);
+      } else if (m.postSlamUntil && m.postSlamUntil > now) {
+        leapFrame = 3;
+      }
+      return {
+        id: m.id, kind: m.kind, x: Math.round(m.x), y: Math.round(m.y),
+        vx: Math.round(m.vx || 0), vy: Math.round(m.vy || 0),
+        r: m.r, hp: Math.max(0, Math.round(m.hp)), maxHp: m.maxHp,
+        facing: m.facing, hit: now < m.hitUntil,
+        attacking: now < (m.atkAnimUntil || 0),
+        leapZ, leapFrame,
+        aimLine: (m.aimUntil && m.aimUntil > now) ? { tx: Math.round(m.aimTx), ty: Math.round(m.aimTy) } : null,
+        windup: (m.windupUntil && m.windupUntil > now) ? {
+          x: Math.round(m.windupX),
+          y: Math.round(m.windupY),
+          r: m.windupR,
+          pct: Math.max(0, Math.min(1, (now - m.windupStart) / Math.max(1, m.windupUntil - m.windupStart))),
+        } : null,
+      };
+    }),
     projectiles: room.projectiles.map((pr) => ({
       id: pr.id, heroId: pr.heroId, kind: pr.kind, fromMonster: Boolean(pr.fromMonster),
       x: Math.round(pr.x), y: Math.round(pr.y), vx: Math.round(pr.vx), vy: Math.round(pr.vy), r: pr.r,
@@ -9468,32 +9484,57 @@ function tickSindesRoom(room) {
     m.vx = 0;
     m.vy = 0;
 
-    // Nếu đang trong giai đoạn nạp đòn (windup) -> đứng lại báo trước rồi tung đòn!
+    // Nếu đang trong giai đoạn nạp đòn (windup) -> đứng lại (hoặc Boss bay parabol) báo trước rồi tung đòn!
     if (m.windupUntil && m.windupUntil > 0) {
+      if (m.isJumpSlam && now < m.windupUntil) {
+        const pct = Math.max(0, Math.min(1, (now - m.windupStart) / Math.max(1, m.windupUntil - m.windupStart)));
+        m.x = m.leapStartX + (m.windupX - m.leapStartX) * pct;
+        m.y = m.leapStartY + (m.windupY - m.leapStartY) * pct;
+        resolveSindesCircleObstacles(m, room);
+        continue;
+      }
       if (now >= m.windupUntil) {
         const wx = m.windupX;
         const wy = m.windupY;
         const wr = m.windupR || 46;
+        const wasJump = Boolean(m.isJumpSlam);
         m.windupUntil = 0;
-        m.atkCdUntil = now + (m.kind === 'boss' ? 1650 : 1050);
+        m.isJumpSlam = false;
+        if (wasJump) {
+          m.x = wx;
+          m.y = wy;
+          m.postSlamUntil = now + 260;
+          m.jumpCdUntil = now + 5200;
+          m.atkCdUntil = now + 1500;
+        } else {
+          m.atkCdUntil = now + (m.kind === 'boss' ? 1450 : 1050);
+          if (m.kind === 'melee') {
+            m.kvx += (m.windupDx ?? m.facing) * 210;
+            m.kvy += (m.windupDy ?? 0) * 210;
+          }
+        }
+        const vfxType = m.kind === 'bomber'
+          ? 'explode'
+          : (wasJump ? 'bossSlam' : (m.kind === 'boss' ? 'bossCleave' : 'monsterAtk'));
         io.to(`sindes:room:${room.id}`).emit('sindes:vfx', {
-          type: m.kind === 'bomber' ? 'explode' : (m.kind === 'boss' ? 'bossSlam' : 'monsterAtk'),
-          heroId: 'kael', x: wx, y: wy, dx: m.facing, dy: 0,
+          type: vfxType,
+          heroId: 'kael', x: wx, y: wy, dx: m.windupDx ?? m.facing, dy: m.windupDy ?? 0,
         });
+        const hitDmg = wasJump ? Math.round(m.dmg * 1.25) : m.dmg;
         for (const p of alivePlayers) {
           const pd = Math.hypot(p.x - wx, p.y - wy);
           if (pd <= wr + p.r) {
             if (now < p.dashUntil) continue; // Né được bằng i-frame khi Lướt!
             if (now >= p.shieldUntil) {
-              p.hp -= m.dmg;
+              p.hp -= hitDmg;
               p.hitUntil = now + 360;
               const nx = (p.x - wx) / (pd || 1);
               const ny = (p.y - wy) / (pd || 1);
-              p.kvx += nx * (m.kind === 'boss' ? 320 : 220);
-              p.kvy += ny * (m.kind === 'boss' ? 320 : 220);
+              p.kvx += nx * (wasJump ? 360 : (m.kind === 'boss' ? 280 : 220));
+              p.kvy += ny * (wasJump ? 360 : (m.kind === 'boss' ? 280 : 220));
               io.to(`sindes:room:${room.id}`).emit('sindes:vfx', {
                 type: 'playerHurt', heroId: p.heroId,
-                hurtKind: (m.kind === 'bomber' || m.kind === 'boss') ? 'explode' : 'melee',
+                hurtKind: (m.kind === 'bomber' || wasJump) ? 'explode' : 'melee',
                 x: p.x, y: p.y,
               });
               if (p.hp <= 0) { p.hp = 0; p.alive = false; }
@@ -9503,6 +9544,26 @@ function tickSindesRoom(room) {
           }
         }
         if (m.kind === 'bomber') { m.hp = 0; continue; }
+      }
+      m.x += m.kvx * dt;
+      m.y += m.kvy * dt;
+      resolveSindesCircleObstacles(m, room);
+      continue;
+    }
+
+    // Quái đánh xa đang ngắm bắn 0.4s
+    if (m.aimUntil && m.aimUntil > 0) {
+      if (now >= m.aimUntil) {
+        m.aimUntil = 0;
+        m.atkCdUntil = now + 1850;
+        m.atkAnimUntil = now + 320;
+        const adx = m.aimTx - m.x;
+        const ady = m.aimTy - m.y;
+        const ad = Math.hypot(adx, ady) || 1;
+        room.projectiles.push({
+          id: nextSindesEntityId++, fromMonster: true, heroId: 'alaric', kind: 'orb',
+          x: m.x, y: m.y, vx: (adx / ad) * 340, vy: (ady / ad) * 340, r: 9, dmg: m.dmg, ttl: now + 2200,
+        });
       }
       m.x += m.kvx * dt;
       m.y += m.kvy * dt;
@@ -9531,8 +9592,14 @@ function tickSindesRoom(room) {
       const dy = target.y - m.y;
       const d = Math.hypot(dx, dy) || 1;
       m.facing = dx >= 0 ? 1 : -1;
-      const keepDist = m.kind === 'ranger' ? 220 : (m.r + target.r + 6);
-      if (d > keepDist) {
+      const keepDist = m.kind === 'ranger' ? 235 : (m.r + target.r + 6);
+      if (m.kind === 'ranger' && d < 140) {
+        // Quái đánh xa lùi lại giữ khoảng cách nếu bị áp sát
+        m.vx = -(dx / d) * m.speed * 0.72;
+        m.vy = -(dy / d) * m.speed * 0.72;
+        m.x += (m.vx + m.kvx) * dt;
+        m.y += (m.vy + m.kvy) * dt;
+      } else if (d > keepDist) {
         m.vx = (dx / d) * m.speed;
         m.vy = (dy / d) * m.speed;
         m.x += (m.vx + m.kvx) * dt;
@@ -9541,30 +9608,31 @@ function tickSindesRoom(room) {
         m.x += m.kvx * dt;
         m.y += m.kvy * dt;
       }
-      if (m.kind === 'ranger' && d < 360 && now >= m.atkCdUntil) {
-        m.atkCdUntil = now + 1850;
-        m.atkAnimUntil = now + 360;
-        room.projectiles.push({
-          id: nextSindesEntityId++, fromMonster: true, heroId: 'alaric', kind: 'orb',
-          x: m.x, y: m.y, vx: (dx / d) * 330, vy: (dy / d) * 330, r: 9, dmg: m.dmg, ttl: now + 2200,
-        });
-      } else if (m.kind === 'boss' && d > 150 && d < 390 && now >= (m.bossVolleyCdUntil || 0)) {
-        m.bossVolleyCdUntil = now + 3600;
+      if (m.kind === 'ranger' && d < 380 && now >= m.atkCdUntil) {
+        m.aimUntil = now + 400;
+        m.aimTx = target.x;
+        m.aimTy = target.y;
         m.atkAnimUntil = now + 420;
-        for (let k = 0; k < 6; k++) {
-          const a = (Math.PI * 2 * k) / 6;
-          room.projectiles.push({
-            id: nextSindesEntityId++, fromMonster: true, heroId: 'leon', kind: 'orb',
-            x: m.x, y: m.y, vx: Math.cos(a) * 290, vy: Math.sin(a) * 290, r: 11, dmg: Math.round(m.dmg * 0.75), ttl: now + 2400,
-          });
-        }
-      } else if (m.kind === 'boss' && d <= m.r + target.r + 65 && now >= m.atkCdUntil) {
+      } else if (m.kind === 'boss' && d >= 135 && d <= 440 && now >= (m.jumpCdUntil || 0)) {
+        m.isJumpSlam = true;
+        m.leapStartX = m.x;
+        m.leapStartY = m.y;
         m.windupStart = now;
-        m.windupUntil = now + 580;
-        m.windupX = m.x;
-        m.windupY = m.y;
-        m.windupR = 118;
-        m.atkAnimUntil = now + 680;
+        m.windupUntil = now + 1000;
+        m.windupX = target.x;
+        m.windupY = target.y;
+        m.windupR = 128;
+        m.atkAnimUntil = now + 1260;
+      } else if (m.kind === 'boss' && d <= m.r + target.r + 68 && now >= m.atkCdUntil) {
+        m.isJumpSlam = false;
+        m.windupStart = now;
+        m.windupUntil = now + 450;
+        m.windupX = m.x + (dx / d) * 62;
+        m.windupY = m.y + (dy / d) * 62;
+        m.windupR = 86;
+        m.windupDx = dx / d;
+        m.windupDy = dy / d;
+        m.atkAnimUntil = now + 560;
       } else if (m.kind === 'bomber' && d <= m.r + target.r + 36 && now >= m.atkCdUntil) {
         m.windupStart = now;
         m.windupUntil = now + 550;
@@ -9578,6 +9646,8 @@ function tickSindesRoom(room) {
         m.windupX = m.x + (dx / d) * (m.r + 18);
         m.windupY = m.y + (dy / d) * (m.r + 18);
         m.windupR = 46;
+        m.windupDx = dx / d;
+        m.windupDy = dy / d;
         m.atkAnimUntil = now + 520;
       }
     }
