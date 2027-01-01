@@ -5,6 +5,8 @@
   const ctx = canvas.getContext('2d');
   const waveBadge = document.getElementById('sindesWaveBadge');
   const weaponBadge = document.getElementById('sindesWeaponBadge');
+  const lvBadge = document.getElementById('sindesLvBadge');
+  const xboxBadge = document.getElementById('sindesXboxBadge');
   const hpFill = document.getElementById('sindesHpFill');
   const hpText = document.getElementById('sindesHpText');
   const leaveBtn = document.getElementById('sindesLeaveBtn');
@@ -460,6 +462,11 @@
     mouseClientY: window.innerHeight / 2,
     keys: new Set(),
     joyVec: { x: 0, y: 0 },
+    gpMoveVec: { x: 0, y: 0 },
+    gpAimVec: { x: 1, y: 0 },
+    gpActive: false,
+    gpLastAt: 0,
+    gpPrevBtns: [],
     moveTarget: null,
     aimSkill: null,
     chargeStartAt: 0,
@@ -706,11 +713,15 @@
 
     if (!r) return;
     waveBadge.textContent = r.phase === 'transition'
-      ? `✨ Cổng mở! Tiến sang khu vực mới`
-      : `Wave ${r.wave || 1} · ${r.zoneName || 'Rừng'} · 👾 ${(r.monsters || []).length}`;
+      ? `✨ Cổng mở! Tiến sang Tầng ${(r.wave || 1) + 1}/12`
+      : `Tầng ${r.wave || 1}/${r.maxFloors || 12} · ${r.zoneName || 'Rừng'} · 👾 ${(r.monsters || []).length}`;
     if (me?.heroId) {
       const h = HERO_MAP.get(me.heroId);
       weaponBadge.textContent = `${h?.name || ''} · ${h?.role || ''}`;
+      if (lvBadge) {
+        const expPct = me.lv >= 12 ? 100 : Math.min(100, Math.round(((me.exp || 0) / Math.max(1, me.expNext || 70)) * 100));
+        lvBadge.textContent = me.lv >= 12 ? '⭐ LV.12 (MAX)' : `⭐ LV.${me.lv || 1} (${expPct}%)`;
+      }
       atkLabel.textContent = h?.atkName || 'Đánh';
       const pct = Math.max(0, Math.min(100, ((me.hp || 0) / (me.maxHp || 100)) * 100));
       hpFill.style.width = `${pct}%`;
@@ -813,22 +824,37 @@
       }
       if (evt.type === 'bossSlam') {
         spawnBossDebris(evt.x, evt.y);
+        triggerRumble(0.85, 0.5, 260);
         state.shakeUntil = performance.now() + 280;
         state.shakeMag = 10;
-      } else if (evt.type === 'ult' || evt.type === 'explode' || evt.type === 'chargedCone' || evt.type === 'bossCleave') {
+      } else if (evt.type === 'chargedCone') {
+        spawnBossDebris(evt.x, evt.y);
+        triggerRumble(0.65, 0.35, 180);
+        state.shakeUntil = performance.now() + 230;
+        state.shakeMag = 8;
+      } else if (evt.type === 'ult' || evt.type === 'explode' || evt.type === 'bossCleave') {
+        triggerRumble(0.45, 0.25, 150);
         state.shakeUntil = performance.now() + 220;
         state.shakeMag = evt.type === 'ult' ? 7 : 6;
+      } else if (evt.type === 'playerHurt') {
+        triggerRumble(0.55, 0.3, 140);
+      } else if (evt.type === 'levelUp') {
+        SindesAudio.playSfx('revive', evt.x, false);
       } else if (evt.type === 'hit') {
         state.shakeUntil = Math.max(state.shakeUntil, performance.now() + 85);
         state.shakeMag = Math.max(state.shakeMag, evt.crit ? 4.5 : 2);
       }
-      state.vfxList.push({ ...evt, bornAt: performance.now(), dur: evt.type === 'ult' ? 620 : (evt.type === 'bossSlam' ? 560 : 380) });
+      state.vfxList.push({ ...evt, bornAt: performance.now(), dur: evt.type === 'ult' || evt.type === 'levelUp' ? 680 : (evt.type === 'bossSlam' ? 560 : 380) });
     });
     sock.on('sindes:gameover', (data) => {
       boonModal.hidden = true;
+      const overTitle = overModal?.querySelector('.sindes-modal-title');
+      if (overTitle) {
+        overTitle.textContent = data?.victory ? '🏆 CHIẾN THẮNG 12 TẦNG!' : '💀 KẾT THÚC LƯỢT CHƠI';
+      }
       const mine = (data?.results || []).find((r) => String(r.id) === String(state.myId));
       const mvpText = data?.mvpName ? ` · 🏆 MVP: ${data.mvpName}` : '';
-      overStats.textContent = `Wave đã vượt: ${data?.wavesCleared || 0} · Hạ gục: ${mine?.kills || 0} quái · Sát thương: ${Number(mine?.totalDmg || 0).toLocaleString('vi-VN')}${mvpText}`;
+      overStats.textContent = `Tầng đã vượt: ${data?.wavesCleared || 0}/12 · LV.${mine?.lv || 1} · Hạ gục: ${mine?.kills || 0} quái · Sát thương: ${Number(mine?.totalDmg || 0).toLocaleString('vi-VN')}${mvpText}`;
       overReward.textContent = mine?.reward > 0
         ? `💰 Nhận +${Number(mine.reward).toLocaleString('vi-VN')} Xu vào ví!`
         : 'Hãy vượt qua thêm quái để nhận thưởng Xu!';
@@ -862,6 +888,9 @@
   });
 
   function getAimVector() {
+    if (state.gpActive && (performance.now() - state.gpLastAt < 3000)) {
+      return { aimX: state.gpAimVec.x, aimY: state.gpAimVec.y };
+    }
     const me = state.room?.players?.find((p) => String(p.id) === String(state.myId));
     if (!me) return {};
     const meRp = state.renderPos.get(`p_${me.id}`) || me;
@@ -872,6 +901,115 @@
     const dy = wy - meRp.y;
     if (Math.hypot(dx, dy) > 4) return { aimX: dx, aimY: dy };
     return {};
+  }
+
+  function triggerRumble(strong, weak, durMs) {
+    try {
+      const gps = navigator.getGamepads?.() || [];
+      for (const gp of gps) {
+        if (gp && gp.connected && gp.vibrationActuator?.playEffect) {
+          gp.vibrationActuator.playEffect('dual-rumble', {
+            startDelay: 0, duration: durMs, weakMagnitude: weak, strongMagnitude: strong,
+          }).catch(() => {});
+          break;
+        }
+      }
+    } catch {}
+  }
+
+  function pollGamepad(now) {
+    const gps = navigator.getGamepads?.();
+    if (!gps) return;
+    let gp = null;
+    for (let i = 0; i < gps.length; i++) {
+      if (gps[i] && gps[i].connected) { gp = gps[i]; break; }
+    }
+    if (xboxBadge) xboxBadge.hidden = !gp;
+    if (!gp) { state.gpActive = false; state.gpMoveVec = { x: 0, y: 0 }; return; }
+
+    const dz = 0.18;
+    let lx = gp.axes[0] || 0;
+    let ly = gp.axes[1] || 0;
+    const lm = Math.hypot(lx, ly);
+    if (lm < dz) { lx = 0; ly = 0; }
+    else {
+      const norm = Math.min(1, (lm - dz) / (1 - dz));
+      lx = (lx / lm) * norm;
+      ly = (ly / lm) * norm;
+      state.gpActive = true;
+      state.gpLastAt = now;
+      state.moveTarget = null;
+    }
+    state.gpMoveVec = { x: lx, y: ly };
+
+    let rx = gp.axes[2] || 0;
+    let ry = gp.axes[3] || 0;
+    const rm = Math.hypot(rx, ry);
+    if (rm >= 0.22) {
+      state.gpAimVec = { x: rx / rm, y: ry / rm };
+      state.gpActive = true;
+      state.gpLastAt = now;
+    } else if (lm >= dz) {
+      state.gpAimVec = { x: lx / lm, y: ly / lm };
+    }
+
+    const isDown = (idx) => {
+      const b = gp.buttons[idx];
+      return Boolean(b && (b.pressed || b.value > 0.45));
+    };
+    const wasDown = (idx) => Boolean(state.gpPrevBtns[idx]);
+
+    if (state.room && (state.room.phase === 'playing' || state.room.phase === 'transition')) {
+      // X (2): Đánh thường / Giữ tụ lực 0.65s
+      const xNow = isDown(2), xPrev = wasDown(2);
+      if (xNow && !xPrev) {
+        state.gpActive = true; state.gpLastAt = now;
+        state.chargeStartAt = now; state.chargeSource = 'gamepad';
+      } else if (!xNow && xPrev && state.chargeStartAt && state.chargeSource === 'gamepad') {
+        const charged = (now - state.chargeStartAt) >= 650;
+        state.chargeStartAt = 0; state.chargeSource = null;
+        triggerAction('atk', true, { charged });
+      }
+
+      // RB (5) hoặc B (1): Lướt
+      if ((isDown(5) && !wasDown(5)) || (isDown(1) && !wasDown(1))) {
+        state.gpActive = true; state.gpLastAt = now;
+        state.aimSkill = null;
+        triggerAction('dash', true);
+      }
+
+      // LB (4): Bật Khiên 3s
+      if (isDown(4) && !wasDown(4)) {
+        state.gpActive = true; state.gpLastAt = now;
+        triggerAction('shield', true);
+      }
+
+      // LT (6) hoặc A (0): Chiêu 1 (giữ ngắm, thả tung)
+      const sk1Now = isDown(6) || isDown(0);
+      const sk1Prev = wasDown(6) || wasDown(0);
+      if (sk1Now && !sk1Prev) {
+        state.gpActive = true; state.gpLastAt = now;
+        state.aimSkill = 'sk1';
+      } else if (!sk1Now && sk1Prev && state.aimSkill === 'sk1') {
+        state.aimSkill = null;
+        triggerAction('sk1', true);
+      }
+
+      // RT (7) hoặc Y (3): Ultimate (giữ ngắm, thả tung)
+      const ultNow = isDown(7) || isDown(3);
+      const ultPrev = wasDown(7) || wasDown(3);
+      if (ultNow && !ultPrev) {
+        state.gpActive = true; state.gpLastAt = now;
+        state.aimSkill = 'ult';
+      } else if (!ultNow && ultPrev && state.aimSkill === 'ult') {
+        state.aimSkill = null;
+        triggerAction('ult', true);
+      }
+    }
+
+    for (let i = 0; i < gp.buttons.length; i++) {
+      state.gpPrevBtns[i] = isDown(i);
+    }
   }
 
   function triggerAction(type, useMouseAim = true, extra = {}) {
@@ -889,6 +1027,7 @@
   window.addEventListener('mousemove', (e) => {
     state.mouseClientX = e.clientX;
     state.mouseClientY = e.clientY;
+    if (state.gpActive) state.gpActive = false;
   });
 
   // Thước nhắm MOBA cho chiêu A/W; giữ S hoặc Chuột trái 0.65s để tụ lực đánh thường!
@@ -1012,6 +1151,10 @@
     const me = r.players?.find((p) => String(p.id) === String(state.myId));
     if (me?.alive && Math.hypot(me.vx || 0, me.vy || 0) > 28) {
       SindesAudio.playFootstep(me.x, now);
+    }
+    if (vx === 0 && vy === 0 && state.gpActive && Math.hypot(state.gpMoveVec.x, state.gpMoveVec.y) > 0.05) {
+      vx = state.gpMoveVec.x;
+      vy = state.gpMoveVec.y;
     }
     if (vx === 0 && vy === 0 && state.moveTarget && me) {
       const dx = state.moveTarget.x - me.x;
@@ -1544,6 +1687,14 @@
       if (m.kind === 'bomber') {
         ctx.font = '12px system-ui'; ctx.textAlign = 'center';
         ctx.fillText('💣', 0, barY - 4);
+      } else if (m.kind === 'boss') {
+        ctx.font = '800 11px "Be Vietnam Pro", system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = m.isFinalBoss ? '#fde047' : '#fb923c';
+        ctx.fillText(m.isFinalBoss ? `👑 ĐẠI BOSS LV.${m.lv || 12}` : `BOSS LV.${m.lv || 1}`, 0, barY - 5);
+      } else {
+        ctx.font = '700 10px "Be Vietnam Pro", system-ui, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText(`LV.${m.lv || 1}`, 0, barY - 4);
       }
       ctx.restore();
     }
@@ -1627,6 +1778,26 @@
       if (isMe && p.alive && state.chargeStartAt > 0) {
         const pct = Math.min(1, (now - state.chargeStartAt) / 650);
         const col = pct >= 1 ? '#fde047' : '#38bdf8';
+        // Hiển thị vùng hình nón tụ lực trực tiếp TRONG LÚC GIỮ NÚT cho 2 tướng cận chiến Kael & Leon
+        if (p.heroId === 'kael' || p.heroId === 'leon') {
+          const chargeAng = Math.atan2(dirY, dirX);
+          ctx.save();
+          ctx.rotate(chargeAng);
+          ctx.fillStyle = pct >= 1 ? 'rgba(253, 224, 71, 0.22)' : 'rgba(56, 189, 248, 0.14)';
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, 165, -0.92, 0.92);
+          ctx.closePath();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, 165 * pct, -0.92, 0.92);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
         ctx.strokeStyle = col;
         ctx.lineWidth = 3.5;
         ctx.beginPath(); ctx.arc(0, 12, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct); ctx.stroke();
@@ -1656,9 +1827,10 @@
       ctx.textAlign = 'center';
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
-      ctx.strokeText(p.name, 0, -72);
+      const labelTxt = `[LV.${p.lv || 1}] ${p.name}`;
+      ctx.strokeText(labelTxt, 0, -72);
       ctx.fillStyle = isMe ? '#fde047' : '#f8fafc';
-      ctx.fillText(p.name, 0, -72);
+      ctx.fillText(labelTxt, 0, -72);
 
       const hpPct = Math.max(0, Math.min(1, (p.hp || 0) / Math.max(1, p.maxHp || 100)));
       const hpW = 48;
@@ -1759,22 +1931,27 @@
         ctx.fillText(lbl, v.x, v.y - 18 - age * 26);
       } else if (v.type === 'chargedCone') {
         const ang = Math.atan2(v.dy || 0, v.dx || 1);
-        ctx.save();
-        ctx.translate(v.x, v.y);
-        ctx.rotate(ang);
-        ctx.fillStyle = `${h.color}44`;
+        if (hVfx?.ready) {
+          ctx.save();
+          ctx.translate(v.x, v.y);
+          ctx.rotate(ang);
+          drawSheetCell(ctx, hVfx, 1, animFrame, 0, 0, 195 * (0.9 + age * 0.25), false, true);
+          ctx.restore();
+        }
         ctx.strokeStyle = '#fde047';
         ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, 55 + age * 110, -0.92, 0.92);
-        ctx.closePath();
-        ctx.fill(); ctx.stroke();
-        ctx.restore();
+        ctx.beginPath(); ctx.arc(v.x, v.y, 40 + age * 95, ang - 0.92, ang + 0.92); ctx.stroke();
       } else if (v.type === 'chargedShot') {
         ctx.strokeStyle = '#fde047';
         ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(v.x, v.y, 14 + age * 36, 0, Math.PI * 2); ctx.stroke();
+      } else if (v.type === 'levelUp') {
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(v.x, v.y, 22 + age * 65, 0, Math.PI * 2); ctx.stroke();
+        ctx.font = '900 15px "Be Vietnam Pro", system-ui, sans-serif';
+        ctx.textAlign = 'center'; ctx.fillStyle = '#fde047';
+        ctx.fillText(`✨ LEVEL UP! LV.${v.lv || ''}`, v.x, v.y - 34 - age * 36);
       } else if (v.type === 'gateOpen') {
         ctx.strokeStyle = '#4ade80';
         ctx.lineWidth = 4;
@@ -1803,6 +1980,7 @@
     const dt = Math.min(0.05, Math.max(0.001, (now - (state.lastFrameAt || now)) / 1000));
     state.lastFrameAt = now;
     try {
+      pollGamepad(now);
       renderHeroPreviews(now);
       sendMovement(now);
       drawArenaAndWorld(now, dt);
