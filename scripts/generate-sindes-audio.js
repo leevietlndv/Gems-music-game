@@ -130,4 +130,13 @@ writeWav('explode.wav', synth(0.40, (t, d, rand) => Math.sin(2 * Math.PI * (120 
 writeWav('boss-slam.wav', synth(0.48, (t, d, rand) => Math.sin(2 * Math.PI * (90 - t * 100) * t) * 0.65 * Math.exp(-t * 4.5) + rand() * 0.34 * Math.exp(-t * 6)));
 writeWav('hurt.wav', synth(0.18, (t) => (((t * (155 - t * 280)) % 1) * 2 - 1) * 0.26 * Math.exp(-t * 15)));
 
+// 6. Footsteps by Terrain + Detailed Player Hurt + Gate Open
+writeWav('step-stone.wav', synth(0.08, (t, d, rand) => rand() * 0.22 * Math.exp(-t * 45) + Math.sin(2 * Math.PI * (145 - t * 600) * t) * 0.18 * Math.exp(-t * 40)));
+writeWav('step-wood.wav', synth(0.09, (t, d, rand) => Math.sin(2 * Math.PI * (195 - t * 420) * t) * 0.26 * Math.exp(-t * 30) + Math.sin(2 * Math.PI * 380 * t) * 0.10 * Math.exp(-t * 38) + rand() * 0.10 * Math.exp(-t * 42)));
+writeWav('step-cave.wav', synth(0.12, (t, d, rand) => rand() * 0.18 * Math.exp(-t * 30) + Math.sin(2 * Math.PI * (120 - t * 350) * t) * 0.20 * Math.exp(-t * 24) + Math.sin(2 * Math.PI * 240 * t) * 0.08 * Math.exp(-t * 16)));
+writeWav('hurt-melee.wav', synth(0.16, (t, d, rand) => rand() * 0.32 * Math.exp(-t * 22) + Math.sin(2 * Math.PI * (180 - t * 700) * t) * 0.36 * Math.exp(-t * 18)));
+writeWav('hurt-magic.wav', synth(0.20, (t) => Math.sin(2 * Math.PI * (520 - t * 1400) * t) * 0.30 * Math.exp(-t * 14) + (((t * 220) % 1) * 2 - 1) * 0.12 * Math.exp(-t * 16)));
+writeWav('hurt-explode.wav', synth(0.28, (t, d, rand) => Math.sin(2 * Math.PI * (105 - t * 160) * t) * 0.50 * Math.exp(-t * 8) + rand() * 0.32 * Math.exp(-t * 10)));
+writeWav('gate-open.wav', synth(0.45, (t) => Math.sin(2 * Math.PI * (220 + t * 340) * t) * 0.28 * Math.exp(-t * 5) + Math.sin(2 * Math.PI * (440 + t * 680) * t) * 0.14 * Math.exp(-t * 6)));
+
 console.log('✅ Generated Sindes audio pack in', OUT_DIR);

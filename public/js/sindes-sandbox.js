@@ -47,14 +47,28 @@
     } catch {}
   }
 
-  const WORLD_W = 1600;
+  const WORLD_W = 5510;
   const WORLD_H = 1100;
   const ARENA_PAD = 90;
-  const PILLARS = [
-    { x: 520, y: 380, r: 34 },
-    { x: 1080, y: 380, r: 34 },
-    { x: 520, y: 740, r: 34 },
-    { x: 1080, y: 740, r: 34 },
+  const ZONES = [
+    {
+      id: 0, name: 'Sân Rừng Đổ Nát', drawX: 0, drawW: 1650,
+      imgUrl: '/img/sindes/arena-forest-ruins.webp?v=20270101d',
+      bridge: { x1: 1560, x2: 2020, y1: 410, y2: 690, kind: 'wood' },
+      pillars: [],
+    },
+    {
+      id: 1, name: 'Hang Động Pha Lê', drawX: 1960, drawW: 1650,
+      imgUrl: '/img/sindes/arena-crystal-cave.webp?v=20270101d',
+      bridge: { x1: 3520, x2: 3920, y1: 410, y2: 690, kind: 'stone' },
+      pillars: [],
+    },
+    {
+      id: 2, name: 'Thánh Đường Boss', drawX: 3860, drawW: 1650,
+      imgUrl: '/img/sindes/arena-boss-sanctum.webp?v=20270101d',
+      bridge: null,
+      pillars: [],
+    },
   ];
 
   const HEROES = [
@@ -554,15 +568,27 @@
       syncBgm(state.room);
     }
 
-    function playSfx(key, worldX) {
+    function playSfx(key, worldX, pitchVar = false) {
       if (state.sfxMuted || !key) return;
-      const h = getHowl(key, { volume: key.startsWith('hit-') ? 0.42 : 0.56 });
+      const vol = key.startsWith('step-') ? 0.24 : (key.startsWith('hit-') ? 0.44 : 0.56);
+      const h = getHowl(key, { volume: vol });
       if (!h) return;
       const id = h.play();
+      if (pitchVar) h.rate(0.93 + Math.random() * 0.14, id);
       if (typeof worldX === 'number' && Number.isFinite(worldX)) {
         const pan = Math.max(-0.75, Math.min(0.75, (worldX - state.camX) / Math.max(240, window.innerWidth * 0.5)));
         h.stereo(pan, id);
       }
+    }
+
+    let lastStepAt = 0;
+    function playFootstep(worldX, now) {
+      if (state.sfxMuted || now - lastStepAt < 240) return;
+      lastStepAt = now;
+      const key = (worldX >= 1560 && worldX <= 2020)
+        ? 'step-wood'
+        : (worldX >= 2030 ? 'step-cave' : 'step-stone');
+      playSfx(key, worldX, true);
     }
 
     function playVfxEvt(evt) {
@@ -570,16 +596,20 @@
       const t = evt.type;
       const hid = HERO_MAP.has(evt.heroId) ? evt.heroId : 'kael';
       if (t === 'atk' || t === 'sk1' || t === 'ult') {
-        playSfx(`${hid}-${t}`, evt.x);
+        playSfx(`${hid}-${t}`, evt.x, true);
       } else if (t === 'hit') {
-        playSfx(HERO_HIT_MAP[hid] || 'hit-blade', evt.x);
-        if (evt.crit) playSfx('hit-crit', evt.x);
+        playSfx(HERO_HIT_MAP[hid] || 'hit-blade', evt.x, true);
+        if (evt.crit) playSfx('hit-crit', evt.x, false);
+      } else if (t === 'playerHurt') {
+        playSfx(`hurt-${evt.hurtKind || 'melee'}`, evt.x, true);
+      } else if (t === 'gateOpen') {
+        playSfx('gate-open', evt.x, false);
       } else if (t === 'shield' || t === 'thorns' || t === 'block') {
-        playSfx('shield', evt.x);
+        playSfx('shield', evt.x, false);
       } else if (t === 'bossSlam') {
-        playSfx('boss-slam', evt.x);
+        playSfx('boss-slam', evt.x, false);
       } else if (t === 'dash' || t === 'pickup' || t === 'revive' || t === 'explode') {
-        playSfx(t, evt.x);
+        playSfx(t, evt.x, false);
       }
     }
 
@@ -600,7 +630,7 @@
     window.addEventListener('pointerdown', unlock, { once: true });
     window.addEventListener('keydown', unlock, { once: true });
 
-    return { playSfx, playVfxEvt, syncBgm, unlock };
+    return { playSfx, playFootstep, playVfxEvt, syncBgm, unlock };
   })();
 
   function buildHeroSelectCards() {
@@ -683,7 +713,9 @@
     if (inLobby) overModal.hidden = true;
 
     if (!r) return;
-    waveBadge.textContent = `Wave ${r.wave || 1} · 👾 ${(r.monsters || []).length}`;
+    waveBadge.textContent = r.phase === 'transition'
+      ? `✨ Cổng mở! Tiến sang khu vực mới`
+      : `Wave ${r.wave || 1} · ${r.zoneName || 'Rừng'} · 👾 ${(r.monsters || []).length}`;
     if (me?.heroId) {
       const h = HERO_MAP.get(me.heroId);
       weaponBadge.textContent = `${h?.name || ''} · ${h?.role || ''}`;
@@ -832,7 +864,8 @@
   }
 
   function triggerAction(type, useMouseAim = true) {
-    if (!state.room || state.room.phase !== 'playing') return;
+    if (!state.room || (state.room.phase !== 'playing' && state.room.phase !== 'transition')) return;
+    if (state.room.phase === 'transition' && type !== 'dash') return;
     if (type === 'dash') {
       // Hủy moveTarget cũ để sau khi lướt chéo KHÔNG bị giật ngược về vị trí click trước đó!
       state.moveTarget = null;
@@ -854,7 +887,7 @@
   // Thước nhắm MOBA (Quick-Cast with Indicator): giữ phím S/A/W để hiện thước nhắm, thả phím để tung chiêu!
   const SKILL_KEY_MAP = { KeyS: 'atk', KeyA: 'sk1', KeyW: 'ult' };
   window.addEventListener('keydown', (e) => {
-    if (!state.room || state.room.phase !== 'playing') return;
+    if (!state.room || (state.room.phase !== 'playing' && state.room.phase !== 'transition')) return;
     if (SKILL_KEY_MAP[e.code]) {
       e.preventDefault();
       if (!e.repeat) state.aimSkill = SKILL_KEY_MAP[e.code];
@@ -880,7 +913,7 @@
   canvas.addEventListener('pointerdown', (e) => {
     state.mouseClientX = e.clientX;
     state.mouseClientY = e.clientY;
-    if (!state.room || state.room.phase !== 'playing') return;
+    if (!state.room || (state.room.phase !== 'playing' && state.room.phase !== 'transition')) return;
     if (e.button === 2) {
       if (state.aimSkill) { state.aimSkill = null; return; } // Chuột phải khi đang nhắm = hủy chiêu!
       const rect = canvas.getBoundingClientRect();
@@ -918,7 +951,7 @@
 
   function sendMovement(now) {
     const r = state.room;
-    if (!r || r.phase !== 'playing' || !state.socket?.connected) return;
+    if (!r || (r.phase !== 'playing' && r.phase !== 'transition') || !state.socket?.connected) return;
     let vx = state.joyVec.x, vy = state.joyVec.y;
     if (state.keys.has('ArrowLeft')) vx -= 1;
     if (state.keys.has('ArrowRight')) vx += 1;
@@ -926,6 +959,9 @@
     if (state.keys.has('ArrowDown')) vy += 1;
 
     const me = r.players?.find((p) => String(p.id) === String(state.myId));
+    if (me?.alive && Math.hypot(me.vx || 0, me.vy || 0) > 28) {
+      SindesAudio.playFootstep(me.x, now);
+    }
     if (vx === 0 && vy === 0 && state.moveTarget && me) {
       const dx = state.moveTarget.x - me.x;
       const dy = state.moveTarget.y - me.y;
@@ -987,76 +1023,120 @@
     return rp;
   }
 
-  // Cache nền đấu trường Rừng Thần Thoại 2.5D + 4 trụ đá cổ
-  let floorCacheCanvas = null;
-  let arenaMapLoaded = false;
-  const arenaMapImg = new Image();
-  arenaMapImg.onload = () => {
-    arenaMapLoaded = true;
-    floorCacheCanvas = null;
-  };
-  arenaMapImg.src = '/img/sindes/arena-forest-ruins.webp?v=20270101a';
+  // Nạp 3 ảnh khu vực để nối bản đồ tuyến tính & thực hiện Viewport Culling
+  const zoneImgs = ZONES.map((z) => {
+    const obj = { ready: false, img: new Image() };
+    obj.img.onload = () => { obj.ready = true; };
+    obj.img.src = z.imgUrl;
+    return obj;
+  });
 
-  const FIREFLIES = Array.from({ length: 28 }, (_, i) => ({
-    x: ARENA_PAD + ((i * 197) % (WORLD_W - ARENA_PAD * 2)),
-    y: ARENA_PAD + ((i * 313) % (WORLD_H - ARENA_PAD * 2)),
+  const FIREFLIES = Array.from({ length: 56 }, (_, i) => ({
+    x: 90 + ((i * 293) % (WORLD_W - 180)),
+    y: 90 + ((i * 313) % (WORLD_H - 180)),
     sp: 0.4 + (i % 5) * 0.16,
     ph: i * 1.17,
     r: 1.8 + (i % 3) * 0.9,
     col: i % 3 === 0 ? '#a7f3d0' : '#fde68a',
   }));
 
-  function getFloorCache() {
-    if (floorCacheCanvas) return floorCacheCanvas;
-    const fc = document.createElement('canvas');
-    fc.width = WORLD_W;
-    fc.height = WORLD_H;
-    const fctx = fc.getContext('2d');
-    if (arenaMapLoaded && arenaMapImg.naturalWidth > 0) {
-      fctx.drawImage(arenaMapImg, 0, 0, WORLD_W, WORLD_H);
-      fctx.strokeStyle = 'rgba(251, 191, 36, 0.25)';
-      fctx.lineWidth = 3;
-      fctx.strokeRect(ARENA_PAD, ARENA_PAD, WORLD_W - ARENA_PAD * 2, WORLD_H - ARENA_PAD * 2);
-      for (const pil of PILLARS) {
-        fctx.strokeStyle = 'rgba(167, 243, 208, 0.28)';
-        fctx.lineWidth = 2;
-        fctx.beginPath(); fctx.arc(pil.x, pil.y, pil.r, 0, Math.PI * 2); fctx.stroke();
+  function drawBridgeAndStream(b, now, viewL, viewR) {
+    if (!b || b.x2 < viewL || b.x1 > viewR) return;
+    const bw = b.x2 - b.x1;
+    const bh = b.y2 - b.y1;
+    ctx.save();
+    if (b.kind === 'wood') {
+      // Suối nước chảy dưới cầu gỗ
+      const waterGrad = ctx.createLinearGradient(b.x1, 0, b.x2, 0);
+      waterGrad.addColorStop(0, '#0c4a6e');
+      waterGrad.addColorStop(0.5, '#0284c7');
+      waterGrad.addColorStop(1, '#0c4a6e');
+      ctx.fillStyle = waterGrad;
+      ctx.fillRect(b.x1 - 30, 0, bw + 60, WORLD_H);
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.25)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 8; i++) {
+        const wy = ((now * 0.06 + i * 140) % WORLD_H);
+        const wx = b.x1 + 25 + ((i * 67) % Math.max(40, bw - 50));
+        ctx.beginPath(); ctx.moveTo(wx, wy); ctx.lineTo(wx, wy + 28); ctx.stroke();
       }
+      // Sàn cầu gỗ
+      ctx.fillStyle = '#5c3a21';
+      ctx.fillRect(b.x1, b.y1, bw, bh);
+      ctx.strokeStyle = '#3b2313';
+      ctx.lineWidth = 2;
+      for (let px = b.x1; px < b.x2; px += 28) {
+        ctx.beginPath(); ctx.moveTo(px, b.y1); ctx.lineTo(px, b.y2); ctx.stroke();
+      }
+      ctx.fillStyle = '#7c4d2b';
+      ctx.fillRect(b.x1, b.y1 - 10, bw, 12);
+      ctx.fillRect(b.x1, b.y2 - 2, bw, 12);
     } else {
-      const floorGrad = fctx.createRadialGradient(WORLD_W / 2, WORLD_H / 2, 60, WORLD_W / 2, WORLD_H / 2, 900);
-      floorGrad.addColorStop(0, '#1e293b');
-      floorGrad.addColorStop(1, '#0f172a');
-      fctx.fillStyle = floorGrad;
-      fctx.fillRect(ARENA_PAD, ARENA_PAD, WORLD_W - ARENA_PAD * 2, WORLD_H - ARENA_PAD * 2);
-
-      fctx.strokeStyle = 'rgba(148, 163, 184, 0.1)';
-      fctx.lineWidth = 1;
-      for (let x = ARENA_PAD; x <= WORLD_W - ARENA_PAD; x += 64) {
-        fctx.beginPath(); fctx.moveTo(x, ARENA_PAD); fctx.lineTo(x, WORLD_H - ARENA_PAD); fctx.stroke();
+      // Hành lang đá cổ
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(b.x1, b.y1, bw, bh);
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 2;
+      for (let px = b.x1; px < b.x2; px += 44) {
+        ctx.beginPath(); ctx.moveTo(px, b.y1); ctx.lineTo(px, b.y2); ctx.stroke();
       }
-      for (let y = ARENA_PAD; y <= WORLD_H - ARENA_PAD; y += 64) {
-        fctx.beginPath(); fctx.moveTo(ARENA_PAD, y); fctx.lineTo(WORLD_W - ARENA_PAD, y); fctx.stroke();
-      }
-      fctx.strokeStyle = 'rgba(251, 191, 36, 0.45)';
-      fctx.lineWidth = 4;
-      fctx.strokeRect(ARENA_PAD, ARENA_PAD, WORLD_W - ARENA_PAD * 2, WORLD_H - ARENA_PAD * 2);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(b.x1, b.y1 - 10, bw, 10);
+      ctx.fillRect(b.x1, b.y2, bw, 10);
+    }
+    ctx.restore();
+  }
 
-      for (const pil of PILLARS) {
-        fctx.fillStyle = 'rgba(0,0,0,0.45)';
-        fctx.beginPath(); fctx.ellipse(pil.x, pil.y + 8, pil.r + 6, pil.r * 0.65, 0, 0, Math.PI * 2); fctx.fill();
-        fctx.fillStyle = '#334155';
-        fctx.strokeStyle = '#64748b';
-        fctx.lineWidth = 3;
-        fctx.beginPath(); fctx.arc(pil.x, pil.y, pil.r, 0, Math.PI * 2); fctx.fill(); fctx.stroke();
+  function drawStitchedWorld(r, now, vw) {
+    const viewL = state.camX - vw / 2 - 120;
+    const viewR = state.camX + vw / 2 + 120;
+    for (let i = 0; i < ZONES.length; i++) {
+      const z = ZONES[i];
+      if (z.bridge) drawBridgeAndStream(z.bridge, now, viewL, viewR);
+      if (z.drawX + z.drawW < viewL || z.drawX > viewR) continue;
+      const zi = zoneImgs[i];
+      if (zi.ready && zi.img.naturalWidth > 0) {
+        ctx.drawImage(zi.img, z.drawX, 0, z.drawW, WORLD_H);
+      } else {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(z.drawX + 80, 80, z.drawW - 160, WORLD_H - 160);
+      }
+      for (const pil of z.pillars) {
+        ctx.strokeStyle = 'rgba(167, 243, 208, 0.22)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(pil.x, pil.y, pil.r, 0, Math.PI * 2); ctx.stroke();
       }
     }
-    floorCacheCanvas = fc;
-    return fc;
+
+    // Cổng năng lượng chắn hoặc Mũi tên dẫn đường sang khu vực mới
+    const curZ = ZONES[r?.zoneIndex || 0];
+    if (curZ?.bridge) {
+      const gx = curZ.bridge.x1 + 10;
+      if (r.phase === 'transition') {
+        const pulse = 0.55 + 0.45 * Math.sin(now * 0.008);
+        ctx.save();
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = '#4ade80';
+        ctx.font = '900 22px "Be Vietnam Pro", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('TIẾN VÀO ➜', gx + 95, 550);
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(248, 113, 113, 0.78)';
+        ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(gx, curZ.bridge.y1); ctx.lineTo(gx, curZ.bridge.y2); ctx.stroke();
+        ctx.restore();
+      }
+    }
   }
 
   function drawAmbientForestOverlay(now, vw, vh) {
-    // Đom đóm & bào tử phát sáng bay lơ lửng trong không gian thế giới
+    // Đom đóm & bào tử phát sáng (chỉ vẽ những hạt nằm trong khung nhìn Camera)
+    const viewL = state.camX - vw / 2 - 40;
+    const viewR = state.camX + vw / 2 + 40;
     for (const f of FIREFLIES) {
+      if (f.x < viewL || f.x > viewR) continue;
       const fx = f.x + Math.sin(now * 0.0012 * f.sp + f.ph) * 26;
       const fy = f.y + Math.cos(now * 0.0015 * f.sp + f.ph) * 18;
       const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.004 + f.ph));
@@ -1133,7 +1213,7 @@
       ctx.fillStyle = h.color;
       ctx.fill();
     }
-    drawAmbientForestOverlay(now, vw, vh);
+    ctx.restore();
   }
 
   function drawArenaAndWorld(now, dt) {
@@ -1167,7 +1247,7 @@
     }
     ctx.translate(vw / 2 - state.camX + shakeX, vh / 2 - state.camY + shakeY);
 
-    ctx.drawImage(getFloorCache(), 0, 0);
+    drawStitchedWorld(r, now, vw);
 
     if (!r) { ctx.restore(); return; }
 
@@ -1439,6 +1519,10 @@
         ctx.textAlign = 'center'; ctx.fillStyle = col;
         const lbl = v.type === 'revive' ? '✨ HỒI SINH!' : (v.kind === 'cdr' ? '-3s CD!' : (v.kind === 'boss_heal' ? '+55 HP!' : '+22 HP!'));
         ctx.fillText(lbl, v.x, v.y - 18 - age * 26);
+      } else if (v.type === 'gateOpen') {
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(v.x, v.y, 24 + age * 90, 0, Math.PI * 2); ctx.stroke();
       } else if (v.type === 'shield' || v.type === 'block') {
         ctx.strokeStyle = h.color;
         ctx.lineWidth = 4;
