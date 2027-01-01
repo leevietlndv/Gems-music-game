@@ -47,28 +47,13 @@
     } catch {}
   }
 
-  const WORLD_W = 5510;
+  const WORLD_W = 1650;
   const WORLD_H = 1100;
   const ARENA_PAD = 90;
   const ZONES = [
-    {
-      id: 0, name: 'Sân Rừng Đổ Nát', drawX: 0, drawW: 1650,
-      imgUrl: '/img/sindes/arena-forest-ruins.webp?v=20270101d',
-      bridge: { x1: 1560, x2: 2020, y1: 410, y2: 690, kind: 'wood' },
-      pillars: [],
-    },
-    {
-      id: 1, name: 'Hang Động Pha Lê', drawX: 1960, drawW: 1650,
-      imgUrl: '/img/sindes/arena-crystal-cave.webp?v=20270101d',
-      bridge: { x1: 3520, x2: 3920, y1: 410, y2: 690, kind: 'stone' },
-      pillars: [],
-    },
-    {
-      id: 2, name: 'Thánh Đường Boss', drawX: 3860, drawW: 1650,
-      imgUrl: '/img/sindes/arena-boss-sanctum.webp?v=20270101d',
-      bridge: null,
-      pillars: [],
-    },
+    { id: 0, name: 'Sân Rừng Đổ Nát',  x1: 210, x2: 1440, y1: 265, y2: 960, imgUrl: '/img/sindes/arena-forest-ruins.webp?v=20270101d' },
+    { id: 1, name: 'Hang Động Pha Lê', x1: 220, x2: 1430, y1: 275, y2: 950, imgUrl: '/img/sindes/arena-crystal-cave.webp?v=20270101d' },
+    { id: 2, name: 'Thánh Đường Boss', x1: 230, x2: 1420, y1: 280, y2: 945, imgUrl: '/img/sindes/arena-boss-sanctum.webp?v=20270101d' },
   ];
 
   const HEROES = [
@@ -477,6 +462,11 @@
     joyVec: { x: 0, y: 0 },
     moveTarget: null,
     aimSkill: null,
+    chargeStartAt: 0,
+    chargeSource: null,
+    moveRipples: [],
+    fadeUntil: 0,
+    fadeDur: 420,
     deadAtMap: new Map(),
     overTimer: null,
     dashTrails: [],
@@ -585,9 +575,8 @@
     function playFootstep(worldX, now) {
       if (state.sfxMuted || now - lastStepAt < 240) return;
       lastStepAt = now;
-      const key = (worldX >= 1560 && worldX <= 2020)
-        ? 'step-wood'
-        : (worldX >= 2030 ? 'step-cave' : 'step-stone');
+      const zIdx = state.room?.zoneIndex || 0;
+      const key = zIdx === 0 ? 'step-stone' : 'step-cave';
       playSfx(key, worldX, true);
     }
 
@@ -597,6 +586,8 @@
       const hid = HERO_MAP.has(evt.heroId) ? evt.heroId : 'kael';
       if (t === 'atk' || t === 'sk1' || t === 'ult') {
         playSfx(`${hid}-${t}`, evt.x, true);
+      } else if (t === 'chargedShot' || t === 'chargedCone') {
+        playSfx(`${hid}-sk1`, evt.x, false);
       } else if (t === 'hit') {
         playSfx(HERO_HIT_MAP[hid] || 'hit-blade', evt.x, true);
         if (evt.crit) playSfx('hit-crit', evt.x, false);
@@ -807,9 +798,17 @@
     sock.on('sindes:vfx', (evt) => {
       if (!evt) return;
       SindesAudio.playVfxEvt(evt);
-      if (evt.type === 'ult' || evt.type === 'bossSlam' || evt.type === 'explode') {
+      if (evt.type === 'zoneFade') {
+        state.fadeUntil = performance.now() + 420;
+        state.fadeDur = 420;
+        return;
+      }
+      if (evt.type === 'ult' || evt.type === 'bossSlam' || evt.type === 'explode' || evt.type === 'chargedCone') {
         state.shakeUntil = performance.now() + 220;
-        state.shakeMag = evt.type === 'ult' ? 7 : 9;
+        state.shakeMag = evt.type === 'ult' ? 7 : (evt.type === 'chargedCone' ? 6 : 9);
+      } else if (evt.type === 'hit') {
+        state.shakeUntil = Math.max(state.shakeUntil, performance.now() + 85);
+        state.shakeMag = Math.max(state.shakeMag, evt.crit ? 4.5 : 2);
       }
       state.vfxList.push({ ...evt, bornAt: performance.now(), dur: evt.type === 'ult' ? 620 : 380 });
     });
@@ -863,15 +862,11 @@
     return {};
   }
 
-  function triggerAction(type, useMouseAim = true) {
+  function triggerAction(type, useMouseAim = true, extra = {}) {
     if (!state.room || (state.room.phase !== 'playing' && state.room.phase !== 'transition')) return;
     if (state.room.phase === 'transition' && type !== 'dash') return;
-    if (type === 'dash') {
-      // Hủy moveTarget cũ để sau khi lướt chéo KHÔNG bị giật ngược về vị trí click trước đó!
-      state.moveTarget = null;
-    }
     const aim = useMouseAim ? getAimVector() : {};
-    state.socket?.emit('sindes:action', { type, ...aim });
+    state.socket?.emit('sindes:action', { type, ...aim, ...extra });
   }
   atkBtn?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerAction('atk', false); });
   sk1Btn?.addEventListener('pointerdown', (e) => { e.preventDefault(); triggerAction('sk1', false); });
@@ -884,10 +879,18 @@
     state.mouseClientY = e.clientY;
   });
 
-  // Thước nhắm MOBA (Quick-Cast with Indicator): giữ phím S/A/W để hiện thước nhắm, thả phím để tung chiêu!
-  const SKILL_KEY_MAP = { KeyS: 'atk', KeyA: 'sk1', KeyW: 'ult' };
+  // Thước nhắm MOBA cho chiêu A/W; giữ S hoặc Chuột trái 0.65s để tụ lực đánh thường!
+  const SKILL_KEY_MAP = { KeyA: 'sk1', KeyW: 'ult' };
   window.addEventListener('keydown', (e) => {
     if (!state.room || (state.room.phase !== 'playing' && state.room.phase !== 'transition')) return;
+    if (e.code === 'KeyS') {
+      e.preventDefault();
+      if (!e.repeat && !state.chargeStartAt) {
+        state.chargeStartAt = performance.now();
+        state.chargeSource = 'key';
+      }
+      return;
+    }
     if (SKILL_KEY_MAP[e.code]) {
       e.preventDefault();
       if (!e.repeat) state.aimSkill = SKILL_KEY_MAP[e.code];
@@ -902,10 +905,30 @@
   });
   window.addEventListener('keyup', (e) => {
     state.keys.delete(e.code);
+    if (e.code === 'KeyS' && state.chargeStartAt && state.chargeSource === 'key') {
+      const charged = (performance.now() - state.chargeStartAt) >= 650;
+      state.chargeStartAt = 0;
+      state.chargeSource = null;
+      triggerAction('atk', true, { charged });
+      return;
+    }
     const sk = SKILL_KEY_MAP[e.code];
     if (sk && state.aimSkill === sk) {
       state.aimSkill = null;
       triggerAction(sk, true);
+    }
+  });
+
+  window.addEventListener('blur', () => {
+    state.keys.clear();
+    state.moveTarget = null;
+    state.joyVec = { x: 0, y: 0 };
+    state.aimSkill = null;
+    state.chargeStartAt = 0;
+    state.chargeSource = null;
+    if (state.socket?.connected && (state.lastSentVec.x !== 0 || state.lastSentVec.y !== 0)) {
+      state.lastSentVec = { x: 0, y: 0 };
+      state.socket.emit('sindes:input', { vx: 0, vy: 0 });
     }
   });
 
@@ -915,13 +938,26 @@
     state.mouseClientY = e.clientY;
     if (!state.room || (state.room.phase !== 'playing' && state.room.phase !== 'transition')) return;
     if (e.button === 2) {
-      if (state.aimSkill) { state.aimSkill = null; return; } // Chuột phải khi đang nhắm = hủy chiêu!
+      if (state.aimSkill) { state.aimSkill = null; return; }
       const rect = canvas.getBoundingClientRect();
       const wx = e.clientX - rect.left - canvas.clientWidth / 2 + state.camX;
       const wy = e.clientY - rect.top - canvas.clientHeight / 2 + state.camY;
       state.moveTarget = { x: wx, y: wy };
+      state.moveRipples.push({ x: wx, y: wy, bornAt: performance.now() });
+      if (state.moveRipples.length > 8) state.moveRipples.shift();
     } else if (e.button === 0 && e.pointerType === 'mouse') {
-      triggerAction('atk', true);
+      if (!state.chargeStartAt) {
+        state.chargeStartAt = performance.now();
+        state.chargeSource = 'mouse';
+      }
+    }
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (e.button === 0 && state.chargeStartAt && state.chargeSource === 'mouse') {
+      const charged = (performance.now() - state.chargeStartAt) >= 650;
+      state.chargeStartAt = 0;
+      state.chargeSource = null;
+      triggerAction('atk', true, { charged });
     }
   });
 
@@ -972,7 +1008,15 @@
     const m = Math.hypot(vx, vy);
     if (m > 1) { vx /= m; vy /= m; }
 
-    if (Math.hypot(vx - state.lastSentVec.x, vy - state.lastSentVec.y) > 0.06 || (m > 0.05 && now - state.lastInputAt > 33)) {
+    if (m <= 0.05) {
+      if (state.lastSentVec.x !== 0 || state.lastSentVec.y !== 0) {
+        state.lastSentVec = { x: 0, y: 0 };
+        state.lastInputAt = now;
+        state.socket.emit('sindes:input', { vx: 0, vy: 0 });
+      }
+      return;
+    }
+    if (Math.hypot(vx - state.lastSentVec.x, vy - state.lastSentVec.y) > 0.05 || (now - state.lastInputAt > 33)) {
       state.lastSentVec = { x: vx, y: vy };
       state.lastInputAt = now;
       state.socket.emit('sindes:input', { vx, vy });
@@ -1087,56 +1131,95 @@
     ctx.restore();
   }
 
-  function drawStitchedWorld(r, now, vw) {
-    const viewL = state.camX - vw / 2 - 120;
-    const viewR = state.camX + vw / 2 + 120;
-    for (let i = 0; i < ZONES.length; i++) {
-      const z = ZONES[i];
-      if (z.bridge) drawBridgeAndStream(z.bridge, now, viewL, viewR);
-      if (z.drawX + z.drawW < viewL || z.drawX > viewR) continue;
-      const zi = zoneImgs[i];
-      if (zi.ready && zi.img.naturalWidth > 0) {
-        ctx.drawImage(zi.img, z.drawX, 0, z.drawW, WORLD_H);
-      } else {
-        ctx.fillStyle = '#1e293b';
-        ctx.fillRect(z.drawX + 80, 80, z.drawW - 160, WORLD_H - 160);
-      }
-      for (const pil of z.pillars) {
-        ctx.strokeStyle = 'rgba(167, 243, 208, 0.22)';
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(pil.x, pil.y, pil.r, 0, Math.PI * 2); ctx.stroke();
-      }
+  function drawStitchedWorld(r, now) {
+    const zIdx = r?.zoneIndex || 0;
+    const curZ = ZONES[zIdx] || ZONES[0];
+    const zi = zoneImgs[zIdx] || zoneImgs[0];
+    if (zi.ready && zi.img.naturalWidth > 0) {
+      ctx.drawImage(zi.img, 0, 0, WORLD_W, WORLD_H);
+    } else {
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(curZ.x1, curZ.y1, curZ.x2 - curZ.x1, curZ.y2 - curZ.y1);
     }
 
-    // Cổng năng lượng chắn hoặc Mũi tên dẫn đường sang khu vực mới
-    const curZ = ZONES[r?.zoneIndex || 0];
-    if (r && curZ?.bridge) {
-      const gx = curZ.bridge.x1 + 10;
-      if (r.phase === 'transition') {
-        const pulse = 0.55 + 0.45 * Math.sin(now * 0.008);
-        ctx.save();
-        ctx.globalAlpha = pulse;
-        ctx.fillStyle = '#4ade80';
-        ctx.font = '900 22px "Be Vietnam Pro", system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('TIẾN VÀO ➜', gx + 95, 550);
-        ctx.restore();
-      } else {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(248, 113, 113, 0.78)';
-        ctx.lineWidth = 6;
-        ctx.beginPath(); ctx.moveTo(gx, curZ.bridge.y1); ctx.lineTo(gx, curZ.bridge.y2); ctx.stroke();
-        ctx.restore();
-      }
+    // Vòng gợn sóng khi chuột phải di chuyển
+    for (let i = state.moveRipples.length - 1; i >= 0; i--) {
+      const rp = state.moveRipples[i];
+      const age = (now - rp.bornAt) / 480;
+      if (age >= 1) { state.moveRipples.splice(i, 1); continue; }
+      ctx.save();
+      ctx.globalAlpha = 1 - age;
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(rp.x, rp.y, 8 + age * 24, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+
+    if (!r) return;
+
+    // Cổng Quái ở cuối sàn bên phải khi đang chuẩn bị / thả quái
+    if ((r.pendingMonsters || 0) > 0 || (r.graceMs || 0) > 0) {
+      const gx = curZ.x2 - 80;
+      const gy = 590;
+      const pulse = 0.65 + 0.35 * Math.sin(now * 0.008);
+      ctx.save();
+      ctx.strokeStyle = `rgba(192, 132, 252, ${pulse})`;
+      ctx.fillStyle = 'rgba(147, 51, 234, 0.24)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(gx, gy, 32, 54, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+
+    // Cổng Dịch Chuyển sang màn tiếp theo
+    if (r.phase === 'transition') {
+      const px = curZ.x2 - 90;
+      const py = 590;
+      const pulse = 0.6 + 0.4 * Math.sin(now * 0.008);
+      ctx.save();
+      ctx.strokeStyle = `rgba(74, 222, 128, ${pulse})`;
+      ctx.fillStyle = 'rgba(34, 197, 94, 0.26)';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(px, py, 38, 62, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#4ade80';
+      ctx.font = '900 18px "Be Vietnam Pro", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('TIẾN VÀO CỔNG ➜', px - 10, py - 74);
+      ctx.restore();
     }
   }
 
-  function drawAmbientForestOverlay(now, vw, vh) {
-    // Đom đóm & bào tử phát sáng (chỉ vẽ những hạt nằm trong khung nhìn Camera)
-    const viewL = state.camX - vw / 2 - 40;
-    const viewR = state.camX + vw / 2 + 40;
+  function drawMobaCursor(r, vw, vh) {
+    const mx = state.mouseClientX;
+    const my = state.mouseClientY;
+    if (!Number.isFinite(mx) || !Number.isFinite(my) || mx < 0 || my < 0 || mx > vw || my > vh) return;
+    const rect = canvas.getBoundingClientRect();
+    const wx = mx - rect.left - canvas.clientWidth / 2 + state.camX;
+    const wy = my - rect.top - canvas.clientHeight / 2 + state.camY;
+    const hoverMonster = Boolean(r?.monsters?.some((m) => Math.hypot(m.x - wx, m.y - wy) <= m.r + 18));
+    const col = hoverMonster ? '#ef4444' : (state.aimSkill ? '#a855f7' : '#38bdf8');
+
+    ctx.save();
+    ctx.translate(mx, my);
+    ctx.strokeStyle = col;
+    ctx.fillStyle = col;
+    ctx.lineWidth = 2;
+    ctx.shadowColor = col;
+    ctx.shadowBlur = 8;
+    ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 14, Math.sin(a) * 14);
+      ctx.lineTo(Math.cos(a) * 19, Math.sin(a) * 19);
+      ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(0, 0, 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawAmbientForestOverlay(now, vw, vh, r) {
+    // Đom đóm & bào tử phát sáng
     for (const f of FIREFLIES) {
-      if (f.x < viewL || f.x > viewR) continue;
       const fx = f.x + Math.sin(now * 0.0012 * f.sp + f.ph) * 26;
       const fy = f.y + Math.cos(now * 0.0015 * f.sp + f.ph) * 18;
       const alpha = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(now * 0.004 + f.ph));
@@ -1150,21 +1233,40 @@
     }
     ctx.restore();
 
-    // Tia nắng xuyên tán cây + sương mù nhẹ viền màn hình (screen-space)
+    // Tia nắng + sương mù nhẹ viền màn hình
     ctx.save();
     const rayGrad = ctx.createLinearGradient(0, 0, vw * 0.65, vh * 0.75);
-    rayGrad.addColorStop(0, 'rgba(253, 230, 138, 0.11)');
-    rayGrad.addColorStop(0.55, 'rgba(167, 243, 208, 0.03)');
+    rayGrad.addColorStop(0, 'rgba(253, 230, 138, 0.09)');
+    rayGrad.addColorStop(0.55, 'rgba(167, 243, 208, 0.02)');
     rayGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = rayGrad;
     ctx.fillRect(0, 0, vw, vh);
 
-    const vig = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.34, vw / 2, vh / 2, Math.max(vw, vh) * 0.74);
+    const vig = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.36, vw / 2, vh / 2, Math.max(vw, vh) * 0.76);
     vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    vig.addColorStop(1, 'rgba(6, 12, 20, 0.42)');
+    vig.addColorStop(1, 'rgba(6, 12, 20, 0.38)');
     ctx.fillStyle = vig;
     ctx.fillRect(0, 0, vw, vh);
+
+    // Banner chuẩn bị Wave (2.5 giây đầu màn)
+    if (r && r.graceMs > 0) {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.beginPath(); ctx.roundRect?.(vw / 2 - 170, 74, 340, 44, 12); ctx.fill();
+      ctx.font = '900 18px "Be Vietnam Pro", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(`⚔️ WAVE ${r.wave} — Sẵn sàng (${(r.graceMs / 1000).toFixed(1)}s)`, vw / 2, 102);
+    }
+
+    // Hiệu ứng fade khi chuyển màn
+    if (now < state.fadeUntil) {
+      const a = Math.sin(((state.fadeUntil - now) / state.fadeDur) * Math.PI);
+      ctx.fillStyle = `rgba(6, 10, 18, ${Math.max(0, Math.min(0.92, a))})`;
+      ctx.fillRect(0, 0, vw, vh);
+    }
     ctx.restore();
+
+    drawMobaCursor(r, vw, vh);
   }
 
   function drawMobaIndicator(me, meRp) {
@@ -1252,7 +1354,7 @@
     }
     ctx.translate(vw / 2 - state.camX + shakeX, vh / 2 - state.camY + shakeY);
 
-    drawStitchedWorld(r, now, vw);
+    drawStitchedWorld(r, now);
 
     if (!r) { ctx.restore(); return; }
 
@@ -1411,6 +1513,17 @@
         ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(0, -14, 42, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
+      if (isMe && p.alive && state.chargeStartAt > 0) {
+        const pct = Math.min(1, (now - state.chargeStartAt) / 650);
+        const col = pct >= 1 ? '#fde047' : '#38bdf8';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath(); ctx.arc(0, 12, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct); ctx.stroke();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillRect(-26, 30, 52, 6);
+        ctx.fillStyle = col;
+        ctx.fillRect(-25, 31, 50 * pct, 4);
+      }
       if (!p.alive) {
         ctx.strokeStyle = 'rgba(74, 222, 128, 0.45)';
         ctx.lineWidth = 2;
@@ -1524,6 +1637,24 @@
         ctx.textAlign = 'center'; ctx.fillStyle = col;
         const lbl = v.type === 'revive' ? '✨ HỒI SINH!' : (v.kind === 'cdr' ? '-3s CD!' : (v.kind === 'boss_heal' ? '+55 HP!' : '+22 HP!'));
         ctx.fillText(lbl, v.x, v.y - 18 - age * 26);
+      } else if (v.type === 'chargedCone') {
+        const ang = Math.atan2(v.dy || 0, v.dx || 1);
+        ctx.save();
+        ctx.translate(v.x, v.y);
+        ctx.rotate(ang);
+        ctx.fillStyle = `${h.color}44`;
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, 55 + age * 110, -0.92, 0.92);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.restore();
+      } else if (v.type === 'chargedShot') {
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(v.x, v.y, 14 + age * 36, 0, Math.PI * 2); ctx.stroke();
       } else if (v.type === 'gateOpen') {
         ctx.strokeStyle = '#4ade80';
         ctx.lineWidth = 4;
@@ -1534,6 +1665,9 @@
         ctx.beginPath(); ctx.arc(v.x, v.y, 38 + age * 28, 0, Math.PI * 2); ctx.stroke();
       }
       if (v.type === 'hit' && v.dmg) {
+        ctx.strokeStyle = v.crit ? '#fb7185' : '#fde047';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(v.x, v.y, 14 + age * 32, 0, Math.PI * 2); ctx.stroke();
         ctx.font = v.crit ? '900 19px "Be Vietnam Pro", system-ui, sans-serif' : '900 15px "Be Vietnam Pro", system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillStyle = v.crit ? '#fb7185' : '#fde047';
@@ -1542,7 +1676,7 @@
       ctx.restore();
     }
 
-    drawAmbientForestOverlay(now, vw, vh);
+    drawAmbientForestOverlay(now, vw, vh, r);
   }
 
   function loop(now) {
